@@ -270,7 +270,7 @@ describe('the assumptions', () => {
     expect(
       screen.getByText(/^Recommended under these assumptions: 0\.\d\d · [+−]€/),
     ).toBeInTheDocument();
-    await press(screen.getByRole('button', { name: 'Pin these figures' }));
+    await press(screen.getByRole('button', { name: 'Pin scenario' }));
     await openTab('Compare');
     const [row] = pinRows();
     expect(row).toHaveTextContent('€50 · 30% · 12 mo · 65%');
@@ -381,13 +381,13 @@ describe('figures for other assumptions', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /^At / })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText(/^Figures for a \$50 offer/, { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pin these figures' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Pin scenario' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     act(() => held.release());
     await figuresFor(/^Figures for a \$60 offer/);
-    expect(screen.getByRole('button', { name: 'Pin these figures' })).not.toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Pin scenario' })).not.toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -463,7 +463,7 @@ describe('figures for other assumptions, in every card', () => {
         'The server answered for other assumptions than those set: the figures below are for the ones they name.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pin these figures' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Pin scenario' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
@@ -476,7 +476,7 @@ describe('figures for other assumptions, in every card', () => {
   it('cannot be applied as a rate, and leave the pinned comparison without a now row', async () => {
     await showSimulator();
     await figuresFor();
-    await press(screen.getByRole('button', { name: 'Pin these figures' }));
+    await press(screen.getByRole('button', { name: 'Pin scenario' }));
     await openTab('Compare');
     expect(screen.getByText('NOW')).toBeInTheDocument();
     await openTab('Simulate');
@@ -504,14 +504,14 @@ describe('when the sweep cannot be had', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(asked).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Pin these figures' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pin scenario' })).not.toBeInTheDocument();
     // The cut cannot be chosen, and says why.
     expect(screen.getByRole('slider', { name: 'Decision threshold' })).toBeDisabled();
     expect(
       screen.getByText('No cut can be chosen while the sweep is withheld.'),
     ).toBeInTheDocument();
     await openTab('Compare');
-    expect(screen.queryByRole('heading', { name: 'Pinned scenarios' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Compare scenarios' })).not.toBeInTheDocument();
     expectNoClaims();
   });
 
@@ -758,7 +758,7 @@ describe('pinned scenarios', () => {
     // Below the fixture's peak, so 0.40 is a cut set by hand, not the recommendation.
     await showSimulator('/simulator?t=0.40', [with40({ ...AT_40, net_benefit: 24_721.5 })]);
     await figuresFor();
-    await press(screen.getByRole('button', { name: 'Pin these figures' }));
+    await press(screen.getByRole('button', { name: 'Pin scenario' }));
     await openTab('Compare');
     let [row] = pinRows();
     if (!row) throw new Error('a pinned row');
@@ -794,7 +794,7 @@ describe('pinned scenarios', () => {
   it('refuse the same scenario twice, and a fifth', async () => {
     await showSimulator();
     await figuresFor();
-    const pin = screen.getByRole('button', { name: 'Pin these figures' });
+    const pin = screen.getByRole('button', { name: 'Pin scenario' });
     await press(pin);
     expect(pin).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('These figures are pinned.')).toBeInTheDocument();
@@ -818,7 +818,7 @@ describe('pinned scenarios', () => {
   it('move the focus to the next Remove, then to Pin when none is left', async () => {
     await showSimulator();
     await figuresFor();
-    const pin = screen.getByRole('button', { name: 'Pin these figures' });
+    const pin = screen.getByRole('button', { name: 'Pin scenario' });
     await press(pin);
     fireEvent.change(screen.getByRole('slider', { name: 'Decision threshold' }), {
       target: { value: '41' },
@@ -830,14 +830,14 @@ describe('pinned scenarios', () => {
     await press(first);
     expect(document.activeElement).toBe(second);
     await press(second);
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pin these figures' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pin scenario' }));
     expect(screen.getByText(/^Nothing pinned yet/)).toBeInTheDocument();
   });
 
   it('move the focus to the Remove before, when the last is removed', async () => {
     await showSimulator();
     await figuresFor();
-    const pin = screen.getByRole('button', { name: 'Pin these figures' });
+    const pin = screen.getByRole('button', { name: 'Pin scenario' });
     await press(pin);
     fireEvent.change(screen.getByRole('slider', { name: 'Decision threshold' }), {
       target: { value: '41' },
@@ -1152,7 +1152,7 @@ describe('pins over time', () => {
   it('keep their own figures when the assumptions change, and Apply sets the one chosen', async () => {
     await showSimulator('/simulator?t=0.40', [with40({ ...AT_40, net_benefit: 24_721.5 })]);
     await figuresFor();
-    const pin = screen.getByRole('button', { name: 'Pin these figures' });
+    const pin = screen.getByRole('button', { name: 'Pin scenario' });
     await press(pin);
     fireEvent.change(screen.getByRole('slider', { name: 'Decision threshold' }), {
       target: { value: '45' },
@@ -1181,7 +1181,7 @@ describe('pins over time', () => {
   it('tag a pin at the recommendation, which Apply follows again', async () => {
     await showSimulator();
     await figuresFor();
-    await press(screen.getByRole('button', { name: 'Pin these figures' }));
+    await press(screen.getByRole('button', { name: 'Pin scenario' }));
     await openTab('Compare');
     expect(within(pinRows()[0] ?? document.body).getByText('REC')).toBeInTheDocument();
     await openTab('Simulate');
@@ -1205,7 +1205,7 @@ describe('pins over time', () => {
     fireEvent.change(slider, { target: { value: '54' } });
     await typeInto('Cost of one offer', '50');
     // The figures shown were for $50 all along: wait for them to be current, not just named.
-    const pin = screen.getByRole('button', { name: 'Pin these figures' });
+    const pin = screen.getByRole('button', { name: 'Pin scenario' });
     await waitFor(() => expect(pin).not.toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByText('Set by hand')).toBeInTheDocument();
     await press(pin);

@@ -17,6 +17,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import styles from './TermTip.module.css';
+import { t } from '../../i18n/shared';
 
 interface TermTipProps {
   /** The term explained, as the reader sees it beside the button: "PR-AUC". */
@@ -151,7 +152,7 @@ export function TermTip({ term, children }: TermTipProps) {
         ref={button}
         type="button"
         className={styles.button}
-        aria-label={`About ${term}`}
+        aria-label={t('About {0}', term)}
         aria-describedby={id}
         onFocus={() => setFocus(true)}
         onBlur={() => {

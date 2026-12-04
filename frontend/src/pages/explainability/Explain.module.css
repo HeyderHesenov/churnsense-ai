@@ -1,10 +1,11 @@
 /* Explainability, after Explain.dc.html's measurements; deviations are in PLAN.md "Phase 3.7". */
 
 /* --- layout ------------------------------------------------------------------- */
+/* Side by side, the two cards as tall as the taller (XP-5: the artboard's stretch). */
 .pair {
   display: grid;
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 @media (min-width: 1200px) {
   .pair {
@@ -79,6 +80,16 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
+}
+/* A phone: two tiles a row, the fifth across both (R-3). */
+@media (max-width: 600px) {
+  .method {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .method > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 /* --- one customer -------------------------------------------------------------- */
@@ -230,6 +241,27 @@ a.pick[aria-current='page'] {
 .swarmScroll {
   overflow-x: auto;
 }
+/* The phone-only hint that the swarm scrolls, its names pinned (R-6). */
+.swarmSwipe {
+  display: none;
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .swarmSwipe {
+    display: block;
+  }
+  /* The names stay put while the dots scroll under them. */
+  .headName,
+  .rowLabel {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.6);
+  }
+}
 .swarmFrame {
   min-width: 540px;
 }
@@ -239,6 +271,14 @@ a.pick[aria-current='page'] {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) 64px;
   gap: 10px;
+}
+/* A phone: a narrower names column, so more of the dots show beside it (R-6). */
+@media (max-width: 600px) {
+  .swarmHead,
+  .swarmPlot,
+  .swarmRow {
+    grid-template-columns: 112px minmax(0, 1fr) 56px;
+  }
 }
 .swarmHead {
   height: 18px;

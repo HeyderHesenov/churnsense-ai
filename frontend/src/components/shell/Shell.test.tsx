@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { navigate } from '../../app/router';
 import { ROUTES } from '../../app/routes';
 import { modelInfo } from '../../test/fixtures';
-import { measured, performance } from '../../test/performanceApi';
 import { renderAt } from '../../test/render';
 import { answer, recordRequests, refuse, server } from '../../test/server';
 import { setViewport } from '../../test/viewport';
@@ -67,47 +66,14 @@ describe('Shell on a wide screen', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
-  it('shows what is served, and a dash for a test figure never recorded', async () => {
-    renderShell();
-    expect(await screen.findByText('Loaded')).toBeInTheDocument();
-    expect(screen.getByText('0.36')).toBeInTheDocument();
-    expect(screen.getByText('isotonic-calibrated, clamped')).toBeInTheDocument();
-    const precision = screen.getByText('Test precision').nextElementSibling;
-    expect(precision).toHaveTextContent(/^—$/);
-  });
-
-  it('shows the recorded test figures once they exist', async () => {
-    server.use(
-      answer(
-        'get',
-        '/api/model-info',
-        modelInfo({
-          test_evaluation: {
-            evaluated_at: '2026-10-24',
-            precision: 0.8412,
-            recall: 0.7,
-          },
-        }),
-      ),
-    );
-    renderShell();
-    expect(await screen.findByText('0.841')).toBeInTheDocument();
-    expect(screen.getByText('0.700')).toBeInTheDocument();
-    expect(screen.queryByText('Test ECE')).not.toBeInTheDocument();
-    expect(screen.queryByText('Test ROC-AUC')).not.toBeInTheDocument();
-  });
-
-  it('says the service cannot be reached when the health check fails', async () => {
-    server.use(refuse('get', '/api/health', 500, 'internal_error'));
-    renderShell();
-    expect(await screen.findByText('Unreachable')).toBeInTheDocument();
-  });
-
-  it('claims nothing about the model until its description arrives', async () => {
-    server.use(refuse('get', '/api/model-info', 503, 'model_unavailable'));
-    renderShell();
-    await screen.findByText('Loaded');
-    expect(screen.queryByText(/calibrated/)).not.toBeInTheDocument();
+  it('says nothing of what is served: the model is described on its own pages', async () => {
+    const seen = recordRequests();
+    const { client } = renderShell();
+    await waitFor(() => expect(client.getQueryData(['model-info'])).toBeDefined());
+    expect(screen.queryByText('Serving')).not.toBeInTheDocument();
+    expect(screen.queryByText('Test precision')).not.toBeInTheDocument();
+    expect(screen.queryByText('Validation ECE')).not.toBeInTheDocument();
+    expect(new Set(seen.map((url) => url.pathname))).toEqual(new Set(['/api/model-info']));
   });
 
   it('offers a skip link to the page as the first stop', async () => {
@@ -117,14 +83,6 @@ describe('Shell on a wide screen', () => {
     expect(skip).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(screen.getByRole('main')).toHaveFocus();
-  });
-
-  it('says so when no model is loaded', async () => {
-    server.use(
-      answer('get', '/api/health', { status: 'degraded', model_loaded: false, detail: 'x' }),
-    );
-    renderShell();
-    expect(await screen.findByText('No model')).toBeInTheDocument();
   });
 });
 
@@ -296,9 +254,7 @@ describe("the explorer's badge", () => {
     expect(explorer()).toHaveAccessibleName(
       'Customer explorer: Every customer, filterable, 7,043 customers',
     );
-    expect(new Set(seen.map((url) => url.pathname))).toEqual(
-      new Set(['/api/health', '/api/model-info', '/api/performance']),
-    );
+    expect(new Set(seen.map((url) => url.pathname))).toEqual(new Set(['/api/model-info']));
   });
 
   it('shows a synthetic book as the service counts it', async () => {
@@ -316,16 +272,17 @@ describe("the explorer's badge", () => {
   });
 
   it('is left out when the service states no data source', async () => {
-    renderShell();
-    expect(await screen.findByText('isotonic-calibrated, clamped')).toBeInTheDocument();
+    const { client } = renderShell();
+    await waitFor(() => expect(client.getQueryData(['model-info'])).toBeDefined());
     expect(explorer()).toHaveAccessibleName('Customer explorer: Every customer, filterable');
     expect(within(explorer()).queryByText(/^\d[\d,]*$/)).not.toBeInTheDocument();
   });
 
   it('is left out while the model description is refused', async () => {
     server.use(refuse('get', '/api/model-info', 503, 'model_unavailable'));
+    const seen = recordRequests();
     renderShell();
-    await screen.findByText('Loaded');
+    await waitFor(() => expect(seen.some((url) => url.pathname === '/api/model-info')).toBe(true));
     expect(explorer()).toHaveAccessibleName('Customer explorer: Every customer, filterable');
   });
 
@@ -401,7 +358,7 @@ describe('the getting-started guide', () => {
     window.localStorage.setItem('churnsense:guide', 'hidden');
     renderShell();
     expect(screen.queryByRole('region', { name: 'Getting started' })).not.toBeInTheDocument();
-    expect(screen.getByText('Serving')).toBeInTheDocument();
+    expect(screen.getByText(/^Decision support, not a decision system\./)).toBeInTheDocument();
   });
 
   it('still hides when the browser keeps no preference', async () => {
@@ -431,65 +388,5 @@ describe('the getting-started guide', () => {
     // The address does not change, so only the step's own handler closes the drawer.
     await userEvent.click(within(guide()).getByRole('link', { name: /^See where risk sits/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-});
-
-describe('the serving card', () => {
-  const value = (name: string) => screen.getByText(name).nextElementSibling;
-
-  it('shows the validation ECE, labelled as validation', async () => {
-    server.use(
-      answer(
-        'get',
-        '/api/performance',
-        performance({ validation_evaluation: measured({ ece: 0.0412 }) }),
-      ),
-    );
-    renderShell();
-    await waitFor(() => expect(value('Validation ECE')).toHaveTextContent(/^0\.041$/));
-    expect(screen.queryByText('Test ECE')).not.toBeInTheDocument();
-  });
-
-  it('shows a dash for an ECE never measured', async () => {
-    server.use(answer('get', '/api/performance', performance({ validation_evaluation: null })));
-    renderShell();
-    await screen.findByText('Loaded');
-    await waitFor(() => expect(value('Validation ECE')).toHaveTextContent(/^—$/));
-  });
-
-  it('shows a dash when the performance figures are refused', async () => {
-    server.use(refuse('get', '/api/performance', 503, 'model_unavailable'));
-    const seen = recordRequests();
-    renderShell();
-    await waitFor(() =>
-      expect(seen.filter((url) => url.pathname === '/api/performance')).toHaveLength(1),
-    );
-    expect(value('Validation ECE')).toHaveTextContent(/^—$/);
-    // A failure is not asked again on a change of page: the card stays mounted.
-    // (A page that reads the figures itself, or a card mounted afresh after a
-    // collapse, asks once more: React Query retries a failed query on mount.)
-    for (const path of ['/explorer', '/customer', '/batch', '/']) {
-      act(() => navigate(path));
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(seen.filter((url) => url.pathname === '/api/performance')).toHaveLength(1);
-    expect(value('Validation ECE')).toHaveTextContent(/^—$/);
-  });
-
-  it('asks for the performance figures once, however many pages are visited', async () => {
-    const seen = recordRequests();
-    renderShell();
-    await waitFor(() => expect(value('Validation ECE')).toHaveTextContent(/^0\.031$/));
-    for (const path of ['/explorer', '/performance', '/customer', '/', '/batch']) {
-      act(() => navigate(path));
-    }
-    // A collapse unmounts the card and an expand mounts it again: still no new request.
-    await userEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    act(() => {
-      window.history.back();
-    });
-    await waitFor(() => expect(value('Validation ECE')).toHaveTextContent(/^0\.031$/));
-    expect(seen.filter((url) => url.pathname === '/api/performance')).toHaveLength(1);
   });
 });

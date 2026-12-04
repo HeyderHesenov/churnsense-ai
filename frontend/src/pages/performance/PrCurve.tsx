@@ -13,8 +13,10 @@ import type { Performance } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { ChartTooltip, TipLine } from '../../components/charts/ChartTooltip';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { cut, int } from '../../lib/format';
-import { PR_HINT, prLabel, unavailableText } from './copy';
+import { cut, cutKey, decimal, int } from '../../lib/format';
+import { PR_HINT, prLabel } from './copy';
+import { t } from './messages';
+import { Unavailable } from './Unavailable';
 import {
   contour,
   f1Of,
@@ -56,22 +58,22 @@ export function PrCurve({ figures, index, onPick }: Props) {
   const header = (
     <CardHeader
       id="pr-title"
-      title="Precision against recall"
-      subtitle="What each extra churner flagged costs in precision, at every validation cut."
-      aside={<Tag>VALIDATION</Tag>}
+      title={t('Precision against recall')}
+      subtitle={t('What each extra churner flagged costs in precision, at every validation cut.')}
+      aside={<Tag>{t('VALIDATION')}</Tag>}
     />
   );
   if (!curve) {
     return (
       <Card titleId="pr-title" className={styles.card}>
         {header}
-        <p className={styles.unavailable}>{unavailableText(figures.withheld_reason, sweepNote)}</p>
+        <Unavailable withheldReason={figures.withheld_reason} sweepNote={sweepNote} />
       </Card>
     );
   }
 
   const points = curve.points;
-  const servedIndex = indexOfLabel(points, cut(figures.threshold));
+  const servedIndex = indexOfLabel(points, cutKey(figures.threshold));
   const served = points[servedIndex];
   const current = points[index];
   const shown = points[hover];
@@ -81,7 +83,7 @@ export function PrCurve({ figures, index, onPick }: Props) {
       ? everyone.precision
       : null;
   const mark = (i: number) =>
-    [i === servedIndex && 'served', i === index && i !== servedIndex && 'explored']
+    [i === servedIndex && t('served'), i === index && i !== servedIndex && t('explored')]
       .filter(Boolean)
       .join(', ');
   const pick = (event: MouseEvent<HTMLDivElement>) => {
@@ -93,10 +95,11 @@ export function PrCurve({ figures, index, onPick }: Props) {
     <Card titleId="pr-title" className={styles.card}>
       {header}
       <ChartFrame
+        wide
         label={prLabel(served, current, curve.churners)}
         table={{
-          caption: 'Validation precision and recall by cut',
-          columns: ['Cut', 'Flagged', 'Precision', 'Recall', 'F1', 'Marked'],
+          caption: t('Validation precision and recall by cut'),
+          columns: [t('Cut'), t('Flagged'), t('Precision'), t('Recall'), 'F1', t('Marked')],
           rows: tabledCuts(points, [servedIndex, index]).map((p) => {
             const i = points.indexOf(p);
             return [
@@ -128,16 +131,19 @@ export function PrCurve({ figures, index, onPick }: Props) {
               x={shown ? prX(shown.recall) / PR.width : 0}
               y={shown ? prY(shown.precision) / PR.height : 0}
               flip={shown !== undefined && prX(shown.recall) / PR.width > 0.6}
-              title={shown ? `cut ${cut(shown.threshold)}` : ''}
+              title={shown ? t('cut {0}', cut(shown.threshold)) : ''}
             >
               {shown && (
                 <>
                   <TipLine>
-                    P {precisionOf(shown.flagged, shown.precision)} · R{' '}
-                    {recallOf(curve.churners, shown.recall)} · F1{' '}
-                    {f1Of(shown.flagged, curve.churners, shown.f1)}
+                    {t(
+                      'P {0} · R {1} · F1 {2}',
+                      precisionOf(shown.flagged, shown.precision),
+                      recallOf(curve.churners, shown.recall),
+                      f1Of(shown.flagged, curve.churners, shown.f1),
+                    )}
                   </TipLine>
-                  <TipLine>{int(shown.flagged)} flagged</TipLine>
+                  <TipLine>{t('{0} flagged', shown.flagged)}</TipLine>
                 </>
               )}
             </ChartTooltip>
@@ -147,43 +153,55 @@ export function PrCurve({ figures, index, onPick }: Props) {
           <>
             <span className={styles.legendItem}>
               <span className={styles.curveKey} aria-hidden="true" />
-              validation cuts that flag someone
+              {t('validation cuts that flag someone')}
             </span>
             {served && (
               <span className={styles.legendItem}>
                 <span className={styles.servedKey} aria-hidden="true" />
-                served cut {cut(served.threshold)}
+                {t('served cut {0}', cut(served.threshold))}
               </span>
             )}
             {current && current !== served && (
               <span className={styles.legendItem}>
                 <span className={styles.currentKey} aria-hidden="true" />
-                explored cut {cut(current.threshold)}
+                {t('explored cut {0}', cut(current.threshold))}
               </span>
             )}
             {noSkill !== null && (
               <span className={styles.legendItem}>
                 <span className={styles.noSkillKey} aria-hidden="true" />
-                no skill: the churn rate, {score(noSkill)}
+                {t('no skill: the churn rate, {0}', score(noSkill))}
               </span>
             )}
             <span className={styles.legendItem}>
               <span className={styles.contourKey} aria-hidden="true" />
-              equal-F1 contours
+              {t('equal-F1 contours')}
             </span>
           </>
         }
       >
         <svg viewBox={`0 0 ${PR.width} ${PR.height}`}>
-          {TICKS.map((t) => (
-            <g key={t}>
-              <line className={styles.grid} x1={prX(t)} x2={prX(t)} y1={PR.top} y2={PR.bottom} />
-              <line className={styles.grid} x1={PR.left} x2={PR.right} y1={prY(t)} y2={prY(t)} />
-              <text className={styles.tick} x={prX(t)} y={PR.bottom + 16} textAnchor="middle">
-                {t === 0 ? '0' : t.toFixed(1)}
+          {TICKS.map((tick) => (
+            <g key={tick}>
+              <line
+                className={styles.grid}
+                x1={prX(tick)}
+                x2={prX(tick)}
+                y1={PR.top}
+                y2={PR.bottom}
+              />
+              <line
+                className={styles.grid}
+                x1={PR.left}
+                x2={PR.right}
+                y1={prY(tick)}
+                y2={prY(tick)}
+              />
+              <text className={styles.tick} x={prX(tick)} y={PR.bottom + 16} textAnchor="middle">
+                {tick === 0 ? '0' : decimal(tick, 1)}
               </text>
-              <text className={styles.tick} x={PR.left - 8} y={prY(t) + 4} textAnchor="end">
-                {t === 0 ? '0' : t.toFixed(1)}
+              <text className={styles.tick} x={PR.left - 8} y={prY(tick) + 4} textAnchor="end">
+                {tick === 0 ? '0' : decimal(tick, 1)}
               </text>
             </g>
           ))}
@@ -198,7 +216,7 @@ export function PrCurve({ figures, index, onPick }: Props) {
                 y={prY(f / (2 - f)) - 5}
                 textAnchor="end"
               >
-                F1 {f.toFixed(1)}
+                F1 {decimal(f, 1)}
               </text>
             </g>
           ))}
@@ -242,18 +260,18 @@ export function PrCurve({ figures, index, onPick }: Props) {
             y={PR.height - 4}
             textAnchor="middle"
           >
-            Recall: share of churners flagged
+            {t('Recall: share of churners flagged')}
           </text>
           <text
             className={styles.axisTitle}
             transform={`translate(12 ${(PR.top + PR.bottom) / 2}) rotate(-90)`}
             textAnchor="middle"
           >
-            Precision: flagged who churned
+            {t('Precision: flagged who churned')}
           </text>
         </svg>
       </ChartFrame>
-      <p className={styles.note}>{PR_HINT}</p>
+      <p className={styles.note}>{t(PR_HINT)}</p>
     </Card>
   );
 }

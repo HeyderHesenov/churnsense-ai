@@ -5,7 +5,7 @@
  */
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
 import { cut } from '../../lib/format';
-import { AT_DEFAULTS, changeLine } from './copy';
+import { AT_DEFAULTS, changeLine, t } from './copy';
 import { changesOf, type Echo, type Scenario } from './simulator';
 import styles from './Simulator.module.css';
 
@@ -25,14 +25,14 @@ export function Overview({ scenario, defaults, handCut, recommended }: OverviewP
     <Card titleId="overview-title" className={styles.panel}>
       <CardHeader
         id="overview-title"
-        title="Scenario overview"
-        subtitle="What is set away from the served configuration."
-        aside={<Tag tone="sim">ASSUMED</Tag>}
+        title={t('Scenario overview')}
+        subtitle={t('What is set away from the served configuration.')}
+        aside={<Tag tone="sim">{t('ASSUMED')}</Tag>}
       />
       {none ? (
-        <p className={styles.atDefaults}>{AT_DEFAULTS}</p>
+        <p className={styles.atDefaults}>{t(AT_DEFAULTS)}</p>
       ) : (
-        <ul className={styles.changes} aria-label="Changed from the served defaults">
+        <ul className={styles.changes} aria-label={t('Changed from the served defaults')}>
           {changes.map((change) => (
             <li
               key={change.spec.key}
@@ -44,8 +44,13 @@ export function Overview({ scenario, defaults, handCut, recommended }: OverviewP
           ))}
           {handCut !== '' && (
             <li className={styles.change}>
-              Decision threshold {handCut}, set by hand
-              {recommended !== null ? ` (recommended ${cut(recommended)})` : ''}
+              {recommended !== null
+                ? t(
+                    'Decision threshold {0}, set by hand (recommended {1})',
+                    cut(Number(handCut)),
+                    cut(recommended),
+                  )
+                : t('Decision threshold {0}, set by hand', cut(Number(handCut)))}
             </li>
           )}
         </ul>

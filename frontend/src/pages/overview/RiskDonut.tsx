@@ -10,7 +10,8 @@ import { BandSwatch } from '../../components/ui/Badges';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { Link } from '../../app/router';
 import { cut, int, pct } from '../../lib/format';
-import { bandRange, donutDescription, observedShort } from './copy';
+import { bandName, bandRange, donutDescription, observedShort } from './copy';
+import { t } from './messages';
 import { arcs } from './scale';
 import styles from './RiskDonut.module.css';
 
@@ -33,21 +34,25 @@ export function RiskDonut({ book, more, className }: RiskDonutProps) {
   const withheld = book.withheld_reason !== null;
   return (
     <Card titleId="glance" className={className}>
-      <CardHeader id="glance" title="Risk at a glance" subtitle="Every customer, by risk band" />
+      <CardHeader
+        id="glance"
+        title={t('Risk at a glance')}
+        subtitle={t('Every customer, by risk band')}
+      />
       <ChartFrame
         className={styles.chart}
         label={donutDescription(book)}
         table={{
-          caption: 'Customers by risk band',
+          caption: t('Customers by risk band'),
           columns: [
-            'Band',
-            'Probability',
-            'Customers',
-            'Share',
-            'Observed churn, train + validation',
+            t('Band'),
+            t('Probability'),
+            t('Customers'),
+            t('Share'),
+            t('Observed churn, train + validation'),
           ],
           rows: book.bands.map((band) => [
-            band.name,
+            bandName(band.name),
             bandRange(band),
             int(band.customers),
             band.share === null ? '—' : pct(band.share),
@@ -90,11 +95,11 @@ export function RiskDonut({ book, more, className }: RiskDonutProps) {
           </svg>
           <div className={styles.centre} aria-hidden="true">
             <span className={styles.count}>{int(book.flagged.customers)}</span>
-            <span className={styles.at}>flagged at {cut(book.threshold)}</span>
+            <span className={styles.at}>{t('flagged at {0}', cut(book.threshold))}</span>
             {book.flagged.share !== null && (
               <span className={styles.share}>
                 {pct(book.flagged.share)}
-                <span className={styles.at}>of the book</span>
+                <span className={styles.at}>{t('of the book')}</span>
               </span>
             )}
           </div>
@@ -104,16 +109,18 @@ export function RiskDonut({ book, more, className }: RiskDonutProps) {
         {book.bands.map((band) => (
           <li key={band.name} data-band={band.name}>
             <BandSwatch band={band.name} />
-            <span className={styles.name}>{band.name}</span>
+            <span className={styles.name}>{bandName(band.name)}</span>
             <span className={styles.range}>{bandRange(band)}</span>
             <span className={styles.figure}>{int(band.customers)}</span>
             <span className={styles.left}>{observedShort(band, withheld)}</span>
           </li>
         ))}
       </ul>
-      <p className={styles.note}>Observed churn counts train and validation customers only.</p>
+      <p className={styles.note}>
+        {t('Observed churn counts train and validation customers only.')}
+      </p>
       <Link to={more} className={styles.more}>
-        Explore the full distribution
+        {t('Explore the full distribution')}
         <icons.arrowRight size={14} />
       </Link>
     </Card>

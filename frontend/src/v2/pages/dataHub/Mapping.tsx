@@ -2,17 +2,19 @@
  * The mapping the file was read with, and a form to change it: one choice of
  * field per column, and any status values to translate. The form only gathers
  * the reader's choices; the server decides whether they are a valid mapping
- * and says why not (``Refusal``).
+ * and says why not (``MappingFailure``). The required-field marks follow the
+ * reader's choices as they are made; nothing here checks a mapping.
  */
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import type { AccountStatus, ColumnRef, ImportPreview } from '../../api';
 import { STATUS_LABEL } from '../../copy';
-import { CANONICAL_FIELDS, FIELD_LABELS, isRequired, STATUSES } from '../../fields';
-import { Refusal } from '../../parts';
+import { CANONICAL_FIELDS, FIELD_LABELS, isRequired, REQUIRED, STATUSES } from '../../fields';
 import styles from '../../V2.module.css';
 import own from './DataHub.module.css';
+import { MappingFailure } from './Failure';
+import { t } from './messages';
 
 /** The field chosen for each column, by the column's position; '' for none. */
 export type Draft = Readonly<Record<number, string>>;
@@ -35,6 +37,13 @@ export function draftOf(preview: ImportPreview): Draft {
 export function withheld(column: ColumnRef): boolean {
   return column.name === `[column ${String(column.position)}]`;
 }
+
+/** How the server matched a column, in the reader's words. */
+const MATCH_LABEL = {
+  exact: 'exact',
+  normalised: 'normalised',
+  explicit: 'explicit',
+} as const;
 
 interface MappingProps {
   preview: ImportPreview;
@@ -59,72 +68,129 @@ export function Mapping({
   refused,
 }: MappingProps) {
   const { mapping, columns } = preview;
+  const served = draftOf(preview);
   const matchOf = new Map(mapping.applied.map((m) => [m.column.position, m.match]));
   const suggestionOf = new Map(mapping.suggestions.map((m) => [m.column.position, m.field]));
   const mappable = [...mapping.applied.map((m) => m.column), ...columns.ignored].sort(
     (a, b) => a.position - b.position,
   );
   const nextKey = statusRows.reduce((most, row) => Math.max(most, row.key), 0) + 1;
+  /** The column the reader has chosen for ``field``, if any. */
+  const chosen = (field: string) =>
+    mappable.find((column) => !withheld(column) && draft[column.position] === field);
+  const required = REQUIRED.map((field) => ({ field, column: chosen(field) }));
+  const unresolved = mapping.unresolved.filter((u) => !chosen(u.field));
 
   return (
     <Card titleId="mapping-title">
       <CardHeader
         id="mapping-title"
-        title="Column mapping"
+        title={t('Column mapping')}
         subtitle={
           mapping.source === 'explicit'
-            ? 'Read with the mapping you sent: a column it leaves out is not read.'
-            : 'Read with the server’s suggestions: exact and normalised name matches only.'
+            ? t('Read with the mapping you sent: a column it leaves out is not read.')
+            : t(
+                'Read with the server’s suggestions: exact and normalised name matches only. An ambiguous match is never chosen for you.',
+              )
         }
       />
-      {mapping.missing_required.length > 0 && (
-        <p className={styles.body}>
-          <strong>Required fields not mapped:</strong>{' '}
-          {mapping.missing_required.map((f) => fieldName(f)).join(', ')}.
+      <div className={styles.stack}>
+        <p className={own.stateLabel} id="required-title">
+          {t(
+            'Required by the contract · {0}',
+            t('{0} of {1} chosen', required.filter((r) => r.column).length, REQUIRED.length),
+          )}
         </p>
-      )}
-      {mapping.unresolved.length > 0 && (
-        <ul aria-label="Unresolved fields" className={styles.list}>
-          {mapping.unresolved.map((u) => (
+        <ul aria-labelledby="required-title" className={own.chips}>
+          {required.map(({ field, column }) => (
+            <li key={field} className={own.chip} data-done={column ? 'true' : 'false'}>
+              <span className={own.chipMark} aria-hidden="true">
+                {column ? '✓' : '!'}
+              </span>
+              <span className={styles.mono} translate="no">
+                {field}
+              </span>
+              {column ? (
+                <>
+                  <span className={own.chipFrom} aria-hidden="true" translate="no">
+                    {t('← {=0}', column.name)}
+                  </span>
+                  <span className="sr">
+                    {t.rich('read from column {=0}', <span translate="no">{column.name}</span>)}
+                  </span>
+                </>
+              ) : (
+                <span className={own.chipFrom}>{t('not mapped')}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {unresolved.length > 0 && (
+        <ul aria-label={t('Unresolved fields')} className={styles.list}>
+          {unresolved.map((u) => (
             <li key={u.field}>
-              <span className={styles.mono}>{u.field}</span>
               {u.reason === 'ambiguous'
-                ? ` matches more than one column (${u.candidates.map((c) => columnName(c)).join(', ')}): choose one.`
-                : ' matches no column: choose the column that holds it.'}
+                ? t.rich(
+                    '{=0} matches more than one column ({=1}): choose one.',
+                    fieldCode(u.field),
+                    <span translate="no">{u.candidates.map((c) => columnName(c)).join(', ')}</span>,
+                  )
+                : t.rich(
+                    '{=0} matches no column: choose the column that holds it.',
+                    fieldCode(u.field),
+                  )}
             </li>
           ))}
         </ul>
       )}
       <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <caption>Each column of your file and the contract field it is read into.</caption>
+        <table className={`${styles.table} ${own.cards} ${own.mappingCards}`}>
+          <caption>{t('Each column of your file and the contract field it is read into.')}</caption>
           <thead>
             <tr>
-              <th scope="col">Column</th>
-              <th scope="col">Read into</th>
-              <th scope="col">How it was matched</th>
+              <th scope="col">{t('Column')}</th>
+              <th scope="col">{t('Read into')}</th>
+              <th scope="col">{t('How it was matched')}</th>
             </tr>
           </thead>
           <tbody>
-            {mappable.map((column) => (
-              <ColumnRow
-                key={column.position}
-                column={column}
-                value={draft[column.position] ?? ''}
-                match={matchOf.get(column.position)}
-                suggestion={suggestionOf.get(column.position)}
-                onChange={(field) => onDraft({ ...draft, [column.position]: field })}
-                disabled={busy}
-              />
-            ))}
+            {mappable.map((column) => {
+              const value = draft[column.position] ?? '';
+              const match = matchOf.get(column.position);
+              const suggestion = suggestionOf.get(column.position);
+              return (
+                <ColumnRow
+                  key={column.position}
+                  column={column}
+                  value={value}
+                  how={
+                    value !== (served[column.position] ?? '')
+                      ? t('your choice')
+                      : match
+                        ? t(MATCH_LABEL[match])
+                        : suggestion
+                          ? t.rich('suggested: {=0}', fieldCode(suggestion))
+                          : '—'
+                  }
+                  onChange={(field) => onDraft({ ...draft, [column.position]: field })}
+                  disabled={busy}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
       {columns.dropped_personal.length > 0 && (
         <p className={styles.muted}>
-          <strong>Never read:</strong>{' '}
-          {columns.dropped_personal.map((c) => columnName(c)).join(', ')}. Their names say they hold
-          personal identifiers, so the server drops them before mapping.
+          <strong>{t('Never read:')}</strong>{' '}
+          <span translate="no">
+            {columns.dropped_personal.map((c) => columnName(c)).join(', ')}
+          </span>
+          .{' '}
+          {t(
+            'Their names say they hold personal identifiers, so the server drops them before mapping. A column whose name is itself an email address or phone number is withheld and cannot be mapped.',
+          )}
         </p>
       )}
       <StatusTranslations
@@ -133,22 +199,15 @@ export function Mapping({
         onRows={onStatusRows}
         disabled={busy}
       />
-      {refused !== null && (
-        <div role="alert" className={own.refused}>
-          <p className={styles.strong}>The server refused this mapping.</p>
-          <Refusal
-            error={refused}
-            fallback={<p>The file could not be checked. Try again in a moment.</p>}
-          />
-        </div>
-      )}
+      {refused !== null && <MappingFailure error={refused} />}
       <div className={styles.row}>
         <Button variant="primary" onClick={onCheck} disabled={busy}>
-          {busy ? 'Checking…' : 'Check the file with this mapping'}
+          {busy ? t('Checking…') : t('Check the file with this mapping')}
         </Button>
         <span className={styles.muted}>
-          Sends the same file again with your mapping. The server applies it as complete: a column
-          set to “Not read” is ignored.
+          {t(
+            'Sends the same file again with your mapping. The server applies it as complete: a column set to “Not read” is ignored.',
+          )}
         </span>
       </div>
     </Card>
@@ -158,15 +217,13 @@ export function Mapping({
 function ColumnRow({
   column,
   value,
-  match,
-  suggestion,
+  how,
   onChange,
   disabled,
 }: {
   column: ColumnRef;
   value: string;
-  match: string | undefined;
-  suggestion: string | undefined;
+  how: ReactNode;
   onChange: (field: string) => void;
   disabled: boolean;
 }) {
@@ -174,10 +231,12 @@ function ColumnRow({
   const hidden = withheld(column);
   return (
     <tr>
-      <th scope="row" className={styles.strong}>
-        <label htmlFor={id}>{columnName(column)}</label>
+      <th scope="row" className={styles.strong} data-area="column">
+        <label htmlFor={id} translate="no">
+          {columnName(column)}
+        </label>
       </th>
-      <td>
+      <td data-area="pick">
         <select
           id={id}
           className={`${styles.control} ${own.select}`}
@@ -185,7 +244,7 @@ function ColumnRow({
           disabled={disabled || hidden}
           onChange={(event) => onChange(event.target.value)}
         >
-          <option value="">Not read</option>
+          <option value="">{t('Not read')}</option>
           {CANONICAL_FIELDS.map((field) => (
             <option key={field} value={field}>
               {fieldName(field)}
@@ -194,18 +253,12 @@ function ColumnRow({
         </select>
         {hidden && (
           <span className={styles.cellNote}>
-            Its name is itself contact data, so it is withheld and cannot be mapped.
+            {t('Its name is itself contact data, so it is withheld and cannot be mapped.')}
           </span>
         )}
       </td>
-      <td>
-        {match ? (
-          <span className={styles.muted}>{match}</span>
-        ) : suggestion ? (
-          <span className={styles.muted}>suggested: {suggestion}</span>
-        ) : (
-          <span className={styles.muted}>—</span>
-        )}
+      <td data-area="how">
+        <span className={styles.muted}>{how}</span>
       </td>
     </tr>
   );
@@ -227,23 +280,24 @@ function StatusTranslations({
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>
-        Status translations: a status value of your file, read as a contract status
+        {t('Status translations: a status value of your file, read as a contract status')}
       </legend>
       <div className={styles.stack}>
         {rows.map((row, i) => (
           <div key={row.key} className={own.statusRow}>
             <label className={styles.label}>
-              Value in your file {i + 1}
+              {t('Value in your file {0}', i + 1)}
               <input
                 className={styles.control}
                 value={row.source}
                 maxLength={256}
                 disabled={disabled}
+                translate="no"
                 onChange={(event) => update(row.key, { source: event.target.value })}
               />
             </label>
             <label className={styles.label}>
-              Read as
+              {t('Read as')}
               <select
                 className={styles.control}
                 value={row.target}
@@ -254,7 +308,7 @@ function StatusTranslations({
               >
                 {STATUSES.map((status) => (
                   <option key={status} value={status}>
-                    {STATUS_LABEL[status]} ({status})
+                    {t(STATUS_LABEL[status])} ({status})
                   </option>
                 ))}
               </select>
@@ -264,9 +318,9 @@ function StatusTranslations({
               variant="ghost"
               disabled={disabled}
               onClick={() => onRows(rows.filter((r) => r.key !== row.key))}
-              aria-label={`Remove status translation ${String(i + 1)}`}
+              aria-label={t('Remove status translation {0}', i + 1)}
             >
-              Remove
+              {t('Remove')}
             </Button>
           </div>
         ))}
@@ -276,10 +330,13 @@ function StatusTranslations({
             disabled={disabled || rows.length >= MAX_STATUS_ROWS}
             onClick={() => onRows([...rows, { key: nextKey, source: '', target: 'active' }])}
           >
-            Add a status translation
+            {t('Add a status translation')}
           </Button>
           <span className={styles.muted}>
-            Values already in the contract’s statuses, in any case, need no translation.
+            {t(
+              'Values already in the contract’s statuses, in any case, need no translation. Up to {0}.',
+              MAX_STATUS_ROWS,
+            )}
           </span>
         </div>
       </div>
@@ -287,10 +344,19 @@ function StatusTranslations({
   );
 }
 
+/** A field in the mapping's list: its label, its name, and whether the contract requires it. */
 function fieldName(field: string): string {
   const label = (FIELD_LABELS as Record<string, string>)[field];
   if (!label) return field;
-  return `${label} (${field})${isRequired(field) ? ' · required' : ''}`;
+  return `${t(label)} (${field})${isRequired(field) ? ` · ${t('required')}` : ''}`;
+}
+
+function fieldCode(field: string) {
+  return (
+    <span className={styles.mono} translate="no">
+      {field}
+    </span>
+  );
 }
 
 function columnName(column: ColumnRef): string {

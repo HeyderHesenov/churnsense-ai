@@ -1,3 +1,5 @@
+import { render } from '@testing-library/react';
+import { createElement } from 'react';
 import { customerDetail } from '../../test/fixtures';
 import {
   amountMessage,
@@ -6,11 +8,11 @@ import {
   EXPLAIN_FAILED,
   EXPLAIN_UNAVAILABLE,
   flagText,
-  gapNote,
   inputsTag,
   LEDE,
   LIVE_NOTE,
   notFound,
+  operatingPointNote,
   otherInputs,
   panelCaption,
   PROFILE_NOTE,
@@ -23,33 +25,21 @@ import {
 import { CAUSAL } from '../../test/wording';
 
 describe('the prediction', () => {
-  it('says how far the estimate sits from the threshold, and what the operating point does', () => {
-    expect(gapNote(0.8029793735676088, 0.36, true)).toBe(
-      '0.443 above the threshold. Flagged at the current operating point.',
-    );
-    expect(gapNote(0.030126, 0.36, false)).toBe(
-      '0.330 below the threshold. Not flagged at the current operating point.',
-    );
+  it('says what the operating point did, with the flag the API served', () => {
+    expect(operatingPointNote(true)).toBe('Flagged at the current operating point.');
+    expect(operatingPointNote(false)).toBe('Not flagged at the current operating point.');
   });
 
-  it('words a gap too small to write in three decimals', () => {
-    expect(gapNote(0.36, 0.36, true)).toBe(
-      'At the threshold. Flagged at the current operating point.',
-    );
-    expect(gapNote(0.3604, 0.36, true)).toBe(
-      'Just above the threshold. Flagged at the current operating point.',
-    );
-    expect(gapNote(0.3599, 0.36, false)).toBe(
-      'Just below the threshold. Not flagged at the current operating point.',
-    );
+  it('computes no distance to the threshold in the browser (E-1)', () => {
+    // The API serves no gap, so the note carries no figure at all.
+    expect(operatingPointNote(true)).not.toMatch(/\d/);
+    expect(operatingPointNote(false)).not.toMatch(/\d/);
+    expect(operatingPointNote(true)).not.toMatch(/above|below|at the threshold/i);
   });
 
   it('takes the threshold it names from the API', () => {
     expect(flagText(true, 0.36)).toBe('Flagged at 0.36');
     expect(flagText(false, 0.4)).toBe('Not flagged at 0.40');
-    expect(gapNote(0.5, 0.4, true)).toBe(
-      '0.100 above the threshold. Flagged at the current operating point.',
-    );
   });
 
   it('announces who is shown and what the API made of them, in one sentence', () => {
@@ -181,9 +171,14 @@ describe('the live form', () => {
   });
 
   it('names the address the browser used for the API, not a typed host', () => {
-    expect(panelCaption('127.0.0.1:8001')).toBe(
+    const { container } = render(createElement('p', null, panelCaption('127.0.0.1:8001')));
+    expect(container.textContent).toBe(
       'POST /api/predict · 127.0.0.1:8001 · same number as the library',
     );
+    // The request and the address are set as written, never translated.
+    expect(
+      [...container.querySelectorAll('[translate="no"]')].map((node) => node.textContent),
+    ).toEqual(['POST /api/predict', '127.0.0.1:8001']);
   });
 });
 
@@ -197,8 +192,8 @@ describe('every sentence', () => {
       EXPLAIN_FAILED,
       EXPLAIN_UNAVAILABLE,
       EXPLAIN_BLOCKED,
-      gapNote(0.8, 0.36, true),
-      gapNote(0.1, 0.36, false),
+      operatingPointNote(true),
+      operatingPointNote(false),
       sentence({ feature: 'tenure', label: 'Tenure (months)', value: 3, shap_value: 0.3 }).text,
       sentence({ feature: 'tenure', label: 'Tenure (months)', value: 3, shap_value: -0.3 }).text,
       waterfallNote(

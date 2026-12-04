@@ -15,9 +15,9 @@ import type { Sweep, SweepPoint } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { Card, CardHeader, SimulatedBadge } from '../../components/ui/Surface';
 import { tabledCuts } from '../../lib/cuts';
-import { cut, int, moneyShort, signedMoney } from '../../lib/format';
+import { cut, cutKey, decimal, int, moneyShort, signedMoney } from '../../lib/format';
 import { cx } from '../../lib/style';
-import { precisionText, recallText } from './copy';
+import { precisionText, recallText, t } from './copy';
 import { ForAssumptions, STALE_MARK } from './ForAssumptions';
 import type { Selection } from './simulator';
 import styles from './Simulator.module.css';
@@ -76,7 +76,7 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
   const [hover, setHover] = useState<number | null>(null);
   const points = sweep.points;
   const currency = sweep.assumptions.currency;
-  const peak = points.findIndex((p) => cut(p.threshold) === cut(sweep.peak.threshold));
+  const peak = points.findIndex((p) => cutKey(p.threshold) === cutKey(sweep.peak.threshold));
   const marked = [selected.recommended, peak, selected.index];
   const nets = points.map((p) => p.net_benefit);
   const y = scaleLinear()
@@ -93,9 +93,9 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
   /** Every mark a cut carries in the tables: "recommended, selected". */
   const label = (i: number) =>
     [
-      i === selected.recommended && 'recommended',
-      i === peak && 'peak',
-      i === selected.index && 'selected',
+      i === selected.recommended && t('recommended'),
+      i === peak && t('peak'),
+      i === selected.index && t('selected'),
     ]
       .filter(Boolean)
       .join(', ');
@@ -104,22 +104,26 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
     <Card titleId="sweep-title" className={cx(styles.chartCard, stale && styles.stale)}>
       <CardHeader
         id="sweep-title"
-        title="Net benefit across every cut"
-        subtitle="Where the campaign pays, and how flat the top is."
+        title={t('Net benefit across every cut')}
+        subtitle={t('Where the campaign pays, and how flat the top is.')}
         aside={<SimulatedBadge />}
       />
       <ForAssumptions echo={sweep.assumptions} stale={stale} />
       <ChartFrame
+        wide
         label={
-          (stale ? `${STALE_MARK} ` : '') +
-          `Simulated net benefit at ${int(points.length)} cuts from 0 to 1 on validation customers. ` +
-          `Recommended ${recommendedPoint ? cut(recommendedPoint.threshold) : '—'}, ` +
-          `peak ${peakPoint ? cut(peakPoint.threshold) : '—'}, ` +
-          `selected ${selectedPoint ? cut(selectedPoint.threshold) : '—'}.`
+          (stale ? `${t(STALE_MARK)} ` : '') +
+          t(
+            'Simulated net benefit at {0} cuts from 0 to 1 on validation customers. Recommended {1}, peak {2}, selected {3}.',
+            points.length,
+            recommendedPoint ? cut(recommendedPoint.threshold) : '—',
+            peakPoint ? cut(peakPoint.threshold) : '—',
+            selectedPoint ? cut(selectedPoint.threshold) : '—',
+          )
         }
         table={{
-          caption: 'Simulated net benefit by cut',
-          columns: ['Cut', 'Flagged', 'Net benefit', 'Marked'],
+          caption: t('Simulated net benefit by cut'),
+          columns: [t('Cut'), t('Flagged'), t('Net benefit'), t('Marked')],
           rows: tabledCuts(sweep.points, marked).map((p) => {
             const i = points.indexOf(p);
             return [
@@ -158,11 +162,14 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
                     {cut(shown.threshold)} · {signedMoney(shown.net_benefit, currency)}
                   </span>
                   <span className={styles.hoverTipLine}>
-                    flagged {int(shown.flagged)} · P {precisionText(shown)}
+                    {t('flagged {0} · P {1}', shown.flagged, precisionText(shown))}
                   </span>
                   <span className={styles.hoverTipLine}>
-                    churners flagged {int(shown.true_positives)} · R{' '}
-                    {recallText(shown, sweep.churners)}
+                    {t(
+                      'churners flagged {0} · R {1}',
+                      shown.true_positives,
+                      recallText(shown, sweep.churners),
+                    )}
                   </span>
                 </>
               )}
@@ -173,28 +180,31 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
           <>
             <span className={styles.legendItem}>
               <span className={styles.netKey} aria-hidden="true" />
-              simulated net benefit
+              {t('simulated net benefit')}
             </span>
             <span className={styles.legendItem}>
               <span className={styles.bandKey} aria-hidden="true" />
-              nets within one offer of the peak ({signedMoney(sweep.band.floor, currency)} to{' '}
-              {signedMoney(sweep.peak.net_benefit, currency)})
+              {t(
+                'nets within one offer of the peak ({0} to {1})',
+                signedMoney(sweep.band.floor, currency),
+                signedMoney(sweep.peak.net_benefit, currency),
+              )}
             </span>
             <span className={styles.legendItem}>
               <span className={styles.selectedKey} aria-hidden="true" />
-              selected cut
+              {t('selected cut')}
             </span>
             <span className={styles.legendItem}>
               <span className={styles.recKey} aria-hidden="true" />
-              recommended
+              {t('recommended')}
             </span>
             <span className={styles.legendItem}>
               <span className={styles.peakKey} aria-hidden="true" />
-              peak
+              {t('peak')}
             </span>
             <span className={styles.legendItem}>
               <span className={styles.servedKey} aria-hidden="true" />
-              served model’s cut {cut(sweep.shipped_threshold)}
+              {t('served model’s cut {0}', cut(sweep.shipped_threshold))}
             </span>
           </>
         }
@@ -260,22 +270,27 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
           )}
           {X_TICKS.map((tick) => (
             <text key={tick} className={styles.tick} x={x(tick)} y={252} textAnchor="middle">
-              {tick === 0 ? '0' : tick.toFixed(1)}
+              {tick === 0 ? '0' : decimal(tick, 1)}
             </text>
           ))}
         </svg>
       </ChartFrame>
 
-      <h3 className={styles.subTitle}>What the cut buys</h3>
+      <h3 className={styles.subTitle}>{t('What the cut buys')}</h3>
       <ChartFrame
+        wide
         label={
-          (stale ? `${STALE_MARK} ` : '') +
-          'Precision and recall at each cut, measured on validation customers' +
-          (selectedPoint ? `; selected ${cut(selectedPoint.threshold)}.` : '.')
+          (stale ? `${t(STALE_MARK)} ` : '') +
+          (selectedPoint
+            ? t(
+                'Precision and recall at each cut, measured on validation customers; selected {0}.',
+                cut(selectedPoint.threshold),
+              )
+            : t('Precision and recall at each cut, measured on validation customers.'))
         }
         table={{
-          caption: 'Precision and recall by cut',
-          columns: ['Cut', 'Precision', 'Recall'],
+          caption: t('Precision and recall by cut'),
+          columns: [t('Cut'), t('Precision'), t('Recall')],
           rows: tabledCuts(sweep.points, marked).map((p) => [
             cut(p.threshold),
             precisionText(p),
@@ -286,11 +301,11 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
           <>
             <span className={styles.legendItem}>
               <span className={styles.precisionKey} aria-hidden="true" />
-              precision (none where nothing is flagged)
+              {t('precision (none where nothing is flagged)')}
             </span>
             <span className={styles.legendItem}>
               <span className={styles.recallKey} aria-hidden="true" />
-              recall
+              {t('recall')}
             </span>
           </>
         }
@@ -300,7 +315,7 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
             <g key={tick}>
               <line className={styles.grid} x1={LEFT} x2={RIGHT} y1={rate(tick)} y2={rate(tick)} />
               <text className={styles.tick} x={LEFT - 8} y={rate(tick) + 4} textAnchor="end">
-                {tick === 0 ? '0' : tick.toFixed(1)}
+                {tick === 0 ? '0' : decimal(tick, 1)}
               </text>
             </g>
           ))}
@@ -322,7 +337,7 @@ export function SweepCharts({ sweep, selected, stale, onPick }: ChartsProps) {
           )}
           {X_TICKS.map((tick) => (
             <text key={tick} className={styles.tick} x={x(tick)} y={143} textAnchor="middle">
-              {tick === 0 ? '0' : tick.toFixed(1)}
+              {tick === 0 ? '0' : decimal(tick, 1)}
             </text>
           ))}
         </svg>

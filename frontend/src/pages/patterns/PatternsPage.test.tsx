@@ -5,22 +5,31 @@ import type { Segments } from '../../api/queries';
 import { App } from '../../app/App';
 import { MAIN_ID } from '../../components/shell/Shell';
 import { entriesAdded } from '../../test/history';
+import { overview } from '../../test/overviewFixtures';
 import { contractAlone, contractByTenure, patternsApi, reported } from '../../test/patternsApi';
 import { renderAt } from '../../test/render';
-import { recordRequests, refuse, server } from '../../test/server';
+import { answer, recordRequests, refuse, server } from '../../test/server';
 import { ASSOCIATIONS, FAILED, RANKED, TITLE, WITHHELD } from './copy';
 
 /** The page at ``path`` with the fixture API; ``handlers`` go first, so they answer. */
 async function showPatterns(path = '/patterns', handlers: Parameters<typeof server.use> = []) {
-  server.use(...handlers, ...patternsApi());
+  // The tenure card reads the overview's figures (a request the overview page makes too).
+  server.use(...handlers, ...patternsApi(), answer('get', '/api/overview', overview()));
   const rendered = renderAt(<App />, path);
   await screen.findByRole('heading', { level: 1, name: TITLE });
-  await screen.findByRole('table');
+  await waitFor(() => table());
   return rendered;
 }
 
 const user = () => userEvent.setup({ delay: null });
-const table = () => screen.getByRole('table');
+/** The breakdown's table: the tenure card below it has a table of its own. */
+const table = () => within(screen.getByRole('region', { name: 'Breakdown' })).getByRole('table');
+/** The page's one live region; a card waiting for its figures shows a status of its own. */
+const announcer = () => {
+  const found = screen.getAllByRole('status').filter((el) => el.tagName === 'P');
+  expect(found).toHaveLength(1);
+  return found[0] as HTMLElement;
+};
 /** A cell by the start of its sentence, which describes it; its figures are its name. */
 const cell = (name: string) =>
   within(table()).getByRole('button', { description: (text) => text.startsWith(name) });
@@ -122,7 +131,10 @@ describe('Patterns: choosing a view', () => {
   it('breaks churn down by one attribute when the columns are none', async () => {
     const seen = recordRequests();
     await showPatterns('/patterns?cols=none');
-    expect(segmentRequests(seen)).toEqual(['?rows=Contract']);
+    // The second is the segments-to-watch card's own view, contract by tenure.
+    await waitFor(() =>
+      expect(segmentRequests(seen)).toEqual(['?rows=Contract', '?rows=Contract&cols=tenure']),
+    );
     expect(within(table()).getAllByRole('columnheader')[1]).toHaveTextContent('Churn rate');
     expect(cell('Contract Two year')).toHaveTextContent('5.0%n 1,000');
     expect(screen.getByRole('button', { name: 'Swap rows and columns' })).toBeDisabled();
@@ -153,7 +165,10 @@ describe('Patterns: choosing a view', () => {
   it('never offers or asks for a dimension crossed with itself', async () => {
     const seen = recordRequests();
     await showPatterns('/patterns?rows=tenure&cols=tenure');
-    expect(segmentRequests(seen)).toEqual(['?rows=tenure']);
+    // The second is the segments-to-watch card's own view, contract by tenure.
+    await waitFor(() =>
+      expect(segmentRequests(seen)).toEqual(['?rows=tenure', '?rows=Contract&cols=tenure']),
+    );
     const columns = screen.getByRole('combobox', { name: 'Columns' });
     expect(within(columns).queryByRole('option', { name: 'Tenure (months)' })).toBeNull();
   });
@@ -199,7 +214,7 @@ describe('Patterns: pinning a group', () => {
       'href',
       '/explorer?contract=One+year&tenure_min=4&tenure_max=72&part=train',
     );
-    expect(screen.getByRole('status')).toHaveTextContent(/^Pinned: Contract One year/);
+    expect(announcer()).toHaveTextContent(/^Pinned: Contract One year/);
 
     await user().keyboard('{Escape}');
     expect(group).toHaveAttribute('aria-pressed', 'false');
@@ -263,7 +278,7 @@ describe('Patterns: the reader keeps their place', () => {
 
   it('announces the view shown, a pin and its release, outside the busy region', async () => {
     await showPatterns();
-    const status = screen.getByRole('status');
+    const status = announcer();
     expect(screen.getByRole('region', { name: 'Breakdown' })).not.toContainElement(status);
     expect(status).toHaveTextContent('Showing Contract × tenure.');
     await user().click(cell('Contract One year, tenure 4–72 months'));
@@ -332,29 +347,35 @@ describe('Patterns: the ranking and the associations', () => {
 describe('Patterns: the states of the page', () => {
   it('waits for the breakdown with a skeleton', async () => {
     const hold = holdSegments('Contract', contractByTenure());
-    server.use(hold.handler, ...patternsApi());
+    server.use(hold.handler, ...patternsApi(), answer('get', '/api/overview', overview()));
     renderAt(<App />, '/patterns');
     expect(await screen.findByText('Loading the breakdown')).toBeInTheDocument();
     hold.release();
-    await screen.findByRole('table');
+    await waitFor(() => table());
   });
 
   it('offers a retry that keeps the reader on the page when the breakdown fails', async () => {
     const seen = recordRequests();
-    server.use(refuse('get', '/api/segments', 500, 'internal_error'));
+    server.use(
+      refuse('get', '/api/segments', 500, 'internal_error'),
+      answer('get', '/api/overview', overview()),
+    );
     renderAt(<App />, '/patterns');
     expect(await screen.findByText(FAILED, {}, { timeout: 3000 })).toBeInTheDocument();
     server.resetHandlers();
-    server.use(...patternsApi());
+    server.use(...patternsApi(), answer('get', '/api/overview', overview()));
     await user().click(screen.getByRole('button', { name: /Try again/ }));
-    await screen.findByRole('table');
+    await waitFor(() => table());
     expect(document.activeElement).toBe(document.getElementById(MAIN_ID));
     expect(segmentRequests(seen).length).toBeGreaterThanOrEqual(3);
   });
 
   it('says outcomes are withheld, and asks no more', async () => {
     const seen = recordRequests();
-    server.use(refuse('get', '/api/segments', 503, 'outcomes_withheld'));
+    server.use(
+      refuse('get', '/api/segments', 503, 'outcomes_withheld'),
+      answer('get', '/api/overview', overview()),
+    );
     renderAt(<App />, '/patterns');
     expect(await screen.findByText(WITHHELD.title)).toBeInTheDocument();
     expect(screen.getByText(WITHHELD.body)).toBeInTheDocument();

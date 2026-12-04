@@ -153,7 +153,9 @@ test('each page sits in its breadcrumb section and in its sidebar group', async 
   }
 });
 
-test('the sidebar asks for the performance figures once, across every page', async ({ page }) => {
+test('the performance figures are asked for once, by their page, and never by the sidebar', async ({
+  page,
+}) => {
   let asked = 0;
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/performance') asked += 1;
@@ -167,21 +169,24 @@ test('the sidebar asks for the performance figures once, across every page', asy
   }
   await page.goBack();
   await settled(page);
-  await expect(page.getByText('Validation ECE')).toBeVisible();
+  const sidebar = page.getByRole('complementary', { name: 'Navigation' });
+  await expect(sidebar).not.toContainText('ECE');
+  await expect(sidebar).not.toContainText('Serving');
   expect(asked).toBe(1);
 });
 
-test('the serving dot pulses, and is still under reduced motion', async ({ page }) => {
-  const animation = () =>
-    page
-      .getByRole('complementary', { name: 'Navigation' })
-      .locator('[data-state="up"] > span')
-      .evaluate((dot) => getComputedStyle(dot).animationName);
+test('the collapsed wordmark glows, and is still under reduced motion', async ({ page }) => {
   // The suite runs with reduced motion (playwright.config.ts); this test asks for motion first.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await settled(page);
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  const tile = page
+    .getByRole('complementary', { name: 'Navigation' })
+    .getByRole('img', { name: 'ChurnSense AI' });
+  const animation = () => tile.evaluate((node) => getComputedStyle(node).animationName);
   expect(await animation()).not.toBe('none');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await animation()).toBe('none');
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
 });

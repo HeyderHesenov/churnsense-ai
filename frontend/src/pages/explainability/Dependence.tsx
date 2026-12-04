@@ -14,14 +14,15 @@ import type { Explanation, GlobalExplanation } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { ChartTooltip } from '../../components/charts/ChartTooltip';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { int, pct, shownSign, signedPoints, tickLabels } from '../../lib/format';
+import { decimal, int, pct, shownSign, signedPoints, tickLabels } from '../../lib/format';
 import { cx } from '../../lib/style';
 import {
+  attributeName,
+  axisBound,
   CARDS,
   categoryTick,
   depLabel,
   depNote,
-  featureName,
   groupName,
   groupText,
   question,
@@ -39,6 +40,7 @@ import {
   valueDomain,
   type Group,
 } from './explain';
+import { t } from './messages';
 import styles from './Explain.module.css';
 
 const D = { width: 520, height: 330, left: 50, right: 506, top: 14, bottom: 276 };
@@ -46,13 +48,6 @@ const SIGN_CLASS = { 1: 'raises', [-1]: 'lowers', 0: 'none' } as const;
 
 function dot(cx: number, cy: number, r = 2.6): string {
   return `M${(cx - r).toFixed(1)} ${cy.toFixed(1)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
-}
-
-/** A numeric axis bound: months whole, money in whole dollars. */
-function tick(feature: string, value: number): string {
-  return feature === 'tenure'
-    ? `${Math.round(value)} mo`
-    : `$${Math.round(value).toLocaleString('en-US')}`;
 }
 
 interface Props {
@@ -65,7 +60,7 @@ export function Dependence({ global, feature, ringed }: Props) {
   const [index, setIndex] = useState(0);
   const [active, setActive] = useState(false);
   const summary = dependenceOf(global, feature);
-  const label = global.labels[feature] ?? featureName(feature);
+  const label = attributeName(global, feature);
   const rank = modelRanks(global)[feature];
   const share = global.importance.find((r) => r.feature === feature)?.share;
   const own = contributionOf(ringed, feature);
@@ -78,13 +73,11 @@ export function Dependence({ global, feature, ringed }: Props) {
   const header = (
     <CardHeader
       id="dependence-title"
-      title={`${label}: value against contribution`}
+      title={t('{0}: value against contribution', label)}
       subtitle={question(feature)}
       aside={
         rank !== undefined && share !== undefined ? (
-          <Tag>
-            rank {rank} · {pct(share)} of total
-          </Tag>
+          <Tag>{t('rank {0} · {1} of total', rank, pct(share))}</Tag>
         ) : undefined
       }
     />
@@ -93,7 +86,7 @@ export function Dependence({ global, feature, ringed }: Props) {
     return (
       <Card titleId="dependence-title" className={styles.card}>
         {header}
-        <p className={styles.note}>{CARDS.dependence.noSummary}</p>
+        <p className={styles.note}>{t(CARDS.dependence.noSummary)}</p>
       </Card>
     );
   }
@@ -130,7 +123,7 @@ export function Dependence({ global, feature, ringed }: Props) {
     }
     if (own && ownNumber !== undefined) ring = [x(ownNumber), y(own.shap)];
     const [lo, hi] = x.domain() as [number, number];
-    xTicks = [lo, (lo + hi) / 2, hi].map((v) => ({ at: x(v), text: tick(feature, v) }));
+    xTicks = [lo, (lo + hi) / 2, hi].map((v) => ({ at: x(v), text: axisBound(feature, v) }));
     groupAt = (g) => (g.kind === 'bin' ? x((g.low + g.high) / 2) : D.left);
   } else {
     const levels = summary.levels;
@@ -155,7 +148,7 @@ export function Dependence({ global, feature, ringed }: Props) {
     xTicks = levels.map((l, k) => ({
       at: centre(k),
       text: categoryTick(feature, l.category),
-      sub: `n ${int(l.customers)}`,
+      sub: t('n {0}', l.customers),
     }));
     groupAt = (_, k) => centre(k);
   }
@@ -171,8 +164,8 @@ export function Dependence({ global, feature, ringed }: Props) {
     g.mean !== null
       ? signedPoints(g.mean)
       : g.customers === 0
-        ? 'none in the sample'
-        : 'too few for a mean',
+        ? t('none in the sample')
+        : t('too few for a mean'),
   ]);
   const chargesNote = feature === 'TotalCharges' ? totalChargesNote(global.total_charges_r) : null;
 
@@ -180,10 +173,11 @@ export function Dependence({ global, feature, ringed }: Props) {
     <Card titleId="dependence-title" className={styles.card}>
       {header}
       <ChartFrame
+        wide
         label={depLabel(label, global.n_explained)}
         table={{
-          caption: `${label}: groups`,
-          columns: ['Group', 'Customers', 'Mean contribution (pp)'],
+          caption: t('{0}: groups', label),
+          columns: [t('Group'), t('Customers'), t('Mean contribution (pp)')],
           rows: tableRows,
         }}
         overlay={
@@ -199,15 +193,15 @@ export function Dependence({ global, feature, ringed }: Props) {
           <>
             <span className={styles.legendItem}>
               <span className={cx(styles.dotKey, styles.raisesKey)} aria-hidden="true" />
-              raises the estimate
+              {t('raises the estimate')}
             </span>
             <span className={styles.legendItem}>
               <span className={cx(styles.dotKey, styles.lowersKey)} aria-hidden="true" />
-              lowers it
+              {t('lowers it')}
             </span>
             <span className={styles.legendItem}>
               <span className={cx(styles.dotKey, styles.noneKey)} aria-hidden="true" />
-              rounds to 0.0
+              {t('rounds to {0}', decimal(0, 1))}
             </span>
             {ringed && (
               <span className={styles.legendItem}>
@@ -240,7 +234,7 @@ export function Dependence({ global, feature, ringed }: Props) {
             textAnchor="middle"
             transform={`rotate(-90 12 ${(D.top + D.bottom) / 2})`}
           >
-            pp of churn probability
+            {t('pp of churn probability')}
           </text>
           {xTicks.map((t, k) => (
             <g key={k}>
@@ -276,7 +270,7 @@ export function Dependence({ global, feature, ringed }: Props) {
       {groups.length > 0 && group && (
         <div className={styles.groupField}>
           <label htmlFor="dependence-group" className={styles.groupLabel}>
-            Group
+            {t('Group')}
           </label>
           <input
             id="dependence-group"

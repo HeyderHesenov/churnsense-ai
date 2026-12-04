@@ -2,7 +2,8 @@
  * Accounts (M2): ``GET /api/v2/accounts``, the synthetic portfolio's accounts
  * filtered, ordered and paged by the API. The filters live in the address, so
  * a view can be linked and Back undoes a change; the order, the levels and
- * every figure are the API's.
+ * every figure are the API's. The chips' counts are the portfolio summary's
+ * (``GET /api/v2/portfolio/summary``), never counted here.
  */
 import { useId } from 'react';
 import { ApiError } from '../../api/client';
@@ -17,18 +18,24 @@ import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card } from '../../components/ui/Surface';
 import { ToggleChip } from '../../components/ui/Toggle';
+import { counted } from '../../i18n/translate';
+import { cx } from '../../lib/style';
 import {
   useAccounts,
   usePortfolioSummary,
   type AccountPage as Listing,
   type AccountQuery,
   type AccountRow,
+  type PortfolioSummary,
 } from '../api';
 import { LEVEL_LABEL, SECTION, STATUS_LABEL } from '../copy';
 import { STATUSES } from '../fields';
-import { amount, count, plural, shortDate } from '../format';
+import { amount, count, shortDate } from '../format';
 import { DatasetBanner, LevelBadge, Notes, Refusal } from '../parts';
 import styles from '../V2.module.css';
+import { t } from './workbench/messages';
+import { explanation, nextStep, signalTitle } from './workbench/signals';
+import w from './workbench/Workbench.module.css';
 
 const LEVELS = ['attention', 'watch', 'no_signals', 'not_assessed'] as const;
 const SORTS = ['priority', 'renewal_asc', 'mrr_desc'] as const;
@@ -36,6 +43,8 @@ const PAGE_SIZES = [10, 25, 50, 100] as const;
 const RENEWAL_WINDOWS = [30, 60, 90, 180, 366] as const;
 /** Printable text, as the API's search and segment filters require. */
 const PRINTABLE = /^[^\p{Cc}]*$/u;
+/** Signals shown in a row; the rest are named in the "+N more" chip's tip. */
+const SHOWN_SIGNALS = 2;
 
 /** The list's state in the address, held to the bounds the API enforces. */
 export const ACCOUNT_PARAMS = {
@@ -50,11 +59,20 @@ export const ACCOUNT_PARAMS = {
   page_size: param.int({ min: 1, max: 100, fallback: 25 }),
 };
 type State = Values<typeof ACCOUNT_PARAMS>;
+type LevelKey = (typeof LEVELS)[number];
 
 const SORT_LABEL = {
   priority: 'Priority (rule level, then nearest renewal)',
   renewal_asc: 'Nearest renewal',
   mrr_desc: 'Highest MRR (one currency)',
+} as const;
+
+/** The caption's second sentence, by the order the API applied. */
+const ORDER_LINE = {
+  priority:
+    'Ordered by priority (rule level, then nearest renewal). Levels, order and amounts are the API’s.',
+  renewal_asc: 'Ordered by nearest renewal. Levels, order and amounts are the API’s.',
+  mrr_desc: 'Ordered by highest MRR (one currency). Levels, order and amounts are the API’s.',
 } as const;
 
 /** The API's query for this state: empty filters left out. */
@@ -70,6 +88,20 @@ export function accountQuery(state: State): AccountQuery {
     page: state.page,
     page_size: state.page_size,
   };
+}
+
+/**
+ * The summary's own counts for the level chips: the whole dataset's, or one
+ * currency's when one is chosen. Not filtered by anything else.
+ */
+function levelCounts(
+  summary: PortfolioSummary | undefined,
+  currency: string,
+): Record<LevelKey, number> | null {
+  if (!summary) return null;
+  if (!currency) return { ...summary.levels, not_assessed: summary.excluded_accounts };
+  const c = summary.currencies.find((entry) => entry.currency === currency);
+  return c ? { ...c.levels, not_assessed: c.excluded_accounts } : null;
 }
 
 const TITLE_ID = 'accounts-title';
@@ -98,28 +130,42 @@ export default function AccountsPage() {
     chosen.includes(value) ? chosen.filter((v) => v !== value) : [...chosen, value];
   const currencies = summary.data?.currencies.map((c) => c.currency) ?? [];
   if (state.currency && !currencies.includes(state.currency)) currencies.push(state.currency);
+  const levels = levelCounts(summary.data, state.currency);
+  // The summary counts statuses only for the accounts it does not assess, and only overall.
+  const notAssessed = state.currency ? undefined : summary.data?.not_assessed;
+  const statusCount = (status: (typeof STATUSES)[number]): string | undefined => {
+    if (!notAssessed || (status !== 'trialing' && status !== 'paused' && status !== 'canceled')) {
+      return undefined;
+    }
+    return count(notAssessed[status]);
+  };
 
   return (
     <>
-      <Header section={SECTION} page="Accounts" />
+      <Header section={t(SECTION)} page={t('Accounts')} />
       <Page density="dense">
-        <PageHeader eyebrow="Synthetic demo · rules, not a model" title="Accounts" size="md">
-          The accounts the rules point at first: attention, then watch, then no signals, each with
-          the nearest renewal first. Open an account for its evidence and history.
+        <PageHeader
+          eyebrow={t('Synthetic demo · rules, not a model')}
+          title={t('Accounts')}
+          size="md"
+        >
+          {t(
+            'The accounts the rules point at first: attention, then watch, then no signals, each with the nearest renewal first. Open an account for its evidence and history.',
+          )}
         </PageHeader>
         {listing.data && <DatasetBanner dataset={listing.data.dataset} />}
 
-        <section aria-label="Filters" className={styles.stack}>
+        <section aria-label={t('Filters')} className={cx(styles.stack, w.filterBar)}>
           <div className={styles.filters}>
             <SearchField
-              label="Search account ID or name"
+              label={t('Search account ID or name')}
               value={search}
               onChange={setSearch}
-              placeholder="Search ID or name"
+              placeholder={t('Search ID or name')}
               maxLength={100}
             />
             <NativeSelect
-              label="Currency"
+              label={t('Currency')}
               value={state.currency}
               onChange={(currency) =>
                 set({
@@ -129,90 +175,119 @@ export default function AccountsPage() {
                 })
               }
               options={[
-                { value: '', label: 'All currencies' },
+                { value: '', label: t('All currencies') },
                 ...currencies.map((c) => ({ value: c, label: c })),
               ]}
             />
             <NativeSelect
-              label="Renewing within"
+              label={t('Order')}
+              value={state.sort}
+              onChange={(sort) => set({ sort: sort as State['sort'], page: 1 })}
+              options={SORTS.map((s) => ({
+                value: s,
+                label: t(SORT_LABEL[s]),
+                disabled: s === 'mrr_desc' && !state.currency,
+              }))}
+            />
+          </div>
+          <div className={styles.filters}>
+            <NativeSelect
+              label={t('Renewing within')}
               value={state.renewal_within_days === null ? '' : String(state.renewal_within_days)}
               onChange={(days) =>
                 set({ renewal_within_days: days === '' ? null : Number(days), page: 1 })
               }
               options={[
-                { value: '', label: 'Any time' },
+                { value: '', label: t('Any time') },
                 ...windowsWith(state.renewal_within_days).map((d) => ({
                   value: String(d),
-                  label: `${count(d)} days`,
+                  label: t('{0} {0|day|days}', d),
                 })),
               ]}
             />
             <SegmentField value={state.segment} onSettle={(segment) => set({ segment, page: 1 })} />
-            <NativeSelect
-              label="Order"
-              value={state.sort}
-              onChange={(sort) => set({ sort: sort as State['sort'], page: 1 })}
-              options={SORTS.map((s) => ({
-                value: s,
-                label: SORT_LABEL[s],
-                disabled: s === 'mrr_desc' && !state.currency,
-              }))}
-            />
           </div>
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Rule level</legend>
-            <div className={styles.chips}>
-              {LEVELS.map((level) => (
-                <ToggleChip
-                  key={level}
-                  pressed={state.level.includes(level)}
-                  onToggle={() => set({ level: toggle(state.level, level), page: 1 })}
-                >
-                  {LEVEL_LABEL[level]}
-                </ToggleChip>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className={styles.fieldset}>
-            <legend className={styles.legend}>Status</legend>
-            <div className={styles.chips}>
-              {STATUSES.map((status) => (
-                <ToggleChip
-                  key={status}
-                  pressed={state.status.includes(status)}
-                  onToggle={() => set({ status: toggle(state.status, status), page: 1 })}
-                >
-                  {STATUS_LABEL[status]}
-                </ToggleChip>
-              ))}
-            </div>
-          </fieldset>
+          <div className={w.chipRows}>
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>{t('Rule level')}</legend>
+              <div className={cx(styles.chips, w.strip)}>
+                {LEVELS.map((level) => (
+                  <ToggleChip
+                    key={level}
+                    pressed={state.level.includes(level)}
+                    onToggle={() => set({ level: toggle(state.level, level), page: 1 })}
+                    {...(levels ? { count: count(levels[level]) } : {})}
+                  >
+                    <span className={w.swatch} data-level={level} aria-hidden="true" />
+                    {t(LEVEL_LABEL[level])}
+                  </ToggleChip>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>{t('Status')}</legend>
+              <div className={cx(styles.chips, w.strip)}>
+                {STATUSES.map((status) => {
+                  const n = statusCount(status);
+                  return (
+                    <ToggleChip
+                      key={status}
+                      pressed={state.status.includes(status)}
+                      onToggle={() => set({ status: toggle(state.status, status), page: 1 })}
+                      {...(n === undefined ? {} : { count: n })}
+                    >
+                      {t(STATUS_LABEL[status])}
+                    </ToggleChip>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {filtered && (
+              <button type="button" className={cx(styles.link, w.clearFilters)} onClick={clear}>
+                {t('Clear the filters')}
+              </button>
+            )}
+          </div>
+          {levels && (
+            <p className={styles.muted}>
+              {state.currency
+                ? t(
+                    'Counts are the portfolio summary’s for {=0}, before any other filter.',
+                    state.currency,
+                  )
+                : t(
+                    'Counts are the portfolio summary’s: every account in the dataset, before any other filter. Statuses are counted only for the accounts not assessed.',
+                  )}
+            </p>
+          )}
           <p className={styles.muted}>
-            Highest MRR orders within one currency only, since amounts in two currencies are not
-            comparable: choose a currency first.
+            {t(
+              'Highest MRR orders within one currency only, since amounts in two currencies are not comparable: choose a currency first.',
+            )}
           </p>
         </section>
 
         <h2 id={TITLE_ID} tabIndex={-1} className="sr">
-          Account list
+          {t('Account list')}
         </h2>
         {listing.isPending ? (
-          <Skeleton label="Loading the accounts" rows={6} rowHeight={48} />
+          <Skeleton label={t('Loading the accounts')} rows={6} rowHeight={48} />
         ) : listing.isError ? (
           listing.error instanceof ApiError && listing.error.status === 422 ? (
             <div role="alert" className={styles.stack}>
-              <p className={styles.strong}>The server refused these filters.</p>
+              <p className={styles.strong}>{t('The server refused these filters.')}</p>
               <Refusal error={listing.error} fallback={null} />
               <div className={styles.row}>
                 <button type="button" className={styles.link} onClick={clear}>
-                  Clear the filters
+                  {t('Clear the filters')}
                 </button>
               </div>
             </div>
           ) : (
             <ErrorState onRetry={() => void listing.refetch()} focusTo={TITLE_ID}>
-              The accounts could not be loaded. The local server may be unreachable, or its V2
-              preview switch may be off.
+              {t(
+                'The accounts could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.',
+              )}
             </ErrorState>
           )
         ) : (
@@ -220,7 +295,12 @@ export default function AccountsPage() {
             listing={listing.data}
             stale={listing.isPlaceholderData}
             filtered={filtered}
+            search={state.q}
             onClear={clear}
+            onClearSearch={() => {
+              setSearch('');
+              set({ q: '', page: 1 });
+            }}
             onPage={(page) => set({ page })}
             onPageSize={(page_size) => set({ page_size, page: 1 })}
           />
@@ -241,45 +321,63 @@ function Results({
   listing,
   stale,
   filtered,
+  search,
   onClear,
+  onClearSearch,
   onPage,
   onPageSize,
 }: {
   listing: Listing;
   stale: boolean;
   filtered: boolean;
+  search: string;
   onClear: () => void;
+  onClearSearch: () => void;
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
 }) {
   if (listing.total === 0) {
     return (
-      <EmptyState
-        title="No account matches"
-        {...(filtered ? { action: { label: 'Clear the filters', onClick: onClear } } : {})}
-      >
-        {filtered ? 'No synthetic account matches every filter chosen.' : 'The dataset is empty.'}
-      </EmptyState>
+      <div className={styles.stack}>
+        <EmptyState
+          title={t('No account matches')}
+          {...(filtered ? { action: { label: t('Clear the filters'), onClick: onClear } } : {})}
+        >
+          {filtered
+            ? t(
+                'No synthetic account matches every filter chosen.{0}',
+                search ? ` ${t('Nothing has “{0}” in its ID or name.', search)}` : '',
+              )
+            : t('The dataset is empty.')}
+        </EmptyState>
+        {search && (
+          <div className={w.centered}>
+            <button type="button" className={styles.link} onClick={onClearSearch}>
+              {t('Clear the search')}
+            </button>
+          </div>
+        )}
+      </div>
     );
   }
   return (
     <Card titleId={TITLE_ID} variant="flush">
       <div className={styles.tableWrap} aria-busy={stale}>
-        <table className={styles.table}>
+        <table className={cx(styles.table, w.cardTable, w.accounts)}>
           <caption>
-            {plural(listing.total, 'account')} match. Levels, order and amounts are the API’s.
+            {t('{0} {0|account|accounts} match.', listing.total)} {t(ORDER_LINE[listing.sort])}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Account</th>
-              <th scope="col">Level</th>
-              <th scope="col">Signals</th>
-              <th scope="col">Status</th>
+              <th scope="col">{t('Account')}</th>
+              <th scope="col">{t('Level')}</th>
+              <th scope="col">{t('Signals')}</th>
+              <th scope="col">{t('Status')}</th>
               <th scope="col" className={styles.num}>
                 MRR
               </th>
-              <th scope="col">Renewal</th>
-              <th scope="col">Where to look</th>
+              <th scope="col">{t('Renewal')}</th>
+              <th scope="col">{t('Where to look')}</th>
             </tr>
           </thead>
           <tbody>
@@ -293,7 +391,12 @@ function Results({
         page={listing.page}
         pages={listing.pages}
         onPage={onPage}
-        note={`Page ${count(listing.page)} of ${count(listing.pages)} · ${plural(listing.total, 'account')}`}
+        note={t(
+          'Page {0} of {1} · {2} {2|account|accounts}',
+          listing.page,
+          listing.pages,
+          listing.total,
+        )}
         pageSize={{ value: listing.page_size, options: PAGE_SIZES, onChange: onPageSize }}
       />
       <div className={styles.inset}>
@@ -305,43 +408,91 @@ function Results({
 
 function Row({ row }: { row: AccountRow }) {
   const { indicators } = row.assessment;
+  const shown = indicators.slice(0, SHOWN_SIGNALS);
+  const rest = indicators.slice(SHOWN_SIGNALS);
+  // The renewal is tinted by the API's own renewal signal, if it gave one.
+  const renewal = indicators.find((i) => i.code === 'renewal_due')?.severity;
+  const step = nextStep(row.next_step_context, row.assessment, row.status);
   return (
-    <tr>
-      <th scope="row">
+    <tr data-level={row.assessment.level ?? 'not_assessed'}>
+      <th scope="row" className={w.accountCell}>
         <Link
           to={`/v2/account?id=${encodeURIComponent(row.account_id)}`}
           className={`${styles.link} ${styles.strong}`}
         >
-          {row.account_name ?? row.account_id}
+          <span translate="no">{row.account_name ?? row.account_id}</span>
         </Link>
-        <span className={`${styles.cellNote} ${styles.mono}`}>{row.account_id}</span>
-        {row.segment && <span className={styles.cellNote}>{row.segment}</span>}
+        <span className={styles.cellNote}>
+          <span className={styles.mono} translate="no">
+            {row.account_id}
+          </span>
+          {row.segment && (
+            <>
+              {' · '}
+              <span translate="no">{row.segment}</span>
+            </>
+          )}
+        </span>
       </th>
-      <td>
+      <td className={w.levelCell}>
         <LevelBadge level={row.assessment.level} />
       </td>
-      <td>
+      <td className={w.signalsCell}>
         {indicators.length === 0 ? (
           <span className={styles.muted}>
-            {row.assessment.eligibility === 'not_assessed' ? 'Not assessed' : 'None'}
+            {row.assessment.eligibility === 'not_assessed' ? t('Not assessed') : t('None')}
           </span>
         ) : (
-          <ul aria-label="Signals" className={styles.signalList}>
-            {indicators.map((indicator) => (
-              <li key={indicator.code}>{indicator.title}</li>
-            ))}
+          <ul aria-label={t('Signals')} className={w.signalChips}>
+            {shown.map((indicator) => {
+              const tip = `${t(LEVEL_LABEL[indicator.severity])} · ${explanation(indicator).text}`;
+              return (
+                <li
+                  key={indicator.code}
+                  className={w.signalChip}
+                  data-level={indicator.severity}
+                  data-tip={tip}
+                  data-tip-at="start"
+                >
+                  <span>{signalTitle(indicator)}</span>
+                  <span className="sr"> ({tip})</span>
+                </li>
+              );
+            })}
+            {rest.length > 0 && (
+              <li
+                className={w.signalChip}
+                data-tip={rest
+                  .map((i) => `${t(LEVEL_LABEL[i.severity])} · ${signalTitle(i)}`)
+                  .join('\n')}
+                data-tip-at="end"
+              >
+                <span>{t('+{0} more', rest.length)}</span>
+                <span className="sr">
+                  {' '}
+                  ({rest.map((i) => `${t(LEVEL_LABEL[i.severity])} · ${signalTitle(i)}`).join(', ')}
+                  )
+                </span>
+              </li>
+            )}
           </ul>
         )}
       </td>
-      <td>{STATUS_LABEL[row.status]}</td>
-      <td className={styles.num}>{amount(row.mrr, row.currency)}</td>
-      <td>
+      <td className={w.statusCell}>{t(STATUS_LABEL[row.status])}</td>
+      <td className={cx(styles.num, w.mrrCell)}>{amount(row.mrr, row.currency)}</td>
+      <td className={w.renewalCell} data-level={renewal}>
         {row.renewal_date ? shortDate(row.renewal_date) : '—'}
         {row.days_to_renewal !== null && (
-          <span className={styles.cellNote}>in {plural(row.days_to_renewal, 'day')}</span>
+          <span className={cx(styles.cellNote, w.due)}>
+            {row.days_to_renewal === 0
+              ? t('today')
+              : t('in {0} {0|day|days}', counted(row.days_to_renewal, count(row.days_to_renewal)))}
+          </span>
         )}
       </td>
-      <td className={styles.context}>{row.next_step_context}</td>
+      <td className={cx(styles.context, w.contextCell)}>
+        <span lang={step.lang}>{step.text}</span>
+      </td>
     </tr>
   );
 }
@@ -389,13 +540,13 @@ function SegmentField({ value, onSettle }: { value: string; onSettle: (value: st
   const id = useId();
   return (
     <span className={styles.label}>
-      <label htmlFor={id}>Segment (exact name)</label>
+      <label htmlFor={id}>{t('Segment (exact name)')}</label>
       <input
         id={id}
         className={styles.control}
         value={text}
         maxLength={64}
-        placeholder="e.g. Enterprise"
+        placeholder={t('e.g. {=0}', 'Enterprise')}
         autoComplete="off"
         onChange={(event) => setText(event.target.value)}
       />

@@ -13,7 +13,9 @@ import { answer, recordRequests, refuse, server } from '../../test/server';
 import {
   FAILED,
   GENDER,
+  ECE_TIP,
   MISMATCH,
+  PR_AUC_TIP,
   REUSED_HOLDOUT,
   TEST_SCOPE,
   TITLE,
@@ -253,7 +255,8 @@ describe('the tabs and the address', () => {
         .map((tab) => tab.textContent),
     ).toEqual([
       '1Summary The headline figures',
-      '2Model choice Why this model',
+      // V80 PF-2: the model's own name, from its description.
+      '2Model choice Why logistic regression',
       '3Errors & trade-offs What each cut-off costs',
       '4Calibration & blind spots Can you trust a score',
     ]);
@@ -395,9 +398,9 @@ describe('where each figure comes from', () => {
       /^Chosen by 5-fold cross-validation on 4,225 training customers; .* on 1,409 validation customers\. No test evaluation is shown/,
     );
     expect(screen.getByText('artifact aaaaaaaa…aaaa')).toBeInTheDocument();
-    const modelCard = screen.getByRole('link', { name: /Model card/ });
-    expect(modelCard).toHaveAttribute('target', '_blank');
-    expect(modelCard).toHaveAttribute('rel', 'noopener noreferrer');
+    // V80 PF-1 / E-12: the header has no actions and the page links out to no document.
+    expect(screen.queryByRole('link', { name: /Model card/ })).toBeNull();
+    expect(document.querySelector('a[href^="http"], a[target="_blank"]')).toBeNull();
     first.unmount();
     await showPerformance('/performance', performance({ ...RECORDED, selection: null }));
     expect(screen.getByRole('heading', { level: 1 }).nextElementSibling).toHaveTextContent(
@@ -411,12 +414,15 @@ describe('the summary: validation', () => {
     await showPerformance('/performance', RECORDED);
     const group = screen.getByRole('group', { name: 'Validation figures' });
     expect(group).toHaveTextContent(/^VALIDATION 1,250 customers, measured live/);
-    expect(tile(group, 'PR-AUC (average precision)')).toMatch(
-      /^PR-AUC \(average precision\)0\.654primary · precision averaged over recall levels$/,
+    // V80 PF-5: the label carries its term tip ("?" and the definition).
+    expect(tile(group, 'PR-AUC (average precision)')).toBe(
+      `PR-AUC (average precision) ?${PR_AUC_TIP}0.654primary · precision averaged over recall levels`,
     );
     expect(tile(group, 'ROC-AUC')).toMatch(/^ROC-AUC0\.841/);
     expect(tile(group, 'Brier score')).toMatch(/^Brier score0\.137/);
-    expect(tile(group, 'ECE')).toMatch(/^ECE0\.031/);
+    expect(tile(group, 'ECE')).toBe(
+      `ECE ?${ECE_TIP}0.031gap between stated and observed rates across the bins; lower is better`,
+    );
     // The figures at the cut are the test record's: validation shows none of them.
     expect(group).not.toHaveTextContent(/Recall|Precision|\bF1\b|Accuracy/);
     // Nor any other validation figure: not its churn rate, nor its no-skill accuracy.
@@ -1100,9 +1106,9 @@ describe('model selection', () => {
     );
   });
 
-  it('links to the model card, and to no report holding figures the policy does not publish', async () => {
+  it('links to no model card (E-12), and to no report holding figures the policy does not publish', async () => {
     await showPerformance(CHOICE, RECORDED);
-    expect(screen.getByRole('link', { name: /Model card/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Model card/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Final evaluation/ })).toBeNull();
   });
 
@@ -1169,8 +1175,8 @@ describe('the words on the page', () => {
   });
 });
 
-describe('the sidebar', () => {
-  it("reads the page's own figures: one request for both, kept across tabs, partitions and pages", async () => {
+describe('the figures', () => {
+  it('are asked for once, and kept across tabs, partitions and pages', async () => {
     const seen = recordRequests();
     await showPerformance(
       '/performance',
@@ -1180,8 +1186,6 @@ describe('the sidebar', () => {
         validation_evaluation: measured({ ece: 0.0412 }),
       }),
     );
-    const ece = screen.getByText('Validation ECE').nextElementSibling;
-    expect(ece).toHaveTextContent(/^0\.041$/);
     for (const name of [/Model choice/, /Errors & trade-offs/, /Calibration/, /Summary/]) {
       await userEvent.click(screen.getByRole('tab', { name }));
     }

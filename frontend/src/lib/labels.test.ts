@@ -5,10 +5,15 @@ import {
   level,
   modelName,
   overviewLevel,
+  partitionOptions,
   profile,
   sentenceLabel,
   valueText,
 } from './labels';
+import { setLanguage } from '../i18n/lang';
+import { forgetMissingMessages, missingMessages } from '../i18n/translate';
+
+beforeEach(() => forgetMissingMessages());
 
 describe('labels', () => {
   it('writes a profile line the way the design does', () => {
@@ -24,11 +29,14 @@ describe('labels', () => {
     expect(level('tenure', '0-3')).toBe('0–3');
     expect(level('monthly', '<$35')).toBe('< $35');
     expect(level('monthly', '$35-55')).toBe('$35–55');
+    expect(level('monthly', '$95+')).toBe('$95+');
+    expect(level('monthly', 'odd level')).toBe('odd level');
     expect(level('InternetService', 'No')).toBe('None');
     expect(level('OnlineSecurity', 'No internet service')).toBe('No internet');
     expect(level('MultipleLines', 'No phone service')).toBe('No phone');
     expect(level('SeniorCitizen', '1')).toBe('Yes');
     expect(overviewLevel('monthly', '<$35')).toBe('Under $35');
+    expect(overviewLevel('monthly', '$55-75')).toBe('$55–75');
     expect(overviewLevel('PaymentMethod', 'Bank transfer (automatic)')).toBe(
       'Bank transfer (auto)',
     );
@@ -79,5 +87,40 @@ describe('labels', () => {
       'TotalCharges',
     ]);
     expect([...FEATURES].sort()).toEqual(Object.keys(FEATURE).sort());
+  });
+
+  it("writes monthly-charge levels from catalog templates, with the API's edges in place", () => {
+    setLanguage('az');
+    expect(level('monthly', '<$35')).toBe('< 35 $');
+    expect(level('monthly', '$35-55')).toBe('35–55 $');
+    expect(level('monthly', '$95+')).toBe('95+ $');
+    expect(overviewLevel('monthly', '<$35')).toBe('35 $-dan aşağı');
+    setLanguage('ru');
+    expect(level('monthly', '<$35')).toBe('< 35 $');
+    expect(level('monthly', '$75-95')).toBe('75–95 $');
+    expect(overviewLevel('monthly', '<$35')).toBe('Менее 35 $');
+    expect(overviewLevel('monthly', '$95+')).toBe('95+ $');
+    expect(missingMessages()).toEqual([]);
+  });
+
+  it("labels the partition filter in the reader's language and keeps the API's values", () => {
+    expect(partitionOptions().map((option) => option.label)).toEqual([
+      'All',
+      'Train',
+      'Validation',
+      'Test (outcome withheld)',
+    ]);
+    setLanguage('ru');
+    const options = partitionOptions();
+    expect(options.map((option) => option.value)).toEqual(['all', 'train', 'validation', 'test']);
+    expect(options.map((option) => option.label)).toEqual([
+      'Все',
+      'Обучение',
+      'Валидация',
+      'Тест (исход скрыт)',
+    ]);
+    setLanguage('az');
+    expect(partitionOptions()[3]?.label).toBe('Test (nəticə gizlədilib)');
+    expect(missingMessages()).toEqual([]);
   });
 });

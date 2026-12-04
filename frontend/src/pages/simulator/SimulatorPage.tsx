@@ -11,8 +11,8 @@
  * tab change keeps them.
  *
  * Three tabs share that one address (``tabs.ts``): Simulate (the controls,
- * the overview with its charts, and the results), Compare (three cuts of the
- * response side by side, and the pins) and Method. Only the open tab is drawn;
+ * the overview with its charts, and the results), Compare (the pins, and under
+ * them three cuts of the response side by side) and Method. Only the open tab is drawn;
  * every one reads the same two queries, so moving between them asks nothing.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -28,10 +28,10 @@ import { Page } from '../../components/ui/Page';
 import { PageTabs } from '../../components/ui/PageTabs';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ErrorState, Skeleton } from '../../components/ui/States';
-import { cut } from '../../lib/format';
+import { cutKey } from '../../lib/format';
 import { ThreeCuts } from './Compare';
 import { AdvancedControls, PrimaryControls, type CutControl } from './Controls';
-import { cutUnavailable, LEDE, SIMULATED_NOTE } from './copy';
+import { cutUnavailable, LEDE, SIMULATED_NOTE, t } from './copy';
 import { HowMade } from './Method';
 import { Overview } from './Overview';
 import { Results, RESULTS_ID } from './Results';
@@ -50,7 +50,7 @@ import {
   type Pin,
 } from './simulator';
 import { SweepCharts } from './SweepCharts';
-import { SIMULATOR_PAGE_PARAMS, SIMULATOR_TABS, type SimulatorTab } from './tabs';
+import { localTabs, SIMULATOR_PAGE_PARAMS, type SimulatorTab } from './tabs';
 import styles from './Simulator.module.css';
 
 const RESET = { cost: null, success: null, horizon: null, margin: null, t: '' } as const;
@@ -99,7 +99,7 @@ export default function SimulatorPage() {
   const cutAt = (index: number, replace: boolean) => {
     const point = shown?.points[index];
     if (!shown || !point) return;
-    set({ t: current ? cutAfter(shown, index) : cut(point.threshold) }, { replace });
+    set({ t: current ? cutAfter(shown, index) : cutKey(point.threshold) }, { replace });
   };
 
   // A failure, withheld outcomes or a response with no cut to draw take the
@@ -165,21 +165,27 @@ export default function SimulatorPage() {
     if (state.tab === 'compare') {
       return (
         <div className={styles.stack}>
-          {drawn ? (
-            <ThreeCuts sweep={drawn.sweep} selected={drawn.selected} stale={!current} />
-          ) : (
-            results(null)
-          )}
+          {/* Without figures, why not comes first; with them, the pin grid, and the
+              served, recommended and selected cuts under it (E-11). */}
+          {!drawn && results(null)}
           {status !== 'withheld' && (
             <Scenarios store={pins} pinning={pinNow} current={current} onApply={apply} />
           )}
+          {drawn && <ThreeCuts sweep={drawn.sweep} selected={drawn.selected} stale={!current} />}
         </div>
       );
     }
     if (state.tab === 'method') {
       return (
         <div className={styles.stack}>
-          <HowMade model={info.data} bounds={bounds} defaults={defaults} sweep={shown} />
+          <HowMade
+            model={info.data}
+            bounds={bounds}
+            defaults={defaults}
+            sweep={shown}
+            point={drawn ? drawn.sweep.points[drawn.selected.index] : undefined}
+            stale={!current}
+          />
           {drawn ? (
             <div className={styles.readings}>
               <WhyNotPeak sweep={drawn.sweep} stale={!current} />
@@ -260,39 +266,46 @@ export default function SimulatorPage() {
           // with none, at the defaults, the address does not change.
           onClick={() => set(RESET)}
         >
-          Reset to defaults
+          {t('Reset to defaults')}
         </Button>
       </Header>
       <Page>
-        <PageHeader eyebrow="Retention simulator" tone="sim" title="Where should the cut-off sit?">
-          {LEDE}
+        <PageHeader
+          eyebrow={t('Retention simulator')}
+          tone="sim"
+          title={t('Where should the cut-off sit?')}
+        >
+          {t(LEDE)}
         </PageHeader>
         <DataSourceNote parts={['evidence']} />
         <div role="note" className={styles.simNote}>
           <icons.warning size={18} className={styles.simNoteIcon} />
           <p>
-            <b>{SIMULATED_NOTE.title}</b> {SIMULATED_NOTE.body}
+            <b>{t(SIMULATED_NOTE.title)}</b> {t(SIMULATED_NOTE.body)}
           </p>
         </div>
         {info.isPending ? (
-          <Skeleton label="Loading the served assumptions" rows={6} />
+          <Skeleton label={t('Loading the served assumptions')} rows={6} />
         ) : info.isError ? (
           <ErrorState onRetry={() => void info.refetch()} focusTo={MAIN_ID}>
-            The served model’s assumptions and their bounds could not be loaded, so nothing can be
-            simulated yet.
+            {t(
+              'The served model’s assumptions and their bounds could not be loaded, so nothing can be simulated yet.',
+            )}
           </ErrorState>
         ) : !scenario || !bounds || !defaults ? (
           <p role="alert" className={styles.unserved}>
-            The served model does not say which assumptions it accepts, or their defaults, so
-            nothing can be simulated here.
+            {t(
+              'The served model does not say which assumptions it accepts, or their defaults, so nothing can be simulated here.',
+            )}
           </p>
         ) : (
           <div ref={layout}>
             <PageTabs
-              def={SIMULATOR_TABS}
-              label="Simulator sections"
+              def={localTabs()}
+              label={t('Simulator sections')}
               value={state.tab}
               onChange={choose}
+              hints={pins.pins.length > 0 ? { compare: t('{0} pinned', pins.pins.length) } : {}}
             >
               {panel()}
             </PageTabs>

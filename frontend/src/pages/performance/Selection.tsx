@@ -10,20 +10,22 @@ import type { Performance } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
 import { modelName } from '../../lib/labels';
+import { decimal } from '../../lib/format';
 import { cx } from '../../lib/style';
 import { CANDIDATES_NOTE, cutoffCaption, cv, selectionNote, selectionSubtitle } from './copy';
+import { t } from './messages';
 import { charted, selectionScale } from './performance';
 import styles from './Performance.module.css';
 
 export function Selection({ figures }: { figures: Performance }) {
   const { selection, candidates } = figures;
-  const title = 'Model selection: the one-standard-error rule';
+  const title = t('Model selection: the one-standard-error rule');
   if (!selection || !candidates) {
     return (
       <Card titleId="selection-title" className={styles.card}>
-        <CardHeader id="selection-title" title={title} aside={<Tag>TRAIN · CV</Tag>} />
+        <CardHeader id="selection-title" title={title} aside={<Tag>{t('TRAIN · CV')}</Tag>} />
         <p className={styles.unavailable}>
-          The model comparison is not recorded in this artifact’s reports.
+          {t('The model comparison is not recorded in this artifact’s reports.')}
         </p>
       </Card>
     );
@@ -37,7 +39,7 @@ export function Selection({ figures }: { figures: Performance }) {
   const leader = candidates.find((c) => c.model === selection.leader_name);
   const chosen = candidates.find((c) => c.selected);
   const marks = (model: string) =>
-    [model === leader?.model && 'leader', model === chosen?.model && 'selected']
+    [model === leader?.model && t('leader'), model === chosen?.model && t('selected')]
       .filter(Boolean)
       .join(', ');
 
@@ -47,17 +49,26 @@ export function Selection({ figures }: { figures: Performance }) {
         id="selection-title"
         title={title}
         subtitle={selectionSubtitle(selection.folds)}
-        aside={<Tag>TRAIN · CV</Tag>}
+        aside={<Tag>{t('TRAIN · CV')}</Tag>}
       />
       <ChartFrame
         label={
-          `Cross-validated PR-AUC with one standard error for ${shown.length} candidates; ` +
-          `cutoff ${cv(selection.cutoff)}` +
-          (chosen ? `; ${modelName(chosen.model)} selected.` : '.')
+          chosen
+            ? t(
+                'Cross-validated PR-AUC with one standard error for {0} candidates; cutoff {1}; {2} selected.',
+                shown.length,
+                cv(selection.cutoff),
+                modelName(chosen.model),
+              )
+            : t(
+                'Cross-validated PR-AUC with one standard error for {0} candidates; cutoff {1}.',
+                shown.length,
+                cv(selection.cutoff),
+              )
         }
         table={{
-          caption: 'Cross-validated PR-AUC of the candidates inside one standard error',
-          columns: ['Candidate', 'CV PR-AUC', 'Standard error', 'Marked'],
+          caption: t('Cross-validated PR-AUC of the candidates inside one standard error'),
+          columns: [t('Candidate'), 'CV PR-AUC', t('Standard error'), t('Marked')],
           rows: shown.map((c) => [
             modelName(c.model),
             cv(c.cv_pr_auc),
@@ -119,9 +130,15 @@ export function Selection({ figures }: { figures: Performance }) {
           <div className={styles.whiskerRow}>
             <span />
             <svg className={styles.whiskerAxis} aria-hidden="true">
-              {ticks.map((t) => (
-                <text key={t} className={styles.whiskerTick} x={at(t)} y="14" textAnchor="middle">
-                  {t.toFixed(3)}
+              {ticks.map((tick) => (
+                <text
+                  key={tick}
+                  className={styles.whiskerTick}
+                  x={at(tick)}
+                  y="14"
+                  textAnchor="middle"
+                >
+                  {decimal(tick, 3)}
                 </text>
               ))}
             </svg>
@@ -130,13 +147,13 @@ export function Selection({ figures }: { figures: Performance }) {
       </ChartFrame>
       <p className={styles.cutoffCaption}>{cutoffCaption(selection, leader)}</p>
       <table className={styles.candidateTable}>
-        <caption className={styles.tableCaption}>Candidate scores, uncalibrated</caption>
+        <caption className={styles.tableCaption}>{t('Candidate scores, uncalibrated')}</caption>
         <thead>
           <tr>
-            <th scope="col">Candidate</th>
-            <th scope="col">CV std</th>
-            <th scope="col">Val PR-AUC</th>
-            <th scope="col">Val ROC-AUC</th>
+            <th scope="col">{t('Candidate')}</th>
+            <th scope="col">{t('CV std')}</th>
+            <th scope="col">{t('Val PR-AUC')}</th>
+            <th scope="col">{t('Val ROC-AUC')}</th>
           </tr>
         </thead>
         <tbody>
@@ -151,7 +168,7 @@ export function Selection({ figures }: { figures: Performance }) {
         </tbody>
       </table>
       <p className={styles.note}>
-        {selectionNote(leader, chosen, selection.leader_gap, modelName)} {CANDIDATES_NOTE}
+        {selectionNote(leader, chosen, selection.leader_gap, modelName)} {t(CANDIDATES_NOTE)}
       </p>
     </Card>
   );

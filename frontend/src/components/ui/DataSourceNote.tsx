@@ -9,6 +9,7 @@
  */
 import { useModelInfo, type DataSource } from '../../api/queries';
 import styles from './DataSourceNote.module.css';
+import { serverText, ServerText } from './ServerText';
 
 /** The served data source, once model-info has answered; `null` until then or without a book. */
 export function useDataSource(): DataSource | null {
@@ -20,7 +21,10 @@ export function useSynthetic(): boolean {
   return useDataSource()?.customer_records === 'synthetic';
 }
 
-/** Why the service publishes no validation sweep, in its own words; `null` when it does. */
+/**
+ * Why the service publishes no validation sweep, in its own words (translated
+ * when it is the API's fixed sentence; show it with ``ServerText``); `null` when it does.
+ */
 export function useSweepNote(): string | null {
   return useDataSource()?.sweep_note ?? null;
 }
@@ -48,11 +52,20 @@ export function DataSourceNote({ parts }: DataSourceNoteProps) {
   const shown = lines(source, parts);
   if (shown.length === 0) return null;
   return (
-    <aside className={styles.note} role="note" aria-label={source.title} data-source="synthetic">
-      <strong className={styles.title}>{source.title}</strong>
+    <aside
+      className={styles.note}
+      role="note"
+      aria-label={serverText(source.title).text}
+      data-source="synthetic"
+    >
+      <strong className={styles.title}>
+        <ServerText text={source.title} />
+      </strong>
       <div className={styles.text}>
         {shown.map((line) => (
-          <p key={line}>{line}</p>
+          <p key={line}>
+            <ServerText text={line} />
+          </p>
         ))}
       </div>
     </aside>
@@ -64,8 +77,12 @@ export function SyntheticTag() {
   const source = useDataSource();
   if (source?.customer_records !== 'synthetic') return null;
   return (
-    <span className={styles.tag} data-source="synthetic" title={source.figures_note ?? undefined}>
-      {source.title}
+    <span
+      className={styles.tag}
+      data-source="synthetic"
+      title={source.figures_note ? serverText(source.figures_note).text : undefined}
+    >
+      <ServerText text={source.title} />
     </span>
   );
 }

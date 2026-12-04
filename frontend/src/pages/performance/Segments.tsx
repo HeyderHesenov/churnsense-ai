@@ -6,10 +6,13 @@
  * partition has no such table: its customers are listed, so no group's figure is
  * published (`evaluation.disclosure`).
  */
+import type { ReactNode } from 'react';
 import type { Performance } from '../../api/queries';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
 import { cut, int, pct } from '../../lib/format';
-import { GENDER, segmentsSubtitle, segmentsTitle, SMALL, UNSCANNED, unavailableText } from './copy';
+import { t } from './messages';
+import { Unavailable } from './Unavailable';
+import { GENDER, segmentsSubtitle, segmentsTitle, SMALL, UNSCANNED } from './copy';
 import {
   dimensionName,
   groups,
@@ -37,6 +40,27 @@ function RateBar({ value, kind }: { value: number; kind: 'precision' | 'recall' 
   );
 }
 
+/** The table's columns (English source); on a phone each cell is labelled with its column. */
+const COLUMNS = [
+  'Segment',
+  'Customers',
+  'Churners',
+  'Churn rate',
+  'Flagged',
+  'Precision (95% CI)',
+  'Recall (95% CI)',
+  'ROC-AUC within',
+] as const;
+
+/** A cell that names its column for the phone layout, where the header row is hidden. */
+function Cell({ column, children, span }: { column: number; children: ReactNode; span?: number }) {
+  return (
+    <td colSpan={span} data-label={t(COLUMNS[column] ?? '')}>
+      {children}
+    </td>
+  );
+}
+
 /** A rate with its interval, when the row carries one. */
 function withInterval(value: string, low?: number | null, high?: number | null): string {
   return low == null || high == null ? value : `${value} (${score(low)}–${score(high)})`;
@@ -49,7 +73,7 @@ function Row({ row }: { row: SegmentRow }) {
       {row.unscanned === true && (
         <>
           {' '}
-          <span className={styles.unscanned}>NOT SCANNED</span>
+          <span className={styles.unscanned}>{t('NOT SCANNED')}</span>
         </>
       )}
     </th>
@@ -59,12 +83,14 @@ function Row({ row }: { row: SegmentRow }) {
     return (
       <tr className={styles.smallRow}>
         {name}
-        <td>{int(row.customers)}</td>
-        <td colSpan={2}>{SMALL}</td>
-        <td>{int(row.flagged)}</td>
-        <td>—</td>
-        <td>—</td>
-        <td>—</td>
+        <Cell column={1}>{int(row.customers)}</Cell>
+        <Cell column={2} span={2}>
+          {t(SMALL)}
+        </Cell>
+        <Cell column={4}>{int(row.flagged)}</Cell>
+        <Cell column={5}>—</Cell>
+        <Cell column={6}>—</Cell>
+        <Cell column={7}>—</Cell>
       </tr>
     );
   }
@@ -81,25 +107,25 @@ function Row({ row }: { row: SegmentRow }) {
   return (
     <tr className={row.unscanned ? styles.unscannedRow : undefined}>
       {name}
-      <td>{int(row.customers)}</td>
-      <td>{int(row.churners)}</td>
-      <td>{row.churn_rate === null ? '—' : pct(row.churn_rate)}</td>
-      <td>{int(row.flagged)}</td>
-      <td>
+      <Cell column={1}>{int(row.customers)}</Cell>
+      <Cell column={2}>{int(row.churners)}</Cell>
+      <Cell column={3}>{row.churn_rate === null ? '—' : pct(row.churn_rate)}</Cell>
+      <Cell column={4}>{int(row.flagged)}</Cell>
+      <Cell column={5}>
         <span className={styles.rateCell}>
           {precision}
           {row.flagged > 0 && row.precision !== null && (
             <RateBar value={row.precision} kind="precision" />
           )}
         </span>
-      </td>
-      <td>
+      </Cell>
+      <Cell column={6}>
         <span className={styles.rateCell}>
           {recall}
           {row.recall !== null && row.churners > 0 && <RateBar value={row.recall} kind="recall" />}
         </span>
-      </td>
-      <td>{row.roc_auc == null ? '—' : score(row.roc_auc)}</td>
+      </Cell>
+      <Cell column={7}>{row.roc_auc == null ? '—' : score(row.roc_auc)}</Cell>
     </tr>
   );
 }
@@ -115,29 +141,26 @@ export function Segments({ figures }: { figures: Performance }) {
         id="segments-title"
         title={segmentsTitle(threshold)}
         subtitle={segmentsSubtitle(threshold)}
-        aside={<Tag>VALIDATION</Tag>}
+        aside={<Tag>{t('VALIDATION')}</Tag>}
       />
       {rows === null ? (
-        <p className={styles.unavailable}>{unavailableText(figures.withheld_reason, sweepNote)}</p>
+        <Unavailable withheldReason={figures.withheld_reason} sweepNote={sweepNote} />
       ) : (
         <>
           {/* A region that scrolls sideways must take the keyboard's focus, or its
               hidden columns are out of reach (axe scrollable-region-focusable):
               nothing inside it is focusable. */}
           {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex */}
-          <div role="region" aria-label="Segment table" tabIndex={0} className={styles.scroll}>
+          <div role="region" aria-label={t('Segment table')} tabIndex={0} className={styles.scroll}>
             <table className={styles.segmentTable}>
-              <caption className="sr">Segments at {cut(threshold)}, validation</caption>
+              <caption className="sr">{t('Segments at {0}, validation', cut(threshold))}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Segment</th>
-                  <th scope="col">Customers</th>
-                  <th scope="col">Churners</th>
-                  <th scope="col">Churn rate</th>
-                  <th scope="col">Flagged</th>
-                  <th scope="col">Precision (95% CI)</th>
-                  <th scope="col">Recall (95% CI)</th>
-                  <th scope="col">ROC-AUC within</th>
+                  {COLUMNS.map((column) => (
+                    <th key={column} scope="col">
+                      {t(column)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               {groups(rows).map((group) => (
@@ -154,9 +177,9 @@ export function Segments({ figures }: { figures: Performance }) {
               ))}
             </table>
           </div>
-          {rows.some((row) => row.unscanned) && <p className={styles.note}>{UNSCANNED}</p>}
+          {rows.some((row) => row.unscanned) && <p className={styles.note}>{t(UNSCANNED)}</p>}
           {rows.some((row) => row.dimension === 'gender') && (
-            <p className={styles.note}>{GENDER}</p>
+            <p className={styles.note}>{t(GENDER)}</p>
           )}
         </>
       )}

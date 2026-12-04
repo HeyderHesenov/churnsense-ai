@@ -1,6 +1,8 @@
 /*
  * The overview's tabs: cards rise in turn as a tab opens (each 50 ms after the
- * last, up to the eighth), and the summary's bento is a 12-column grid.
+ * last, up to the eighth), and the summary's bento is a 12-column grid: the
+ * ring beside the briefing and the campaign, the customers to call first
+ * under them, quick actions across the foot.
  */
 .tab {
   display: flex;
@@ -64,30 +66,22 @@
 .callFirst {
   grid-column: span 8;
 }
-.watch {
-  grid-column: span 4;
-}
-.tenure {
-  grid-column: span 5;
-}
 .quick {
-  grid-column: span 3;
+  grid-column: span 12;
 }
 
 /* Two cards a row, the wide ones alone; the ring's card no longer spans two rows. */
 @media (max-width: 1180px) {
   .glance,
   .briefing,
-  .campaign,
-  .watch,
-  .tenure,
-  .quick {
+  .campaign {
     grid-column: span 6;
   }
   .glance {
     grid-row: auto;
   }
-  .callFirst {
+  .callFirst,
+  .quick {
     grid-column: span 12;
   }
 }

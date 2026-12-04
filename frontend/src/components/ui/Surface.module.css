@@ -125,6 +125,20 @@
   font-size: 11.5px;
 }
 
+/* A phone: two tiles to a row (the page's grid), so the value is smaller and the drawing goes. */
+@media (max-width: 600px) {
+  .tile {
+    padding: 12px 13px;
+  }
+  .tileValue,
+  .compact .tileValue {
+    font-size: 23px;
+  }
+  .tileVisual {
+    display: none;
+  }
+}
+
 /* --- tag ---------------------------------------------------------------------- */
 .tag {
   display: inline-block;

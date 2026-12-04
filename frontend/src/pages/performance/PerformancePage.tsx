@@ -16,10 +16,9 @@
  */
 import { useModelInfo, usePerformance } from '../../api/queries';
 import { useParams } from '../../app/params';
-import { icons } from '../../components/icons';
 import { Header } from '../../components/shell/Header';
 import { MAIN_ID } from '../../components/shell/Shell';
-import { Button, ButtonLink } from '../../components/ui/Button';
+import { Button } from '../../components/ui/Button';
 import { DataSourceNote } from '../../components/ui/DataSourceNote';
 import { InfoNote } from '../../components/ui/InfoNote';
 import { Page } from '../../components/ui/Page';
@@ -27,9 +26,20 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { PageTabs } from '../../components/ui/PageTabs';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
-import { cut } from '../../lib/format';
+import { cutKey } from '../../lib/format';
+import { modelName } from '../../lib/labels';
 import { Calibration } from './Calibration';
-import { FAILED, FOOTER, lede, MISMATCH, REUSED_HOLDOUT, ROLES, shortSha, TITLE } from './copy';
+import {
+  EVALUATE,
+  FAILED,
+  FOOTER,
+  lede,
+  MISMATCH,
+  REUSED_HOLDOUT,
+  ROLES,
+  shortSha,
+  TITLE,
+} from './copy';
 import { ErrorsTab } from './Errors';
 import { PartitionSwitch } from './Partition';
 import { explored } from './performance';
@@ -37,12 +47,22 @@ import { PlainCards } from './Plain';
 import { Provenance } from './Provenance';
 import { Segments } from './Segments';
 import { Selection } from './Selection';
-import { PERFORMANCE_PARAMS, PERFORMANCE_TABS, type Partition, type PerformanceTab } from './tabs';
+import { t } from './messages';
+import {
+  localTabs,
+  PERFORMANCE_PARAMS,
+  PERFORMANCE_TABS,
+  type Partition,
+  type PerformanceTab,
+} from './tabs';
 import { TestTiles, ValidationTiles } from './Tiles';
 import { Waffle } from './Waffle';
 import styles from './Performance.module.css';
 
-const REPO = 'https://github.com/HeyderHesenov/churnsense-ai/blob/main';
+/** "Logistic regression" -> "logistic regression" inside a sentence; "XGBoost" stays as it is. */
+function inSentence(name: string): string {
+  return /^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLocaleLowerCase() + name.slice(1) : name;
+}
 
 export default function PerformancePage() {
   const [state, set] = useParams(PERFORMANCE_PARAMS);
@@ -61,11 +81,11 @@ export default function PerformancePage() {
 
   let body;
   if (info.isPending || performance.isPending) {
-    body = <Skeleton label="Loading the model’s evaluation" rows={6} />;
+    body = <Skeleton label={t('Loading the model’s evaluation')} rows={6} />;
   } else if (info.isError || performance.isError) {
     body = (
       <ErrorState onRetry={reload} focusTo={MAIN_ID}>
-        {FAILED}
+        {t(FAILED)}
       </ErrorState>
     );
   } else if (
@@ -75,7 +95,7 @@ export default function PerformancePage() {
   ) {
     body = (
       <div role="alert" className={styles.mismatch}>
-        <p>{MISMATCH}</p>
+        <p>{t(MISMATCH)}</p>
         <Button
           size="md"
           onClick={() => {
@@ -84,7 +104,7 @@ export default function PerformancePage() {
             document.getElementById(MAIN_ID)?.focus();
           }}
         >
-          Reload figures
+          {t('Reload figures')}
         </Button>
       </div>
     );
@@ -93,11 +113,11 @@ export default function PerformancePage() {
     const figures = performance.data;
     const points = figures.validation?.points ?? [];
     const index = explored(points, state.cut, figures.threshold);
-    const served = cut(figures.threshold);
+    const served = cutKey(figures.threshold);
     const setCut = (i: number, replace: boolean, extra: { part?: Partition } = {}) => {
       const point = points[i];
       if (!point) return;
-      const label = cut(point.threshold);
+      const label = cutKey(point.threshold);
       set({ cut: label === served ? '' : label, ...extra }, { replace });
     };
     const sha = figures.model_sha256 ?? model.model_sha256 ?? null;
@@ -112,11 +132,13 @@ export default function PerformancePage() {
           <Card titleId="figures-title">
             <CardHeader
               id="figures-title"
-              title="How well it performs"
+              title={t('How well it performs')}
               subtitle={
                 figures.test
-                  ? 'How churners are ranked and whether the probabilities hold up (validation), and what the recorded cut caught (test).'
-                  : 'How churners are ranked and whether the probabilities hold up (validation).'
+                  ? t(
+                      'How churners are ranked and whether the probabilities hold up (validation), and what the recorded cut caught (test).',
+                    )
+                  : t('How churners are ranked and whether the probabilities hold up (validation).')
               }
               aside={<PartitionSwitch value={part} onChange={choosePart} />}
             />
@@ -165,7 +187,7 @@ export default function PerformancePage() {
 
     body = (
       <>
-        <PageHeader eyebrow="Model performance" title={TITLE}>
+        <PageHeader eyebrow={t('Model performance')} title={t(TITLE)}>
           {lede(
             figures.selection?.folds ?? null,
             model.n_train,
@@ -173,13 +195,32 @@ export default function PerformancePage() {
             figures.test !== null,
           )}
         </PageHeader>
-        {figures.test && <InfoNote title={REUSED_HOLDOUT}>{ROLES.recorded}</InfoNote>}
-        <PageTabs def={PERFORMANCE_TABS} label="Performance sections" value={tab} onChange={choose}>
+        {figures.test && <InfoNote title={t(REUSED_HOLDOUT)}>{t(ROLES.recorded)}</InfoNote>}
+        <PageTabs
+          def={localTabs(PERFORMANCE_TABS, t)}
+          label={t('Performance sections')}
+          value={tab}
+          onChange={choose}
+          hints={{
+            // The model's own name, from its description; the test results only where recorded.
+            ...(figures.test ? { summary: t('Headline test results') } : {}),
+            ...(model.display_name
+              ? { choice: t('Why {0}', inSentence(modelName(model.display_name))) }
+              : {}),
+          }}
+        >
           {panel}
         </PageTabs>
         <div className={styles.footer}>
-          <p>{FOOTER}</p>
-          {sha && <p className={styles.mono}>artifact {shortSha(sha)}</p>}
+          <p>
+            {t.rich(
+              FOOTER,
+              <span key="command" translate="no">
+                {EVALUATE}
+              </span>,
+            )}
+          </p>
+          {sha && <p className={styles.mono}>{t('artifact {=0}', shortSha(sha))}</p>}
         </div>
       </>
     );
@@ -187,17 +228,8 @@ export default function PerformancePage() {
 
   return (
     <>
-      <Header section="Model" page="Model performance">
-        <ButtonLink
-          variant="ghost"
-          size="lg"
-          href={`${REPO}/docs/MODEL_CARD.md`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Model card <icons.arrowUpRight size={14} />
-        </ButtonLink>
-      </Header>
+      {/* No header actions: the page links out to no document (E-12). */}
+      <Header section="Model" page="Model performance" />
       <Page>
         <DataSourceNote parts={['evidence']} />
         {body}

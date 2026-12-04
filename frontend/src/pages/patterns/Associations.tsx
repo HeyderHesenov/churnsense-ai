@@ -5,9 +5,11 @@
  */
 import type { Segments } from '../../api/queries';
 import { Card, CardHeader } from '../../components/ui/Surface';
+import { decimal } from '../../lib/format';
 import { FEATURE, isFeature } from '../../lib/labels';
 import { cx } from '../../lib/style';
 import { ASSOCIATIONS, measureSymbol } from './copy';
+import { t } from './messages';
 import { associationRows, type View } from './patterns';
 import styles from './Patterns.module.css';
 
@@ -25,16 +27,16 @@ export function Associations({ data, view, onView }: Props) {
       <CardHeader
         id="associations-title"
         level={3}
-        title={ASSOCIATIONS.title}
-        subtitle={ASSOCIATIONS.subtitle}
+        title={t(ASSOCIATIONS.title)}
+        subtitle={t(ASSOCIATIONS.subtitle)}
       />
       {rows.length === 0 ? (
-        <p className={styles.note}>{ASSOCIATIONS.unavailable}</p>
+        <p className={styles.note}>{t(ASSOCIATIONS.unavailable)}</p>
       ) : (
         <ul className={styles.associations}>
           {rows.map((row) => {
-            const name = isFeature(row.feature) ? FEATURE[row.feature] : row.feature;
-            const figure = `${measureSymbol(row.measure)} ${row.strength.toFixed(2)}`;
+            const name = isFeature(row.feature) ? t(FEATURE[row.feature]) : row.feature;
+            const figure = `${measureSymbol(row.measure)} ${decimal(row.strength, 2)}`;
             const bar = (
               <svg className={styles.strength} aria-hidden="true">
                 <rect
@@ -52,7 +54,7 @@ export function Associations({ data, view, onView }: Props) {
                 <li key={row.feature} className={styles.association}>
                   <span className={styles.associationName}>
                     {name}
-                    <span className={styles.noBreakdown}> · {ASSOCIATIONS.noBreakdown}</span>
+                    <span className={styles.noBreakdown}> · {t(ASSOCIATIONS.noBreakdown)}</span>
                   </span>
                   <span className={styles.associationFigure}>{figure}</span>
                   {bar}

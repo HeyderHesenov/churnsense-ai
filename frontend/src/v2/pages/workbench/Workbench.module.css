@@ -1,0 +1,899 @@
+/* The Workbench pages (Portfolio, Accounts, Account): v80 cards, level drawings and phone layouts. */
+
+/* --- cards and grid ------------------------------------------------------------------- */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 14px;
+}
+.card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.wide {
+  grid-column: span 7;
+}
+.narrow {
+  grid-column: span 5;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+.cardTitle {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.cardSub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-row);
+  font-size: 12px;
+  color: var(--muted);
+}
+.note {
+  margin-top: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--well);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.note strong {
+  color: var(--ink);
+}
+.centered {
+  display: flex;
+  justify-content: center;
+}
+
+/* --- level colours (tokens --level-*) --------------------------------------------------- */
+.swatch {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--level-none);
+}
+.swatch[data-level='attention'] {
+  background: var(--level-attention);
+}
+.swatch[data-level='watch'] {
+  background: var(--level-watch);
+}
+.swatch[data-level='no_signals'] {
+  background: var(--level-none);
+}
+/* Not assessed: no level was given, so the mark is an empty, dashed outline. */
+.swatch[data-level='not_assessed'] {
+  border: 1px dashed var(--level-unassessed-dot);
+  background: transparent;
+}
+
+/* --- accounts by rule level ----------------------------------------------------------- */
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.totalValue {
+  font-size: 40px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.totalSub {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stack {
+  display: block;
+  width: 100%;
+  height: 18px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.segment {
+  fill: var(--level-none);
+  transition: opacity 0.12s ease;
+}
+.segment[data-level='attention'] {
+  fill: var(--level-attention);
+}
+.segment[data-level='watch'] {
+  fill: var(--level-watch);
+}
+.segment[data-level='not_assessed'] {
+  fill: unset;
+}
+.segment[data-dim='true'],
+.levelRow[data-dim='true'] {
+  opacity: 0.4;
+}
+.hatchBack {
+  fill: var(--level-unassessed);
+}
+.hatchLine {
+  fill: var(--level-unassessed-line);
+}
+.levelRows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 14px;
+}
+.levelRow {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: var(--radius-10);
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  transition:
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+.levelRow:hover,
+.levelRow:focus-visible {
+  background: rgba(230, 237, 243, 0.04);
+}
+.levelRow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.levelText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.levelSub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.levelCount {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+}
+.arrow {
+  font-size: 12px;
+  color: var(--accent-text);
+}
+
+/* --- who is assessed ------------------------------------------------------------------- */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pairTile {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-12);
+  background: var(--accent-soft);
+}
+.pairTile[data-kind='not_assessed'] {
+  border: 1px dashed var(--level-unassessed-line);
+  background: transparent;
+}
+.pairLabel {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pairValue {
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.pairSub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.statusBars {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+}
+.statusBars > div {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.statusBars dt {
+  color: var(--ink-2);
+}
+.statusBars dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.statusBar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.track {
+  fill: var(--well);
+}
+.statusCount {
+  font-family: var(--font-mono);
+  text-align: end;
+}
+
+/* --- money by currency ------------------------------------------------------------------ */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.currencyGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+}
+.currency {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.currencyHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.currencyHead .cardSub {
+  margin-top: 0;
+}
+.currencyCode {
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-7);
+  background: var(--well);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+.push {
+  margin-left: auto;
+}
+.amountLarge {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.mrrRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+.mrrRows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.mrrRows dt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mrrRows dt .swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.mrrRows dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--ink);
+}
+.mrrCount {
+  color: var(--muted);
+}
+.exposed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--level-attention-line);
+  border-radius: var(--radius-10);
+  background: var(--level-attention-soft);
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--level-attention-ink);
+}
+.exposedValue {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* --- renewals and rules ----------------------------------------------------------------- */
+.windows {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.window {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--level-attention-line);
+  border-radius: var(--radius-12);
+  background: var(--level-attention-soft);
+}
+.window[data-level='watch'] {
+  border-color: var(--level-watch-line);
+  background: var(--level-watch-soft);
+}
+.window .cardSub {
+  margin-top: 0;
+}
+.windowCount {
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.method {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.rules {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rules li {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-row);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.rules li > span:first-child {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.definitions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+.definitions dt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.definitions dd {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* --- account list ------------------------------------------------------------------------ */
+.filterBar {
+  min-width: 0;
+}
+.chipRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+.chipRows .swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+/* "Clear the filters" ends the chip row, as in the artboard. */
+.clearFilters {
+  align-self: center;
+  margin-inline-start: auto;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.signalChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signalChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--well);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.signalChip::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.signalChip[data-level='attention']::before {
+  background: var(--level-attention);
+}
+.signalChip[data-level='watch']::before {
+  background: var(--level-watch);
+}
+/* The "+N more" chip has no level, so no dot. */
+.signalChip:not([data-level])::before {
+  content: none;
+}
+.renewalCell[data-level='attention'] .due {
+  color: var(--level-attention-ink);
+}
+.renewalCell[data-level='watch'] .due {
+  color: var(--level-watch-ink);
+}
+.accounts tr[data-level='not_assessed'] th,
+.accounts tr[data-level='not_assessed'] td {
+  color: var(--muted);
+}
+
+/* --- account detail ---------------------------------------------------------------------- */
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+.heroMain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+.heroId {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.heroTitle {
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.028em;
+  overflow-wrap: anywhere;
+}
+.status {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.status[data-status='past_due'] {
+  color: var(--level-attention-ink);
+}
+.profile {
+  font-size: 13px;
+  color: var(--muted);
+}
+.heroSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: end;
+}
+.heroSide .cardSub {
+  margin-top: 0;
+}
+.coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-row);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.coverageHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.coverageBar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.coverageFill {
+  fill: var(--accent);
+}
+.unassessed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px dashed var(--level-unassessed-line);
+  border-radius: var(--radius-12);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(58, 69, 82, 0.18) 6px 12px);
+}
+.signals {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--level-attention);
+  border-radius: var(--radius-12);
+  background: var(--well);
+}
+.signal[data-level='watch'] {
+  border-left-color: var(--level-watch);
+}
+.observed {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--ink);
+}
+.thresholdNote {
+  font-size: 12px;
+  color: var(--muted);
+}
+.evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+.evidence > div {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-8);
+  background: var(--surface);
+  font-size: 12px;
+}
+.evidence dt {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+.evidence dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--ink);
+}
+.decline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.declineRow {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.declineBar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.declineBefore {
+  fill: var(--level-none);
+}
+.declineAfter {
+  fill: var(--level-attention);
+}
+.declineAfter[data-level='watch'] {
+  fill: var(--level-watch);
+}
+
+/* --- snapshot history -------------------------------------------------------------------- */
+.history {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 10px;
+  padding: 4px 0 6px;
+}
+.historyColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.historyValue {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.historyBar {
+  display: block;
+  width: min(56px, 70%);
+  height: 96px;
+}
+.historyFill {
+  fill: var(--level-none);
+}
+.historyFill[data-level='attention'] {
+  fill: var(--level-attention);
+}
+.historyFill[data-level='watch'] {
+  fill: var(--level-watch);
+}
+.historyFill[data-level='not_assessed'] {
+  fill: var(--level-unassessed-line);
+}
+.historyNode {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--level-none);
+}
+.historyNode[data-level='attention'] {
+  background: var(--level-attention);
+}
+.historyNode[data-level='watch'] {
+  background: var(--level-watch);
+}
+.historyNode[data-level='not_assessed'] {
+  border: 1px dashed var(--level-unassessed-dot);
+  background: transparent;
+}
+.historyDate {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.historyTitles {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* --- phones ------------------------------------------------------------------------------ */
+@media (max-width: 860px) {
+  .wide,
+  .narrow {
+    grid-column: span 12;
+  }
+}
+
+@media (max-width: 600px) {
+  .levelRows,
+  .rules li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .windows {
+    flex-direction: column;
+  }
+  .currency,
+  .card {
+    padding: 14px;
+  }
+  .heroSide {
+    align-items: flex-start;
+    text-align: start;
+  }
+  .heroTitle {
+    font-size: 24px;
+  }
+  /* Chip rows that would stack scroll sideways instead. */
+  .strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .strip > * {
+    flex: none;
+  }
+  .history {
+    gap: 4px;
+  }
+  .historyTitles {
+    display: none;
+  }
+
+  /* Tables become cards: the header row hidden, one card per row. */
+  .cardTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cardTable,
+  .cardTable tbody {
+    display: block;
+  }
+  .cardTable caption {
+    display: block;
+    padding: 0 14px 8px;
+  }
+  .cardTable tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    margin: 0 12px 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-12);
+    background: var(--well);
+  }
+  .cardTable th,
+  .cardTable td,
+  .cardTable th:first-child,
+  .cardTable td:first-child,
+  .cardTable th:last-child,
+  .cardTable td:last-child {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    white-space: normal;
+  }
+  /* Line 1: the account and its MRR; line 2: its level and renewal; then the rest. */
+  .accounts .accountCell {
+    grid-column: 1;
+    grid-row: 1;
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .accounts .mrrCell {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: end;
+  }
+  .accounts .levelCell {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .accounts .renewalCell {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: end;
+  }
+  .accounts .signalsCell,
+  .accounts .statusCell,
+  .accounts .contextCell {
+    grid-column: 1 / -1;
+    min-width: 0;
+    max-width: none;
+  }
+  /* The history table: the date first, every figure under its own label. */
+  .historyTable th[scope='row'] {
+    grid-column: 1 / -1;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .historyTable td::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .historyTable td {
+    text-align: start;
+  }
+}

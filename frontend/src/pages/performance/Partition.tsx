@@ -5,9 +5,8 @@
  */
 import { Segmented } from '../../components/ui/Toggle';
 import { PARTITION_NAMES } from './copy';
+import { t } from './messages';
 import { PARTITIONS, type Partition } from './tabs';
-
-const OPTIONS = PARTITIONS.map((value) => ({ value, label: PARTITION_NAMES[value] }));
 
 export function PartitionSwitch({
   value,
@@ -16,5 +15,8 @@ export function PartitionSwitch({
   value: Partition;
   onChange: (value: Partition) => void;
 }) {
-  return <Segmented label="Partition" options={OPTIONS} value={value} onChange={onChange} small />;
+  const options = PARTITIONS.map((part) => ({ value: part, label: t(PARTITION_NAMES[part]) }));
+  return (
+    <Segmented label={t('Partition')} options={options} value={value} onChange={onChange} small />
+  );
 }

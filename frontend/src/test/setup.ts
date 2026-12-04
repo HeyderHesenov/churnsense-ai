@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
+import { resetLanguage } from '../i18n/lang';
 import { settleQueries } from './render';
 import { server } from './server';
 import { installMatchMedia, resetViewport } from './viewport';
@@ -55,6 +56,8 @@ afterEach(async () => {
   server.events.removeAllListeners();
   resetViewport();
   window.localStorage.clear();
+  // Every test starts in English, the language its expectations are written in.
+  resetLanguage();
   const missed = unanswered.splice(0);
   expect(missed, 'requests no test handler answered').toEqual([]);
   if (inFlight !== null) throw inFlight;

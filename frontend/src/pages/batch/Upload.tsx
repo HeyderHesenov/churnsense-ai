@@ -13,7 +13,17 @@ import { Button } from '../../components/ui/Button';
 import { Disclosure } from '../../components/ui/Disclosure';
 import { InfoNote } from '../../components/ui/InfoNote';
 import { ErrorState, Skeleton } from '../../components/ui/States';
-import { columnRule, DEMO_NOTE, SENT_TO_SERVER, uploadLimits } from './copy';
+import { language } from '../../i18n/lang';
+import {
+  apiText,
+  asWritten,
+  columnRule,
+  DEMO_FOLDER,
+  DEMO_NOTE_TEMPLATE,
+  SENT_TO_SERVER,
+  t,
+  uploadLimits,
+} from './copy';
 import styles from './Batch.module.css';
 
 interface UploadProps {
@@ -29,25 +39,25 @@ export function Upload({ info, picker, onChoose, onDrop, onDemo }: UploadProps) 
   const contract = data?.upload_contract;
   const limits = data?.limits;
   return (
-    <section aria-label="Upload" className={styles.panel}>
+    <section aria-label={t('Upload')} className={styles.panel}>
       {info.isPending ? (
-        <Skeleton label="Loading the served contract…" rows={3} />
+        <Skeleton label={t('Loading the served contract…')} rows={3} />
       ) : !data || !contract || !limits ? (
         <ErrorState onRetry={() => void info.refetch()} focusTo={MAIN_ID}>
-          The served model’s contract could not be loaded. Nothing can be scored without it.
+          {t('The served model’s contract could not be loaded. Nothing can be scored without it.')}
         </ErrorState>
       ) : (
         <>
           <label className={styles.drop}>
             <icons.upload size={28} className={styles.dropIcon} />
-            <span className={styles.dropTitle}>Choose a CSV file</span>
+            <span className={styles.dropTitle}>{t('Choose a CSV file')}</span>
             <span className={styles.note}>{uploadLimits(limits)}</span>
             {/* Over the whole box: a click or a drop anywhere on it reaches the input. */}
             <input
               ref={picker}
               type="file"
               accept=".csv,text/csv"
-              aria-label="Choose a CSV file to score"
+              aria-label={t('Choose a CSV file to score')}
               className={styles.input}
               onChange={(event) => {
                 const [file] = event.target.files ?? [];
@@ -64,27 +74,43 @@ export function Upload({ info, picker, onChoose, onDrop, onDemo }: UploadProps) 
           </label>
           <div className={styles.demo}>
             <Button variant="primary" onClick={onDemo}>
-              Use the demo file
+              {t('Use the demo file')}
             </Button>
-            <span className={styles.note}>{DEMO_NOTE}</span>
+            <span className={styles.note}>
+              {t.rich(DEMO_NOTE_TEMPLATE, asWritten(DEMO_FOLDER))}
+            </span>
           </div>
-          <InfoNote title={SENT_TO_SERVER.title}>{SENT_TO_SERVER.body}</InfoNote>
-          <Disclosure summary={`Required columns (${String(data.feature_columns.length)})`}>
+          <InfoNote title={t(SENT_TO_SERVER.title)}>
+            {t.rich(SENT_TO_SERVER.body, asWritten(SENT_TO_SERVER.endpoint))}
+          </InfoNote>
+          <Disclosure summary={t('Required columns ({0})', data.feature_columns.length)}>
             <div className={styles.contract}>
-              <ul aria-label="Required columns" className={styles.columns}>
+              <ul aria-label={t('Required columns')} className={styles.columns}>
                 {data.feature_columns.map((column) => (
                   <li key={column}>
-                    <span className={styles.column}>{column}</span>{' '}
-                    <span className={styles.rule}>
+                    {/* The column's name and its categories are what a file writes: kept as they are. */}
+                    <span className={styles.column} lang="en">
+                      {column}
+                    </span>{' '}
+                    <span
+                      className={styles.rule}
+                      lang={column in contract.categories ? 'en' : undefined}
+                    >
                       {columnRule(column, contract, data.numeric_bounds)}
                     </span>
                   </li>
                 ))}
               </ul>
-              <ul aria-label="Rules" className={styles.rules}>
-                {contract.rules.map((rule) => (
-                  <li key={rule}>{rule}</li>
-                ))}
+              <ul aria-label={t('Rules')} className={styles.rules}>
+                {contract.rules.map((rule) => {
+                  const shown = apiText(rule);
+                  // A rule the page has no translation for stays as the API wrote it.
+                  return (
+                    <li key={rule} lang={shown === rule && language() !== 'en' ? 'en' : undefined}>
+                      {shown}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </Disclosure>

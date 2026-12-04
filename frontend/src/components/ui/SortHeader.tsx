@@ -28,6 +28,8 @@ const ARROW = { asc: '↑', desc: '↓' } as const;
 interface SortHeaderProps<C extends string> {
   column: C;
   label: string;
+  /** The button's accessible name when it says more than ``label`` ("Sort by probability"); it must contain ``label``. */
+  name?: string;
   sort: Sort<C>;
   onSort: (column: C) => void;
   align?: 'start' | 'end';
@@ -36,6 +38,7 @@ interface SortHeaderProps<C extends string> {
 export function SortHeader<C extends string>({
   column,
   label,
+  name,
   sort,
   onSort,
   align = 'start',
@@ -51,6 +54,7 @@ export function SortHeader<C extends string>({
         type="button"
         className={styles.sortButton}
         data-active={active}
+        aria-label={name}
         onClick={() => onSort(column)}
       >
         {label}

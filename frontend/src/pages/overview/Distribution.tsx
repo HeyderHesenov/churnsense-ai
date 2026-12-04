@@ -9,8 +9,9 @@ import { Card, CardHeader } from '../../components/ui/Surface';
 import { Segmented } from '../../components/ui/Toggle';
 import { int, moneyK, pct } from '../../lib/format';
 import { cx } from '../../lib/style';
-import { bandRange } from './copy';
+import { bandName, bandRange } from './copy';
 import { Histogram, type Measure } from './Histogram';
+import { t } from './messages';
 import styles from './Distribution.module.css';
 
 interface DistributionProps {
@@ -38,20 +39,23 @@ export function Distribution({
     <Card titleId="distribution" className={cx(styles.card, className)}>
       <CardHeader
         id="distribution"
-        title="Where the book sits on the probability scale"
+        title={t('Where the book sits on the probability scale')}
         subtitle={
           book.withheld_reason === null
-            ? `How is risk spread across ${int(book.customers)} customers, and how do stated probabilities compare with validation outcomes?`
-            : `How is risk spread across ${int(book.customers)} customers?`
+            ? t(
+                'How is risk spread across {0} customers, and how do stated probabilities compare with validation outcomes?',
+                book.customers,
+              )
+            : t('How is risk spread across {0} customers?', book.customers)
         }
         aside={
           <Segmented
-            label="Measure"
+            label={t('Measure')}
             value={measure}
             onChange={setMeasure}
             options={[
-              { value: 'customers', label: 'Customers' },
-              { value: 'charges', label: 'Monthly charges, all statuses' },
+              { value: 'customers', label: t('Customers') },
+              { value: 'charges', label: t('Monthly charges, all statuses') },
             ]}
           />
         }
@@ -71,10 +75,10 @@ export function Distribution({
       </div>
       <p className={styles.note}>
         {info?.calibration_method === 'isotonic' &&
-          "The isotonic step shows: probabilities bunch at the calibrator's levels. "}
+          `${t("The isotonic step shows: probabilities bunch at the calibrator's levels.")} `}
         {book.withheld_reason === null &&
-          'Validation customers informed the cut and the calibration choice, so this is not an independent test. Held-out figures appear only on Performance, once recorded. '}
-        Select a bin or a band to see its flagged customers in the retention queue.
+          `${t('Validation customers informed the cut and the calibration choice, so this is not an independent test. Held-out figures appear only on Performance, once recorded.')} `}
+        {t('Select a bin or a band to see its flagged customers in the retention queue.')}
       </p>
     </Card>
   );
@@ -106,10 +110,10 @@ function BandCard({ band, measure, withheld, to, onFollow }: BandCardProps) {
     >
       {/* Out of the name (aria-hidden), still the description by reference. */}
       <span id={action} className="sr" aria-hidden="true">
-        Shows its flagged customers in the retention queue.
+        {t('Shows its flagged customers in the retention queue.')}
       </span>
       <span className={styles.bandHead}>
-        <span className={styles.bandName}>{band.name}</span>{' '}
+        <span className={styles.bandName}>{bandName(band.name)}</span>{' '}
         <span className={styles.range}>{bandRange(band)}</span>
       </span>{' '}
       <span className={styles.bandValue}>
@@ -120,15 +124,19 @@ function BandCard({ band, measure, withheld, to, onFollow }: BandCardProps) {
       </span>{' '}
       <span className={styles.bandFoot}>
         <span>
-          churned, train + val{' '}
+          {t('churned, train + val')}{' '}
           <b className={styles.figure}>
-            {withheld ? 'withheld' : churned === null || churned === undefined ? '—' : pct(churned)}
+            {withheld
+              ? t('withheld')
+              : churned === null || churned === undefined
+                ? '—'
+                : pct(churned)}
           </b>
         </span>{' '}
         <span>
-          flagged{' '}
+          {t('flagged')}{' '}
           <b className={cx(styles.figure, band.flagged === 0 && styles.none)}>
-            {band.flagged === 0 ? 'none' : int(band.flagged)}
+            {band.flagged === 0 ? t('none') : int(band.flagged)}
           </b>
         </span>
       </span>

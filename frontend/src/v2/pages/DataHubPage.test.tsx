@@ -69,9 +69,19 @@ describe('the Data Hub', () => {
     expect(first?.has('mapping')).toBe(false);
     expect(first?.has('status_mapping')).toBe(false);
 
-    expect(screen.getByText(/Required fields not mapped:/).parentElement).toHaveTextContent(
-      'Account ID (account_external_id) · required, Snapshot date (as_of_date) · required',
-    );
+    // The required fields, marked as the reader's choices stand: only currency so far.
+    const required = screen.getByRole('list', { name: /Required by the contract · 1 of 5 chosen/ });
+    const marks = within(required).getAllByRole('listitem');
+    expect(marks.map((mark) => mark.textContent)).toEqual([
+      '!account_external_idnot mapped',
+      '!as_of_datenot mapped',
+      '!statusnot mapped',
+      '!mrrnot mapped',
+      '✓currency← currencyread from column currency',
+    ]);
+    expect(
+      within(screen.getByRole('list', { name: 'Unresolved fields' })).getAllByRole('listitem'),
+    ).toHaveLength(4);
     expect(screen.getByText(/Never read:/).parentElement).toHaveTextContent('email (#6)');
     expect(screen.getByRole('combobox', { name: 'currency (#5)' })).toHaveValue('currency');
     expect(screen.getByRole('combobox', { name: 'account_id (#1)' })).toHaveValue('');
@@ -163,9 +173,9 @@ describe('the Data Hub', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The server refused this mapping.');
-    expect(within(alert).getByRole('list', { name: 'Reasons' })).toHaveTextContent(
-      "'notes' is mapped to an unknown field",
-    );
+    expect(
+      within(alert).getByRole('list', { name: 'Reasons, as the server wrote them' }),
+    ).toHaveTextContent("'notes' is mapped to an unknown field");
     expect(screen.getByText('Map the required fields')).toBeInTheDocument();
   });
 

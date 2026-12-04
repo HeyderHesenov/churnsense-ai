@@ -75,6 +75,10 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    // Vitest's persistent module cache keeps a transformed test's `import.meta.glob`
+    // file list: a guard that globs (the dictionaries, noInlineStyle, the V2 source
+    // scan) would keep checking an old set of files. Every run reads the tree as it is.
+    fsModuleCache: false,
     // Scoped, as in the build: two modules' `.hideSm` must not meet in a test either.
     css: {
       // The tokens as written, for the contrast test (styles/contrast.test.ts); every

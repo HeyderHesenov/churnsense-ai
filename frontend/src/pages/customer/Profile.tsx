@@ -24,6 +24,7 @@ import {
   type Bounds,
   type Draft,
 } from './customer';
+import { t } from './messages';
 import styles from './Customer.module.css';
 
 /** The form's first box, which "Score a new customer" moves the focus to. */
@@ -42,28 +43,30 @@ export function Profile({
     <section aria-labelledby="profile-title" className={styles.profile}>
       <div className={styles.profileHead}>
         <h2 id="profile-title" className={styles.cardTitle}>
-          Profile
+          {t('Profile')}
         </h2>
         {features && <span className={styles.tag}>{inputsTag(Object.keys(features).length)}</span>}
       </div>
       {features &&
         GROUPS.map((group) => (
           <div key={group.title} className={styles.group}>
-            <span className={styles.groupTitle}>{group.title}</span>
+            <span className={styles.groupTitle}>{t(group.title)}</span>
             <dl className={styles.facts}>
               {group.features.map((feature) => (
                 <div key={feature} className={styles.fact}>
-                  <dt>{COMPACT[feature]}</dt>
+                  <dt>{t(COMPACT[feature])}</dt>
                   <dd data-strong={strong.has(feature)}>
                     <span>{featureValue(feature, features)}</span>
-                    {strong.has(feature) && <span className="sr"> (among the four strongest)</span>}
+                    {strong.has(feature) && (
+                      <span className="sr"> {t('(among the four strongest)')}</span>
+                    )}
                   </dd>
                 </div>
               ))}
             </dl>
           </div>
         ))}
-      <p className={styles.note}>{PROFILE_NOTE}</p>
+      <p className={styles.note}>{t(PROFILE_NOTE)}</p>
     </section>
   );
 }
@@ -113,6 +116,11 @@ const HOUSEHOLD: [Toggleable, string][] = [
   ['Dependents', 'Dependents'],
 ];
 
+/** Options with their labels in the reader's language; the values stay the API's. */
+function translated<T extends string>(options: readonly Option<T>[]): Option<T>[] {
+  return options.map((option) => ({ value: option.value, label: t(option.label) }));
+}
+
 interface LiveFormProps {
   form: Draft;
   /** The API's bounds on the amounts, once ``/model-info`` is in. */
@@ -155,7 +163,7 @@ export function LiveForm({ form, bounds, onChange, onReset }: LiveFormProps) {
         />
         {fixed && (
           <span id={`${id}-fixed`} className={styles.fieldNote}>
-            Nothing is billed before the first month.
+            {t('Nothing is billed before the first month.')}
           </span>
         )}
       </span>
@@ -167,7 +175,7 @@ export function LiveForm({ form, bounds, onChange, onReset }: LiveFormProps) {
     const disabled = noInternet && (ADD_ONS as readonly string[]).includes(key);
     return (
       <label key={key} className={styles.check} data-disabled={disabled}>
-        {label}
+        {t(label)}
         <input
           type="checkbox"
           checked={on}
@@ -194,28 +202,28 @@ export function LiveForm({ form, bounds, onChange, onReset }: LiveFormProps) {
     <section aria-labelledby="profile-title" className={styles.profile}>
       <div className={styles.profileHead}>
         <h2 id="profile-title" className={styles.cardTitle}>
-          New customer
+          {t('New customer')}
         </h2>
-        <span className={cx(styles.tag, styles.liveTag)}>scored live</span>
+        <span className={cx(styles.tag, styles.liveTag)}>{t('scored live')}</span>
       </div>
-      <span className={styles.groupTitle}>Account</span>
+      <span className={styles.groupTitle}>{t('Account')}</span>
       <div className={styles.grid2}>
-        {amount('tenure', 'Tenure (months)', 'numeric')}
-        {amount('MonthlyCharges', 'Monthly charges ($)', 'decimal')}
+        {amount('tenure', t('Tenure (months)'), 'numeric')}
+        {amount('MonthlyCharges', t('Monthly charges ($)'), 'decimal')}
         <Select
-          label="Contract"
+          label={t('Contract')}
           layout="stacked"
           value={form.Contract}
-          options={CONTRACTS}
+          options={translated(CONTRACTS)}
           onChange={(Contract) => change({ Contract })}
         />
         <span className={styles.totalRow}>
-          {amount('TotalCharges', 'Total charges ($)', 'decimal')}
+          {amount('TotalCharges', t('Total charges ($)'), 'decimal')}
           <Button
             size="sm"
             className={styles.times}
-            aria-label="Set total charges to tenure times monthly charges"
-            title="Set to tenure × monthly charges"
+            aria-label={t('Set total charges to tenure times monthly charges')}
+            title={t('Set to tenure × monthly charges')}
             disabled={total === null || unbilled}
             onClick={() => total !== null && change({ TotalCharges: total })}
           >
@@ -224,10 +232,10 @@ export function LiveForm({ form, bounds, onChange, onReset }: LiveFormProps) {
         </span>
       </div>
       <Select
-        label="Payment method"
+        label={t('Payment method')}
         layout="stacked"
         value={form.PaymentMethod}
-        options={PAYMENTS}
+        options={translated(PAYMENTS)}
         onChange={(PaymentMethod) => change({ PaymentMethod })}
       />
       {/* There before anything is wrong, so a screen reader reads the first message too. */}
@@ -245,32 +253,32 @@ export function LiveForm({ form, bounds, onChange, onReset }: LiveFormProps) {
           </ul>
         )}
       </div>
-      <span className={styles.groupTitle}>Services</span>
+      <span className={styles.groupTitle}>{t('Services')}</span>
       <div className={styles.grid2}>
         <Select
-          label="Internet service"
+          label={t('Internet service')}
           layout="stacked"
           value={form.InternetService}
-          options={INTERNET}
+          options={translated(INTERNET)}
           onChange={(InternetService) => change({ InternetService })}
         />
         <Select
-          label="Multiple lines"
+          label={t('Multiple lines')}
           layout="stacked"
           value={form.MultipleLines}
-          options={noPhone ? NO_PHONE : LINES}
+          options={translated(noPhone ? NO_PHONE : LINES)}
           disabled={noPhone}
           onChange={(MultipleLines) => change({ MultipleLines })}
         />
       </div>
       <div className={styles.checks}>{SERVICES.map(check)}</div>
-      <span className={styles.groupTitle}>Household</span>
+      <span className={styles.groupTitle}>{t('Household')}</span>
       <div className={cx(styles.checks, styles.checks3)}>{HOUSEHOLD.map(check)}</div>
       <div className={styles.formActions}>
         <Button variant="ghost" size="sm" onClick={onReset}>
-          Reset to the README example
+          {t('Reset to the README example')}
         </Button>
-        <span className={styles.note}>{LIVE_NOTE}</span>
+        <span className={styles.note}>{t(LIVE_NOTE)}</span>
       </div>
     </section>
   );

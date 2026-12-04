@@ -7,6 +7,7 @@ import { Fragment } from 'react';
 import type { Prediction } from '../../api/queries';
 import { Skeleton } from '../../components/ui/States';
 import { panelCaption } from './copy';
+import { t } from './messages';
 import styles from './Customer.module.css';
 
 /**
@@ -26,12 +27,12 @@ export function ApiPanel({
     <section aria-labelledby="api-title" className={styles.api}>
       <div className={styles.apiHead}>
         <h2 id="api-title" className={styles.cardTitle}>
-          API response
+          {t('API response')}
         </h2>
         {prediction && <span className={styles.ok}>200 OK</span>}
       </div>
       {prediction ? (
-        <pre className={styles.json}>
+        <pre className={styles.json} translate="no">
           {'{\n'}
           {entries.map(([key, value], index) => (
             <Fragment key={key}>
@@ -43,9 +44,9 @@ export function ApiPanel({
           {'}'}
         </pre>
       ) : answering ? (
-        <Skeleton label="Waiting for the API" rows={4} rowHeight={16} />
+        <Skeleton label={t('Waiting for the API')} rows={4} rowHeight={16} />
       ) : (
-        <p className={styles.none}>No response for these inputs.</p>
+        <p className={styles.none}>{t('No response for these inputs.')}</p>
       )}
       <span className={styles.caption}>{panelCaption(window.location.host)}</span>
     </section>

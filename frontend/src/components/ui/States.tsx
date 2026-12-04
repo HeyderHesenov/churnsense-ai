@@ -8,6 +8,7 @@ import { cssVars, cx } from '../../lib/style';
 import { icons } from '../icons';
 import { Button } from './Button';
 import styles from './States.module.css';
+import { t } from '../../i18n/shared';
 
 interface SkeletonProps {
   /** Read out instead of the placeholder shapes. */
@@ -91,7 +92,7 @@ export function ErrorState({
       <p className={styles.body}>{children}</p>
       {action ?? (
         <Button size={inline ? 'xs' : 'md'} onClick={retry}>
-          Try again
+          {t('Try again')}
         </Button>
       )}
     </div>

@@ -248,3 +248,26 @@
     color: var(--muted);
   }
 }
+/*
+ * On a phone the card reads as the design's: line 1 the customer with the
+ * probability on the right, line 2 the band with the outcome on the right,
+ * then the three figures, each named.
+ */
+@media (max-width: 600px) {
+  .row:not(.head) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto 12px;
+    grid-template-areas:
+      'customer customer customer probability action'
+      'band band outcome outcome outcome'
+      'tenure monthly atRisk atRisk atRisk';
+  }
+  .probability {
+    justify-content: flex-end;
+  }
+  .band {
+    justify-content: flex-start;
+  }
+  .outcome {
+    justify-content: flex-end;
+  }
+}

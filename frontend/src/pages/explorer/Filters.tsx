@@ -12,10 +12,11 @@ import { Segmented, ToggleChip, type Option } from '../../components/ui/Toggle';
 import { BAND_NAMES } from '../../lib/bands';
 import { cleanCustomerId, MAX_CUSTOMER_ID } from '../../lib/customerId';
 import { useSynthetic } from '../../components/ui/DataSourceNote';
-import { PARTITION_OPTIONS } from '../../lib/labels';
+import { partitionOptions } from '../../lib/labels';
 import { cx } from '../../lib/style';
 import { useSettledDraft } from '../../app/useSettledDraft';
 import { flagCaption } from './copy';
+import { t, tMany } from './messages';
 import {
   activeFilters,
   CONTRACT_LABELS,
@@ -30,20 +31,24 @@ import {
 } from './explorer';
 import styles from './Explorer.module.css';
 
-/** "Any", then each of the API's values under the artboard's words. */
+/**
+ * "Any", then each of the API's values under the artboard's words, in the
+ * reader's language. The values (what the address and the request carry) stay
+ * the API's.
+ */
 function options<T extends string>(labels: Record<T, string>): Option<T | 'any'>[] {
-  const chosen = (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
-  return [{ value: 'any', label: 'Any' }, ...chosen];
+  const chosen = (Object.keys(labels) as T[]).map((value) => ({ value, label: t(labels[value]) }));
+  return [{ value: 'any', label: t('Any') }, ...chosen];
 }
 
-const CONTRACTS = options(CONTRACT_LABELS);
-const INTERNET = options(INTERNET_LABELS);
-const PAYMENTS = options(PAYMENT_LABELS);
-const FLAG = [
-  { value: 'all', label: 'All' },
-  { value: 'true', label: 'Flagged' },
-  { value: 'false', label: 'Not flagged' },
-] as const;
+/** The flag filter's choices: whole groups of customers, so a plural in Russian. */
+function flagOptions(): Option<'all' | 'true' | 'false'>[] {
+  return [
+    { value: 'all', label: t('All') },
+    { value: 'true', label: tMany('Flagged') },
+    { value: 'false', label: tMany('Not flagged') },
+  ];
+}
 
 interface FiltersProps {
   state: ExplorerState;
@@ -68,12 +73,12 @@ export function Filters({ state, set, threshold }: FiltersProps) {
     });
 
   return (
-    <section aria-label="Filters" className={styles.filters}>
+    <section aria-label={t('Filters')} className={styles.filters}>
       <IdSearch query={state.q} onSearch={(q) => set({ q, page: 1 }, { replace: true })} />
 
       <div className={styles.field}>
-        <span className={styles.caption}>Band</span>
-        <div role="group" aria-label="Band" className={styles.chips}>
+        <span className={styles.caption}>{t('Band')}</span>
+        <div role="group" aria-label={t('Band')} className={styles.chips}>
           {BAND_NAMES.map((band) => (
             <ToggleChip
               key={band}
@@ -82,48 +87,48 @@ export function Filters({ state, set, threshold }: FiltersProps) {
               pressed={state.bands.includes(band)}
               onToggle={() => toggleBand(band)}
             >
-              {band}
+              {t(band)}
             </ToggleChip>
           ))}
         </div>
       </div>
 
       <Select
-        label="Contract"
+        label={t('Contract')}
         layout="stacked"
         value={state.contract ?? 'any'}
-        options={CONTRACTS}
+        options={options(CONTRACT_LABELS)}
         onChange={(v) => set({ contract: v === 'any' ? null : v, page: 1 })}
       />
       <Select
-        label="Internet"
+        label={t('Internet')}
         layout="stacked"
         value={state.internet ?? 'any'}
-        options={INTERNET}
+        options={options(INTERNET_LABELS)}
         onChange={(v) => set({ internet: v === 'any' ? null : v, page: 1 })}
       />
       <Select
-        label="Payment"
+        label={t('Payment')}
         layout="stacked"
         value={state.payment ?? 'any'}
-        options={PAYMENTS}
+        options={options(PAYMENT_LABELS)}
         onChange={(v) => set({ payment: v === 'any' ? null : v, page: 1 })}
       />
 
       <div className={styles.field}>
         <span id={tenureId} className={styles.caption}>
-          Tenure, months
+          {t('Tenure, months')}
         </span>
         <div role="group" aria-labelledby={tenureId} className={styles.range}>
           <TenureBox
-            label="Minimum tenure"
+            label={t('Minimum tenure')}
             value={state.tenure_min}
             invalid={invalid ? invalidId : null}
             onSettle={(v) => set({ tenure_min: v, page: 1 }, { replace: true })}
           />
           <span aria-hidden="true">–</span>
           <TenureBox
-            label="Maximum tenure"
+            label={t('Maximum tenure')}
             value={state.tenure_max}
             invalid={invalid ? invalidId : null}
             onSettle={(v) => set({ tenure_max: v, page: 1 }, { replace: true })}
@@ -131,7 +136,7 @@ export function Filters({ state, set, threshold }: FiltersProps) {
         </div>
         {invalid && (
           <span id={invalidId} className={styles.invalid}>
-            Minimum is above maximum.
+            {t('Minimum is above maximum.')}
           </span>
         )}
       </div>
@@ -144,7 +149,7 @@ export function Filters({ state, set, threshold }: FiltersProps) {
           label={caption}
           compact
           small
-          options={FLAG}
+          options={flagOptions()}
           value={state.flagged ?? 'all'}
           onChange={(v) => set({ flagged: v === 'all' ? null : v, page: 1 })}
         />
@@ -153,10 +158,10 @@ export function Filters({ state, set, threshold }: FiltersProps) {
       {/* Generated customers are in no partition of the dataset: there is nothing to choose. */}
       {!synthetic && (
         <Select
-          label="Partition"
+          label={t('Partition')}
           layout="stacked"
           value={state.part ?? 'all'}
-          options={PARTITION_OPTIONS}
+          options={partitionOptions()}
           onChange={(v) => set({ part: v === 'all' ? null : v, page: 1 })}
         />
       )}
@@ -171,7 +176,7 @@ export function Filters({ state, set, threshold }: FiltersProps) {
           if (active > 0) set(RESET);
         }}
       >
-        {active === 0 ? 'Reset' : `Reset (${String(active)})`}
+        {active === 0 ? t('Reset') : t('Reset ({0})', active)}
       </Button>
     </section>
   );
@@ -183,13 +188,13 @@ function IdSearch({ query, onSearch }: { query: string; onSearch: (query: string
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.caption}>
-        Customer ID
+        {t('Customer ID')}
       </label>
       <input
         id={id}
         type="search"
         className={cx(styles.input, styles.id)}
-        placeholder="e.g. 1234-ABCDE"
+        placeholder={t('e.g. {=0}', '1234-ABCDE')}
         value={draft}
         maxLength={MAX_CUSTOMER_ID}
         autoComplete="off"

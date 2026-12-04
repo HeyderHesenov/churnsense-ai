@@ -13,9 +13,11 @@ import { useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Overview } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { ChartTooltip, TipLine } from '../../components/charts/ChartTooltip';
-import { cut, int, money, moneyShort, pct } from '../../lib/format';
+import { cut, decimal, int, money, moneyShort, pct } from '../../lib/format';
 import { cx } from '../../lib/style';
 import { binIndex } from './bins';
+import { bandName } from './copy';
+import { t } from './messages';
 import styles from './Histogram.module.css';
 
 const WIDTH = 640;
@@ -39,18 +41,22 @@ function binRange(bin: Bin): string {
 
 function observedText(bin: Bin, withheld: boolean): string {
   const observed = bin.observed;
-  if (withheld) return 'withheld';
-  if (observed === null) return 'not published';
+  if (withheld) return t('withheld');
+  if (observed === null) return t('not published');
   if (observed.rate === null || observed.churned === null)
-    return 'fewer than 20 validation customers';
-  return `${pct(observed.rate)} (${int(observed.churned)} of ${int(observed.customers)} validation)`;
+    return t('fewer than 20 validation customers');
+  return t('{0} ({1} of {2} validation)', pct(observed.rate), observed.churned, observed.customers);
 }
 
 /** Everything the tooltip shows, for the slider's value text. */
 function binDescription(bin: Bin, withheld: boolean): string {
-  return (
-    `p ${binRange(bin)}, ${bin.band}: ${int(bin.customers)} customers, ` +
-    `${money(bin.monthly_charges)} a month, observed on validation ${observedText(bin, withheld)}`
+  return t(
+    'p {0}, {1}: {2} customers, {3} a month, observed on validation {4}',
+    binRange(bin),
+    bandName(bin.band),
+    bin.customers,
+    money(bin.monthly_charges),
+    observedText(bin, withheld),
   );
 }
 
@@ -124,26 +130,35 @@ export function Histogram({ book, measure, onPickBand }: HistogramProps) {
     }
   };
 
-  const label =
-    `Histogram of churn probability for ${int(book.customers)} customers in ${bins.length} bins` +
-    (seen ? ', with the churn observed in each bin among validation customers.' : '.');
+  const label = seen
+    ? t(
+        'Histogram of churn probability for {0} customers in {1} bins, with the churn observed in each bin among validation customers.',
+        book.customers,
+        bins.length,
+      )
+    : t(
+        'Histogram of churn probability for {0} customers in {1} bins.',
+        book.customers,
+        bins.length,
+      );
   const ticks = [...book.bands.map((band) => band.min), 1];
 
   return (
     <ChartFrame
       label={label}
+      wide
       table={{
-        caption: 'Customers per 0.05 of probability',
+        caption: t('Customers per 0.05 of probability'),
         columns: [
-          'Probability',
-          'Band',
-          'Customers',
-          'Monthly charges',
-          'Observed churn, validation',
+          t('Probability'),
+          t('Band'),
+          t('Customers'),
+          t('Monthly charges'),
+          t('Observed churn, validation'),
         ],
         rows: bins.map((b) => [
           binRange(b),
-          b.band,
+          bandName(b.band),
           int(b.customers),
           money(b.monthly_charges),
           observedText(b, withheld),
@@ -161,11 +176,11 @@ export function Histogram({ book, measure, onPickBand }: HistogramProps) {
           <div
             role="slider"
             tabIndex={0}
-            aria-label="Probability bin"
+            aria-label={t('Probability bin')}
             aria-valuemin={1}
             aria-valuemax={bins.length}
             aria-valuenow={active === null ? 1 : active + 1}
-            aria-valuetext={bin ? binDescription(bin, withheld) : 'no bin chosen'}
+            aria-valuetext={bin ? binDescription(bin, withheld) : t('no bin chosen')}
             className={styles.capture}
             // A tap fires focus before click: the pointer, not focus, names the bin.
             onPointerDown={(event) => setActive(binAt(event))}
@@ -188,14 +203,14 @@ export function Histogram({ book, measure, onPickBand }: HistogramProps) {
             x={bin ? x((bin.low + bin.high) / 2) / WIDTH : 0}
             y={TOP / HEIGHT}
             flip={bin !== undefined && x((bin.low + bin.high) / 2) > WIDTH * 0.56}
-            title={bin ? `p ${binRange(bin)} · ${bin.band}` : ''}
+            title={bin ? `p ${binRange(bin)} · ${bandName(bin.band)}` : ''}
           >
             {bin && (
               <>
                 <TipLine>
-                  {int(bin.customers)} customers · {money(bin.monthly_charges)}/mo
+                  {t('{0} customers · {1}/mo', bin.customers, money(bin.monthly_charges))}
                 </TipLine>
-                <TipLine>observed on validation {observedText(bin, withheld)}</TipLine>
+                <TipLine>{t('observed on validation {0}', observedText(bin, withheld))}</TipLine>
               </>
             )}
           </ChartTooltip>
@@ -205,17 +220,19 @@ export function Histogram({ book, measure, onPickBand }: HistogramProps) {
         <>
           <span className={styles.legendItem}>
             <span className={styles.ramp} aria-hidden="true" />
-            {measure === 'customers' ? 'Customers' : 'Monthly charges'} per 0.05 of probability
+            {measure === 'customers'
+              ? t('Customers per 0.05 of probability')
+              : t('Monthly charges per 0.05 of probability')}
           </span>
           {seen && (
             <>
               <span className={styles.legendItem}>
                 <span className={styles.dot} aria-hidden="true" />
-                observed churn in that bin, validation customers (right axis)
+                {t('observed churn in that bin, validation customers (right axis)')}
               </span>
               <span className={styles.legendItem}>
                 <span className={styles.dashed} aria-hidden="true" />
-                stated equals observed on validation
+                {t('stated equals observed on validation')}
               </span>
             </>
           )}
@@ -255,17 +272,17 @@ export function Histogram({ book, measure, onPickBand }: HistogramProps) {
             x={x(band.min) + 6}
             y={16}
           >
-            {band.name}
+            {bandName(band.name)}
           </text>
         ))}
         <text className={styles.tick} x={LEFT - 6} y={BOTTOM + 4} textAnchor="end">
           0
         </text>
         <text className={styles.tick} x={RIGHT + 6} y={rateY(1) + 4}>
-          100%
+          {pct(1, 0)}
         </text>
         <text className={styles.tick} x={RIGHT + 6} y={rateY(0.5) + 4}>
-          50%
+          {pct(0.5, 0)}
         </text>
         {bins.map((b, i) => {
           const left = x(b.low) + GUTTER;
@@ -308,11 +325,11 @@ export function Histogram({ book, measure, onPickBand }: HistogramProps) {
         />
         {/* Under the tick row, so it never runs into the next tick's label. */}
         <text className={styles.thresholdLabel} x={x(book.threshold) + 4} y={211}>
-          flag ≥ {cut(book.threshold)}
+          {t('flag ≥ {0}', cut(book.threshold))}
         </text>
         {ticks.map((tick) => (
           <text key={tick} className={styles.tick} x={x(tick)} y={198} textAnchor="middle">
-            {tick === 0 ? '0' : tick === 1 ? '1.0' : cut(tick)}
+            {tick === 0 ? '0' : tick === 1 ? decimal(1, 1) : cut(tick)}
           </text>
         ))}
         {bin && (

@@ -331,10 +331,10 @@
   font-weight: 400;
   color: var(--muted);
 }
-.net[data-sign='net gain'] {
+.net[data-sign='gain'] {
   color: var(--sim-text);
 }
-.net[data-sign='net loss'] {
+.net[data-sign='loss'] {
   color: var(--critical-ink);
 }
 .netWord {
@@ -894,4 +894,82 @@
   font-family: var(--font-mono);
   font-size: 28px;
   font-weight: 600;
+}
+
+/* --- what the simulation leaves out ---------------------------------------------- */
+.leftOut {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.leftOut b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+}
+
+/* --- phones (R-9, SI-6) ------------------------------------------------------------ */
+@media (max-width: 600px) {
+  /* The net is the hero, across the whole card; every other figure two to a row. */
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wide dd {
+    font-size: 26px;
+  }
+  /* Pins as cards: the assumptions on top, the figures labelled under them. */
+  .pins thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .pins,
+  .pins tbody,
+  .pins tr {
+    display: block;
+  }
+  .pins tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line-row);
+  }
+  .pins td,
+  .pins th:first-child,
+  .pins td:first-child {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .pins td:first-child {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+  .pins td[data-label]::before {
+    content: attr(data-label) ' ';
+    font-family: var(--font-sans);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .pins .pinActions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding: 4px 0 0;
+  }
+  .pins .pinEmpty {
+    display: none;
+  }
+  .rate {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }

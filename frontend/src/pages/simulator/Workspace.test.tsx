@@ -109,7 +109,7 @@ describe('the tabs', () => {
     const tabs = within(screen.getByRole('tablist', { name: 'Simulator sections' }));
     expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       '1Simulate Set assumptions, read the result',
-      '2Compare Served, recommended, selected, pinned',
+      '2Compare scenarios Pin and compare',
       '3Method Why this cut-off',
     ]);
     expect(tabs.getByRole('tab', { selected: true })).toHaveTextContent(/Simulate/);
@@ -153,7 +153,7 @@ describe('the tabs', () => {
     const infos = requestsTo(MODEL_INFO);
     await showSimulator();
     await figuresFor();
-    await press(screen.getByRole('button', { name: 'Pin these figures' }));
+    await press(screen.getByRole('button', { name: 'Pin scenario' }));
     await openTab('Compare');
     await openTab('Method');
     await openTab('Simulate');
@@ -440,7 +440,7 @@ describe('Compare', () => {
   it('keeps the pins made on Simulate', async () => {
     await showSimulator();
     await figuresFor();
-    await press(screen.getByRole('button', { name: 'Pin these figures' }));
+    await press(screen.getByRole('button', { name: 'Pin scenario' }));
     await openTab('Compare');
     const pins = screen.getByRole('table', { name: 'Pinned scenarios' });
     expect(within(pins).getAllByRole('button', { name: /^Remove/ })).toHaveLength(1);
@@ -538,7 +538,7 @@ describe('the workspace', () => {
     await showSimulator();
     await figuresFor();
     await openTab('Compare');
-    const pin = screen.getByRole('button', { name: 'Pin these figures' });
+    const pin = screen.getByRole('button', { name: 'Pin scenario' });
     act(() => pin.focus());
     act(() => window.history.back());
     await screen.findByRole('tab', { name: TABS.Simulate, selected: true });

@@ -7,6 +7,7 @@ import type { Partition } from '../../api/queries';
 import { probability, signedPoints } from '../../lib/format';
 import { cssVars, cx } from '../../lib/style';
 import styles from './Badges.module.css';
+import { t } from '../../i18n/shared';
 
 /** A band's colour square, beside its name. Decorative. */
 export function BandSwatch({ band }: { band: string }) {
@@ -18,7 +19,7 @@ export function BandLabel({ band, inked = false }: { band: string; inked?: boole
   return (
     <span className={cx(styles.bandLabel, inked && styles.inked)} data-band={band}>
       <span className={styles.swatch} aria-hidden="true" />
-      {band}
+      {t.known(band)}
     </span>
   );
 }
@@ -49,13 +50,13 @@ export function OutcomePill({ outcome, partition }: { outcome: Outcome; partitio
   if (partition === 'synthetic') {
     return (
       <span className={styles.outcome} data-outcome="withheld" data-partition="synthetic">
-        {SYNTHETIC_OUTCOME}
+        {t(SYNTHETIC_OUTCOME)}
       </span>
     );
   }
   return (
     <span className={styles.outcome} data-outcome={outcome}>
-      {OUTCOME[outcome]} · {PARTITION[partition]}
+      {t(OUTCOME[outcome])} · {t(PARTITION[partition])}
     </span>
   );
 }

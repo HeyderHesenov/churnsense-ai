@@ -27,6 +27,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cx } from '../../lib/style';
 import styles from './Fader.module.css';
+import { t } from '../../i18n/shared';
 
 interface FaderProps {
   label: string;
@@ -94,14 +95,19 @@ function refusal(
   const ends =
     first === undefined || last === undefined
       ? ''
-      : ` The scale runs from ${format(first)} to ${format(last)}.`;
-  if (typed === null) return `“${text.trim()}” is not a number.${ends}`;
+      : t(' The scale runs from {0} to {1}.', format(first), format(last));
+  if (typed === null) return t('“{=0}” is not a number.{1}', text.trim(), ends);
   const below = values.filter((value) => value < typed).at(-1);
   const above = values.find((value) => value > typed);
   if (below === undefined || above === undefined) {
-    return `${text.trim()} is outside the scale.${ends}`;
+    return t('{=0} is outside the scale.{1}', text.trim(), ends);
   }
-  return `${text.trim()} is not one of the values on this scale. The nearest are ${format(below)} and ${format(above)}.`;
+  return t(
+    '{=0} is not one of the values on this scale. The nearest are {1} and {2}.',
+    text.trim(),
+    format(below),
+    format(above),
+  );
 }
 
 /** The same scale, entry for entry: a page that rebuilds its array changes nothing. */
@@ -257,14 +263,14 @@ export function Fader({
               onClick={reset}
             >
               <span aria-hidden="true">↺</span>
-              <span className="sr">Reset {label} to</span> {format(defaultValue)}
+              <span className="sr">{t('Reset {0} to', label)}</span> {format(defaultValue)}
             </button>
           )}
           <div className={styles.stepper}>
             <button
               type="button"
               className={styles.step}
-              aria-label={`Lower ${label}`}
+              aria-label={t('Lower {0}', label)}
               disabled={off}
               aria-disabled={waiting || current === 0 || undefined}
               // From no value, either button chooses the first.
@@ -278,7 +284,7 @@ export function Fader({
               autoComplete="off"
               spellCheck={false}
               className={styles.field}
-              aria-label={`${label} value`}
+              aria-label={t('{0} value', label)}
               aria-describedby={fieldDescribedBy}
               aria-invalid={error !== null}
               aria-disabled={waiting || undefined}
@@ -296,7 +302,7 @@ export function Fader({
             <button
               type="button"
               className={styles.step}
-              aria-label={`Raise ${label}`}
+              aria-label={t('Raise {0}', label)}
               disabled={off}
               aria-disabled={waiting || current === last || undefined}
               onClick={() => go(current === null ? 0 : current + 1)}
@@ -353,7 +359,7 @@ export function Fader({
               textAnchor={noteAtStart ? 'start' : 'end'}
               className={styles.emptyText}
             >
-              no value chosen
+              {t('no value chosen')}
             </text>
           )}
           {current !== null && (

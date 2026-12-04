@@ -9,8 +9,9 @@
  */
 import { scaleLinear, scaleSqrt, type ScaleLinear } from 'd3-scale';
 import type { Performance } from '../../api/queries';
-import { cut } from '../../lib/format';
+import { cut, cutKey, decimal } from '../../lib/format';
 import { level } from '../../lib/labels';
+import { t } from './messages';
 
 export type Curve = NonNullable<Performance['validation']>;
 export type Cut = Curve['points'][number];
@@ -26,18 +27,18 @@ export type Calibration = Performance['calibration'];
 
 /** The point labelled ``label``, by label (the grid's floats are inexact), or -1. */
 export function indexOfLabel(points: readonly Cut[], label: string): number {
-  return points.findIndex((point) => cut(point.threshold) === label);
+  return points.findIndex((point) => cutKey(point.threshold) === label);
 }
 
 /** The cut in the address when the curve has it, else the served threshold's; -1 if neither. */
 export function explored(points: readonly Cut[], raw: string, threshold: number): number {
   const asked = raw ? indexOfLabel(points, raw) : -1;
-  return asked >= 0 ? asked : indexOfLabel(points, cut(threshold));
+  return asked >= 0 ? asked : indexOfLabel(points, cutKey(threshold));
 }
 
 /** A rate or score as the page writes it. */
 export function score(value: number): string {
-  return value.toFixed(3);
+  return decimal(value, 3);
 }
 
 /** Precision, or "—" where nothing is flagged: undefined, not zero. */
@@ -119,7 +120,7 @@ function onATenth(value: number): boolean {
 /** A reliability bin's range: "0.3–0.4" for tenths, "0.24–0.28" between uneven cuts. */
 export function binLabel(bin: Pick<Bin, 'low' | 'high'>): string {
   const tenths = onATenth(bin.low) && onATenth(bin.high);
-  const edge = (value: number) => (tenths ? value.toFixed(1) : cut(value));
+  const edge = (value: number) => (tenths ? decimal(value, 1) : cut(value));
   return `${edge(bin.low)}–${edge(bin.high)}`;
 }
 
@@ -202,13 +203,14 @@ const DIMENSION_NAMES: Record<string, string> = {
 
 /** A segment breakdown's name; ``gender`` is named here only, never in the patterns page. */
 export function dimensionName(key: string): string {
-  return DIMENSION_NAMES[key] ?? key;
+  const name = DIMENSION_NAMES[key];
+  return name === undefined ? key : t(name);
 }
 
 /** A segment's name: as the patterns page writes it, except customers without internet. */
 export function segmentName(dimension: string, value: string): string {
   return dimension === 'InternetService' && value === 'No'
-    ? 'No internet'
+    ? t('No internet')
     : level(dimension, value);
 }
 

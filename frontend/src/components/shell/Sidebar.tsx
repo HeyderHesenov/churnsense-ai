@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, useLocation } from '../../app/router';
 import { NAV_GROUPS, ROUTES, type Route } from '../../app/routes';
-import { useHealth, useModelInfo, usePerformance, type ModelInfo } from '../../api/queries';
-import { cut, int } from '../../lib/format';
-import { modelName } from '../../lib/labels';
+import { t } from '../../i18n/shared';
+import { int } from '../../lib/format';
 import { readPreference, writePreference } from '../../lib/preferences';
-import { V2EntryLink } from '../../v2/EntryLink';
-import { V2_PREVIEW } from '../../v2/flag';
-import { icons, Logo } from '../icons';
+import { V2EntryLink, V2SidebarFoot } from '../../v2/EntryLink';
+import { isV2Path, V2_PREVIEW } from '../../v2/flag';
+import { icons } from '../icons';
 import { useDataSource } from '../ui/DataSourceNote';
 import styles from './Shell.module.css';
 
 export interface SidebarProps {
-  /** Labels, the guide and the serving card are shown. */
+  /** Labels and the guide are shown. */
   expanded: boolean;
   /** The narrow icon column of a wide screen. */
   collapsed: boolean;
@@ -69,12 +68,14 @@ export function useModalDrawer(
 
 export function Sidebar({ expanded, collapsed, drawer, open, onClose }: SidebarProps) {
   const { pathname } = useLocation();
+  // The V2 Prototype's pages share this sidebar; their footer is the preview's own,
+  // and they ask the dashboard's API for nothing.
+  const v2Page = isV2Path(pathname);
+  const onV2 = V2_PREVIEW && v2Page;
   const aside = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [guide, setGuide] = useState(() => readPreference('guide') !== 'hidden');
-  // The explorer lists the book: its size, as the service states it, and nothing without it.
-  const bookSize = useDataSource()?.customers;
   /** In an open drawer: close it, even for the page already shown. */
   const onFollow = drawer && open ? onClose : undefined;
 
@@ -99,64 +100,99 @@ export function Sidebar({ expanded, collapsed, drawer, open, onClose }: SidebarP
       data-collapsed={collapsed}
       data-open={drawer && open}
       id="navigation"
-      aria-label="Navigation"
+      aria-label={t('Navigation')}
       inert={drawer && !open}
       {...(drawer && open ? { role: 'dialog', 'aria-modal': true } : {})}
     >
       <div className={styles.brand}>
-        <Logo />
-        {expanded && (
+        {expanded ? (
           <div className={styles.brandText}>
-            <span className={styles.brandName}>ChurnSense AI</span>
-            <span className={styles.brandTag}>Retention intelligence</span>
+            <span className={styles.brandName} role="img" aria-label="ChurnSense AI">
+              <span className={styles.brandInk} aria-hidden="true">
+                ChurnSense
+              </span>
+              <span className={styles.brandAi} aria-hidden="true">
+                AI
+              </span>
+            </span>
+            <span className={styles.brandTag}>{t('Retention intelligence')}</span>
           </div>
+        ) : (
+          <span className={styles.brandTile} role="img" aria-label="ChurnSense AI">
+            <span className={styles.brandC} aria-hidden="true">
+              C
+            </span>
+          </span>
         )}
         <button
           ref={closeButton}
           type="button"
           className={`${styles.closeButton} ${styles.showSm}`}
           onClick={onClose}
-          aria-label="Close navigation menu"
+          aria-label={t('Close navigation menu')}
         >
           <icons.close size={14} />
         </button>
       </div>
-      <nav ref={nav} aria-label="Sections" className={styles.nav}>
+      <nav ref={nav} aria-label={t('Sections')} className={styles.nav}>
         {NAV_GROUPS.map((group) => (
           // Named whether or not its label is shown: a collapsed rail still has groups.
-          <div key={group} role="group" aria-label={group} className={styles.navGroup}>
+          <div key={group} role="group" aria-label={t(group)} className={styles.navGroup}>
             {expanded && (
               <span className={styles.group} aria-hidden="true">
-                {group}
+                {t(group)}
               </span>
             )}
-            {ROUTES.filter((route) => route.navGroup === group).map((route) => (
-              <NavItem
-                key={route.path}
-                route={route}
-                expanded={expanded}
-                current={route.path === pathname}
-                count={route.path === '/explorer' ? bookSize : undefined}
-                onFollow={onFollow}
-              />
-            ))}
+            {ROUTES.filter((route) => route.navGroup === group).map((route) =>
+              // A V2 page asks the dashboard's API for nothing, the book's size included.
+              route.path === '/explorer' && !v2Page ? (
+                <ExplorerItem
+                  key={route.path}
+                  route={route}
+                  expanded={expanded}
+                  current={route.path === pathname}
+                  onFollow={onFollow}
+                />
+              ) : (
+                <NavItem
+                  key={route.path}
+                  route={route}
+                  expanded={expanded}
+                  current={route.path === pathname}
+                  count={undefined}
+                  onFollow={onFollow}
+                />
+              ),
+            )}
           </div>
         ))}
         {/* Only in a build made with the preview on: otherwise left out of the bundle. */}
-        {V2_PREVIEW && <V2EntryLink expanded={expanded} onFollow={onFollow} />}
+        {V2_PREVIEW && <V2EntryLink expanded={expanded} pathname={pathname} onFollow={onFollow} />}
       </nav>
       {expanded && (
         <div className={styles.foot}>
-          {guide && <Guide pathname={pathname} onHide={hideGuide} onFollow={onFollow} />}
-          <Serving />
-          <p className={styles.disclaimer}>
-            Decision support, not a decision system. A probability is similarity to past churners,
-            not a causal claim.
-          </p>
+          {onV2 ? (
+            <V2SidebarFoot onFollow={onFollow} />
+          ) : (
+            <>
+              {guide && <Guide pathname={pathname} onHide={hideGuide} onFollow={onFollow} />}
+              <p className={styles.disclaimer}>
+                {t(
+                  'Decision support, not a decision system. A probability is similarity to past churners, not a causal claim.',
+                )}
+              </p>
+            </>
+          )}
         </div>
       )}
     </aside>
   );
+}
+
+/** The explorer lists the book: its size, as the service states it, and nothing without it. */
+function ExplorerItem(props: Omit<Parameters<typeof NavItem>[0], 'count'>) {
+  const bookSize = useDataSource()?.customers;
+  return <NavItem {...props} count={bookSize} />;
 }
 
 function NavItem({
@@ -177,7 +213,12 @@ function NavItem({
   const badge = expanded && count !== undefined ? int(count) : null;
   // The name holds every word the link shows, in order (WCAG 2.5.3), and the
   // same words on a collapsed rail, where only the icon shows.
-  const name = `${route.label}: ${route.description}${badge === null ? '' : `, ${badge} customers`}`;
+  const label = t(route.label);
+  const note = t(route.description);
+  const name =
+    count === undefined || !expanded
+      ? t('{0}: {1}', label, note)
+      : t('{0}: {1}, {2} customers', label, note, count);
   return (
     <Link
       to={route.path}
@@ -191,8 +232,8 @@ function NavItem({
         <>
           {/* The spaces render as nothing in a flex box; they keep the words apart in the text. */}
           <span className={styles.navText}>
-            <span className={styles.navLabel}>{route.label}</span>{' '}
-            <span className={styles.navNote}>{route.description}</span>
+            <span className={styles.navLabel}>{label}</span>{' '}
+            <span className={styles.navNote}>{note}</span>
           </span>
           {badge !== null && (
             <>
@@ -217,14 +258,14 @@ function Guide({
   onFollow: (() => void) | undefined;
 }) {
   return (
-    <section className={styles.guide} aria-label="Getting started">
+    <section className={styles.guide} aria-label={t('Getting started')}>
       <div className={styles.guideHead}>
-        <span className={styles.guideTitle}>New here? Start with three steps</span>
+        <span className={styles.guideTitle}>{t('New here? Start with three steps')}</span>
         <button
           type="button"
           className={styles.guideClose}
           onClick={onHide}
-          aria-label="Hide the getting started guide"
+          aria-label={t('Hide the getting started guide')}
         >
           <icons.close size={12} strokeWidth={2.4} />
         </button>
@@ -244,9 +285,9 @@ function Guide({
                   {i + 1}
                 </span>
                 <span className={styles.stepText}>
-                  <span className={styles.stepTitle}>{step.title}</span>
+                  <span className={styles.stepTitle}>{t(step.title)}</span>
                   <span className={here ? styles.stepHere : styles.stepNote}>
-                    {here ? 'you are here' : step.note}
+                    {here ? t('you are here') : t(step.note)}
                   </span>
                 </span>
               </Link>
@@ -255,68 +296,5 @@ function Guide({
         })}
       </ol>
     </section>
-  );
-}
-
-/** "isotonic-calibrated, clamped": how the served probabilities were made. */
-function calibrationNote(model: ModelInfo): string {
-  const calibration = model.calibrated
-    ? `${model.calibration_method ?? 'calibrated'}-calibrated`
-    : 'uncalibrated';
-  return model.probability_epsilon ? `${calibration}, clamped` : calibration;
-}
-
-/**
- * What is being served: the model, its operating point, the test figures the
- * release ledger records for it, and its calibration error on validation.
- */
-function Serving() {
-  const health = useHealth();
-  const info = useModelInfo();
-  // The performance page's own query: one request, shared, kept for the session.
-  const performance = usePerformance();
-  const loaded = health.data?.model_loaded === true;
-  const model = info.data;
-  const test = model?.test_evaluation;
-  const figure = (value: number | null | undefined) =>
-    value === null || value === undefined ? '—' : value.toFixed(3);
-  return (
-    <div className={styles.serving}>
-      <div className={styles.servingHead}>
-        <span className={styles.label}>Serving</span>
-        <span className={styles.status} data-state={loaded ? 'up' : 'down'}>
-          <span className={styles.dot} />
-          {health.isPending
-            ? 'Checking'
-            : health.isError
-              ? 'Unreachable'
-              : loaded
-                ? 'Loaded'
-                : 'No model'}
-        </span>
-      </div>
-      <div className={styles.modelName}>{model ? modelName(model.display_name) : '—'}</div>
-      <div className={styles.modelNote}>{model ? calibrationNote(model) : '—'}</div>
-      <div className={styles.figures}>
-        <div>
-          <div className={styles.figureName}>Threshold</div>
-          <div className={styles.figureValue}>{model ? cut(model.threshold) : '—'}</div>
-        </div>
-        <div>
-          <div className={styles.figureName}>Test precision</div>
-          <div className={styles.figureValue}>{figure(test?.precision)}</div>
-        </div>
-        <div>
-          <div className={styles.figureName}>Test recall</div>
-          <div className={styles.figureValue}>{figure(test?.recall)}</div>
-        </div>
-        <div>
-          <div className={styles.figureName}>Validation ECE</div>
-          <div className={styles.figureValue}>
-            {figure(performance.data?.validation_evaluation?.ece)}
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }

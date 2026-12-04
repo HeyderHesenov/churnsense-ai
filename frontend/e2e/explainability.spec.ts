@@ -142,7 +142,7 @@ test('the two tabs, by keyboard, ask for the cached figures once and the custome
   await answered;
   await expect(card(page).getByRole('table')).toBeVisible();
   const strip = page.getByRole('tablist', { name: 'Explainability sections' });
-  await strip.getByRole('tab', { name: /^Global attributions/ }).focus();
+  await strip.getByRole('tab', { name: /^Attributions/ }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/[?&]tab=rankings/);
   await expect(page.getByRole('region', { name: 'Two rankings, both published' })).toBeVisible();

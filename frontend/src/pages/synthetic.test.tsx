@@ -205,7 +205,12 @@ describe('Explainability, as a public demo', () => {
 
 describe('Patterns, as a public demo', () => {
   function show(path = '/patterns') {
-    server.use(syntheticInfo(), ...patternsApi());
+    // The lifecycle cards (tenure, segments) read the overview's cached figures.
+    server.use(
+      syntheticInfo(),
+      ...patternsApi(),
+      answer('get', '/api/overview', overview({ customers: SYNTHETIC.customers })),
+    );
     return renderAt(<App />, path);
   }
 
@@ -303,7 +308,7 @@ describe('Every page, with the dataset’s own customers listed', () => {
     ['/explorer', () => explorerApi()],
     ['/customer', () => customerApi()],
     ['/explainability', () => explainApi()],
-    ['/patterns', () => patternsApi()],
+    ['/patterns', () => [...patternsApi(), answer('get', '/api/overview', overview())]],
     ['/performance', () => [performanceApi()]],
     ['/simulator', () => [sweepApi()]],
   ])('%s shows no synthetic notice or mark', async (path, api) => {

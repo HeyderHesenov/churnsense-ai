@@ -69,9 +69,9 @@ describe('the lede', () => {
     expect(lede(7043, undefined)).toBe('All 7,043 rows with their served probability.');
   });
 
-  it('says why every outcome is withheld when provenance is not verified', () => {
+  it('says every outcome is withheld when provenance is not verified, the page adding the API’s reason', () => {
     expect(lede(7043, 'The dataset differs from the one the model was trained on.')).toBe(
-      'All 7,043 rows with their served probability. Observed outcomes are withheld: The dataset differs from the one the model was trained on.',
+      'All 7,043 rows with their served probability. Observed outcomes are withheld:',
     );
   });
 });

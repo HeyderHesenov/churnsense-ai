@@ -9,12 +9,14 @@ import {
   depNote,
   EXPLAIN_FAILED,
   EXPLAIN_UNAVAILABLE,
+  explainedCustomers,
   explainedSub,
   FAILED,
   groupName,
   groupText,
   incomparable,
   LEDE,
+  MAKE_EXPLAIN,
   MASKING_CAVEAT,
   METHOD_NOTES,
   MISMATCH,
@@ -29,6 +31,7 @@ import {
   TITLE,
   totalChargesNote,
 } from './copy';
+import { t } from './messages';
 
 const GLOBAL = globalExplanation();
 
@@ -36,6 +39,10 @@ describe('the method', () => {
   it('states the served method from the served figures', () => {
     expect(explainedSub(GLOBAL)).toBe('validation partition, seed 42');
     expect(explainedSub({ ...GLOBAL, seed: null })).toBe('validation partition');
+    // The API's partition is free text: one the page has no words for is named as sent.
+    expect(explainedSub({ ...GLOBAL, partition: 'holdout' })).toBe('holdout partition, seed 42');
+    expect(explainedSub({ ...GLOBAL, partition: 'holdout', seed: null })).toBe('holdout partition');
+    expect(explainedCustomers({ ...GLOBAL, partition: 'holdout' })).toBe('holdout customers');
     expect(additivity(1.942890293094024e-15)).toBe('1.9e-15');
     expect(additivity(0)).toBe('0');
   });
@@ -208,7 +215,9 @@ describe('the words', () => {
     ]) {
       expect(text).not.toMatch(CAUSAL);
     }
-    expect(NOT_CACHED.body).toContain('make explain');
+    expect(t(NOT_CACHED.body, MAKE_EXPLAIN)).toBe(
+      'A maintainer computes them with `make explain`; this page shows them once they exist.',
+    );
   });
 
   it('asks only what the charts show: no effect at a fixed value, no summed figure', () => {

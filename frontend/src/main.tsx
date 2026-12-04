@@ -1,16 +1,18 @@
 /**
  * Entry point. Fonts are bundled, never fetched from a third party: the
- * page's policy allows fonts from its own origin only. One subset (latin):
- * fontsource's per-subset files carry no unicode-range, so a second subset
- * of the same weight would replace the first for every character.
+ * page's policy allows fonts from its own origin only. Each weight's combined
+ * file declares every subset (latin, latin-ext, cyrillic, cyrillic-ext, …)
+ * with its unicode-range, so the browser downloads only the subsets a page's
+ * text uses: latin-ext carries Azerbaijani "ə ş ç ğ" and "₼", cyrillic carries
+ * Russian. The per-subset files carry no unicode-range and cannot be combined.
  */
-import '@fontsource/geist/latin-400.css';
-import '@fontsource/geist/latin-500.css';
-import '@fontsource/geist/latin-600.css';
-import '@fontsource/geist/latin-700.css';
-import '@fontsource/geist-mono/latin-400.css';
-import '@fontsource/geist-mono/latin-500.css';
-import '@fontsource/geist-mono/latin-600.css';
+import '@fontsource/geist/400.css';
+import '@fontsource/geist/500.css';
+import '@fontsource/geist/600.css';
+import '@fontsource/geist/700.css';
+import '@fontsource/geist-mono/400.css';
+import '@fontsource/geist-mono/500.css';
+import '@fontsource/geist-mono/600.css';
 import './styles/tokens.css';
 import './styles/base.css';
 

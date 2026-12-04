@@ -15,10 +15,10 @@ import { cleanCustomerId, MAX_CUSTOMER_ID } from '../../lib/customerId';
 import { pct, probabilityPct, signedPoints } from '../../lib/format';
 import { valueText } from '../../lib/labels';
 import {
+  attributeName,
   CARDS,
   EXPLAIN_FAILED,
   EXPLAIN_UNAVAILABLE,
-  featureName,
   incomparable,
   notFound,
   PROVENANCE_UNVERIFIED,
@@ -26,6 +26,7 @@ import {
   ROUNDING_NOTE,
 } from './copy';
 import { strongest, type Comparability } from './explain';
+import { t } from './messages';
 import styles from './Explain.module.css';
 
 export const CUSTOMER_TITLE_ID = 'customer-title';
@@ -70,13 +71,13 @@ export function CustomerCard({
     <Card titleId={CUSTOMER_TITLE_ID} variant="dense">
       <CardHeader
         id={CUSTOMER_TITLE_ID}
-        title={CARDS.customer.title}
-        subtitle={CARDS.customer.subtitle}
+        title={t(CARDS.customer.title)}
+        subtitle={t(CARDS.customer.subtitle)}
         focusable
       />
       <div className={styles.placer}>
         {examples.data && examples.data.customers.length > 0 && (
-          <nav aria-label="Example customers">
+          <nav aria-label={t('Example customers')}>
             <ul className={styles.picks}>
               {examples.data.customers.map((c) => (
                 <li key={c.id}>
@@ -110,7 +111,7 @@ export function CustomerCard({
           }}
         >
           <label htmlFor="explain-id" className={styles.idLabel}>
-            Customer ID
+            {t('Customer ID')}
           </label>
           <input
             id="explain-id"
@@ -123,11 +124,11 @@ export function CustomerCard({
             onChange={(event) => setDraft(event.target.value)}
           />
           <Button size="md" type="submit" disabled={blocked}>
-            Place customer
+            {t('Place customer')}
           </Button>
           {id !== '' && (
             <Button size="md" variant="ghost" onClick={onClear}>
-              Clear
+              {t('Clear')}
             </Button>
           )}
         </form>
@@ -152,23 +153,23 @@ function Status({
     case 'none':
       return (
         <p role="status" className={styles.note}>
-          {CARDS.customer.prompt}
+          {t(CARDS.customer.prompt)}
         </p>
       );
     case 'unverified':
       return (
         <p role="status" className={styles.note}>
-          {PROVENANCE_UNVERIFIED}
+          {t(PROVENANCE_UNVERIFIED)}
         </p>
       );
     case 'unavailable':
       return (
         <p role="status" className={styles.note}>
-          {EXPLAIN_UNAVAILABLE}
+          {t(EXPLAIN_UNAVAILABLE)}
         </p>
       );
     case 'pending':
-      return <Skeleton label={`Loading the attributions of ${id}`} rows={2} />;
+      return <Skeleton label={t('Loading the attributions of {=0}', id)} rows={2} />;
     case 'notFound':
       return (
         <p role="status" className={styles.note}>
@@ -178,7 +179,7 @@ function Status({
     case 'failed':
       return (
         <div role="alert" className={styles.failed}>
-          <p>{EXPLAIN_FAILED}</p>
+          <p>{t(EXPLAIN_FAILED)}</p>
           <Button
             size="xs"
             onClick={() => {
@@ -187,7 +188,7 @@ function Status({
               document.getElementById(CUSTOMER_TITLE_ID)?.focus();
             }}
           >
-            Ask for the attributions again
+            {t('Ask for the attributions again')}
           </Button>
         </div>
       );
@@ -199,7 +200,7 @@ function Status({
           <div role="alert" className={styles.failed}>
             <p>{incomparable('artifact')}</p>
             <Button size="xs" onClick={onReload}>
-              Reload figures
+              {t('Reload figures')}
             </Button>
           </div>
         );
@@ -228,30 +229,27 @@ function Summary({
   const { raises, lowers } = strongest(explanation, 3);
   const named = (list: Explanation['contributions']) =>
     list.length === 0
-      ? 'none'
+      ? t('none')
       : list
-          .map(
-            (c) =>
-              `${global.labels[c.feature] ?? featureName(c.feature)} ${signedPoints(c.shap_value)}`,
-          )
+          .map((c) => `${attributeName(global, c.feature)} ${signedPoints(c.shap_value)}`)
           .join(', ');
   return (
     <div className={styles.summary}>
       <dl className={styles.figures}>
         <div>
-          <dt>Base value</dt>
+          <dt>{t('Base value')}</dt>
           <dd>{pct(explanation.base_value)}</dd>
         </div>
         <div>
-          <dt>Served probability</dt>
+          <dt>{t('Served probability')}</dt>
           <dd>{probabilityPct(explanation.churn_probability)}</dd>
         </div>
         <div>
-          <dt>Raises the estimate most (pp)</dt>
+          <dt>{t('Raises the estimate most (pp)')}</dt>
           <dd>{named(raises)}</dd>
         </div>
         <div>
-          <dt>Lowers it most (pp)</dt>
+          <dt>{t('Lowers it most (pp)')}</dt>
           <dd>{named(lowers)}</dd>
         </div>
       </dl>
@@ -260,18 +258,18 @@ function Summary({
       </p>
       <div className={styles.contributions}>
         <table className={styles.table}>
-          <caption className="sr">{`${id}: every contribution`}</caption>
+          <caption className="sr">{t('{=0}: every contribution', id)}</caption>
           <thead>
             <tr>
-              <th scope="col">Attribute</th>
-              <th scope="col">Value</th>
-              <th scope="col">Contribution (pp)</th>
+              <th scope="col">{t('Attribute')}</th>
+              <th scope="col">{t('Value')}</th>
+              <th scope="col">{t('Contribution (pp)')}</th>
             </tr>
           </thead>
           <tbody>
             {explanation.contributions.map((c) => (
               <tr key={c.feature}>
-                <th scope="row">{global.labels[c.feature] ?? featureName(c.feature)}</th>
+                <th scope="row">{attributeName(global, c.feature)}</th>
                 <td>{valueText(c.feature, c.value)}</td>
                 <td className={styles.num}>{signedPoints(c.shap_value)}</td>
               </tr>
@@ -280,9 +278,9 @@ function Summary({
         </table>
       </div>
       <p className={styles.note}>
-        {ROUNDING_NOTE}{' '}
+        {t(ROUNDING_NOTE)}{' '}
         <Link to={`/customer?id=${encodeURIComponent(id)}`} className={styles.link}>
-          See the full waterfall for {id}
+          {t('See the full waterfall for {=0}', id)}
         </Link>
       </p>
     </div>

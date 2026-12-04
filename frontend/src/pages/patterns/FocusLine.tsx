@@ -9,6 +9,7 @@ import { Link } from '../../app/router';
 import { icons } from '../../components/icons';
 import { useSynthetic } from '../../components/ui/DataSourceNote';
 import { explorerText, focusText, showing } from './copy';
+import { t } from './messages';
 import { explore, sameGroup, type View } from './patterns';
 import styles from './Patterns.module.css';
 
@@ -37,7 +38,7 @@ export function FocusLine({ view, data, active, pinned, next }: Props) {
           showing(data, next)
         ) : (
           <>
-            {isPinned && <b className={styles.pinMark}>Pinned · </b>}
+            {isPinned && <b className={styles.pinMark}>{t('Pinned · ')}</b>}
             {focusText(view, shown, data)}
           </>
         )}

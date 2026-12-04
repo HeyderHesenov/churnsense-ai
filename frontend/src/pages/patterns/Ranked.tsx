@@ -5,9 +5,10 @@
  */
 import type { Cell, Segments } from '../../api/queries';
 import { Card, CardHeader } from '../../components/ui/Surface';
-import { int, pct } from '../../lib/format';
+import { pct } from '../../lib/format';
 import { cx } from '../../lib/style';
 import { cellName, interval, RANKED, rankedSubtitle } from './copy';
+import { t } from './messages';
 import { sameGroup, type View } from './patterns';
 import styles from './Patterns.module.css';
 
@@ -33,11 +34,11 @@ export function Ranked({ view, data, pinned, stale, onToggle, onUnpin }: Props) 
       <CardHeader
         id="ranked-title"
         level={3}
-        title={RANKED.title}
+        title={t(RANKED.title)}
         subtitle={rankedSubtitle(reported, data.min_customers)}
       />
       {data.ranked.length === 0 ? (
-        <p className={styles.note}>{RANKED.empty}</p>
+        <p className={styles.note}>{t(RANKED.empty)}</p>
       ) : (
         <div className={cx(stale && styles.stale)} inert={stale}>
           <ol className={styles.ranked}>
@@ -56,7 +57,7 @@ export function Ranked({ view, data, pinned, stale, onToggle, onUnpin }: Props) 
                   >
                     <span className={styles.rankName}>{cellName(view, cell)}</span>
                     <span className={styles.rankFigures}>
-                      <b>{pct(cell.rate)}</b> {interval(cell)} · n {int(cell.n)}
+                      {t.rich('{0} {1} · n {2}', <b>{pct(cell.rate)}</b>, interval(cell), cell.n)}
                     </span>
                     {/* No viewBox: places are shares of the width, the dot stays round. */}
                     <svg className={styles.track} aria-hidden="true">
@@ -85,8 +86,8 @@ export function Ranked({ view, data, pinned, stale, onToggle, onUnpin }: Props) 
             })}
           </ol>
           <p className={styles.axis} aria-hidden="true">
-            <span>0%</span>
-            <span>{RANKED.axis}</span>
+            <span>{pct(0, 0)}</span>
+            <span>{t(RANKED.axis)}</span>
             <span>{pct(top, 0)}</span>
           </p>
         </div>

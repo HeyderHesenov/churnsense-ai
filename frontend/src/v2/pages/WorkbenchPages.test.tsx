@@ -33,30 +33,36 @@ describe('the portfolio', () => {
 
     const banner = await screen.findByRole('note', { name: 'About this data' });
     expect(banner).toHaveTextContent('Synthetic demo data');
-    expect(banner).toHaveTextContent('Snapshot 31 October 2026');
+    expect(banner).toHaveTextContent('Snapshot October 31, 2026');
     expect(banner).toHaveTextContent('500 generated accounts');
     expect(banner).toHaveTextContent('Not your uploaded file, not real customers');
 
-    const tiles = screen.getByRole('group', { name: 'Accounts by rule level' });
+    // PO-1: the stacked level card, its total beside the level rows that link to the list.
+    const levelCard = screen.getByRole('region', { name: 'Accounts by rule level' });
+    expect(within(levelCard).getByText('500')).toBeInTheDocument();
+    const tiles = within(levelCard).getByRole('group', { name: 'Accounts by rule level' });
     expect(within(tiles).getByText('Attention').closest('a')).toHaveAttribute(
       'href',
       '/v2/accounts?level=attention',
     );
-    for (const figure of ['500', '184', '79', '132', '105']) {
+    for (const figure of ['184', '79', '132', '105']) {
       expect(within(tiles).getByText(figure)).toBeInTheDocument();
     }
     expect(within(tiles).getByText('22 trialing · 29 paused · 54 canceled')).toBeInTheDocument();
 
-    const usd = screen.getByRole('row', { name: /^USD/ });
+    // PO-3: one card per currency, each with its own amounts.
+    const usd = screen.getByRole('article', { name: 'USD recurring revenue' });
     expect(usd).toHaveTextContent('$2,180,361.10');
     expect(usd).toHaveTextContent('$1,237,413.44');
-    const eur = screen.getByRole('row', { name: /^EUR/ });
+    const eur = screen.getByRole('article', { name: 'EUR recurring revenue' });
     expect(eur).toHaveTextContent('€364,090.44');
     expect(screen.getByText(/not a forecast of lost revenue/)).toBeInTheDocument();
 
-    expect(screen.getByText('0–30 days · attention').nextElementSibling).toHaveTextContent(
-      '50 accounts',
+    // PO-4: each renewal window under its level's badge, not the raw severity value.
+    const [soon] = within(screen.getByRole('list', { name: 'Renewal windows' })).getAllByRole(
+      'listitem',
     );
+    expect(soon).toHaveTextContent(/^Attention50 accounts0–30 days to renewal$/);
     expect(screen.getByText(/not by a model: there is no probability/)).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Rules' })).toHaveTextContent('payment_past_due');
     expect(screen.getByText(/Synthetic preview data: every account/)).toBeInTheDocument();
@@ -113,8 +119,9 @@ describe('the account list', () => {
     expect(within(row).getByText('Attention')).toBeInTheDocument();
     expect(within(row).getByText('Renewal approaching')).toBeInTheDocument();
     expect(within(row).getByText('€2,890.38')).toBeInTheDocument();
-    expect(within(row).getByText('31 Oct 2026')).toBeInTheDocument();
-    expect(within(row).getByText('in 0 days')).toBeInTheDocument();
+    expect(within(row).getByText('Oct 31, 2026')).toBeInTheDocument();
+    // AC-3: a renewal on the snapshot date reads "today", as the artboard words it.
+    expect(within(row).getByText('today')).toBeInTheDocument();
     expect(within(row).getByText(/Prepare for the renewal/)).toBeInTheDocument();
     expect(within(row).getByRole('link')).toHaveAttribute('href', '/v2/account?id=DEMO-ACC-000188');
 
@@ -122,7 +129,7 @@ describe('the account list', () => {
     expect(within(paused).getAllByText('Not assessed')).toHaveLength(2);
 
     expect(screen.getByRole('note', { name: 'About this data' })).toHaveTextContent(
-      '31 October 2026',
+      'October 31, 2026',
     );
     expect(queries[0]?.toString()).toBe('sort=priority&page=1&page_size=25');
   });
@@ -133,9 +140,10 @@ describe('the account list', () => {
     renderV2('/v2/accounts');
     await screen.findByRole('row', { name: /Synthetic Copper Works/ });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Attention' }));
+    // AC-1: each level chip carries the portfolio summary's own count.
+    await userEvent.click(await screen.findByRole('button', { name: 'Attention 184' }));
     await waitFor(() => expect(queries.at(-1)?.getAll('level')).toEqual(['attention']));
-    await userEvent.click(screen.getByRole('button', { name: 'Watch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Watch 79' }));
     await waitFor(() => expect(queries.at(-1)?.getAll('level')).toEqual(['attention', 'watch']));
     await userEvent.click(screen.getByRole('button', { name: 'Past due' }));
     await waitFor(() => expect(queries.at(-1)?.getAll('status')).toEqual(['past_due']));
@@ -181,7 +189,11 @@ describe('the account list', () => {
     expect(query?.get('currency')).toBe('EUR');
     expect(query?.get('sort')).toBe('mrr_desc');
     expect(query?.get('page_size')).toBe('50');
-    expect(screen.getByRole('button', { name: 'Watch' })).toHaveAttribute('aria-pressed', 'true');
+    // AC-1: with EUR chosen, the chip counts are the summary's EUR counts.
+    expect(await screen.findByRole('button', { name: 'Watch 16' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('an empty result offers to clear the filters', async () => {
@@ -193,8 +205,13 @@ describe('the account list', () => {
       ),
     );
     renderV2('/v2/accounts?q=nothing');
-    expect(await screen.findByText('No account matches')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear the filters' }));
+    const empty = (await screen.findByText('No account matches')).closest('[role="status"]');
+    expect(empty).not.toBeNull();
+    // The filter bar offers it too (v85 artboard); the empty state's own button is the one here.
+    expect(screen.getAllByRole('button', { name: 'Clear the filters' })).toHaveLength(2);
+    await userEvent.click(
+      within(empty as HTMLElement).getByRole('button', { name: 'Clear the filters' }),
+    );
     expect(await screen.findByRole('row', { name: /Synthetic Copper Works/ })).toBeInTheDocument();
     expect(window.location.search).toBe('');
   });
@@ -238,7 +255,7 @@ describe('an account', () => {
     expect(asked).toBe('/api/v2/accounts/DEMO-ACC-000188');
 
     expect(screen.getByRole('note', { name: 'About this data' })).toHaveTextContent(
-      '31 October 2026',
+      'October 31, 2026',
     );
     expect(screen.getByText('Where to look first.').parentElement).toHaveTextContent(
       'Prepare for the renewal on 2026-10-31.',
@@ -247,17 +264,18 @@ describe('an account', () => {
     expect(signals).toHaveTextContent('Renewal approaching');
     expect(signals).toHaveTextContent('0 days');
     expect(screen.getByLabelText('Evidence: Renewal approaching')).toHaveTextContent(
-      'renewal_date · 31 Oct 2026',
+      'renewal_date · Oct 31, 2026',
     );
     expect(screen.getByRole('list', { name: 'Rules not applied' })).toHaveTextContent(
       'sessions_decline: No snapshot 30 to 45 days earlier to compare with.',
     );
     expect(screen.getByText('365 days')).toBeInTheDocument();
 
-    const history = screen.getByRole('table');
+    // AD-5: the chart keeps its own screen-reader table; this is the visible history table.
+    const history = screen.getByRole('table', { name: 'Snapshot history table' });
     const rows = within(history).getAllByRole('row');
     expect(rows).toHaveLength(3);
-    expect(rows[1]).toHaveTextContent('1 Sept 2026');
+    expect(rows[1]).toHaveTextContent('Sep 1, 2026');
     expect(rows[1]).toHaveTextContent('No signals');
     expect(rows[2]).toHaveTextContent('Attention');
   });

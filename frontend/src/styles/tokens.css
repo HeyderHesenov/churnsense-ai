@@ -109,6 +109,23 @@
   --observed-below: #6f84a0;
   --count: #8b949e;
   --hatch: rgba(139, 148, 158, 0.16);
+  /* The rule levels of the V2 Prototype (attention, watch, no signals, not assessed). */
+  --level-attention: #e8578f;
+  --level-attention-ink: #f7abc8;
+  --level-attention-soft: rgba(232, 87, 143, 0.12);
+  --level-attention-line: rgba(232, 87, 143, 0.42);
+  --level-watch: #ec835a;
+  --level-watch-ink: #f5b899;
+  --level-watch-soft: rgba(236, 131, 90, 0.12);
+  --level-watch-line: rgba(236, 131, 90, 0.42);
+  --level-none: #56667b;
+  --level-none-ink: #c3ccd6;
+  --level-none-soft: rgba(86, 102, 123, 0.16);
+  --level-none-line: #334050;
+  --level-unassessed: #2a3440;
+  --level-unassessed-ink: #8b949e;
+  --level-unassessed-line: #3a4552;
+  --level-unassessed-dot: #5a6573;
 
   /* Status */
   --ok: #3fa655;

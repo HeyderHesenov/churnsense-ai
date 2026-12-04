@@ -19,8 +19,10 @@ import { flushSync } from 'react-dom';
 import { useLocation } from '../../app/router';
 import { readPreference, writePreference } from '../../lib/preferences';
 import { SMALL_SCREEN, useMediaQuery } from '../../lib/useMediaQuery';
+import { Toaster } from '../ui/Toast';
 import { Sidebar, type SidebarProps } from './Sidebar';
 import styles from './Shell.module.css';
+import { t } from '../../i18n/shared';
 
 /** The page's content: the skip link's target, and where a page-wide retry leaves the reader. */
 export const MAIN_ID = 'main';
@@ -102,7 +104,7 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
             main.current?.focus();
           }}
         >
-          Skip to content
+          {t('Skip to content')}
         </a>
         <Navigation
           expanded={expanded || small}
@@ -116,7 +118,7 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
             type="button"
             className={styles.backdrop}
             onClick={closeDrawer}
-            aria-label="Close navigation menu"
+            aria-label={t('Close navigation menu')}
             tabIndex={-1}
           />
         )}
@@ -129,6 +131,7 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
         >
           {children}
         </main>
+        <Toaster />
       </div>
     </ShellContext.Provider>
   );

@@ -16,6 +16,7 @@ import {
   type ExplorerState,
   type Preset,
 } from './explorer';
+import { t } from './messages';
 import styles from './Explorer.module.css';
 
 interface PresetsProps {
@@ -25,7 +26,8 @@ interface PresetsProps {
 
 export function Presets({ state, set }: PresetsProps) {
   return (
-    <div role="group" aria-label="Saved views" className={styles.presets}>
+    // On a phone the views scroll sideways in one row rather than stacking.
+    <div role="group" aria-label={t('Saved views')} className={styles.presets}>
       {PRESETS.map((preset) => (
         <PresetChip
           key={preset.label}
@@ -55,7 +57,7 @@ function PresetChip({
       onToggle={onApply}
       count={count.data !== undefined ? int(count.data) : count.isError ? '—' : '…'}
     >
-      {preset.label}
+      {t(preset.label)}
     </ToggleChip>
   );
 }

@@ -27,6 +27,7 @@ import {
   type ExplorerState,
   type IdleReason,
 } from './explorer';
+import { t } from './messages';
 import styles from './CustomerTable.module.css';
 
 interface CustomerTableProps {
@@ -38,6 +39,8 @@ interface CustomerTableProps {
   idle: IdleReason;
   info: ModelInfo | undefined;
   withheld: string | null;
+  /** How many customers the filters keep, once the API has counted them. */
+  total: number | undefined;
   /** The open customer's place in the whole list, when it is on this page. */
   openIndex: number | null;
   onOpen: (id: string) => void;
@@ -52,6 +55,7 @@ export function CustomerTable({
   idle,
   info,
   withheld,
+  total,
   openIndex,
   onOpen,
   onClose,
@@ -75,34 +79,42 @@ export function CustomerTable({
     <section
       id={CUSTOMERS_ID}
       tabIndex={-1}
-      aria-label="Customers"
+      aria-label={t('Customers')}
       aria-busy={idle === null && listing.isPlaceholderData}
       className={styles.list}
     >
       <div className={styles.listHead}>
-        <h2 className={styles.listTitle}>Scored customers</h2>
+        <h2 className={styles.listTitle}>{t('Scored customers')}</h2>
         <span className={styles.listMeta}>{sortNote(state.sort, state.dir)}</span>
       </div>
       {idle ? (
         <EmptyState
-          title="No customer matches these filters"
-          action={{ label: 'Reset filters', onClick: reset }}
+          title={t('No customer matches these filters')}
+          action={{ label: t('Reset filters'), onClick: reset }}
         >
           {hint}
         </EmptyState>
       ) : listing.isPending ? (
         <div className={styles.inset}>
-          <Skeleton label="Loading scored customers…" rows={6} />
+          <Skeleton
+            label={
+              total === undefined
+                ? t('Loading scored customers…')
+                : t('Loading {0} scored {0|customer|customers}…', total)
+            }
+            rows={6}
+          />
         </div>
       ) : listing.isError || !page ? (
         <ErrorState onRetry={() => void listing.refetch()} focusTo={CUSTOMERS_ID}>
-          The customer book could not be loaded. Every figure on this page comes from the API, so
-          none is shown until it answers.
+          {t(
+            'The customer book could not be loaded. Every figure on this page comes from the API, so none is shown until it answers.',
+          )}
         </ErrorState>
       ) : page.rows.length === 0 ? (
         <EmptyState
-          title="No customer matches these filters"
-          action={{ label: 'Reset filters', onClick: reset }}
+          title={t('No customer matches these filters')}
+          action={{ label: t('Reset filters'), onClick: reset }}
         >
           {hint}
         </EmptyState>
@@ -157,19 +169,37 @@ function Table({ rows, state, set, openId, onOpen, onClose }: TableProps) {
   };
   return (
     <div className={styles.scroll}>
-      <div role="table" aria-label="Customers" className={styles.table}>
+      <div role="table" aria-label={t('Customers')} className={styles.table}>
         <div role="rowgroup">
           <div role="row" className={cx(styles.row, styles.head)}>
-            <SortHeader column="id" label="Customer" sort={sort} onSort={onSort} />
-            <SortHeader column="probability" label="Probability" sort={sort} onSort={onSort} />
+            <SortHeader column="id" label={t('Customer')} sort={sort} onSort={onSort} />
+            <SortHeader column="probability" label={t('Probability')} sort={sort} onSort={onSort} />
             <div role="columnheader" className={cx(styles.headCell, styles.folds)}>
-              Band
+              {t('Band')}
             </div>
-            <SortHeader column="tenure" label="Tenure" sort={sort} onSort={onSort} align="end" />
-            <SortHeader column="monthly" label="Monthly" sort={sort} onSort={onSort} align="end" />
-            <SortHeader column="at_risk" label="At risk" sort={sort} onSort={onSort} align="end" />
+            <SortHeader
+              column="tenure"
+              label={t('Tenure')}
+              sort={sort}
+              onSort={onSort}
+              align="end"
+            />
+            <SortHeader
+              column="monthly"
+              label={t('Monthly')}
+              sort={sort}
+              onSort={onSort}
+              align="end"
+            />
+            <SortHeader
+              column="at_risk"
+              label={t('At risk')}
+              sort={sort}
+              onSort={onSort}
+              align="end"
+            />
             <div role="columnheader" className={cx(styles.headCell, styles.last, styles.folds)}>
-              Outcome
+              {t('Outcome')}
             </div>
           </div>
         </div>
@@ -213,15 +243,15 @@ function Row({ row, open, onToggle }: { row: CustomerRow; open: boolean; onToggl
         <BandLabel band={row.risk_band} inked />
       </div>
       <div role="cell" className={cx(styles.cell, styles.number, styles.tenure)}>
-        <CellLabel>Tenure</CellLabel>
-        <span>{row.tenure} mo</span>
+        <CellLabel>{t('Tenure')}</CellLabel>
+        <span>{t('{0} mo', row.tenure)}</span>
       </div>
       <div role="cell" className={cx(styles.cell, styles.number, styles.monthly)}>
-        <CellLabel>Monthly</CellLabel>
+        <CellLabel>{t('Monthly')}</CellLabel>
         <span>{cents(row.monthly_charges)}</span>
       </div>
       <div role="cell" className={cx(styles.cell, styles.number, styles.strong, styles.atRisk)}>
-        <CellLabel>At risk</CellLabel>
+        <CellLabel>{t('At risk')}</CellLabel>
         <span>{row.at_risk === null ? '—' : cents(row.at_risk)}</span>
       </div>
       <div role="cell" className={cx(styles.cell, styles.last, styles.outcome)}>

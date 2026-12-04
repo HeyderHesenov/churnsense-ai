@@ -4,8 +4,8 @@
  * the two experiences never presented as one.
  */
 
-/** The breadcrumb's section on every V2 page. */
-export const SECTION = 'V2 Preview';
+/** The breadcrumb's section on every V2 page (E-6: the visible name; code names stay). */
+export const SECTION = 'V2 Prototype';
 
 export const PREVIEW_NOTE = {
   title: 'Local preview.',

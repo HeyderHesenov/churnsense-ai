@@ -7,6 +7,7 @@
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
 import { cx } from '../../lib/style';
 import { plainCaught, plainMissed, plainOffers } from './copy';
+import { t } from './messages';
 import { precisionOf, recallOf, type Outcome, type Recorded } from './performance';
 import styles from './Performance.module.css';
 
@@ -51,21 +52,21 @@ export function PlainCards({ record }: { record: Recorded }) {
   const items = [
     {
       key: 'caught',
-      title: 'Churners flagged',
+      title: t('Churners flagged'),
       text: plainCaught(m.tp, m.positives),
-      rate: `recall ${recallOf(m.positives, m.recall)}`,
+      rate: t('recall {0}', recallOf(m.positives, m.recall)),
       bar: <Split first={['tp', m.tp]} second={['fn', m.fn]} lit="tp" />,
     },
     {
       key: 'offers',
-      title: 'Who the flags reach',
+      title: t('Who the flags reach'),
       text: plainOffers(m.tp, m.fp),
-      rate: `precision ${precisionOf(m.tp + m.fp, m.precision)}`,
+      rate: t('precision {0}', precisionOf(m.tp + m.fp, m.precision)),
       bar: <Split first={['tp', m.tp]} second={['fp', m.fp]} lit="tp" />,
     },
     {
       key: 'missed',
-      title: 'Churners missed',
+      title: t('Churners missed'),
       text: plainMissed(m.fn, m.threshold),
       rate: null,
       bar: <Split first={['tp', m.tp]} second={['fn', m.fn]} lit="fn" />,
@@ -73,7 +74,7 @@ export function PlainCards({ record }: { record: Recorded }) {
   ];
   return (
     <Card titleId="plain-title" className={styles.card}>
-      <CardHeader id="plain-title" title="In plain words" aside={<Tag>TEST</Tag>} />
+      <CardHeader id="plain-title" title={t('In plain words')} aside={<Tag>{t('TEST')}</Tag>} />
       <ul className={styles.plainList}>
         {items.map((item) => (
           <li key={item.key} className={styles.plainItem}>

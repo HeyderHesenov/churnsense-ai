@@ -10,6 +10,7 @@ import { int, pct } from '../../lib/format';
 import { level } from '../../lib/labels';
 import { cx } from '../../lib/style';
 import { cellText, focusText, hiddenMark, legendText, measureName, viewName } from './copy';
+import { t } from './messages';
 import {
   grid,
   sameGroup,
@@ -75,12 +76,16 @@ export function CrossTab({
       <div className={styles.scroll}>
         <table className={styles.table}>
           <caption className="sr">
-            {`${viewName(view)}: observed churn of the training partition, ${measureName(measure).toLowerCase()} shown`}
+            {t(
+              '{0}: observed churn of the training partition, {1} shown',
+              viewName(view),
+              measureName(measure).toLocaleLowerCase(),
+            )}
           </caption>
           <thead>
             <tr>
               <th scope="col" className={styles.corner}>
-                <span>All</span>
+                <span>{t('All')}</span>
                 <span className={styles.margin}>
                   {data.base_rate === null ? '—' : pct(data.base_rate)}
                 </span>
@@ -177,7 +182,7 @@ function CellButton({
       <span className={styles.count}>
         {cell.suppressed && measure !== 'customers'
           ? hiddenMark(cell, minimum)
-          : `n ${int(cell.n)}`}
+          : t('n {0}', cell.n)}
       </span>
       <span id={descriptionId} hidden>
         {description}
@@ -195,7 +200,7 @@ function Legend({ scale }: { scale: Scale }) {
       <span>{high}</span>
       <span className={styles.legendWhat}>{what}</span>
       <span className={styles.hatchSwatch} />
-      <span>churn hidden</span>
+      <span>{t('churn hidden')}</span>
     </div>
   );
 }

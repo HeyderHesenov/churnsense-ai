@@ -8,8 +8,9 @@ import type { GlobalExplanation } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { cx } from '../../lib/style';
-import { ASSOCIATION_METHOD, CARDS, featureName } from './copy';
+import { ASSOCIATION_METHOD, attributeName, CARDS } from './copy';
 import { slopeLines } from './explain';
+import { t } from './messages';
 import styles from './Explain.module.css';
 
 const S = { width: 560, left: 150, right: 410, top: 26, step: 15.4, bottom: 16 };
@@ -32,15 +33,19 @@ interface Props {
 
 export function Rankings({ global, feature, onPick }: Props) {
   const lines = slopeLines(global);
-  const name = (f: string) => global.labels[f] ?? featureName(f);
+  const name = (f: string) => attributeName(global, f);
   const header = (
-    <CardHeader id="rankings-title" title={CARDS.rankings.title} subtitle={ASSOCIATION_METHOD} />
+    <CardHeader
+      id="rankings-title"
+      title={t(CARDS.rankings.title)}
+      subtitle={t(ASSOCIATION_METHOD)}
+    />
   );
   if (lines.length === 0) {
     return (
       <Card titleId="rankings-title" className={styles.card}>
         {header}
-        <p className={styles.note}>{CARDS.rankings.unavailable}</p>
+        <p className={styles.note}>{t(CARDS.rankings.unavailable)}</p>
       </Card>
     );
   }
@@ -55,19 +60,23 @@ export function Rankings({ global, feature, onPick }: Props) {
       <div className={styles.rankings}>
         <ChartFrame
           className={styles.slopeFrame}
-          label={`Rank on its own against rank in the model, for ${lines.length} attributes ranked both ways`}
+          wide
+          label={t(
+            'Rank on its own against rank in the model, for {0} attributes ranked both ways',
+            lines.length,
+          )}
           table={{
-            caption: 'Ranks on their own and in the model',
-            columns: ['Attribute', 'On its own', 'In the model'],
+            caption: t('Ranks on their own and in the model'),
+            columns: [t('Attribute'), t('On its own'), t('In the model')],
             rows: lines.map((l) => [name(l.feature), `#${l.association}`, `#${l.model}`]),
           }}
         >
           <svg viewBox={`0 0 ${S.width} ${height}`}>
             <text className={styles.slopeHead} x={S.left} y={12} textAnchor="end">
-              ON ITS OWN
+              {t('ON ITS OWN')}
             </text>
             <text className={styles.slopeHead} x={S.right} y={12}>
-              IN THE MODEL
+              {t('IN THE MODEL')}
             </text>
             {lines
               .filter((l) => l !== selected)
@@ -93,7 +102,7 @@ export function Rankings({ global, feature, onPick }: Props) {
           </svg>
         </ChartFrame>
         <div className={styles.chips}>
-          <p className={styles.note}>{CARDS.rankings.hint}</p>
+          <p className={styles.note}>{t(CARDS.rankings.hint)}</p>
           <ul className={styles.chipList}>
             {lines.map((l) => {
               const on = l.feature === feature;

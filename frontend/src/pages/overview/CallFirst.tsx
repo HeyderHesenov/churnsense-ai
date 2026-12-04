@@ -16,6 +16,8 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { cents, cut, probability } from '../../lib/format';
 import { profile } from '../../lib/labels';
+import { bandName } from './copy';
+import { t } from './messages';
 import { DEFAULT_QUEUE, defaultBands, queueQuery } from './queue';
 import { arcs } from './scale';
 import styles from './CallFirst.module.css';
@@ -44,24 +46,24 @@ export function CallFirst({ book, queue, onQueue, className }: CallFirstProps) {
         focusable
         title={
           <>
-            Customers to call first <SyntheticTag />
+            {t('Customers to call first')} <SyntheticTag />
           </>
         }
-        subtitle="The retention queue’s first three: flagged, most monthly revenue at risk"
+        subtitle={t('The retention queue’s first three: flagged, most monthly revenue at risk')}
       />
       {defaults.length === 0 ? (
-        <EmptyState title="Nobody is flagged">
-          No customer reaches the {cut(book.threshold)} threshold.
+        <EmptyState title={t('Nobody is flagged')}>
+          {t('No customer reaches the {0} threshold.', cut(book.threshold))}
         </EmptyState>
       ) : listing.isPending ? (
-        <Skeleton label="Loading the customers to call first" rows={1} rowHeight={150} />
+        <Skeleton label={t('Loading the customers to call first')} rows={1} rowHeight={150} />
       ) : listing.isError || !page ? (
         <ErrorState inline onRetry={() => void listing.refetch()} focusTo="call-first">
-          The customers to call first could not be loaded.
+          {t('The customers to call first could not be loaded.')}
         </ErrorState>
       ) : rows.length === 0 ? (
-        <EmptyState title="Nobody is in the queue">
-          Everyone flagged is recorded as churned; the explorer still lists them.
+        <EmptyState title={t('Nobody is in the queue')}>
+          {t('Everyone flagged is recorded as churned; the explorer still lists them.')}
         </EmptyState>
       ) : (
         <>
@@ -74,7 +76,7 @@ export function CallFirst({ book, queue, onQueue, className }: CallFirstProps) {
           </ol>
           <p className={styles.explanations}>
             <Link to={queue} className={styles.all} onClick={onQueue}>
-              View explanations in Retention Queue
+              {t('View explanations in Retention Queue')}
               <icons.arrowRight size={14} />
             </Link>
           </p>
@@ -94,7 +96,7 @@ function CustomerCard({ row }: { row: CustomerRow }) {
     >
       <span className={styles.head}>
         <span className={styles.avatar} aria-hidden="true">
-          {row.risk_band.charAt(0)}
+          {bandName(row.risk_band).charAt(0)}
         </span>
         <span className={styles.who}>
           <span className={styles.id}>{row.id}</span>
@@ -123,16 +125,14 @@ function CustomerCard({ row }: { row: CustomerRow }) {
         {row.status === 'unknown' && (
           <>
             {' '}
-            <span className={styles.status}>Status unknown</span>
+            <span className={styles.status}>{t('Status unknown')}</span>
           </>
         )}
       </span>
       <span className={styles.foot}>
-        <span>
-          {row.tenure} mo · {cents(row.monthly_charges)}/mo
-        </span>{' '}
+        <span>{t('{0} mo · {1}/mo', row.tenure, cents(row.monthly_charges))}</span>{' '}
         <span className={styles.atRisk}>
-          {row.at_risk === null ? 'at risk unknown' : `${cents(row.at_risk)} at risk / mo`}
+          {row.at_risk === null ? t('at risk unknown') : t('{0} at risk / mo', cents(row.at_risk))}
         </span>
       </span>
     </Link>

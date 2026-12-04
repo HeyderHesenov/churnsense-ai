@@ -121,3 +121,18 @@
   padding: 0 11px;
   font-size: 12px;
 }
+/*
+ * On a phone a control wider than its card (longer words in Azerbaijani or
+ * Russian) scrolls sideways inside its own frame, as chip rows do; its
+ * options stay on one line each.
+ */
+@media (max-width: 600px) {
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .seg {
+    flex: none;
+  }
+}

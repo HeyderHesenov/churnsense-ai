@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, SimulatedBadge, Tag } from '../../components/ui/Surface';
 import { cut, pct, signedMoney } from '../../lib/format';
 import { cx } from '../../lib/style';
-import { sensitivityNote, whyNotPeak } from './copy';
+import { sensitivityNote, t, whyNotPeak } from './copy';
 import { ForAssumptions } from './ForAssumptions';
 import { readField, type Range } from './simulator';
 import styles from './Simulator.module.css';
@@ -16,7 +16,7 @@ import styles from './Simulator.module.css';
 export function WhyNotPeak({ sweep, stale }: { sweep: Sweep; stale: boolean }) {
   return (
     <Card titleId="peak-title" className={cx(styles.reading, stale && styles.stale)}>
-      <CardHeader id="peak-title" title="Why not simply take the peak?" level={2} />
+      <CardHeader id="peak-title" title={t('Why not simply take the peak?')} level={2} />
       <ForAssumptions echo={sweep.assumptions} stale={stale} />
       <p className={styles.readingText}>{whyNotPeak(sweep)}</p>
     </Card>
@@ -45,8 +45,8 @@ export function Sensitivity({ sweep, range, current, onApply }: SensitivityProps
     <Card titleId="sensitivity-title" className={cx(styles.reading, !current && styles.stale)}>
       <CardHeader
         id="sensitivity-title"
-        title="If the success rate were…"
-        subtitle="The API’s recommended cut at each rate, the other assumptions as named."
+        title={t('If the success rate were…')}
+        subtitle={t('The API’s recommended cut at each rate, the other assumptions as named.')}
         aside={<SimulatedBadge />}
       />
       <ForAssumptions echo={sweep.assumptions} stale={!current} />
@@ -65,21 +65,21 @@ export function Sensitivity({ sweep, range, current, onApply }: SensitivityProps
             <li key={row.offer_success_rate} className={styles.rate}>
               <span className={styles.rateName}>
                 {rate}
-                {yours && current && <Tag>YOURS</Tag>}
+                {yours && current && <Tag>{t('YOURS')}</Tag>}
               </span>
-              <span className={styles.rateCut}>cut {cut(row.threshold)}</span>
+              <span className={styles.rateCut}>{t('cut {0}', cut(row.threshold))}</span>
               <span className={styles.rateNet}>{signedMoney(row.net_benefit, currency)}</span>
               <Button
                 size="xs"
                 variant="ghost"
-                aria-label={`Apply ${rate} success`}
+                aria-label={t('Apply {0} success', rate)}
                 aria-disabled={!usable}
                 aria-describedby={why}
                 onClick={() => {
                   if (usable) onApply(row.offer_success_rate);
                 }}
               >
-                Apply
+                {t('Apply')}
               </Button>
             </li>
           );
@@ -88,17 +88,17 @@ export function Sensitivity({ sweep, range, current, onApply }: SensitivityProps
       {note && <p className={styles.readingNote}>{note}</p>}
       {current && rows.some(({ yours }) => yours) && (
         <p id="rates-yours" className="sr">
-          The rate tagged YOURS is the one set.
+          {t('The rate tagged YOURS is the one set.')}
         </p>
       )}
       {!current && (
         <p id="rates-stale" className={cx(styles.readingNote, styles.why)}>
-          A rate can be applied once the figures are for the assumptions set.
+          {t('A rate can be applied once the figures are for the assumptions set.')}
         </p>
       )}
       {current && rows.some(({ allowed }) => !allowed) && (
         <p id="rates-bounds" className={cx(styles.readingNote, styles.why)}>
-          A rate outside the served bounds cannot be applied.
+          {t('A rate outside the served bounds cannot be applied.')}
         </p>
       )}
     </Card>

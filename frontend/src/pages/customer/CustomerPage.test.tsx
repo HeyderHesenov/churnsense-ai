@@ -21,6 +21,15 @@ import { press } from '../../test/keyboard';
 import { renderAt } from '../../test/render';
 import { answer, recordRequests, refuse, server } from '../../test/server';
 
+/**
+ * The element whose whole text is ``text``, set across its own children (a
+ * request marked never translated inside a caption), and not an ancestor of it.
+ */
+function wholeText(text: string) {
+  return (_: string, node: Element | null) =>
+    node?.textContent === text && [...node.children].every((child) => child.textContent !== text);
+}
+
 vi.mock('../../lib/download', () => ({ downloadText: vi.fn(() => true) }));
 
 /** The page at ``path``; ``before`` handlers answer ahead of the fixtures. */
@@ -95,9 +104,7 @@ describe('Single customer: the README example', () => {
     expect(within(card).getByText('80.3%')).toBeInTheDocument();
     expect(within(card).getByText('Critical band')).toBeInTheDocument();
     expect(within(card).getByText('Flagged at 0.36')).toBeInTheDocument();
-    expect(
-      within(card).getByText('0.443 above the threshold. Flagged at the current operating point.'),
-    ).toBeInTheDocument();
+    expect(within(card).getByText('Flagged at the current operating point.')).toBeInTheDocument();
     const lit = card.querySelectorAll('[data-on="true"]');
     expect([...lit].map((band) => band.getAttribute('data-band'))).toEqual(['Critical']);
     expect(card.querySelectorAll('[data-on="false"]')).toHaveLength(3);
@@ -220,7 +227,7 @@ describe('Single customer: the README example', () => {
     expect(panel.querySelector('pre')?.textContent).toMatch(/not a causal statement\."\n}$/);
     expect(
       within(panel).getByText(
-        `POST /api/predict · ${window.location.host} · same number as the library`,
+        wholeText(`POST /api/predict · ${window.location.host} · same number as the library`),
       ),
     ).toBeInTheDocument();
   });
@@ -330,9 +337,7 @@ describe('Single customer: the README example', () => {
     const card = prediction_();
     expect(await within(card).findByText('Flagged at 0.40')).toBeInTheDocument();
     expect(within(card).getByText('threshold 0.40')).toBeInTheDocument();
-    expect(
-      within(card).getByText('0.403 above the threshold. Flagged at the current operating point.'),
-    ).toBeInTheDocument();
+    expect(within(card).getByText('Flagged at the current operating point.')).toBeInTheDocument();
     expect(
       screen.getByText('API example: 80.3%, Critical band, flagged at 0.40.'),
     ).toBeInTheDocument();
@@ -573,10 +578,7 @@ describe('Single customer: a customer in the book', () => {
     expect([...asked].sort()).toEqual([
       '/api/customers/examples',
       '/api/explain',
-      '/api/health',
       '/api/model-info',
-      // The sidebar's serving card.
-      '/api/performance',
       '/api/predict',
     ]);
   });
@@ -1129,14 +1131,14 @@ describe('Single customer, design v4', () => {
     expect(within(prediction_()).getByText('Model output')).toBeInTheDocument();
     expect(
       within(prediction_()).getByText(
-        'POST /api/predict · probability, band, flag and threshold as served',
+        wholeText('POST /api/predict · probability, band, flag and threshold as served'),
       ),
     ).toBeInTheDocument();
     const explanation = screen.getByRole('region', { name: 'Contribution waterfall' });
     expect(within(explanation).getByText('Explanation')).toBeInTheDocument();
     expect(
       within(explanation).getByText(
-        'POST /api/explain · attributions of this score, not causal effects',
+        wholeText('POST /api/explain · attributions of this score, not causal effects'),
       ),
     ).toBeInTheDocument();
   });

@@ -9,10 +9,22 @@ import type { ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import type { Sweep } from '../../api/queries';
 import { SimulatedBadge, Tag } from '../../components/ui/Surface';
+import { ServerText } from '../../components/ui/ServerText';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import { cut, int, money, signedMoney } from '../../lib/format';
 import { cx } from '../../lib/style';
-import { f1Text, netParts, precisionText, provenance, recallText, statusNote } from './copy';
+import {
+  f1Text,
+  netParts,
+  netSign,
+  precisionText,
+  provenance,
+  recallText,
+  statusNote,
+  t,
+} from './copy';
+import { SIMULATOR_SERVER } from './messages';
+import { ProblemLines } from './ProblemLines';
 import type { Selection, Status } from './simulator';
 import styles from './Simulator.module.css';
 
@@ -50,9 +62,9 @@ export function Results({ status, sweep, selected, error, sweepNote, onRetry, pi
     >
       <div className={styles.resultsTop}>
         <div>
-          <p className={styles.resultsEyebrow}>Results &amp; impact</p>
+          <p className={styles.resultsEyebrow}>{t('Results & impact')}</p>
           <h2 id={RESULTS_ID} tabIndex={-1} className={styles.resultsTitle}>
-            {point ? `At ${cut(point.threshold)}` : 'At the cut'}
+            {point ? t('At {0}', cut(point.threshold)) : t('At the cut')}
           </h2>
         </div>
         <SimulatedBadge />
@@ -71,63 +83,76 @@ export function Results({ status, sweep, selected, error, sweepNote, onRetry, pi
   );
 
   function body(): ReactNode {
-    if (status === 'withheld') return <p className={styles.withheld}>{sweepNote ?? WITHHELD}</p>;
+    if (status === 'withheld')
+      return (
+        <p className={styles.withheld}>
+          {sweepNote ? <ServerText text={sweepNote} /> : t(WITHHELD)}
+        </p>
+      );
     if (status === 'failed') return <Failure error={error} onRetry={onRetry} />;
     if (!sweep) {
-      return status === 'unsent' ? null : <Skeleton label="Loading the sweep" rows={4} />;
+      return status === 'unsent' ? null : <Skeleton label={t('Loading the sweep')} rows={4} />;
     }
-    if (!point) return <p className={styles.withheld}>{MALFORMED}</p>;
-    const { amount, word } = netParts(point.net_benefit, sweep.assumptions.currency);
+    if (!point) return <p className={styles.withheld}>{t(MALFORMED)}</p>;
     const currency = sweep.assumptions.currency;
+    const { amount, word } = netParts(point.net_benefit, currency);
     return (
       <>
         <p className={styles.provenance}>{provenance(sweep)}</p>
         <div className={cx(styles.group, styles.simGroup)}>
           <div className={styles.groupHead}>
-            <h3 className={styles.groupTitle}>Simulated money</h3>
+            <h3 className={styles.groupTitle}>{t('Simulated money')}</h3>
             <SimulatedBadge />
           </div>
-          <p className={styles.groupNote}>Your assumptions applied to the measured counts.</p>
+          <p className={styles.groupNote}>
+            {t('Your assumptions applied to the measured counts.')}
+          </p>
           <dl className={styles.figures}>
-            <Figure term="Net benefit" wide>
-              <span className={styles.net} data-sign={word}>
+            <Figure term={t('Net benefit')} wide>
+              <span className={styles.net} data-sign={netSign(point.net_benefit, currency)}>
                 {amount}
               </span>{' '}
               <span className={styles.netWord}>{word}</span>
             </Figure>
-            <Figure term="Retained value">{money(point.retained_value, currency)}</Figure>
-            <Figure term="Campaign cost">{money(point.intervention_cost, currency)}</Figure>
+            <Figure term={t('Retained value')}>{money(point.retained_value, currency)}</Figure>
+            <Figure term={t('Campaign cost')}>{money(point.intervention_cost, currency)}</Figure>
           </dl>
         </div>
         <div className={styles.group}>
           <div className={styles.groupHead}>
-            <h3 className={styles.groupTitle}>Measured on validation</h3>
-            <Tag>VALIDATION</Tag>
+            <h3 className={styles.groupTitle}>{t('Measured on validation')}</h3>
+            <Tag>{t('VALIDATION')}</Tag>
           </div>
           <p className={styles.groupNote}>
-            The model’s flags at this cut against what these customers did.
+            {t('The model’s flags at this cut against what these customers did.')}
           </p>
           <dl className={styles.figures}>
-            <Figure term="Flagged">
+            <Figure term={t('Flagged')}>
               {int(point.flagged)}
-              <span className={styles.of}> of {int(sweep.customers)}</span>
+              <span className={styles.of}>{t(' of {0}', sweep.customers)}</span>
             </Figure>
-            <Figure term="Churners flagged">
+            <Figure term={t('Churners flagged')}>
               {int(point.true_positives)}
-              <span className={styles.of}> of {int(sweep.churners)}</span>
+              <span className={styles.of}>{t(' of {0}', sweep.churners)}</span>
             </Figure>
-            <Figure term="Churners missed">{int(point.false_negatives)}</Figure>
-            <Figure term="Flagged customers who stayed">{int(point.false_positives)}</Figure>
-            <Figure term="Precision">{precisionText(point)}</Figure>
-            <Figure term="Recall">{recallText(point, sweep.churners)}</Figure>
+            <Figure term={t('Churners missed')}>{int(point.false_negatives)}</Figure>
+            <Figure term={t('Flagged customers who stayed')}>{int(point.false_positives)}</Figure>
+            <Figure term={t('Precision')}>{precisionText(point)}</Figure>
+            <Figure term={t('Recall')}>{recallText(point, sweep.churners)}</Figure>
             <Figure term="F1">{f1Text(point, sweep.churners)}</Figure>
           </dl>
         </div>
         <p className={styles.recommended}>
-          {`Recommended under these assumptions: ${cut(sweep.recommended.threshold)} · ${signedMoney(sweep.recommended.net_benefit, currency)}`}
+          {t(
+            'Recommended under these assumptions: {0} · {1}',
+            cut(sweep.recommended.threshold),
+            signedMoney(sweep.recommended.net_benefit, currency),
+          )}
         </p>
         {pin}
-        <p className={styles.disclaimer}>{sweep.disclaimer}</p>
+        <p className={styles.disclaimer}>
+          <ServerText text={sweep.disclaimer} known={SIMULATOR_SERVER} />
+        </p>
       </>
     );
   }
@@ -156,16 +181,11 @@ function Failure({ error, onRetry }: { error: Error | null; onRetry: () => void 
     return (
       <div role="alert" className={styles.refused}>
         {error.problems.length === 0 ? (
-          <p>The API refused these assumptions.</p>
+          <p>{t('The API refused these assumptions.')}</p>
         ) : (
           <>
-            <p>The API refused these assumptions:</p>
-            <ul>
-              {error.problems.map((problem, i) => (
-                // By place: the API may list one problem twice, and the list never reorders.
-                <li key={i}>{problem}</li>
-              ))}
-            </ul>
+            <p>{t('The API refused these assumptions:')}</p>
+            <ProblemLines problems={error.problems} />
           </>
         )}
       </div>
@@ -173,7 +193,7 @@ function Failure({ error, onRetry }: { error: Error | null; onRetry: () => void 
   }
   return (
     <ErrorState inline onRetry={onRetry} focusTo={RESULTS_ID}>
-      The sweep for these assumptions could not be loaded.
+      {t('The sweep for these assumptions could not be loaded.')}
     </ErrorState>
   );
 }

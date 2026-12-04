@@ -21,6 +21,29 @@ function code(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
+/** A quoted string literal ('…' or "…"); template literals stay code, ``${…}`` and all. */
+const QUOTED = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g;
+
+/** ``source``'s code with every quoted literal emptied: its identifiers, not its words. */
+function withoutLiterals(source: string): string {
+  return code(source).replace(QUOTED, "''");
+}
+
+/** The quoted literals in ``source``'s code. */
+function literals(source: string): string[] {
+  return code(source).match(QUOTED) ?? [];
+}
+
+/**
+ * What an M3/M4 contract looks like inside a literal: an endpoint
+ * (``/experiments``, ``/retention-metrics``), a field (``experiment_id``,
+ * ``outcome_window_days``, ``action_status``, ``retention_metric``) or a
+ * schema name (``ExperimentOutcome``). English prose a fixed API sentence
+ * carries ("evidence of … business outcomes") is none of these.
+ */
+const CONTRACT_IN_LITERAL =
+  /\/(?:experiments?|outcomes?|playbooks?|actions?|retention[-_]metrics?)\b|\b(?:experiments?|outcomes?|playbooks?|actions?)_\w+|\w+_(?:experiments?|outcomes?|playbooks?)\b|retention_metric|\b(?:Experiment|Outcome|Playbook|Action|RetentionMetric)[A-Z]\w*/;
+
 describe('the V2 source', () => {
   it('has files to check', () => {
     expect(sources.length).toBeGreaterThan(15);
@@ -41,7 +64,13 @@ describe('the V2 source', () => {
   });
 
   it.each(sources)('%s asks for no M3 or M4 contract, and stores nothing', (_path, source) => {
-    expect(code(source)).not.toMatch(/experiment|outcome|playbook|action_|retention_metric/i);
+    // No identifier of the code names one, and no literal holds one's endpoint,
+    // field or schema name. Fixed API sentences kept as dictionary keys may use
+    // the English word ("outcomes"): a word in a sentence requests nothing.
+    expect(withoutLiterals(source)).not.toMatch(
+      /experiment|outcome|playbook|action_|retention_metric/i,
+    );
+    expect(literals(source).filter((literal) => CONTRACT_IN_LITERAL.test(literal))).toEqual([]);
     expect(source).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
   });
 

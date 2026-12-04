@@ -19,7 +19,11 @@ type RequiredField = {
   [K in CanonicalField]-?: object extends Pick<AccountSnapshot, K> ? never : K;
 }[CanonicalField];
 
-/** Each field's plain name; the order is the contract's own. */
+/**
+ * Each field's plain name, in English: the key the Data Hub's dictionary
+ * translates it by (``pages/dataHub/messages``). The field name itself is an
+ * identifier and is never translated. The order is the contract's own.
+ */
 export const FIELD_LABELS = {
   account_external_id: 'Account ID',
   as_of_date: 'Snapshot date',

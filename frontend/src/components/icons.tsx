@@ -187,6 +187,44 @@ export const icons = {
       <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </Icon>
   ),
+  globe: (p: IconProps) => (
+    <Icon {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9s1.3-6.4 3.9-9z" />
+    </Icon>
+  ),
+  check: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Icon>
+  ),
+  copy: (p: IconProps) => (
+    <Icon {...p}>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+    </Icon>
+  ),
+  dataHub: (p: IconProps) => (
+    <Icon {...p}>
+      <ellipse cx="12" cy="5.5" rx="7.5" ry="2.8" />
+      <path d="M4.5 5.5v6.5c0 1.5 3.4 2.8 7.5 2.8" />
+      <path d="M19.5 5.5V10" />
+      <path d="M4.5 12v6.5c0 1.5 3.4 2.8 7.5 2.8" />
+      <path d="M18 21v-7M15 16.5l3-3 3 3" />
+    </Icon>
+  ),
+  portfolio: (p: IconProps) => (
+    <Icon {...p}>
+      <path d="M12 3a9 9 0 1 0 9 9h-9z" />
+      <path d="M15 3.5A9 9 0 0 1 20.5 9H15z" />
+    </Icon>
+  ),
+  accounts: (p: IconProps) => (
+    <Icon {...p}>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <path d="M3 9.5h18M8 14h8M8 17h5" />
+    </Icon>
+  ),
   emptySearch: (p: IconProps) => (
     <Icon strokeWidth={1.6} {...p}>
       <circle cx="11" cy="11" r="7" />

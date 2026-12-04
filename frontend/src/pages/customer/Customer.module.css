@@ -72,19 +72,23 @@
 .cardFill {
   fill: var(--band, var(--accent));
 }
-/* A narrow card puts its line in two: the band, then the partition and outcome. */
+/*
+ * A narrow card puts its line in two: the band, then the partition and outcome.
+ * The band stays on one line; the second part wraps inside the card when it is
+ * longer than the card (a longer language), never past its edge.
+ */
 .cardFoot {
   flex-wrap: wrap;
   row-gap: 2px;
   font-size: 11.5px;
   color: var(--muted);
-  white-space: nowrap;
 }
 .cardBand {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 .swatch {
   width: 7px;
@@ -710,4 +714,101 @@
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted);
+}
+
+/* --- the waterfall's bars grow in from where they start, one after another ---------- */
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.wfBar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: grow 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+/* A bar that lowers the estimate runs right to left, so it grows from its right end. */
+.wfBar[data-direction='lowers'] {
+  transform-origin: right center;
+}
+.wfRow:nth-child(2) .wfBar {
+  animation-delay: 60ms;
+}
+.wfRow:nth-child(3) .wfBar {
+  animation-delay: 120ms;
+}
+.wfRow:nth-child(4) .wfBar {
+  animation-delay: 180ms;
+}
+.wfRow:nth-child(5) .wfBar {
+  animation-delay: 240ms;
+}
+.wfRow:nth-child(6) .wfBar {
+  animation-delay: 300ms;
+}
+.wfRow:nth-child(7) .wfBar {
+  animation-delay: 360ms;
+}
+.wfRow:nth-child(8) .wfBar {
+  animation-delay: 420ms;
+}
+.wfRow:nth-child(9) .wfBar {
+  animation-delay: 480ms;
+}
+.wfRow:nth-child(n + 10) .wfBar {
+  animation-delay: 540ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wfBar {
+    animation: none;
+  }
+}
+
+/*
+ * On a phone: the picker scrolls sideways (172 px cards that snap), and both
+ * columns give up their boxes so the cards read in the design's order: the
+ * prediction, the waterfall, the sentences, the API's answer, then the
+ * profile (or the form). A waterfall row keeps its label, bar and figure on
+ * one line.
+ */
+@media (max-width: 600px) {
+  .picker {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -16px;
+    padding: 2px 16px 4px;
+    scroll-snap-type: x proximity;
+  }
+  .picker::-webkit-scrollbar {
+    display: none;
+  }
+  .picker > li {
+    flex: 0 0 172px;
+    scroll-snap-align: start;
+  }
+  .columns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .results,
+  .lower {
+    display: contents;
+  }
+  .columns > .profile {
+    order: 1;
+  }
+  .wfRow {
+    grid-template-columns: minmax(0, 1.15fr) minmax(64px, 1fr) 46px;
+    grid-template-areas: 'label track value';
+    gap: 8px;
+    padding: 0;
+  }
+  .wfLabel {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

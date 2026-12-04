@@ -1,44 +1,4 @@
-/* The V2 Preview: shared pieces (sidebar card, banners, badges, grids, tables, forms). */
-
-/* --- sidebar --------------------------------------------------------------------- */
-.previewCard {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-12);
-  background: var(--well);
-}
-.previewBadge {
-  align-self: flex-start;
-  padding: 2px 8px;
-  border: 1px solid var(--accent-line);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-}
-.previewText {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  font-size: 12.5px;
-  color: var(--link);
-  text-decoration: none;
-}
-.backLink:hover {
-  color: var(--link-hover);
-}
+/* The V2 Preview: shared pieces (banners, badges, grids, tables, forms). */
 
 /* --- banners ---------------------------------------------------------------------- */
 .banner {
@@ -93,28 +53,40 @@
   background: var(--muted);
 }
 .level[data-level='attention'] {
-  border-color: var(--critical-line);
-  background: var(--critical-soft);
-  color: var(--critical-ink);
+  border-color: var(--level-attention-line);
+  background: var(--level-attention-soft);
+  color: var(--level-attention-ink);
 }
 .level[data-level='attention']::before {
-  background: var(--critical);
+  background: var(--level-attention);
 }
 .level[data-level='watch'] {
-  border-color: var(--moderate-line);
-  background: var(--moderate-soft);
-  color: var(--moderate-ink);
+  border-color: var(--level-watch-line);
+  background: var(--level-watch-soft);
+  color: var(--level-watch-ink);
 }
 .level[data-level='watch']::before {
-  background: var(--moderate);
+  background: var(--level-watch);
 }
 .level[data-level='no_signals'] {
-  border-color: var(--ok-line);
-  background: var(--ok-soft);
-  color: var(--ok-text);
+  border-color: var(--level-none-line);
+  background: var(--level-none-soft);
+  color: var(--level-none-ink);
 }
 .level[data-level='no_signals']::before {
-  background: var(--ok);
+  background: var(--level-none);
+}
+/* Not assessed: no level was given, so the mark is an empty, dashed outline. */
+.level[data-level='not_assessed'] {
+  border-style: dashed;
+  border-color: var(--level-unassessed-line);
+  background: transparent;
+  color: var(--level-unassessed-ink);
+}
+.level[data-level='not_assessed']::before {
+  background: transparent;
+  border: 1px dashed var(--level-unassessed-dot);
+  box-sizing: border-box;
 }
 
 /* --- layout ------------------------------------------------------------------------ */
@@ -181,24 +153,34 @@
   color: var(--muted);
 }
 .table th {
+  font-weight: 400;
+  text-align: start;
+  white-space: nowrap;
+}
+/* Column headers: small mono capitals. */
+.table thead th {
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
   font-size: 10.5px;
-  font-weight: 400;
   letter-spacing: 0.06em;
-  text-align: start;
   text-transform: uppercase;
-  white-space: nowrap;
   color: var(--muted);
 }
-.table td {
+/*
+ * A row's own header (the account, the snapshot date, the file's column) is set
+ * like the row's other cells and as written: never in capitals, which would
+ * change an uploaded column's name and case a name by the page's language.
+ */
+.table td,
+.table tbody th {
   padding: 10px 12px;
   border-bottom: 1px solid var(--line-row);
   vertical-align: top;
   color: var(--ink-2);
 }
-.table tr:last-child td {
+.table tr:last-child td,
+.table tbody tr:last-child th {
   border-bottom: 0;
 }
 .table th:first-child,
@@ -257,6 +239,7 @@
 .control {
   height: 34px;
   min-width: 0;
+  max-width: 100%;
   padding: 0 10px;
   border: 1px solid var(--line-input);
   border-radius: var(--radius-8);
@@ -273,6 +256,9 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  /* Never wider than the filter bar: a long option is cut inside the field, not by the screen. */
+  min-width: 0;
+  max-width: 100%;
   font-size: 12px;
   color: var(--muted);
 }

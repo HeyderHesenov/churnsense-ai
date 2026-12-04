@@ -11,7 +11,7 @@
 import type { Performance } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { int } from '../../lib/format';
+import { decimal, int } from '../../lib/format';
 import {
   AT_HALF_CAVEAT,
   calibrationSubtitle,
@@ -19,9 +19,10 @@ import {
   ECE_NOTE,
   notDrawn,
   SMALL,
-  unavailableText,
 } from './copy';
+import { t } from './messages';
 import { binLabel, binRadius, REL, relX, relY, score, type Bin } from './performance';
+import { Unavailable } from './Unavailable';
 import styles from './Performance.module.css';
 import { useSweepNote } from '../../components/ui/DataSourceNote';
 
@@ -40,45 +41,64 @@ function Reliability({ bins }: { bins: readonly Bin[] }) {
   return (
     <ChartFrame
       className={styles.reliability}
+      wide
       label={
-        `Observed churn against mean stated probability in ${int(drawn.length)} validation bins` +
-        (hidden
-          ? `; ${int(hidden)} with too few customers ${hidden === 1 ? 'is' : 'are'} not drawn.`
-          : '.')
+        hidden
+          ? t(
+              'Observed churn against mean stated probability in {0} validation bins; {1} with too few customers {1|is|are} not drawn.',
+              drawn.length,
+              hidden,
+            )
+          : t(
+              'Observed churn against mean stated probability in {0} validation bins.',
+              drawn.length,
+            )
       }
       table={{
-        caption: 'Observed churn by probability bin, validation',
-        columns: ['Bin', 'Customers', 'Mean stated', 'Observed'],
+        caption: t('Observed churn by probability bin, validation'),
+        columns: [t('Bin'), t('Customers'), t('Mean stated'), t('Observed')],
         rows: bins.map((bin) => [
           binLabel(bin),
           int(bin.customers),
           score(bin.mean_predicted),
-          bin.rate === null ? SMALL : score(bin.rate),
+          bin.rate === null ? t(SMALL) : score(bin.rate),
         ]),
       }}
       legend={
         <>
           <span className={styles.legendItem}>
             <span className={styles.binKey} aria-hidden="true" />
-            validation bin: mean stated against observed, sized by its customers
+            {t('validation bin: mean stated against observed, sized by its customers')}
           </span>
           <span className={styles.legendItem}>
             <span className={styles.diagonalKey} aria-hidden="true" />
-            stated equals observed
+            {t('stated equals observed')}
           </span>
         </>
       }
     >
       <svg viewBox={`0 0 ${REL.width} ${REL.height}`}>
-        {TICKS.map((t) => (
-          <g key={t}>
-            <line className={styles.grid} x1={relX(t)} x2={relX(t)} y1={REL.top} y2={REL.bottom} />
-            <line className={styles.grid} x1={REL.left} x2={REL.right} y1={relY(t)} y2={relY(t)} />
-            <text className={styles.tick} x={relX(t)} y={REL.bottom + 16} textAnchor="middle">
-              {t === 0 ? '0' : t.toFixed(1)}
+        {TICKS.map((tick) => (
+          <g key={tick}>
+            <line
+              className={styles.grid}
+              x1={relX(tick)}
+              x2={relX(tick)}
+              y1={REL.top}
+              y2={REL.bottom}
+            />
+            <line
+              className={styles.grid}
+              x1={REL.left}
+              x2={REL.right}
+              y1={relY(tick)}
+              y2={relY(tick)}
+            />
+            <text className={styles.tick} x={relX(tick)} y={REL.bottom + 16} textAnchor="middle">
+              {tick === 0 ? '0' : decimal(tick, 1)}
             </text>
-            <text className={styles.tick} x={REL.left - 8} y={relY(t) + 4} textAnchor="end">
-              {t === 0 ? '0' : t.toFixed(1)}
+            <text className={styles.tick} x={REL.left - 8} y={relY(tick) + 4} textAnchor="end">
+              {tick === 0 ? '0' : decimal(tick, 1)}
             </text>
           </g>
         ))}
@@ -93,7 +113,13 @@ function Reliability({ bins }: { bins: readonly Bin[] }) {
             r={radius(bin.customers)}
           >
             <title>
-              {`${binLabel(bin)}: ${int(bin.customers)} customers, stated ${score(bin.mean_predicted)}, observed ${score(bin.rate)}`}
+              {t(
+                '{0}: {1} customers, stated {2}, observed {3}',
+                binLabel(bin),
+                bin.customers,
+                score(bin.mean_predicted),
+                score(bin.rate),
+              )}
             </title>
           </circle>
         ))}
@@ -103,14 +129,14 @@ function Reliability({ bins }: { bins: readonly Bin[] }) {
           y={REL.height - 2}
           textAnchor="middle"
         >
-          Mean stated probability
+          {t('Mean stated probability')}
         </text>
         <text
           className={styles.axisTitle}
           transform={`translate(10 ${(REL.top + REL.bottom) / 2}) rotate(-90)`}
           textAnchor="middle"
         >
-          Observed churn rate
+          {t('Observed churn rate')}
         </text>
       </svg>
     </ChartFrame>
@@ -122,9 +148,9 @@ export function Calibration({ figures }: { figures: Performance }) {
   const calibration = figures.calibration;
   const measured = figures.validation_evaluation;
   const rows: { label: string; key: 'precision' | 'recall' | 'brier' }[] = [
-    { label: 'Precision', key: 'precision' },
-    { label: 'Recall', key: 'recall' },
-    { label: 'Brier', key: 'brier' },
+    { label: t('Precision'), key: 'precision' },
+    { label: t('Recall'), key: 'recall' },
+    { label: t('Brier'), key: 'brier' },
   ];
   const at = (side: 'uncalibrated' | 'calibrated', key: 'precision' | 'recall' | 'brier') => {
     const figuresAt = calibration[side];
@@ -135,12 +161,12 @@ export function Calibration({ figures }: { figures: Performance }) {
     <Card titleId="calibration-title" className={styles.card}>
       <CardHeader
         id="calibration-title"
-        title="Does a probability mean what it says?"
+        title={t('Does a probability mean what it says?')}
         subtitle={calibrationSubtitle(measured?.reliability ?? null)}
         aside={
           <span className={styles.headStat}>
             {measured && <span className={styles.mono}>ECE {score(measured.ece)}</span>}
-            <Tag>VALIDATION</Tag>
+            <Tag>{t('VALIDATION')}</Tag>
           </span>
         }
       />
@@ -153,23 +179,23 @@ export function Calibration({ figures }: { figures: Performance }) {
                 <p className={styles.note}>{notDrawn(measured.reliability)}</p>
               )}
               <p className={styles.note}>
-                ECE {score(measured.ece)}. {ECE_NOTE}
+                ECE {score(measured.ece)}. {t(ECE_NOTE)}
               </p>
             </>
           ) : (
-            <p className={styles.unavailable}>
-              {unavailableText(figures.withheld_reason, sweepNote)}
-            </p>
+            <Unavailable withheldReason={figures.withheld_reason} sweepNote={sweepNote} />
           )}
         </div>
         <div className={styles.calSide}>
           <table className={styles.halfTable}>
-            <caption className={styles.tableCaption}>At a cut of 0.50</caption>
+            <caption className={styles.tableCaption}>
+              {t('At a cut of {0}', decimal(0.5, 2))}
+            </caption>
             <thead>
               <tr>
                 <td />
-                <th scope="col">Uncalibrated</th>
-                <th scope="col">Served</th>
+                <th scope="col">{t('Uncalibrated')}</th>
+                <th scope="col">{t('Served')}</th>
               </tr>
             </thead>
             <tbody>
@@ -182,7 +208,7 @@ export function Calibration({ figures }: { figures: Performance }) {
               ))}
             </tbody>
           </table>
-          <p className={styles.note}>{AT_HALF_CAVEAT}</p>
+          <p className={styles.note}>{t(AT_HALF_CAVEAT)}</p>
           <p className={styles.sentence}>{calibrationSentence(calibration)}</p>
         </div>
       </div>

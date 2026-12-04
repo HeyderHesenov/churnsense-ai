@@ -7,6 +7,7 @@
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
 import { int } from '../../lib/format';
 import { OUTCOME_NAMES, WAFFLE_MISMATCH, waffleLabel, waffleSubtitle } from './copy';
+import { t } from './messages';
 import {
   OUTCOMES,
   WAFFLE_CELL,
@@ -28,9 +29,9 @@ export function Waffle({ record }: { record: Recorded }) {
     <Card titleId="waffle-title" className={styles.card}>
       <CardHeader
         id="waffle-title"
-        title="Every test customer, by outcome"
+        title={t('Every test customer, by outcome')}
         subtitle={whole ? waffleSubtitle(m.n, m.threshold) : undefined}
-        aside={<Tag>TEST</Tag>}
+        aside={<Tag>{t('TEST')}</Tag>}
       />
       <div className={styles.waffleLayout}>
         {whole ? (
@@ -56,18 +57,18 @@ export function Waffle({ record }: { record: Recorded }) {
             })}
           </svg>
         ) : (
-          <p className={styles.unavailable}>{WAFFLE_MISMATCH}</p>
+          <p className={styles.unavailable}>{t(WAFFLE_MISMATCH)}</p>
         )}
         <dl className={styles.waffleLegend}>
           {OUTCOMES.map((outcome) => (
             <div key={outcome} data-outcome={outcome}>
               <dt>
                 <span className={styles.swatch} aria-hidden="true" />
-                {OUTCOME_NAMES[outcome].short}
+                {t(OUTCOME_NAMES[outcome].short)}
               </dt>
               <dd>
                 <span className={styles.legendCount}>{int(counts[outcome])}</span>{' '}
-                <span className={styles.legendMeaning}>{OUTCOME_NAMES[outcome].long}</span>
+                <span className={styles.legendMeaning}>{t(OUTCOME_NAMES[outcome].long)}</span>
               </dd>
             </div>
           ))}

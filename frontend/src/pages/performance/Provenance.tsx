@@ -6,16 +6,10 @@
  */
 import type { ModelInfo, Performance } from '../../api/queries';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { int } from '../../lib/format';
-import { evaluatedOn, ROLES, shortSha, withheld } from './copy';
+import { evaluatedOn, ROLES, shortSha } from './copy';
+import { t } from './messages';
+import { Coded, Withheld } from './Unavailable';
 import styles from './Performance.module.css';
-
-/** ``text`` with each `backticked` run as code. */
-export function Coded({ text }: { text: string }) {
-  return (
-    <>{text.split('`').map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part))}</>
-  );
-}
 
 interface Props {
   model: ModelInfo;
@@ -28,41 +22,41 @@ export function Provenance({ model, figures }: Props) {
   const sha = figures.model_sha256 ?? model.model_sha256 ?? null;
   return (
     <Card titleId="evidence-title" variant="dense">
-      <CardHeader id="evidence-title" title="Where each figure comes from" />
+      <CardHeader id="evidence-title" title={t('Where each figure comes from')} />
       <dl className={styles.evidence}>
         <div className={styles.partition}>
           <dt>
-            <Tag>TRAIN · CV</Tag>
+            <Tag>{t('TRAIN · CV')}</Tag>
           </dt>
           <dd>
-            <span className={styles.partitionSize}>{int(model.n_train)} customers</span>
-            <span className={styles.partitionRole}>{ROLES.train}</span>
+            <span className={styles.partitionSize}>{t('{0} customers', model.n_train)}</span>
+            <span className={styles.partitionRole}>{t(ROLES.train)}</span>
           </dd>
         </div>
         <div className={styles.partition}>
           <dt>
-            <Tag>VALIDATION</Tag>
+            <Tag>{t('VALIDATION')}</Tag>
           </dt>
           <dd>
-            <span className={styles.partitionSize}>{int(model.n_validation)} customers</span>
-            <span className={styles.partitionRole}>{ROLES.validation}</span>
+            <span className={styles.partitionSize}>{t('{0} customers', model.n_validation)}</span>
+            <span className={styles.partitionRole}>{t(ROLES.validation)}</span>
           </dd>
         </div>
         <div className={styles.partition}>
           <dt>
-            <Tag>TEST</Tag>
+            <Tag>{t('TEST')}</Tag>
           </dt>
           <dd>
             {test ? (
               <>
                 <span className={styles.partitionSize}>
-                  Recorded {evaluatedOn(test.evaluated_at)}
+                  {t('Recorded {=0}', evaluatedOn(test.evaluated_at))}
                 </span>
-                <span className={styles.partitionRole}>{ROLES.recorded}</span>
+                <span className={styles.partitionRole}>{t(ROLES.recorded)}</span>
               </>
             ) : (
               <>
-                <span className={styles.partitionSize}>Not shown</span>
+                <span className={styles.partitionSize}>{t('Not shown')}</span>
                 <span className={styles.partitionRole}>
                   {figures.test_reason && <Coded text={figures.test_reason} />}
                 </span>
@@ -72,23 +66,25 @@ export function Provenance({ model, figures }: Props) {
         </div>
         <div className={styles.partition}>
           <dt>
-            <Tag>ARTIFACT</Tag>
+            <Tag>{t('ARTIFACT')}</Tag>
           </dt>
           <dd>
-            <span className={styles.mono}>{sha ? shortSha(sha) : 'unknown'}</span>
+            <span className={styles.mono}>{sha ? shortSha(sha) : t('unknown')}</span>
             <span className={styles.partitionRole}>
-              {verified === undefined
-                ? 'Data provenance not served.'
-                : verified
-                  ? 'The data and the split match the ones it was trained on.'
-                  : 'The data or the split differ from the ones it was trained on.'}
+              {t(
+                verified === undefined
+                  ? 'Data provenance not served.'
+                  : verified
+                    ? 'The data and the split match the ones it was trained on.'
+                    : 'The data or the split differ from the ones it was trained on.',
+              )}
             </span>
           </dd>
         </div>
       </dl>
       {figures.withheld_reason && (
         <p role="note" className={styles.withheld}>
-          {withheld(figures.withheld_reason)}
+          <Withheld reason={figures.withheld_reason} />
         </p>
       )}
     </Card>

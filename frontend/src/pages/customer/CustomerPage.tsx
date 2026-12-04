@@ -49,6 +49,7 @@ import {
   shownBy,
   type Draft,
 } from './customer';
+import { t } from './messages';
 import { Picker } from './Picker';
 import { Prediction as PredictionCard, type Score, type ScoreState } from './Prediction';
 import { LiveForm, Profile, TENURE_ID } from './Profile';
@@ -58,8 +59,9 @@ import styles from './Customer.module.css';
 /** How long typing settles before the API is asked, and again before it explains. */
 const SETTLE_MS = 250;
 
-/** The name the README example goes by, as the artboard's picker calls it. */
+/** The name the README example goes by, as the artboard's picker calls it (English source). */
 const README_NAME = 'API example';
+const NEW_NAME = 'New customer';
 
 interface Explained {
   state: ExplainState;
@@ -190,7 +192,8 @@ export default function CustomerPage() {
   if (saysNever && !never) setNever(true);
 
   // --- what the page draws ---------------------------------------------------------
-  let name = README_NAME;
+  /** Who is shown, as the reader reads it: an ID as it is, a name in their language. */
+  let name = t(README_NAME);
   let id: string | null = null;
   /** The inputs the figures are for (the settled record, for a new customer). */
   let features: CustomerFeatures | null;
@@ -231,7 +234,7 @@ export default function CustomerPage() {
       waiting: !data,
     });
   } else {
-    name = 'New customer';
+    name = t(NEW_NAME);
     features = scored;
     const data = livePrediction.isError ? undefined : livePrediction.data;
     score = data && scoreOf(data);
@@ -310,26 +313,29 @@ export default function CustomerPage() {
         {/* Marked, not disabled, while there is nothing to save: Back or Forward must not drop the focus. */}
         <Button size="lg" aria-disabled={!settled} onClick={download}>
           <icons.download size={15} />
-          Download prediction (CSV)
+          {t('Download prediction (CSV)')}
         </Button>
         <Button variant="primary" size="lg" onClick={scoreNew}>
           <icons.plus size={15} />
-          Score a new customer
+          {t('Score a new customer')}
         </Button>
       </Header>
       <Page>
-        <PageHeader eyebrow="Single customer · explainability" title="What moved this estimate">
-          {LEDE}
+        <PageHeader
+          eyebrow={t('Single customer · explainability')}
+          title={t('What moved this estimate')}
+        >
+          {t(LEDE)}
         </PageHeader>
         <DataSourceNote parts={['customers']} />
         <p role="status" className={unsaved ? styles.unsaved : 'sr'}>
-          {unsaved ? 'The browser did not save the file.' : ''}
+          {unsaved ? t('The browser did not save the file.') : ''}
         </p>
         <Picker
           choices={pickerChoices(exampleIds, linked)}
           shown={shown}
           href={(choice) => href(showChanges(choice))}
-          readmeName={README_NAME}
+          readmeName={t(README_NAME)}
           readme={readmePrediction.data}
           readmeFailed={readmePrediction.isError || examples.isError}
           examples={examples.data?.customers ?? []}
@@ -337,7 +343,7 @@ export default function CustomerPage() {
         />
         {examples.isError && (
           <ErrorState inline onRetry={() => void examples.refetch()} focusTo={MAIN_ID}>
-            The example customers could not be loaded.
+            {t('The example customers could not be loaded.')}
           </ErrorState>
         )}
         <p role="status" className="sr">
@@ -357,7 +363,7 @@ export default function CustomerPage() {
           <p className={styles.missing}>{notFound(name)}</p>
         ) : shown.kind === 'book' && scoreState === 'failed' ? (
           <ErrorState onRetry={retryScore} focusTo={MAIN_ID}>
-            This customer could not be loaded.
+            {t('This customer could not be loaded.')}
           </ErrorState>
         ) : (
           <div className={styles.columns}>

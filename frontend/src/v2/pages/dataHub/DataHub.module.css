@@ -1,5 +1,27 @@
 /* The Data Hub: the upload panel, the result's status and the mapping form. */
 
+/* --- the header's note ------------------------------------------------------------ */
+.headerChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* --- the upload --------------------------------------------------------------------- */
+.uploadGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
 .panel {
   display: flex;
   flex-direction: column;
@@ -8,6 +30,12 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-16);
+}
+.panelTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .drop {
@@ -62,11 +90,58 @@
   padding: 0;
   list-style: none;
 }
+.fields li {
+  overflow-wrap: anywhere;
+}
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--accent-text);
+}
 
-.status {
+.steps {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  gap: 10px;
+}
+.stepNumber {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-text);
+}
+.stepText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* --- the verdict ---------------------------------------------------------------------- */
+.status {
+  display: flex;
+  gap: 12px;
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-left-width: 4px;
@@ -76,12 +151,32 @@
 .status[data-status='valid'] {
   border-left-color: var(--ok);
 }
-.status[data-status='partially_valid'],
+.status[data-status='partially_valid'] {
+  border-left-color: var(--level-watch);
+}
 .status[data-status='mapping_required'] {
-  border-left-color: var(--moderate);
+  border-left-color: var(--accent);
 }
 .status[data-status='invalid'] {
   border-left-color: var(--critical);
+}
+.statusMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--well);
+  font-weight: 700;
+  color: var(--ink);
+}
+.statusText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 .statusTitle {
   font-size: 15px;
@@ -89,6 +184,31 @@
   color: var(--ink);
 }
 
+/* --- the counts ------------------------------------------------------------------------- */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+/* The server's accepted and rejected counts against its rows read. */
+.bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.barTrack {
+  fill: var(--line);
+}
+.barAccepted {
+  fill: var(--ok);
+}
+.barRejected {
+  fill: var(--critical);
+}
+
+/* --- the file's row and the forms ---------------------------------------------------- */
 .fileRow {
   display: flex;
   flex-wrap: wrap;
@@ -120,16 +240,288 @@
   width: 220px;
   max-width: 100%;
 }
+
+/* A small mono caption: a state's name ("413 · too large"), the required-field count. */
+.stateLabel {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .refused {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   padding: 12px 14px;
   border: 1px solid var(--critical-line);
   border-radius: var(--radius-12);
   background: var(--critical-soft);
   font-size: 13px;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.refused p {
+  margin: 0;
+}
+.refused[data-kind='busy'],
+.refused[data-kind='unreachable'],
+.refused[data-kind='switched_off'] {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+/* The required fields, each marked chosen or not mapped as the reader chooses. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--level-watch-line);
+  border-radius: 999px;
+  background: var(--level-watch-soft);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.chip[data-done='true'] {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+}
+.chipMark {
+  font-weight: 700;
+  color: var(--level-watch-ink);
+}
+.chip[data-done='true'] .chipMark {
+  color: var(--ok-text);
+}
+.chipFrom {
+  color: var(--muted);
+}
+
+/* The rejected rows' field filter. */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.filterChip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-input);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+}
+.filterChip[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.filterChip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* A card's own inset, around a table that runs edge to edge. */
 .panelInset {
   padding: 0 20px;
+}
+
+/* Text for the phone layout's cards only, and its wide-screen counterpart. */
+.narrowOnly {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .uploadGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .headerChip {
+    display: none;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles > :last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .narrowOnly {
+    display: inline;
+  }
+  .wideOnly {
+    display: none;
+  }
+
+  .filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .filterChip {
+    flex: none;
+    min-height: 40px;
+  }
+  .chip {
+    min-height: 36px;
+  }
+
+  /* Tables as cards: the header row is read, not shown; each row is a small grid. */
+  .cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cards,
+  .cards tbody {
+    display: block;
+  }
+  .cards.cards tr {
+    display: grid;
+    gap: 4px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line-row);
+  }
+  .cards.cards tr:last-child {
+    border-bottom: 0;
+  }
+  .cards.cards td,
+  .cards.cards th {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .cards.cards [data-area='mrr'],
+  .cards.cards [data-area='accounts'],
+  .cards.cards [data-area='how'] {
+    text-align: end;
+  }
+  .cards [data-area='row'] {
+    grid-area: row;
+  }
+  .cards [data-area='field'] {
+    grid-area: field;
+  }
+  .cards [data-area='code'] {
+    grid-area: code;
+  }
+  .cards [data-area='message'] {
+    grid-area: message;
+  }
+  .cards [data-area='date'] {
+    grid-area: date;
+  }
+  .cards [data-area='currency'] {
+    grid-area: currency;
+  }
+  .cards [data-area='accounts'] {
+    grid-area: accounts;
+  }
+  .cards [data-area='mrr'] {
+    grid-area: mrr;
+  }
+  .cards [data-area='account'] {
+    grid-area: account;
+  }
+  .cards [data-area='snapshot'] {
+    grid-area: snapshot;
+  }
+  .cards [data-area='status'] {
+    grid-area: status;
+  }
+  .cards [data-area='renewal'] {
+    grid-area: renewal;
+  }
+  .cards [data-area='segment'] {
+    grid-area: segment;
+  }
+  .cards [data-area='column'] {
+    grid-area: column;
+  }
+  .cards [data-area='pick'] {
+    grid-area: pick;
+  }
+  .cards [data-area='how'] {
+    grid-area: how;
+  }
+
+  .issueCards.issueCards tr {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'row field'
+      'code code'
+      'message message';
+  }
+  .issueCards [data-area='row'] {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .issueCards [data-area='code'] {
+    color: var(--muted);
+  }
+  .totalCards.totalCards tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date mrr'
+      'currency accounts';
+  }
+  .rowCards.rowCards tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'account mrr'
+      'status snapshot'
+      'row renewal'
+      'segment segment';
+  }
+  .rowCards [data-area='snapshot'],
+  .rowCards [data-area='renewal'] {
+    text-align: end;
+  }
+  .rowCards [data-area='row'],
+  .rowCards [data-area='segment'] {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .mappingCards.mappingCards tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'column how'
+      'pick pick';
+  }
+  .mappingCards caption {
+    padding: 0 16px 8px;
+  }
+  .select {
+    max-width: none;
+    min-height: 40px;
+  }
+  .panelInset {
+    padding: 0 16px;
+  }
 }
