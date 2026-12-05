@@ -111,7 +111,10 @@ export function HistoryChart({
                   </svg>
                   <span className={w.historyNode} data-level={level} />
                   <span className={w.historyDate}>{shortDate(entry.snapshot.as_of_date)}</span>
-                  <LevelBadge level={entry.assessment.level} />
+                  {/* LevelBadge's look, with the name in a span of its own that can end in an ellipsis. */}
+                  <span className={cx(styles.level, w.historyLevel)} data-level={level}>
+                    <span className={w.historyLevelName}>{t(LEVEL_LABEL[level])}</span>
+                  </span>
                   <span className={w.historyTitles}>
                     {entry.assessment.indicators.length > 0
                       ? titles(entry)

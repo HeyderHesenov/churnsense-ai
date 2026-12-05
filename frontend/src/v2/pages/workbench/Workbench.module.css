@@ -720,7 +720,9 @@
   font-size: 12px;
   color: var(--ink-2);
 }
-.historyBar {
+/* Two classes, to outrank `.picture svg` (Chart.module.css), whose `height: auto`
+   would size the bar from its viewBox: ten times as tall as it is wide. */
+.history .historyBar {
   display: block;
   width: min(56px, 70%);
   height: 96px;
@@ -763,6 +765,19 @@
   line-height: 1.35;
   color: var(--muted);
 }
+/* Never wider than its column: a name that does not fit ends in an ellipsis,
+   and the snapshot cards below give it in full. */
+.historyLevel {
+  max-width: 100%;
+}
+.historyLevel::before {
+  flex: none;
+}
+.historyLevelName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* --- phones ------------------------------------------------------------------------------ */
 @media (max-width: 860px) {
@@ -804,7 +819,9 @@
   .history {
     gap: 4px;
   }
-  .historyTitles {
+  /* Too narrow for a name: the dot keeps the level's colour, and the cards below name it. */
+  .historyTitles,
+  .historyColumn .historyLevel {
     display: none;
   }
 
@@ -877,23 +894,37 @@
     min-width: 0;
     max-width: none;
   }
-  /* The history table: the date first, every figure under its own label. */
+  /* The history table: the date first, every figure under its own label. Two equal
+     columns, and the level, with its signals, across both: as an `auto` column the
+     level's note took its full length and left the other column none, so its labels
+     ran over the level's. */
+  .historyTable tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .historyTable td:last-child {
+    grid-column: 1 / -1;
+  }
   .historyTable th[scope='row'] {
     grid-column: 1 / -1;
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--ink);
   }
+  /* A label wraps inside its own column: `.num` keeps the figure on one line, and a
+     label that inherited it ran over the next column ("Key actions, 30 days" over "Level"). */
   .historyTable td::before {
     content: attr(data-label);
     display: block;
+    white-space: normal;
     font-family: var(--font-mono);
     font-size: 10px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--muted);
   }
-  .historyTable td {
+  /* `[data-label]` to outrank `.table .num` (V2.module.css), which would set a figure and
+     its wrapped label against the column's far edge. */
+  .historyTable td[data-label] {
     text-align: start;
   }
 }

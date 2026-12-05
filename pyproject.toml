@@ -31,6 +31,10 @@ dependencies = [
     "numba>=0.63",               # 0.63+ is the first line allowing numpy>=2.2
     "fastapi>=0.111,<1",
     "starlette>=0.46,<2",        # api/main.py imports it directly; the range fastapi and streamlit allow
+    # Not imported here: fastapi's telemetry calls it. 1.46 moved opentelemetry._logs to
+    # opentelemetry.logs and made get_logger keyword-only, so fastapi 0.165.1 raises a
+    # TypeError on every request. 1.45.2 is the floor: it fixes GHSA-mf5v-w3w3-f6cg.
+    "opentelemetry-api>=1.45.2,<1.46",
     "uvicorn[standard]>=0.30",
     "pydantic>=2.7,<3",
     "certifi>=2024.2.2",
