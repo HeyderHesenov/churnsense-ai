@@ -17,9 +17,20 @@ no persistent workspaces and no database, and it must never hold real customer d
 
 ## Deployment status
 
-**The demo is live** at `https://churnsense.brimbyway.com`: one VPS, Caddy in front of
-one app container, the architecture of §1 started as in §9. Checked read-only from
-outside on 2026-11-21:
+> **This is a dated snapshot, not a current reading.** Everything in this section up to
+> "Still open" was recorded on **2026-11-21** and has not been checked again since. After
+> that check, three pull requests were merged into `main`: the front-end redesign (#44,
+> 2026-11-21), the V2 Preview (#47, 2026-11-26) and the portfolio front door (#50, merged on
+> **2026-12-05** as `ed1ac0475f3e7164930fd7428c9a251fc441e42b`). **Pull request #50 has not
+> been deployed to production**, and no later deployment is recorded in this guide. So the
+> image and front-end build the host runs today are **not confirmed**: read them again on the
+> host (§11, and the image labels as below) before stating them. The V2 Preview remains
+> local only ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)): no deployed file sets either
+> of its switches, and the default build holds no V2 code.
+
+**Snapshot of 2026-11-21: the demo was live** at `https://churnsense.brimbyway.com`: one
+VPS, Caddy in front of one app container, the architecture of §1 started as in §9. Checked
+read-only from outside on 2026-11-21:
 
 - **DNS:** an `A` record points the name at the host. There is no `AAAA` record (§4).
 - **TLS:** a Let's Encrypt certificate for `churnsense.brimbyway.com`, valid from
@@ -54,8 +65,9 @@ outside on 2026-11-21:
   the digest compose pins. At that moment 0.00 % CPU and 13.21 MiB of its 256 MiB limit
   (5.16 %).
 
-So production runs the image built from `d64455a`, from before the front-end redesign;
-the redesign is neither merged nor deployed (below).
+So on 2026-11-21 production ran the image built from `d64455a`, from before the front-end
+redesign. The redesign was not merged at that check; it was merged afterwards as pull
+request #44, and no deployment of it, or of anything merged later, is recorded here.
 
 ### Still open
 
@@ -68,7 +80,13 @@ the redesign is neither merged nor deployed (below).
    measured. **Neither the current image nor the VPS's real RAM use is measured** under
    the load of §16; the snapshot above is the host and its containers at rest.
 
-### The next release: the front-end redesign
+### The next release: the front-end redesign (plan of 2026-11-21)
+
+*Partly superseded.* Steps 1 and 2 below were overtaken: the redesign was merged as pull
+request #44, and #47 and #50 followed (see the note at the top of this section). None of
+them is recorded as deployed. A release of today's `main` would repeat step 1's dependency
+checks on it and then follow steps 3 to 5 with the merge commit chosen; the tag to keep for a
+roll back is whichever one the host is found running then. The plan is kept as written:
 
 The redesign (design v4, `docs/frontend/PLAN.md`) is on the branch
 `feature/frontend-redesign`: six local commits and the final QA's uncommitted checks and

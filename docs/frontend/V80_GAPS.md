@@ -1,6 +1,15 @@
 # V80 design-to-application gap audit
 
-Status: **audit only, awaiting owner review.** Nothing in the application was changed.
+> **Historical snapshot of 2026-11-29.** This audit describes the application as it was
+> before the V80 implementation. That work was merged afterwards in pull request #50
+> (2026-12-05, merge commit `ed1ac0475f3e7164930fd7428c9a251fc441e42b`), so many of the gaps
+> below may have been closed since: for example, §2.1's "nothing exists yet" no longer holds,
+> since the application now has an English, Azerbaijani and Russian interface
+> (`frontend/src/i18n/`). **No new audit has been made**, so this document is not a list of
+> the gaps that remain today: read each item as true on 2026-11-29, and check the current
+> code before acting on it. The audit below is kept as written.
+
+Status at the time of the audit: **audit only, awaiting owner review.** Nothing in the application was changed.
 This document is the gap list `MASTER_PROMPT.md` §0.3 asks for, written before any
 implementation.
 

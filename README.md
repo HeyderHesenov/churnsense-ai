@@ -1,13 +1,73 @@
 # ChurnSense AI — Customer Retention Intelligence Platform
 
 [![CI](https://github.com/HeyderHesenov/churnsense-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/HeyderHesenov/churnsense-ai/actions/workflows/ci.yml)
+![Python 3.12 | 3.13](https://img.shields.io/badge/python-3.12%20%7C%203.13-3776AB)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688)
+![React + TypeScript](https://img.shields.io/badge/front%20end-React%20%2B%20TypeScript-3178C6)
+![scikit-learn + SHAP](https://img.shields.io/badge/ML-scikit--learn%20%2B%20SHAP-F7931E)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-ChurnSense AI estimates which customers are likely to churn, explains what moved each
-estimate, and lets an analyst explore how a retention campaign's economics change with the
-decision threshold, under assumptions they set.
+**A portfolio project in two separate parts: a calibrated machine-learning churn model with
+SHAP explanations (V1), and a local, rules-based retention workbench prototype on synthetic
+SaaS accounts (V2).**
+
+**V1: machine-learning churn prediction** on the public IBM Telco dataset
+
+- Calibrated churn probabilities from one served model, through one inference path.
+- Threshold economics: a cut-off chosen on validation, and a simulator whose monetary
+  figures are simulations under assumptions the analyst sets.
+- SHAP explanations of the served model, per customer and overall.
+- FastAPI service, React front end, a local Streamlit dashboard and batch CSV scoring.
+
+**V2: rules-based retention workbench**, a local preview on synthetic data
+
+- Portfolio overview, a prioritised account list and an account-level review, over 500
+  generated SaaS accounts.
+- Transparent rules, not a model: **no churn probability is computed**; each signal shows the
+  observed value and the rule that raised it.
+- Stateless CSV validation and preview in the Data Hub: a file is checked and discarded,
+  never imported or stored.
+- Runs on your own machine only. No authentication, no managed database, no persistent
+  customer-data storage; not a production or multi-tenant SaaS, and never for real customer
+  data. The later workflow steps (Action Center, Impact & Experiments) are contracts only.
+
+[V1 and V2 compared](#v1-and-v2-are-different-things) · [Screenshots](#screenshots) ·
+[Quickstart](#quickstart) · [Documentation index](docs/README.md)
+
+## Screenshots
+
+Real screenshots of the **V2 Preview** running locally (`make v2-preview`) on its synthetic
+demo data, taken on 2026-12-05 from `main` at `ed1ac04`. Every account shown is generated.
+
+**Portfolio:** accounts by rule level and recurring revenue per currency, never summed
+across currencies.
+
+![V2 Portfolio: accounts by rule level and MRR by currency, synthetic demo data](docs/assets/screenshots/v2-portfolio-desktop.png)
+
+**Account detail:** why one account is at its level, with the observed values, the rule and
+the snapshot history.
+
+![V2 Account detail: rule-based signals and snapshot history of a synthetic account](docs/assets/screenshots/v2-account-detail-desktop.png)
+
+**Data Hub:** a small synthetic CSV mapped, checked and previewed; nothing was imported or
+stored.
+
+![V2 Data Hub: column mapping and validation result of a synthetic CSV](docs/assets/screenshots/v2-data-hub-desktop.png)
+
+On a phone: [the Accounts page at 375 px](docs/assets/screenshots/v2-accounts-mobile.png)
+(a tall full-page image; it opens on its own).
+
+V1 is not pictured. The only V1 screenshots available were taken against the browser-test
+server, whose customers and model are synthetic, so their figures are not the shipped
+model's.
+
+## About this project
 
 - **Live demo:** [churnsense.brimbyway.com](https://churnsense.brimbyway.com): the V1 API
   and React front end, serving generated demo customers only (see [Security](#security)).
+  V2 is not part of it. Its last recorded check, on 2026-11-21, found a build from before
+  the front-end redesign; PR #50 (merged 2026-12-05) has not been deployed
+  ([deployment status](docs/DEPLOYMENT.md#deployment-status)).
 - **Intended users:** a retention analyst and their manager, prioritising an outreach queue.
   It is decision support: a person reviews every flag, and nothing acts on its own.
 - **Why this repository exists:** a portfolio project showing an end-to-end, tested ML system.
@@ -221,9 +281,26 @@ bin, calibration error, Brier score, ROC-AUC, PR-AUC or second cut is published 
 `make test` runs on seeded synthetic fixtures and needs no dataset, no trained model and no
 network. It checks leakage, the evaluation protocol, the selection rule, that the API, library
 and batch scoring agree, the input contract, SHAP additivity, and that this README's figures
-match the tracked reports. **Last full run:** 2026-11-28, Python 3.12.13, branch
-`feature/portfolio-front-door` (from `3d3fae6`), without dataset, model or built front end, as
-in CI: **5,952 passed, 28 skipped, 0 failed**. CI runs the suite on every push (badge above).
+match the tracked reports. CI runs the suite on every push (badge above).
+
+**Post-merge verification, 2026-12-05**, run locally on `main` at `ed1ac04` after pull
+request #50 was merged, in a working tree without the dataset or a trained model. Each suite
+is reported on its own; the counts are not added together.
+
+| Suite | Result |
+|---|---|
+| Backend, pytest (`make test`) | 5,971 passed, 14 skipped |
+| Front end, Vitest (`make frontend-test`) | 1,993 passed |
+| Browser, Playwright projects `v2-preview` and `v2-built` | 28 passed |
+| GitHub CI on pull request #50 | 12 of 12 checks passed |
+
+The Playwright line covers the two V2 Preview projects only; the other browser projects were
+not run again after the merge. CI ran on the pull request's head commit, `1570f79`, whose tree
+the merge commit keeps unchanged.
+
+*History:* an earlier full backend run on 2026-11-28 (Python 3.12.13, branch
+`feature/portfolio-front-door` from `3d3fae6`) gave 5,952 passed and 28 skipped. Those
+figures are superseded by the table above.
 
 ## Limitations and responsible use
 
@@ -253,7 +330,8 @@ Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
   dashboard, behind Caddy with TLS ([deployment guide](docs/DEPLOYMENT.md)). Every customer it
   shows is generated and labelled synthetic; the dataset appears only as aggregates with small
   groups suppressed. Its last recorded check (2026-11-21, in the deployment guide) found it
-  serving a front-end build from before the latest redesign.
+  serving a front-end build from before the latest redesign. No later deployment is recorded,
+  PR #50 has not been deployed, and what the host runs today has not been checked again.
 - **Hardening.** Bounded bodies, validated uploads, formula-safe exports, a strict CSP, hashed
   locks (`--require-hashes`), `pip-audit` in CI, SHA-pinned actions, signed commits on `main`.
 

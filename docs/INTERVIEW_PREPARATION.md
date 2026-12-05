@@ -8,6 +8,11 @@ The three questions worth rehearsing most are **Q4** (why the simpler model
 won), **Q8** (the calibration bug) and **Q16** (the segment the model does not
 serve). They are where the reasoning is, and where a weak answer shows.
 
+**Q1 to Q23 are about V1**, the machine-learning churn model on the public
+telecom dataset. **Q24 to Q29 are about V2**, the rules-based retention
+workbench: a different system, with no model and no probability. Keep the two
+apart in an answer; mixing them up is the easiest way to overclaim.
+
 ---
 
 ## Business framing
@@ -349,9 +354,16 @@ experiment framework to measure whether the campaign works at all. The README
 says the first thing to change before exposing it beyond localhost
 (`client.showErrorDetails`).
 
+The public portfolio demo (`docs/DEPLOYMENT.md`) is not a counter-example: it
+serves generated customers only, has no accounts and holds no real data, and
+nothing it shows is acted on. It demonstrates the service, not a production
+retention system.
+
 ### Q21. Why this test suite shape?
 
-**634 tests**, none needing the dataset or the network. `conftest.py` generates seeded synthetic
+**634 tests** when these notes were first written (a historical figure; the
+current counts, with their date, are in the Quick reference), none needing the
+dataset or the network. `conftest.py` generates seeded synthetic
 data reproducing the real file's *structure* — the same vocabularies, the
 "No internet service" dependency, the blank-`TotalCharges`-at-zero-tenure quirk
 — and none of its statistics. Every id is prefixed `DEMO-`.
@@ -405,6 +417,112 @@ byte-identical. The history is written down in the model card.
 
 ---
 
+## V2: the rules-based retention workbench
+
+### Q24. What is V2, and how is it different from V1?
+
+V1 is a **prediction system**: a calibrated model scores telecom customers and
+returns a churn probability. V2 is a **retention workflow prototype** for B2B
+SaaS accounts: a portfolio view, a prioritised account list and an account
+review, plus a Data Hub that checks a CSV of account snapshots.
+
+V2 has **no model**. Every assessment is `method: "rules"` with a version
+(`workbench_rules.v1`), nothing is trained, and no response has a probability
+field. An account's level (attention, watch or no signals) comes from six
+written rules: a past-due payment, an approaching renewal, inactivity, a fall in
+sessions or key actions, and low active-user coverage of purchased seats. Each
+signal carries the observed value, the rule in words and the fields it read.
+
+If asked "so what does V2 predict?", the answer is: nothing. It says what was
+observed and which rule it crossed, not why an account may leave.
+
+### Q25. Why build it separately instead of extending V1?
+
+Because the data and the honest method are different. V1's dataset is one
+snapshot of telecom customers with a churn label, so a supervised model can be
+trained and evaluated. A SaaS account is a series of snapshots with MRR,
+renewals, seats and usage, and there is no SaaS dataset with real outcomes
+here, so a model would have nothing to learn from or be checked against. Rules
+with stated thresholds are what can be defended without outcomes; the
+documentation calls them initial operational heuristics, not validated ones.
+
+The code shows the separation: V2 lives in `src/churnsense/workspace/`, does
+not import V1's contract, book, model or evaluation code, and V1 depends on
+nothing in it. V2's routes exist only with `CHURNSENSE_V2_DATA_HUB_PREVIEW=1`
+and `deployment.mode: local`; a public demo never serves them, and the default
+front-end build holds no V2 code.
+
+### Q26. Walk me through V2's data flow.
+
+There are two tools that share nothing:
+
+1. **Portfolio, Accounts, Account detail** read a deterministic synthetic
+   dataset: 500 generated accounts (`DEMO-ACC-000001` onwards), four snapshots
+   30 days apart, snapshot date 31 October 2026, in USD, EUR and GBP. It is
+   generated from a fixed seed on each request; nothing is cached or stored.
+   The rules assess each account from its snapshot and only earlier ones, so
+   history never reads the future.
+2. **Data Hub** takes an uploaded CSV, checks it in memory, returns a preview
+   and discards it. A checked file **never** reaches the workbench; an
+   end-to-end test uploads account IDs that exist only in the file and confirms
+   none appears in the account list.
+
+The browser computes nothing: every count, level, order and amount on a V2 page
+is the API's own, and the page only formats and labels it. Amounts are exact
+decimals end to end, and **no total ever adds two currencies**, which is why
+"highest MRR" ordering needs a currency filter.
+
+### Q27. How does the CSV validation work?
+
+Against one contract, `account_snapshot.v0`: one row per account per snapshot
+date.
+
+- **Mapping.** Without a mapping, a column matches a field only by its exact or
+  normalised name; no fuzzy matching, synonyms or model. A field two columns
+  match is ambiguous and not chosen. If a required field is missing, the answer
+  is "mapping required" and no row is validated. A mapping the user sends is
+  complete and the only one used; an optional status translation maps source
+  values such as `live` to a contract status.
+- **Personal columns.** A column whose name says it holds an email, phone,
+  address or birth date is dropped before mapping and its values are never
+  read; ID and name values that look like an email or a phone number are
+  rejected. This narrows what reaches the service; it is not a guarantee.
+- **Rows.** Every row is checked; a row with any problem is rejected with its
+  spreadsheet row number, field, code and message, and the rest are accepted.
+  Repeated account-and-date rows are all rejected, none kept silently. No
+  message repeats a value from the file.
+- **The whole file** is refused with its reasons when it is empty, not UTF-8,
+  malformed, over 5 MiB, 10,000 rows or 1,000 columns.
+
+The response reports what *would* be imported: row counts, the mapping applied,
+MRR per date and currency, rejected rows and warnings. `committed` is always
+false: there is no endpoint that imports anything.
+
+### Q28. Why rules and not a model, if you can build a model?
+
+Because a model needs outcomes to learn from and to be evaluated on, and V2 has
+none: its accounts are synthetic, and its uploads are never kept. A model
+trained on generated data would only rediscover the generator. Rules are
+transparent, testable on exact boundaries (every comparison is in whole
+numbers, so rounding never decides a level), and easy for a customer-success
+team to argue with. The cost is that their thresholds are heuristics, and I say
+so wherever a level is shown.
+
+### Q29. What are V2's limits?
+
+- **A local preview, not a product.** No authentication, no organisations or
+  tenants, no managed database and no persistent storage of customer data. It
+  binds to `127.0.0.1` and must never hold real customer data.
+- **Synthetic data only** in the workbench, so nothing in it is evidence of
+  model performance or business outcomes.
+- **Exposed MRR is not a forecast.** It is the gross MRR of accounts with an
+  attention or watch signal, not predicted loss and not revenue saved.
+- **The later workflow is contracts only.** The Action Center (tasks) and
+  Impact & Experiments are defined as contracts; nothing can be run.
+- **Not deployed.** The public demo serves V1 only.
+
+---
+
 ## Quick reference
 
 | Fact | Value |
@@ -415,4 +533,10 @@ byte-identical. The history is written down in the model card.
 | Selection rule | One-standard-error on 5-fold CV PR-AUC (cutoff 0.6646), tie broken on simplicity |
 | Threshold | 0.36, chosen on validation by `make train`, one-offer indifference band |
 | Test (re-used holdout, recorded 2026-10-09) | P 0.5525 · R 0.7032 · F1 0.6188 |
-| Tests | 497 passing (483 without data), Python 3.12.13 |
+| Backend suite (post-merge, 2026-12-05, `main` at `ed1ac04`) | 5,971 passed, 14 skipped |
+| Vitest (post-merge, 2026-12-05) | 1,993 passed |
+| Playwright `v2-preview` + `v2-built` (post-merge, 2026-12-05) | 28 passed |
+| GitHub CI on pull request #50 | 12 of 12 checks passed |
+| Suite size, historical (when these notes were first written) | 497 passing (483 without data), Python 3.12.13 |
+| V2 method | Rules (`workbench_rules.v1`), no model, no probability |
+| V2 data | 500 synthetic accounts, snapshot 31 October 2026; Data Hub stores nothing |
