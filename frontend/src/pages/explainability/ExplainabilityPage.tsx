@@ -8,7 +8,7 @@
  * averages, sums or ranks none.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import {
   useExplanations,
@@ -27,12 +27,16 @@ import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { PageTabs } from '../../components/ui/PageTabs';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
+import { ServerText } from '../../components/ui/ServerText';
 import { Tag } from '../../components/ui/Surface';
 import { isFeature } from '../../lib/labels';
 import {
   FAILED,
+  asWritten,
+  EXPLAIN_PATH,
   globalScope,
   INDIVIDUAL_SCOPE,
+  MAKE_EXPLAIN,
   LEDE,
   MASKING_CAVEAT,
   MISMATCH,
@@ -45,7 +49,8 @@ import { comparability, featureChange, pickExplanation, selectedFeature } from '
 import { MethodStrip } from './MethodStrip';
 import { Rankings } from './Rankings';
 import { Swarm } from './Swarm';
-import { EXPLAIN_PAGE_PARAMS, EXPLAIN_TABS, type ExplainTab } from './tabs';
+import { EXPLAIN_SERVER, t } from './messages';
+import { EXPLAIN_PAGE_PARAMS, EXPLAIN_TABS, localTabs, type ExplainTab } from './tabs';
 import styles from './Explain.module.css';
 
 function notCached(error: Error | null): boolean {
@@ -70,13 +75,13 @@ export default function ExplainabilityPage() {
 
   let body;
   if (info.isPending || global.isPending) {
-    body = <Skeleton label="Loading the cached attributions" rows={6} />;
+    body = <Skeleton label={t('Loading the cached attributions')} rows={6} />;
   } else if (global.isError && notCached(global.error)) {
     body = (
       <EmptyState
-        title={NOT_CACHED.title}
+        title={t(NOT_CACHED.title)}
         action={{
-          label: 'Check again',
+          label: t('Check again'),
           onClick: () => {
             void global.refetch();
             // The button goes once the figures come: the focus waits on the page.
@@ -84,13 +89,13 @@ export default function ExplainabilityPage() {
           },
         }}
       >
-        {NOT_CACHED.body}
+        {t.rich(NOT_CACHED.body, asWritten(MAKE_EXPLAIN))}
       </EmptyState>
     );
   } else if (info.isError || global.isError) {
     body = (
       <ErrorState onRetry={reload} focusTo={MAIN_ID}>
-        {FAILED}
+        {t(FAILED)}
       </ErrorState>
     );
   } else if (
@@ -99,9 +104,9 @@ export default function ExplainabilityPage() {
   ) {
     body = (
       <div role="alert" className={styles.mismatch}>
-        <p>{MISMATCH}</p>
+        <p>{t(MISMATCH)}</p>
         <Button size="md" onClick={reloadFigures}>
-          Reload figures
+          {t('Reload figures')}
         </Button>
       </div>
     );
@@ -113,7 +118,7 @@ export default function ExplainabilityPage() {
     <>
       <Header section="Model" page="Explainability">
         <ButtonLink variant="ghost" size="lg" to="/customer">
-          Explain one customer <icons.arrowRight size={14} />
+          {t('Explain one customer')} <icons.arrowRight size={14} />
         </ButtonLink>
       </Header>
       <Page density="dense">
@@ -174,18 +179,18 @@ function Explained({
 
   return (
     <>
-      <PageHeader eyebrow="Explainability" title={TITLE} size="md">
-        {LEDE}
+      <PageHeader eyebrow={t('Explainability')} title={t(TITLE)} size="md">
+        {t(LEDE)}
       </PageHeader>
       <PageTabs
-        def={EXPLAIN_TABS}
-        label="Explainability sections"
+        def={localTabs(EXPLAIN_TABS, t)}
+        label={t('Explainability sections')}
         value={state.tab}
         onChange={choose}
       >
         {state.tab === 'global' ? (
           <>
-            <Scope tag="Global explanation">{globalScope(global)}</Scope>
+            <Scope tag={t('Global explanation')}>{globalScope(global)}</Scope>
             <MethodStrip global={global} />
             {feature !== null && (
               <div className={styles.pair}>
@@ -193,7 +198,9 @@ function Explained({
                 <Dependence key={feature} global={global} feature={feature} ringed={ringed} />
               </div>
             )}
-            <Scope tag="Individual explanation">{INDIVIDUAL_SCOPE}</Scope>
+            <Scope tag={t('Individual explanation')}>
+              {t.rich(INDIVIDUAL_SCOPE, asWritten(EXPLAIN_PATH))}
+            </Scope>
             <CustomerCard
               id={id}
               asked={asked}
@@ -210,8 +217,10 @@ function Explained({
         )}
       </PageTabs>
       <div className={styles.footer}>
-        <p>{MASKING_CAVEAT}</p>
-        <p>{global.caveat}</p>
+        <p>{t(MASKING_CAVEAT)}</p>
+        <p>
+          <ServerText text={global.caveat} known={EXPLAIN_SERVER} />
+        </p>
       </div>
     </>
   );
@@ -222,7 +231,7 @@ function Explained({
  * customer. A line between parts of one tab, not a heading of its own: the
  * cards keep theirs.
  */
-function Scope({ tag, children }: { tag: string; children: string }) {
+function Scope({ tag, children }: { tag: string; children: ReactNode }) {
   return (
     <p className={styles.scope}>
       <Tag>{tag}</Tag>

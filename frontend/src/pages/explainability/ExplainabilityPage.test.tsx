@@ -167,7 +167,7 @@ describe('the cached attributions', () => {
     expect(chip).toHaveAttribute('aria-pressed', 'true');
     // A pick is a view of the same figures: no entry. The other tab shows the same choice.
     expect(added()).toBe(0);
-    await userEvent.click(screen.getByRole('tab', { name: /^Global attributions/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Attributions/ }));
     expect(row('Online security')).toHaveAttribute('aria-pressed', 'true');
     expect(added()).toBe(1);
   });
@@ -543,7 +543,7 @@ describe('design v4: two tabs, global and individual apart', () => {
 
   it('opens on the global attributions, the one customer below them, apart', async () => {
     await showExplain();
-    expect(tab(/^Global attributions/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/^Attributions/)).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('region', { name: 'Method' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Attributes' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Two rankings, both published' })).toBeNull();
@@ -575,7 +575,7 @@ describe('design v4: two tabs, global and individual apart', () => {
 
   it('reads an unknown tab as the global one', async () => {
     await showExplain('/explainability?tab=bogus');
-    expect(tab(/^Global attributions/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/^Attributions/)).toHaveAttribute('aria-selected', 'true');
   });
 
   it('makes a tab change one history entry that Back undoes, keeping the customer', async () => {
@@ -586,9 +586,7 @@ describe('design v4: two tabs, global and individual apart', () => {
     expect(search().get('id')).toBe(FIRST.id);
     expect(added()).toBe(1);
     act(() => window.history.back());
-    await waitFor(() =>
-      expect(tab(/^Global attributions/)).toHaveAttribute('aria-selected', 'true'),
-    );
+    await waitFor(() => expect(tab(/^Attributions/)).toHaveAttribute('aria-selected', 'true'));
     expect(search().get('id')).toBe(FIRST.id);
   });
 
@@ -600,7 +598,7 @@ describe('design v4: two tabs, global and individual apart', () => {
     await userEvent.click(
       within(card('Two rankings, both published')).getByRole('button', { name: /^Contract/ }),
     );
-    await userEvent.click(tab(/^Global attributions/));
+    await userEvent.click(tab(/^Attributions/));
     await within(customerCard()).findByRole('table');
     const count = (path: string) => seen.filter((u) => u.pathname === path).length;
     expect(count('/api/explain/global')).toBe(1);
@@ -615,7 +613,7 @@ describe('design v4: two tabs, global and individual apart', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     const explains = () => seen.filter((u) => u.pathname === '/api/explain').length;
     expect(explains()).toBe(0);
-    await userEvent.click(tab(/^Global attributions/));
+    await userEvent.click(tab(/^Attributions/));
     await within(customerCard()).findByRole('table');
     expect(explains()).toBe(1);
   });
@@ -624,7 +622,7 @@ describe('design v4: two tabs, global and individual apart', () => {
     const seen = recordRequests();
     await showExplain();
     await userEvent.click(tab(/^Two rankings/));
-    await userEvent.click(tab(/^Global attributions/));
+    await userEvent.click(tab(/^Attributions/));
     expect(seen.some((u) => u.pathname === '/api/explain')).toBe(false);
   });
 

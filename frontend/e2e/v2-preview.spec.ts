@@ -64,6 +64,8 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
     buffer: Buffer.from(CSV),
   });
   await expect(page.getByText('Map the required fields')).toBeVisible();
+  // The file's own column names are shown as written, never set in capitals.
+  await expect(page.locator('main tbody th').first()).toHaveCSS('text-transform', 'none');
   await expect(page.getByRole('combobox', { name: 'currency (#5)' })).toHaveValue('currency');
 
   for (const [column, field] of [
@@ -92,7 +94,7 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
   await settled(page);
   const banner = page.getByRole('note', { name: 'About this data' });
   await expect(banner).toContainText('Synthetic demo data');
-  await expect(banner).toContainText('Snapshot 31 October 2026');
+  await expect(banner).toContainText('Snapshot October 31, 2026');
   await expect(page.getByText(/not a forecast of lost revenue/)).toBeVisible();
   expect(await axe(page), 'portfolio').toEqual([]);
 
@@ -138,7 +140,10 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
     'requests outside M1 and M2',
   ).toEqual([]);
 
-  await page.getByRole('link', { name: 'Back to the dashboard' }).click();
+  await page
+    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('link', { name: /^Executive overview:/ })
+    .click();
   await expect(page).toHaveURL(/\/$/);
   await settled(page);
 });

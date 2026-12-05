@@ -18,12 +18,13 @@ import { int } from '../../lib/format';
 import { cx } from '../../lib/style';
 import { Associations } from './Associations';
 import { CampaignCard } from './Campaign';
-import { footerSource, riskiestBands } from './copy';
+import { DATASET_NAME, footerSource, riskiestBands } from './copy';
 import { Distribution } from './Distribution';
 import { OverviewHeader } from './OverviewHeader';
 import { QUEUE_TITLE_ID, RetentionQueue } from './RetentionQueue';
 import { Intro, SummaryTab } from './Summary';
-import { OVERVIEW_PARAMS, OVERVIEW_TABS, type OverviewTab } from './tabs';
+import { t } from './messages';
+import { OVERVIEW_PARAMS, overviewTabs, type OverviewTab } from './tabs';
 import bento from './Bento.module.css';
 import styles from './OverviewPage.module.css';
 
@@ -32,6 +33,24 @@ function opensElsewhere(event: MouseEvent | undefined): boolean {
   return (
     event !== undefined &&
     (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+  );
+}
+
+/**
+ * The footer's text, the dataset's name in it marked as the English name it
+ * is: never translated, and read by a screen reader as English (LOCALIZATION §5).
+ */
+function FooterText({ text }: { text: string }) {
+  const at = text.indexOf(DATASET_NAME);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span lang="en" translate="no">
+        {DATASET_NAME}
+      </span>
+      {text.slice(at + DATASET_NAME.length)}
+    </>
   );
 }
 
@@ -80,22 +99,22 @@ export default function OverviewPage() {
       <OverviewHeader info={info.data} query={state.q} onSearch={onSearch} />
       <Page>
         {book.isPending ? (
-          <Skeleton label="Loading the overview" rows={4} rowHeight={120} />
+          <Skeleton label={t('Loading the overview')} rows={4} rowHeight={120} />
         ) : book.isError ? (
           <ErrorState onRetry={() => void book.refetch()} focusTo={MAIN_ID}>
-            The overview could not be loaded.
+            {t('The overview could not be loaded.')}
           </ErrorState>
         ) : (
           <>
             <DataSourceNote parts={['customers', 'figures', 'evidence']} />
             <Intro book={book.data} info={info.data} />
             <PageTabs
-              def={OVERVIEW_TABS}
-              label="Overview sections"
+              def={overviewTabs()}
+              label={t('Overview sections')}
               value={tab}
               onChange={choose}
               counts={{
-                queue: { value: int(book.data.flagged.in_queue), noun: 'in the queue' },
+                queue: { value: int(book.data.flagged.in_queue), noun: t('in the queue') },
               }}
             >
               {visited.has('summary') && (
@@ -161,10 +180,14 @@ export default function OverviewPage() {
             </PageTabs>
             <footer className={styles.footer}>
               <span>
-                {footerSource(info.data?.data_source, book.data.customers)} · attributions are
-                signed SHAP, pp · orange raises, blue lowers
+                <FooterText
+                  text={t(
+                    '{0} · attributions are signed SHAP, pp · orange raises, blue lowers',
+                    footerSource(info.data?.data_source, book.data.customers),
+                  )}
+                />
               </span>
-              <span>Every figure on this page was produced by running the code.</span>
+              <span>{t('Every figure on this page was produced by running the code.')}</span>
             </footer>
           </>
         )}

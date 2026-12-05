@@ -6,9 +6,11 @@
 import type { ModelInfo } from '../../api/queries';
 import { icons } from '../../components/icons';
 import { ErrorState, Skeleton } from '../../components/ui/States';
-import { cut, probability, probabilityPct } from '../../lib/format';
+import { cut, decimal, probability, probabilityPct } from '../../lib/format';
+import { ServerText } from '../../components/ui/ServerText';
 import { Tag } from '../../components/ui/Surface';
-import { flagText, gapNote, SOURCES } from './copy';
+import { flagText, operatingPointNote, sources } from './copy';
+import { t } from './messages';
 import styles from './Customer.module.css';
 
 export interface Score {
@@ -38,41 +40,45 @@ interface PredictionProps {
 const PREDICTION_ID = 'prediction';
 
 export function Prediction({ state, score, problems, bands, onRetry }: PredictionProps) {
+  const source = sources().output;
   return (
     <section
       id={PREDICTION_ID}
       tabIndex={-1}
-      aria-label="Prediction"
+      aria-label={t('Prediction')}
       aria-busy={state === 'stale'}
       className={styles.prediction}
     >
       <p className={styles.source}>
-        <Tag>{SOURCES.output.tag}</Tag>
-        <span>{SOURCES.output.text}</span>
+        <Tag>{source.tag}</Tag>
+        <span>{source.text}</span>
       </p>
       {state === 'failed' ? (
         problems.length > 0 ? (
           <div className={styles.refused}>
-            <p className={styles.refusedTitle}>The API did not score these inputs:</p>
+            <p className={styles.refusedTitle}>{t('The API did not score these inputs:')}</p>
+            {/* The API's own lines, as it wrote them: they name its columns. */}
             <ul>
               {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
+                <li key={problem}>
+                  <ServerText text={problem} />
+                </li>
               ))}
             </ul>
           </div>
         ) : (
           <ErrorState inline onRetry={onRetry} focusTo={PREDICTION_ID}>
-            The prediction could not be loaded.
+            {t('The prediction could not be loaded.')}
           </ErrorState>
         )
       ) : state === 'invalid' || !score ? (
         state === 'pending' ? (
-          <Skeleton label="Scoring the customer" rows={2} rowHeight={40} />
+          <Skeleton label={t('Scoring the customer')} rows={2} rowHeight={40} />
         ) : (
           <div className={styles.score}>
-            <span className={styles.scoreLabel}>Estimated churn probability</span>
+            <span className={styles.scoreLabel}>{t('Estimated churn probability')}</span>
             <span className={styles.scoreValue}>—</span>
-            <span className={styles.scoreNote}>Scored once every amount can be sent.</span>
+            <span className={styles.scoreNote}>{t('Scored once every amount can be sent.')}</span>
           </div>
         )
       ) : (
@@ -97,12 +103,12 @@ function Scored({
   return (
     <div className={styles.scored} data-stale={stale}>
       <div className={styles.score}>
-        <span className={styles.scoreLabel}>Estimated churn probability</span>
+        <span className={styles.scoreLabel}>{t('Estimated churn probability')}</span>
         <span className={styles.scoreValue}>{probabilityPct(p)}</span>
         <span className={styles.chips}>
           <span className={styles.bandChip} data-band={score.band}>
             <span className={styles.swatch} aria-hidden="true" />
-            {score.band} band
+            {t('{0} band', t.known(score.band))}
           </span>
           <span className={styles.flagChip} data-flagged={score.flagged}>
             <icons.flag size={13} />
@@ -112,7 +118,7 @@ function Scored({
       </div>
       <div className={styles.scaleBox}>
         <Scale p={p} threshold={score.threshold} band={score.band} bands={bands} lean={lean} />
-        <p className={styles.gap}>{gapNote(p, score.threshold, score.flagged)}</p>
+        <p className={styles.gap}>{operatingPointNote(score.flagged)}</p>
       </div>
     </div>
   );
@@ -154,7 +160,13 @@ function Scale({
     <svg
       className={styles.scale}
       role="img"
-      aria-label={`Probability ${probability(p)} on a scale from 0 to 1; threshold ${cut(threshold)}`}
+      aria-label={t(
+        'Probability {0} on a scale from {1} to {2}; threshold {3}',
+        probability(p),
+        0,
+        1,
+        cut(threshold),
+      )}
     >
       {(bands ?? [])
         .filter((b) => Math.min(b.max, 1) > b.min)
@@ -188,10 +200,10 @@ function Scale({
         0
       </text>
       <text className={styles.axisText} x={at(threshold)} y="58" textAnchor="middle">
-        threshold {cut(threshold)}
+        {t('threshold {0}', cut(threshold))}
       </text>
       <text className={styles.axisText} x="100%" y="58" textAnchor="end">
-        1.0
+        {decimal(1, 1)}
       </text>
     </svg>
   );

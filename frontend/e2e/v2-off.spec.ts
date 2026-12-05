@@ -17,7 +17,8 @@ test('the served build has no V2 Preview', async ({ page, guard }) => {
   await settled(page);
   const nav = page.getByRole('navigation', { name: 'Sections' });
   await expect(nav.getByRole('link').first()).toBeVisible();
-  await expect(nav.getByRole('link', { name: /V2 Preview/ })).toHaveCount(0);
+  await expect(nav.getByRole('group', { name: 'V2 Prototype' })).toHaveCount(0);
+  await expect(page.locator('a[href^="/v2"]')).toHaveCount(0);
 
   guard.allowConsole(/status of 404/, /^\/v2(\/data-hub|\/portfolio|\/accounts)?$/);
   for (const path of ['/v2', '/v2/data-hub', '/v2/portfolio', '/v2/accounts']) {

@@ -7,6 +7,7 @@ import { Link } from '../../app/router';
 import { cx } from '../../lib/style';
 import { icons } from '../icons';
 import styles from './Surface.module.css';
+import { t } from '../../i18n/shared';
 
 interface CardProps {
   /** The id of the card's heading, which names the region. */
@@ -138,5 +139,5 @@ export function Tag({ tone = 'meta', children }: { tone?: 'meta' | 'sim'; childr
 
 /** Every money figure that rests on assumptions says so. */
 export function SimulatedBadge() {
-  return <Tag tone="sim">SIMULATED</Tag>;
+  return <Tag tone="sim">{t('SIMULATED')}</Tag>;
 }

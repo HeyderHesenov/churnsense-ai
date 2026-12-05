@@ -19,7 +19,8 @@ import { Card, CardHeader } from '../../components/ui/Surface';
 import { toCsv } from '../../lib/csv';
 import { useDownload } from '../../lib/useDownload';
 import { canScore, INITIAL, reducer, type Stage } from './batch';
-import { LEDE, steps, WHAT_YOU_GET } from './copy';
+import { asWritten, LEDE_ENDPOINT, LEDE_TEMPLATE, steps, t, WHAT_YOU_GET } from './copy';
+import { DemoPreview } from './DemoPreview';
 import { Results } from './Results';
 import { Upload } from './Upload';
 import { Validation } from './Validation';
@@ -132,15 +133,15 @@ export default function BatchPage() {
         {/* Marked, not disabled, until the contract is in: the focus is never dropped. */}
         <Button size="lg" aria-disabled={!contract} onClick={template}>
           <icons.file size={15} />
-          Download template
+          {t('Download template')}
         </Button>
       </Header>
       <Page density="dense">
-        <PageHeader eyebrow="Batch scoring" title="Score a file of customers" size="md">
-          {LEDE}
+        <PageHeader eyebrow={t('Batch scoring')} title={t('Score a file of customers')} size="md">
+          {t.rich(LEDE_TEMPLATE, asWritten(LEDE_ENDPOINT))}
         </PageHeader>
         <p role="status" className={unsaved ? styles.unsaved : 'sr'}>
-          {unsaved ? 'The browser did not save the file.' : ''}
+          {unsaved ? t('The browser did not save the file.') : ''}
         </p>
         <Steps stage={stage} />
         <div className={styles.panels}>
@@ -158,7 +159,10 @@ export default function BatchPage() {
         {stage.kind === 'accepted' ? (
           <Results key={id} stage={stage} onSave={save} />
         ) : stage.kind === 'idle' || stage.kind === 'staged' ? (
-          <WhatYouGet />
+          <div className={styles.idle}>
+            {stage.kind === 'idle' && <DemoPreview />}
+            <WhatYouGet />
+          </div>
         ) : null}
       </Page>
     </>
@@ -167,7 +171,7 @@ export default function BatchPage() {
 
 function Steps({ stage }: { stage: Stage }) {
   return (
-    <ol aria-label="Progress" className={styles.steps}>
+    <ol aria-label={t('Progress')} className={styles.steps}>
       {steps(stage).map((step, index) => (
         <li
           key={step.label}
@@ -178,8 +182,10 @@ function Steps({ stage }: { stage: Stage }) {
           <span className={styles.mark} aria-hidden="true">
             {step.mark === 'done' ? '✓' : step.mark === 'refused' ? '!' : index + 1}
           </span>
-          {step.label}
-          {step.mark !== 'todo' && <span className="sr">, {step.mark}</span>}
+          {t(step.label)}
+          {step.mark !== 'todo' && (
+            <span className="sr">{step.mark === 'done' ? t(', done') : t(', refused')}</span>
+          )}
         </li>
       ))}
     </ol>
@@ -190,13 +196,13 @@ function Steps({ stage }: { stage: Stage }) {
 function WhatYouGet() {
   return (
     <Card titleId="what-you-get" variant="dense" className={styles.getBack}>
-      <CardHeader id="what-you-get" title={WHAT_YOU_GET.title} />
+      <CardHeader id="what-you-get" title={t(WHAT_YOU_GET.title)} />
       <ul className={styles.getList}>
         {WHAT_YOU_GET.items.map((item) => (
-          <li key={item}>{item}</li>
+          <li key={item}>{t(item)}</li>
         ))}
       </ul>
-      <p className={styles.note}>{WHAT_YOU_GET.note}</p>
+      <p className={styles.note}>{t(WHAT_YOU_GET.note)}</p>
     </Card>
   );
 }

@@ -14,6 +14,8 @@ import { Card, CardHeader, SimulatedBadge } from '../../components/ui/Surface';
 import { cut, int, money, probability } from '../../lib/format';
 import { cx } from '../../lib/style';
 import { assumptionsNote, campaignCaption, campaignLabel } from './copy';
+import { ServerText } from '../../components/ui/ServerText';
+import { t } from './messages';
 import styles from './Campaign.module.css';
 
 type Campaign = NonNullable<Overview['campaign']>;
@@ -37,11 +39,15 @@ export function CampaignCard({ campaign, compact = false, className }: CampaignC
   if (!campaign) {
     return (
       <Card titleId={titleId} variant="sim" className={classes}>
-        <CardHeader id={titleId} title="Campaign" aside={<SimulatedBadge />} />
+        <CardHeader id={titleId} title={t('Campaign')} aside={<SimulatedBadge />} />
         <p className={styles.note}>
-          {sweepNote ??
-            'The simulated campaign needs observed outcomes on the validation partition, which ' +
-              'are withheld while the partitions cannot be verified.'}
+          {sweepNote === null ? (
+            t(
+              'The simulated campaign needs observed outcomes on the validation partition, which are withheld while the partitions cannot be verified.',
+            )
+          ) : (
+            <ServerText text={sweepNote} />
+          )}
         </p>
       </Card>
     );
@@ -50,44 +56,44 @@ export function CampaignCard({ campaign, compact = false, className }: CampaignC
     <Card titleId={titleId} variant="sim" className={classes}>
       <CardHeader
         id={titleId}
-        title={`Campaign at ${cut(campaign.threshold)}`}
+        title={t('Campaign at {0}', cut(campaign.threshold))}
         aside={<SimulatedBadge />}
       />
       <div>
         <div className={styles.net}>{money(campaign.net_benefit)}</div>
         <div className={styles.label}>
-          net benefit on validation, {int(campaign.flagged)} offers
+          {t('net benefit on validation, {0} offers', campaign.flagged)}
         </div>
       </div>
       <Sparkline campaign={campaign} />
       {!compact && (
         <dl className={styles.stats}>
           <div>
-            <dt>Flagged</dt>
+            <dt>{t('Flagged')}</dt>
             <dd>
               <span>{int(campaign.flagged)}</span>{' '}
               <span className={styles.of}>/ {int(campaign.customers)}</span>
             </dd>
           </div>
           <div>
-            <dt>Precision · recall</dt>
+            <dt>{t('Precision · recall')}</dt>
             <dd>
               {probability(campaign.precision)} · {probability(campaign.recall)}
             </dd>
           </div>
           <div>
-            <dt>Campaign cost</dt>
+            <dt>{t('Campaign cost')}</dt>
             <dd>{money(campaign.intervention_cost)}</dd>
           </div>
           <div>
-            <dt>Retained value</dt>
+            <dt>{t('Retained value')}</dt>
             <dd>{money(campaign.retained_value)}</dd>
           </div>
         </dl>
       )}
       <p className={styles.assumed}>{assumptionsNote(campaign.assumptions)}</p>
       <ButtonLink to="/simulator" variant="sim" size="lg" className={styles.open}>
-        Plan a campaign
+        {t('Plan a campaign')}
         <icons.arrowRight size={15} />
       </ButtonLink>
     </Card>
@@ -113,11 +119,11 @@ function Sparkline({ campaign }: { campaign: Campaign }) {
       className={styles.figure}
       label={campaignLabel(campaign)}
       table={{
-        caption: 'Simulated net benefit on validation',
-        columns: ['Point', 'Threshold', 'Net benefit'],
+        caption: t('Simulated net benefit on validation'),
+        columns: [t('Point'), t('Threshold'), t('Net benefit')],
         rows: [
-          ['Shipped', cut(campaign.threshold), money(campaign.net_benefit)],
-          ['Peak', cut(campaign.peak_threshold), money(campaign.peak_net_benefit)],
+          [t('Shipped'), cut(campaign.threshold), money(campaign.net_benefit)],
+          [t('Peak'), cut(campaign.peak_threshold), money(campaign.peak_net_benefit)],
         ],
       }}
       legend={
@@ -128,7 +134,7 @@ function Sparkline({ campaign }: { campaign: Campaign }) {
             </span>
             <span>{campaignCaption(campaign)}</span>
           </span>
-          <span className={styles.axisNote}>threshold 0 → 1</span>
+          <span className={styles.axisNote}>{t('threshold 0 → 1')}</span>
         </span>
       }
     >

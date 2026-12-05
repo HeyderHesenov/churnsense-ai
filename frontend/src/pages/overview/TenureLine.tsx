@@ -9,10 +9,12 @@ import type { Schemas } from '../../api/client';
 import type { Overview } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
+import { ServerText } from '../../components/ui/ServerText';
 import { hiddenText, MIN_CUSTOMERS } from '../../lib/cells';
-import { int, pct } from '../../lib/format';
+import { pct } from '../../lib/format';
 import { level } from '../../lib/labels';
 import { wholeMonths } from './copy';
+import { t } from './messages';
 import { scaleTop } from './scale';
 import styles from './TenureLine.module.css';
 
@@ -44,13 +46,13 @@ export function tenurePath(buckets: readonly Bucket[], y: (rate: number) => numb
 }
 
 function months(cell: Bucket): string {
-  return `${level('tenure', cell.row)} months`;
+  return t('{0} months', level('tenure', cell.row));
 }
 
 function bucketText(cell: Bucket): string {
   return cell.suppressed
     ? hiddenText(cell, MIN_CUSTOMERS)
-    : `${pct(cell.rate)} (${int(cell.churned)} of ${int(cell.n)})`;
+    : t('{0} ({1} of {2})', pct(cell.rate), cell.churned, cell.n);
 }
 
 export function TenureLine({
@@ -83,35 +85,43 @@ export function TenureLine({
     <Card titleId="tenure" className={className}>
       <CardHeader
         id="tenure"
-        title="Churn by tenure"
-        subtitle="Observed churn by months with the company"
+        title={t('Churn by tenure')}
+        subtitle={t('Observed churn by months with the company')}
         aside={
           lifecycle ? (
             <span className={styles.medians}>
-              median <b>{wholeMonths(lifecycle.median_tenure_churned)}</b> mo churned ·{' '}
-              <b>{wholeMonths(lifecycle.median_tenure_stayed)}</b> stayed
+              {t.rich(
+                'median {0} mo churned · {1} stayed',
+                <b>{wholeMonths(lifecycle.median_tenure_churned)}</b>,
+                <b>{wholeMonths(lifecycle.median_tenure_stayed)}</b>,
+              )}
             </span>
           ) : undefined
         }
       />
       {!lifecycle ? (
         <p className={styles.note}>
-          Observed outcomes are withheld{withheld ? `: ${withheld}` : '.'}
+          {withheld
+            ? t.rich('Observed outcomes are withheld: {0}', <ServerText text={withheld} />)
+            : t('Observed outcomes are withheld.')}
         </p>
       ) : (
         <>
           <ChartFrame
-            label={`Churn by tenure, training partition: ${buckets.map((cell) => `${months(cell)} ${bucketText(cell)}`).join('; ')}.`}
+            label={t(
+              'Churn by tenure, training partition: {0}.',
+              buckets.map((cell) => `${months(cell)} ${bucketText(cell)}`).join('; '),
+            )}
             table={{
-              caption: 'Observed churn by tenure, training partition',
-              columns: ['Tenure', 'Observed churn'],
+              caption: t('Observed churn by tenure, training partition'),
+              columns: [t('Tenure'), t('Observed churn')],
               rows: buckets.map((cell) => [months(cell), bucketText(cell)]),
             }}
             legend={
               <span className={styles.legend}>
-                <Tag>TRAIN · {int(lifecycle.partition_customers)}</Tag>
+                <Tag>{t('TRAIN · {0}', lifecycle.partition_customers)}</Tag>
                 {lifecycle.base_rate !== null && (
-                  <span>dashed: {pct(lifecycle.base_rate)}, the partition’s rate</span>
+                  <span>{t('dashed: {0}, the partition’s rate', pct(lifecycle.base_rate))}</span>
                 )}
               </span>
             }
@@ -139,7 +149,7 @@ export function TenureLine({
                     y={y(lifecycle.base_rate) - 5}
                     textAnchor="end"
                   >
-                    avg {pct(lifecycle.base_rate)}
+                    {t('avg {0}', pct(lifecycle.base_rate))}
                   </text>
                 </>
               )}
@@ -156,7 +166,7 @@ export function TenureLine({
                     y={BOTTOM - 8}
                     textAnchor="middle"
                   >
-                    hidden
+                    {t('hidden')}
                   </text>
                 ) : (
                   <g key={cell.row}>
@@ -182,8 +192,7 @@ export function TenureLine({
           <div className={styles.ticks} aria-hidden="true">
             {buckets.map((cell, i) => (
               <span key={cell.row}>
-                {level('tenure', cell.row)}
-                {i === 0 ? ' mo' : ''}
+                {i === 0 ? t('{0} mo', level('tenure', cell.row)) : level('tenure', cell.row)}
               </span>
             ))}
           </div>

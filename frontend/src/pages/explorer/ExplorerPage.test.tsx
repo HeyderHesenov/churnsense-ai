@@ -10,6 +10,7 @@ import { entriesAdded } from '../../test/history';
 import { press } from '../../test/keyboard';
 import { modelInfo } from '../../test/fixtures';
 import { renderAt } from '../../test/render';
+import { setViewport } from '../../test/viewport';
 import { answer, recordRequests, refuse, server } from '../../test/server';
 
 type ApiOptions = Parameters<typeof explorerApi>[0];
@@ -1166,5 +1167,61 @@ describe('Explorer: design v4', () => {
     // The non-sorting headers stay headers for a screen reader when they fold away.
     expect(within(found).getByRole('columnheader', { name: 'Band' })).toBeInTheDocument();
     expect(within(found).getByRole('columnheader', { name: 'Outcome' })).toBeInTheDocument();
+  });
+});
+
+describe('Explorer: design v80', () => {
+  it('copies the open customer’s ID from beside it, and says so', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      showExplorer('/explorer?id=DEMO-0002');
+      await table();
+      await userEvent.click(within(detail()).getByRole('button', { name: 'Copy DEMO-0002' }));
+      expect(writeText).toHaveBeenCalledWith('DEMO-0002');
+      expect(await screen.findByText('Copied DEMO-0002')).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('counts the customers it is loading, once the API has counted them', async () => {
+    const first = gate(isPage);
+    showExplorer('/explorer?flagged=true', {}, [first.handler]);
+    await loaded();
+    expect(
+      await within(customers()).findByText('Loading 24 scored customers…'),
+    ).toBeInTheDocument();
+    first.release();
+    await table();
+  });
+
+  it('opens a customer as a full-screen dialog on a phone: Esc closes it, Tab stays in it', async () => {
+    setViewport(375);
+    showExplorer('/explorer?id=DEMO-0002');
+    await table();
+    const sheet = screen.getByRole('dialog', { name: 'Customer detail' });
+    expect(sheet).toHaveAttribute('aria-modal', 'true');
+    expect(sheet).toHaveAttribute('data-sheet', 'true');
+    const close = within(sheet).getByRole('button', { name: 'Close detail' });
+    const explain = await within(sheet).findByRole('button', { name: 'Explain this customer' });
+    explain.focus();
+    await userEvent.tab();
+    expect(within(sheet).getByRole('button', { name: 'Copy DEMO-0002' })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(explain).toHaveFocus();
+    close.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(search().get('id')).toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(customers()).getByRole('button', { name: /^DEMO-0002 / })).toHaveFocus();
+  });
+
+  it('keeps the panel beside the list, not a dialog, on a wider screen', async () => {
+    showExplorer('/explorer?id=DEMO-0002');
+    await table();
+    expect(detail()).not.toHaveAttribute('aria-modal');
+    await userEvent.keyboard('{Escape}');
+    expect(search().get('id')).toBe('DEMO-0002');
   });
 });

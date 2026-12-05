@@ -3,13 +3,15 @@
  * on first visit, and a page that fails to render is contained - the shell
  * and the other pages keep working, and the failed one can be tried again.
  */
-import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { Header } from '../components/shell/Header';
 import { Shell } from '../components/shell/Shell';
 import { ButtonLink } from '../components/ui/Button';
 import { Page } from '../components/ui/Page';
 import { PageHeader } from '../components/ui/PageHeader';
 import { ErrorState, Skeleton } from '../components/ui/States';
+import { useLanguage } from '../i18n/lang';
+import { t } from '../i18n/shared';
 import { isV2Path } from '../v2/flag';
 import { useLocation } from './router';
 import { routeFor } from './routes';
@@ -23,6 +25,12 @@ const V2Workspace =
 
 export function App() {
   const { pathname } = useLocation();
+  // Read here so a change of language renders the whole app again, in place:
+  // the page, its address, its loaded data and anything held in memory stay.
+  const lang = useLanguage();
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
   if (V2Workspace && isV2Path(pathname)) {
     return (
       <Suspense fallback={<PageLoading />}>
@@ -35,7 +43,7 @@ export function App() {
     <Shell>
       {route ? (
         // Keyed by page, so a failure on one page is forgotten on the next.
-        <PageBoundary key={route.path} section={route.group} page={route.label}>
+        <PageBoundary key={route.path} section={t(route.group)} page={t(route.label)}>
           <Suspense fallback={<PageLoading />}>
             <route.page />
           </Suspense>
@@ -50,7 +58,7 @@ export function App() {
 function PageLoading() {
   return (
     <Page>
-      <Skeleton label="Loading the page" rows={4} rowHeight={120} />
+      <Skeleton label={t('Loading the page')} rows={4} rowHeight={120} />
     </Page>
   );
 }
@@ -58,13 +66,13 @@ function PageLoading() {
 function NotFound() {
   return (
     <>
-      <Header section="ChurnSense AI" page="Not found" />
+      <Header section="ChurnSense AI" page={t('Not found')} />
       <Page>
-        <PageHeader eyebrow="Not found" title="There is no page here">
-          The address does not match any page of the dashboard.
+        <PageHeader eyebrow={t('Not found')} title={t('There is no page here')}>
+          {t('The address does not match any page of the dashboard.')}
         </PageHeader>
-        <ButtonLink to="/" variant="secondary" aria-label="Go to the executive overview">
-          Executive overview
+        <ButtonLink to="/" variant="secondary" aria-label={t('Go to the executive overview')}>
+          {t('Executive overview')}
         </ButtonLink>
       </Page>
     </>
@@ -107,8 +115,10 @@ export class PageBoundary extends Component<BoundaryProps, { failed: boolean }> 
       <>
         <Header section={this.props.section} page={this.props.page} />
         <Page>
-          <ErrorState action={<ButtonLink href={reloadAddress()}>Reload the page</ButtonLink>}>
-            This page could not be shown.
+          <ErrorState
+            action={<ButtonLink href={reloadAddress()}>{t('Reload the page')}</ButtonLink>}
+          >
+            {t('This page could not be shown.')}
           </ErrorState>
         </Page>
       </>

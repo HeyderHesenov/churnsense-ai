@@ -6,6 +6,7 @@
  */
 import { icons } from '../icons';
 import styles from './Table.module.css';
+import { t } from '../../i18n/shared';
 
 interface PaginationProps {
   page: number;
@@ -27,10 +28,10 @@ export function Pagination({ page, pages, onPage, note, pageSize }: PaginationPr
         {pageSize && (
           <>
             <span className={styles.rowsLabel} aria-hidden="true">
-              Rows
+              {t('Rows')}
             </span>
             <select
-              aria-label="Rows per page"
+              aria-label={t('Rows per page')}
               className={styles.pageSize}
               value={pageSize.value}
               onChange={(event) => pageSize.onChange(Number(event.target.value))}
@@ -46,7 +47,7 @@ export function Pagination({ page, pages, onPage, note, pageSize }: PaginationPr
         <button
           type="button"
           className={styles.pageButton}
-          aria-label="Previous page"
+          aria-label={t('Previous page')}
           aria-disabled={first}
           onClick={() => {
             if (!first) onPage(Math.min(page, last) - 1);
@@ -60,7 +61,7 @@ export function Pagination({ page, pages, onPage, note, pageSize }: PaginationPr
         <button
           type="button"
           className={styles.pageButton}
-          aria-label="Next page"
+          aria-label={t('Next page')}
           aria-disabled={end}
           onClick={() => {
             if (!end) onPage(page + 1);

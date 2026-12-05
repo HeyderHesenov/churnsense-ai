@@ -5,8 +5,19 @@
  * artboards use shorter words in tight places (a table cell, a chip) and
  * fuller ones where there is room. These tables are copy, not data: every
  * value they describe comes from the API.
+ *
+ * The tables hold the English source; ``tLabel`` puts one in the reader's
+ * language, and every function below returns its text already translated. A
+ * feature or category value used in an address or a request is never passed
+ * through either.
  */
+import { SHARED } from '../i18n/shared';
+import { translator } from '../i18n/translate';
 import { cents, months } from './format';
+import { LABELS } from './labelMessages';
+
+/** A name from these tables (``FEATURE[f]``, ``CHIP[f]``, an option's label), in the reader's language. */
+export const tLabel = translator(LABELS, SHARED);
 
 export type Feature =
   | 'SeniorCitizen'
@@ -141,7 +152,9 @@ const PAYMENT_SHORT: Record<string, string> = {
 
 /** "Month-to-month · Fiber · E-check": a customer's profile in one line. */
 export function profile(contract: string, internet: string, payment: string): string {
-  return `${contract} · ${INTERNET_SHORT[internet] ?? internet} · ${PAYMENT_SHORT[payment] ?? payment}`;
+  return [contract, INTERNET_SHORT[internet] ?? internet, PAYMENT_SHORT[payment] ?? payment]
+    .map((part) => tLabel.known(part))
+    .join(' · ');
 }
 
 /** A listing's partition filter: every partition, or one (the test one says its outcomes are withheld). */
@@ -152,16 +165,24 @@ export const PARTITION_OPTIONS = [
   { value: 'test', label: 'Test (outcome withheld)' },
 ] as const;
 
+/** The partition filter's options with their labels in the reader's language; values stay the API's. */
+export function partitionOptions(): {
+  value: (typeof PARTITION_OPTIONS)[number]['value'];
+  label: string;
+}[] {
+  return PARTITION_OPTIONS.map((option) => ({ value: option.value, label: tLabel(option.label) }));
+}
+
 /** A category value as the profile tables write it: "(automatic)" becomes "(auto)". */
 export function categoryValue(value: string): string {
-  return value.replace(' (automatic)', ' (auto)');
+  return tLabel.known(value.replace(' (automatic)', ' (auto)'));
 }
 
 /** A feature's value as the API sends it (a number or a word), written for a reader. */
 export function valueText(feature: string, value: string | number): string {
   if (feature === 'tenure') return months(Number(value));
   if (feature === 'MonthlyCharges' || feature === 'TotalCharges') return cents(Number(value));
-  if (feature === 'SeniorCitizen') return String(value) === '1' ? 'Yes' : 'No';
+  if (feature === 'SeniorCitizen') return tLabel(String(value) === '1' ? 'Yes' : 'No');
   return categoryValue(String(value));
 }
 
@@ -176,25 +197,39 @@ const LEVEL: Record<string, Record<string, string>> = {
   SeniorCitizen: { '0': 'No', '1': 'Yes' },
 };
 
+/**
+ * A monthly-charge level the API names ("<$35", "$35-55", "$95+"), as the
+ * catalog's template with its edges in place: "< $35", "$35–55", "$95+" in
+ * English, "< 35 $" in Azerbaijani and Russian. The edges are the API's own,
+ * read from its label; nothing is computed. A shape it does not know: null.
+ */
+function moneyLevel(value: string, under: string): string | null {
+  const below = /^<\$(\d+)$/.exec(value);
+  if (below) return tLabel(under, Number(below[1]));
+  const range = /^\$(\d+)-(\d+)$/.exec(value);
+  if (range) return tLabel('${0}–{1}', Number(range[1]), Number(range[2]));
+  const above = /^\$(\d+)\+$/.exec(value);
+  if (above) return tLabel('${0}+', Number(above[1]));
+  return null;
+}
+
 /** A breakdown level for display: "0-3" -> "0–3", "<$35" -> "< $35", "No internet service" -> "No internet". */
 export function level(dimension: string, value: string): string {
   const mapped = LEVEL[dimension]?.[value];
-  if (mapped !== undefined) return mapped;
-  if (dimension === 'tenure' || dimension === 'monthly') {
-    return value.replace('<', '< ').replace('-', '–');
-  }
-  return value
-    .replace('No internet service', 'No internet')
-    .replace('No phone service', 'No phone');
+  if (mapped !== undefined) return tLabel(mapped);
+  if (dimension === 'monthly') return moneyLevel(value, '< ${0}') ?? tLabel.known(value);
+  if (dimension === 'tenure') return value.replace('-', '–');
+  return tLabel.known(
+    value.replace('No internet service', 'No internet').replace('No phone service', 'No phone'),
+  );
 }
 
 /** The overview's segment tabs word some levels more fully. */
 export function overviewLevel(dimension: string, value: string): string {
   if (dimension === 'PaymentMethod') return categoryValue(value);
-  if (dimension === 'InternetService' && value === 'No') return 'No internet';
-  if (dimension === 'monthly')
-    return value.startsWith('<') ? `Under ${value.slice(1)}` : value.replace('-', '–');
-  return value;
+  if (dimension === 'InternetService' && value === 'No') return tLabel('No internet');
+  if (dimension === 'monthly') return moneyLevel(value, 'Under ${0}') ?? tLabel.known(value);
+  return tLabel.known(value);
 }
 
 /** Breakdown dimensions, as the churn-patterns selects name them, in their order. */
@@ -217,7 +252,8 @@ export const DIMENSIONS: readonly (readonly [string, string])[] = [
 
 /** A breakdown dimension's display name. */
 export function dimensionLabel(key: string): string {
-  return DIMENSIONS.find(([k]) => k === key)?.[1] ?? key;
+  const name = DIMENSIONS.find(([k]) => k === key)?.[1];
+  return name === undefined ? key : tLabel(name);
 }
 
 /** Candidate model names as the performance page writes them. */
@@ -228,5 +264,6 @@ export function modelName(name: string): string {
     'Logistic Regression': 'Logistic regression',
     'Baseline (predicts the prior)': 'Baseline (prior)',
   };
-  return names[name] ?? name;
+  const shown = names[name];
+  return shown === undefined ? name : tLabel(shown);
 }

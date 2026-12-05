@@ -5,6 +5,7 @@
  * accessibility tree, so a tooltip's live region is still announced.
  */
 import type { ReactNode } from 'react';
+import { t } from '../../i18n/shared';
 import { cx } from '../../lib/style';
 import styles from './Chart.module.css';
 
@@ -23,6 +24,11 @@ interface ChartFrameProps {
   overlay?: ReactNode;
   legend?: ReactNode;
   className?: string | undefined;
+  /**
+   * A dense chart: on a phone (600 px and below) it keeps a 540 px width and
+   * scrolls sideways, with a hint saying so, rather than squeezing its labels.
+   */
+  wide?: boolean;
 }
 
 export function ChartFrame({
@@ -32,15 +38,30 @@ export function ChartFrame({
   overlay,
   legend,
   className,
+  wide = false,
 }: ChartFrameProps) {
+  const plot = (
+    <div className={cx(styles.plot, wide && styles.widePlot)}>
+      <div role="img" aria-label={label} className={styles.picture}>
+        {children}
+      </div>
+      {overlay}
+    </div>
+  );
   return (
     <figure className={cx(styles.figure, className)}>
-      <div className={styles.plot}>
-        <div role="img" aria-label={label} className={styles.picture}>
-          {children}
-        </div>
-        {overlay}
-      </div>
+      {wide ? (
+        <>
+          {/* Focusable so a keyboard can scroll it on a phone, where it is wider than the screen. */}
+          {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex */}
+          <div className={styles.scroller} tabIndex={0} role="group" aria-label={label}>
+            {plot}
+          </div>
+          <p className={styles.swipe}>{t('Swipe sideways to see the whole chart.')}</p>
+        </>
+      ) : (
+        plot
+      )}
       {/* A table ignores a 1px width, so the hiding box is a div around it. */}
       <div className="sr">
         <table>

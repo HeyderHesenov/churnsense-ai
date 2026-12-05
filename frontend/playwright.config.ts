@@ -32,8 +32,8 @@ const PUBLIC_SPEC = /public-demo\.spec\.ts$/;
 const v2ApiPort = Number(process.env['E2E_V2_API_PORT'] ?? port - 2);
 const v2Port = Number(process.env['E2E_V2_PORT'] ?? 5178);
 const v2URL = `http://127.0.0.1:${String(v2Port)}`;
-/** The spec that runs against the V2 Preview, on its dev server and as built. */
-const V2_SPEC = /v2-preview\.spec\.ts$/;
+/** The specs that run against the V2 Preview, on its dev server and as built. */
+const V2_SPEC = /v2-(preview|i18n)\.spec\.ts$/;
 const v2BuiltPort = Number(process.env['E2E_V2_BUILT_PORT'] ?? 5177);
 const v2BuiltURL = `http://127.0.0.1:${String(v2BuiltPort)}`;
 /** The spec that runs against the V2 Preview as built, and only against it. */

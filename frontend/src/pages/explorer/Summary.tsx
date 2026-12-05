@@ -14,6 +14,7 @@ import { cut, int, money, pct, probability } from '../../lib/format';
 import { useSynthetic } from '../../components/ui/DataSourceNote';
 import { flaggedLabel, observedTile, selectionStatus } from './copy';
 import type { IdleReason } from './explorer';
+import { t } from './messages';
 import styles from './Explorer.module.css';
 
 type SelectionSummary = CustomerPage['summary'];
@@ -40,7 +41,7 @@ export function Summary({ selection, failed, onRetry, idle, info }: SummaryProps
     <section
       id={SUMMARY_ID}
       tabIndex={-1}
-      aria-label="Selection summary"
+      aria-label={t('Selection summary')}
       className={styles.summary}
     >
       <p role="status" className="sr">
@@ -54,23 +55,23 @@ export function Summary({ selection, failed, onRetry, idle, info }: SummaryProps
         />
       ) : (
         <>
-          <StatTile compact label="Customers" value={idle ? '0' : blank} />
+          <StatTile compact label={t('Customers')} value={idle ? int(0) : blank} />
           <StatTile compact label={flaggedLabel(threshold)} value={blank} />
-          <StatTile compact label="Mean probability" value={blank} />
-          <StatTile compact label="Observed churn" value={blank} />
-          <StatTile compact label="Monthly charges" value={blank} />
+          <StatTile compact label={t('Mean probability')} value={blank} />
+          <StatTile compact label={t('Observed churn')} value={blank} />
+          <StatTile compact label={t('Monthly charges')} value={blank} />
         </>
       )}
       {failed && (
         <div className={styles.summaryError}>
           <ErrorState inline onRetry={onRetry} focusTo={SUMMARY_ID}>
-            The selection’s figures could not be loaded.
+            {t('The selection’s figures could not be loaded.')}
           </ErrorState>
         </div>
       )}
       {/* A tile of its own: a figure cannot sit inside a stat tile's value (a span). */}
       <div className={styles.spreadTile}>
-        <span className={styles.spreadLabel}>Probability spread</span>
+        <span className={styles.spreadLabel}>{t('Probability spread')}</span>
         {!idle && selection ? (
           <Spread
             histogram={selection.summary.histogram}
@@ -99,28 +100,32 @@ function Tiles({
     <>
       <StatTile
         compact
-        label="Customers"
+        label={t('Customers')}
         value={int(summary.customers)}
-        sub={summary.share_of_book === null ? '—' : `${pct(summary.share_of_book)} of the book`}
+        sub={
+          summary.share_of_book === null ? '—' : t('{0} of the book', pct(summary.share_of_book))
+        }
       />
       <StatTile
         compact
         label={flaggedLabel(threshold)}
         value={int(summary.flagged)}
-        sub={summary.flagged_share === null ? '—' : `${pct(summary.flagged_share)} of selection`}
+        sub={
+          summary.flagged_share === null ? '—' : t('{0} of selection', pct(summary.flagged_share))
+        }
       />
       <StatTile
         compact
-        label="Mean probability"
+        label={t('Mean probability')}
         value={summary.mean_probability === null ? '—' : probability(summary.mean_probability)}
-        sub={`expected churners ${int(summary.expected_churners)}`}
+        sub={t('expected churners {0}', int(summary.expected_churners))}
       />
-      <StatTile compact label="Observed churn" value={observed.value} sub={observed.sub} />
+      <StatTile compact label={t('Observed churn')} value={observed.value} sub={observed.sub} />
       <StatTile
         compact
-        label="Monthly charges"
+        label={t('Monthly charges')}
         value={money(summary.monthly_charges)}
-        sub={`${money(summary.at_risk)} / mo at risk, customers recorded active only`}
+        sub={t('{0} / mo at risk, customers recorded active only', money(summary.at_risk))}
       />
     </>
   );
@@ -151,11 +156,11 @@ function Spread({
   const x = (p: number) => p * WIDTH;
   return (
     <ChartFrame
-      label="Histogram of probability for the selection"
+      label={t('Histogram of probability for the selection')}
       className={styles.spread}
       table={{
-        caption: `Customers per ${cut(1 / bins)} of probability`,
-        columns: ['Probability', 'Number of customers'],
+        caption: t('Customers per {0} of probability', cut(1 / bins)),
+        columns: [t('Probability'), t('Number of customers')],
         rows: histogram.map((count, i) => [`${cut(i / bins)}–${cut((i + 1) / bins)}`, int(count)]),
       }}
     >

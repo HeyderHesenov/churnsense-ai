@@ -1,0 +1,36 @@
+/**
+ * The V2 Prototype group of the sidebar: its pages, without their code. Kept
+ * apart from ``routes`` (which loads each page lazily) so the sidebar's entry
+ * point imports no page: a default build leaves all of this out.
+ */
+import type { icons } from '../components/icons';
+
+export interface V2NavItem {
+  path: string;
+  /** English source; shown through ``t``. */
+  label: string;
+  description: string;
+  icon: keyof typeof icons;
+}
+
+/** The pages listed in the sidebar, in the design's order. Preview home is reached from its footer. */
+export const V2_NAV: readonly V2NavItem[] = [
+  {
+    path: '/v2/data-hub',
+    label: 'Data Hub',
+    description: 'Check an account file',
+    icon: 'dataHub',
+  },
+  {
+    path: '/v2/portfolio',
+    label: 'Portfolio',
+    description: 'Signals and MRR by currency',
+    icon: 'portfolio',
+  },
+  {
+    path: '/v2/accounts',
+    label: 'Accounts',
+    description: 'Prioritised by the rules',
+    icon: 'accounts',
+  },
+];

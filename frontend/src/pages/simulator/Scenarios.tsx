@@ -12,8 +12,8 @@ import { flushSync } from 'react-dom';
 import type { Sweep } from '../../api/queries';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { cut, int, signedMoney } from '../../lib/format';
-import { pinSummary, recallText } from './copy';
+import { cut, cutKey, int, signedMoney } from '../../lib/format';
+import { pinSummary, recallText, t } from './copy';
 import { samePin, type Pin, type Selection } from './simulator';
 import styles from './Simulator.module.css';
 
@@ -44,7 +44,7 @@ export function pinning(
     sweep && selected && point
       ? {
           assumptions: sweep.assumptions,
-          t: selected.following ? '' : cut(point.threshold),
+          t: selected.following ? '' : cutKey(point.threshold),
           point,
           churners: sweep.churners,
           atRecommendation: selected.index === selected.recommended,
@@ -53,6 +53,7 @@ export function pinning(
   const pinned = candidate !== null && pins.some((pin) => samePin(pin, candidate));
   const full = pins.length >= MAX_PINS;
   const canPin = current && candidate !== null && !pinned && !full;
+  // English source, drawn through ``t``.
   const why = pinned
     ? 'These figures are pinned.'
     : full
@@ -78,7 +79,10 @@ interface PinButtonProps {
   ref?: Ref<HTMLButtonElement>;
 }
 
-/** "Pin these figures (n/4)", and why not, when it cannot. */
+/**
+ * "Pin scenario", with "(n/4)" once something is pinned (SI-4), and why not, when it
+ * cannot. The count is read once, in words.
+ */
 export function PinButton({ pinning: state, whyId, ref }: PinButtonProps) {
   return (
     <div className={styles.pinRow}>
@@ -90,14 +94,15 @@ export function PinButton({ pinning: state, whyId, ref }: PinButtonProps) {
         aria-describedby={state.why ? whyId : undefined}
         onClick={state.pin}
       >
-        Pin these figures
+        {t('Pin scenario')}
+        {state.count > 0 && (
+          <span aria-hidden="true"> {t('({0}/{1})', state.count, MAX_PINS)}</span>
+        )}
       </Button>
-      <span className={styles.pinCount}>
-        {state.count} of {MAX_PINS} pinned
-      </span>
+      <span className="sr">{t('{0} of {1} pinned', state.count, MAX_PINS)}</span>
       {state.why && (
         <p id={whyId} className={styles.pinWhy}>
-          {state.why}
+          {t(state.why)}
         </p>
       )}
     </div>
@@ -130,29 +135,32 @@ export function Scenarios({ store, pinning: state, current, onApply }: Scenarios
       <div className={styles.scenariosHead}>
         <CardHeader
           id="scenarios-title"
-          title="Pinned scenarios"
-          subtitle="Pin up to four responses and set any of them again. Each row is a response as the API gave it."
+          title={t('Compare scenarios')}
+          subtitle={t(
+            'Pin up to four sets of assumptions and compare them against what is on screen now.',
+          )}
         />
         <PinButton pinning={state} whyId="pin-why" ref={pinButton} />
       </div>
       {pins.length === 0 ? (
         <p className={styles.emptyPins}>
-          Nothing pinned yet. Pin these figures, change an assumption and pin again to compare them
-          side by side.
+          {t(
+            'Nothing pinned yet. Pin this scenario, change an assumption and pin again to compare them side by side.',
+          )}
         </p>
       ) : (
         <div className={styles.tableWrap}>
           <table className={styles.pins}>
-            <caption className="sr">Pinned scenarios</caption>
+            <caption className="sr">{t('Pinned scenarios')}</caption>
             <thead>
               <tr>
-                <th scope="col">Assumptions</th>
-                <th scope="col">Cut</th>
-                <th scope="col">Flagged</th>
-                <th scope="col">Recall</th>
-                <th scope="col">Net</th>
+                <th scope="col">{t('Assumptions')}</th>
+                <th scope="col">{t('Cut')}</th>
+                <th scope="col">{t('Flagged')}</th>
+                <th scope="col">{t('Recall')}</th>
+                <th scope="col">{t('Net')}</th>
                 <th scope="col">
-                  <span className="sr">Actions</span>
+                  <span className="sr">{t('Actions')}</span>
                 </th>
               </tr>
             </thead>
@@ -160,37 +168,41 @@ export function Scenarios({ store, pinning: state, current, onApply }: Scenarios
               {current && candidate && (
                 <tr className={styles.nowRow}>
                   <td>
-                    <Tag tone="sim">NOW</Tag> {pinSummary(candidate.assumptions)}
+                    <Tag tone="sim">{t('NOW')}</Tag> {pinSummary(candidate.assumptions)}
                   </td>
-                  <td>{cut(candidate.point.threshold)}</td>
-                  <td>{int(candidate.point.flagged)}</td>
-                  <td>{recallText(candidate.point, candidate.churners)}</td>
-                  <td>
+                  <td data-label={t('Cut')}>{cut(candidate.point.threshold)}</td>
+                  <td data-label={t('Flagged')}>{int(candidate.point.flagged)}</td>
+                  <td data-label={t('Recall')}>
+                    {recallText(candidate.point, candidate.churners)}
+                  </td>
+                  <td data-label={t('Net')}>
                     {signedMoney(candidate.point.net_benefit, candidate.assumptions.currency)}
                   </td>
-                  <td />
+                  <td className={styles.pinEmpty} />
                 </tr>
               )}
               {pins.map((p) => {
-                const name = `${pinSummary(p.assumptions)} at ${cut(p.point.threshold)}`;
+                const name = t('{0} at {1}', pinSummary(p.assumptions), cut(p.point.threshold));
                 return (
                   <tr key={p.id}>
                     <td>{pinSummary(p.assumptions)}</td>
-                    <td>
+                    <td data-label={t('Cut')}>
                       {cut(p.point.threshold)}
-                      {p.atRecommendation && <Tag>REC</Tag>}
+                      {p.atRecommendation && <Tag>{t('REC')}</Tag>}
                     </td>
-                    <td>{int(p.point.flagged)}</td>
-                    <td>{recallText(p.point, p.churners)}</td>
-                    <td>{signedMoney(p.point.net_benefit, p.assumptions.currency)}</td>
+                    <td data-label={t('Flagged')}>{int(p.point.flagged)}</td>
+                    <td data-label={t('Recall')}>{recallText(p.point, p.churners)}</td>
+                    <td data-label={t('Net')}>
+                      {signedMoney(p.point.net_benefit, p.assumptions.currency)}
+                    </td>
                     <td className={styles.pinActions}>
                       <Button
                         size="xs"
                         variant="ghost"
-                        aria-label={`Apply ${name}`}
+                        aria-label={t('Apply {0}', name)}
                         onClick={() => onApply(p)}
                       >
-                        Apply
+                        {t('Apply')}
                       </Button>
                       <Button
                         ref={(element) => {
@@ -199,10 +211,10 @@ export function Scenarios({ store, pinning: state, current, onApply }: Scenarios
                         }}
                         size="xs"
                         variant="quiet"
-                        aria-label={`Remove ${name}`}
+                        aria-label={t('Remove {0}', name)}
                         onClick={() => remove(p.id)}
                       >
-                        Remove
+                        {t('Remove')}
                       </Button>
                     </td>
                   </tr>

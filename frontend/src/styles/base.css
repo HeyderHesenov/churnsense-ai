@@ -116,6 +116,70 @@ figure {
   --band-line: var(--critical-line);
 }
 
+/*
+ * A static bubble for a short fact about an element (a KPI tile, an
+ * attribution chip): its text is the element's data-tip attribute, shown on
+ * hover and on keyboard focus, never on touch (where the fact is on screen).
+ * The text must also be in the element's accessible name or description.
+ */
+[data-tip] {
+  position: relative;
+}
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 45;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 32px));
+  padding: 7px 10px;
+  border-radius: var(--radius-8);
+  background: var(--tip-ground);
+  color: var(--tip-ink);
+  font: 500 12px/1.45 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  white-space: pre-line;
+  box-shadow: var(--shadow-tip);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+  pointer-events: none;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+[data-tip-at='start']::after {
+  left: 0;
+  transform: translateY(4px);
+}
+[data-tip-at='start']:hover::after,
+[data-tip-at='start']:focus-visible::after {
+  transform: none;
+}
+[data-tip-at='end']::after {
+  left: auto;
+  right: 0;
+  transform: translateY(4px);
+}
+[data-tip-at='end']:hover::after,
+[data-tip-at='end']:focus-visible::after {
+  transform: none;
+}
+@media (hover: none) {
+  [data-tip]::after {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

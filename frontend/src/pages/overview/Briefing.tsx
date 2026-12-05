@@ -9,7 +9,9 @@ import { Link } from '../../app/router';
 import { icons } from '../../components/icons';
 import { Card, CardHeader, SimulatedBadge, Tag } from '../../components/ui/Surface';
 import { TermTip } from '../../components/ui/TermTip';
+import { decimal } from '../../lib/format';
 import { campaignBrief, flaggedBrief, tenureBrief } from './copy';
+import { t } from './messages';
 import styles from './Briefing.module.css';
 
 type Tone = 'accent' | 'pink' | 'violet' | 'amber';
@@ -59,14 +61,14 @@ export function Briefing({ book, links, onQueue, className }: BriefingProps) {
   const campaign = book.campaign ? campaignBrief(book.campaign) : null;
   return (
     <Card titleId="briefing" className={className}>
-      <CardHeader id="briefing" title="Briefing" subtitle="What the figures say today" />
+      <CardHeader id="briefing" title={t('Briefing')} subtitle={t('What the figures say today')} />
       <ul className={styles.list}>
         <Brief
           icon={<icons.flag size={16} />}
           tone="accent"
           title={flagged.title}
           to={links.queue}
-          go="Open the retention queue"
+          go={t('Open the retention queue')}
           onFollow={onQueue}
         >
           {flagged.fact}
@@ -77,7 +79,7 @@ export function Briefing({ book, links, onQueue, className }: BriefingProps) {
             tone="pink"
             title={tenure.title}
             to="/patterns"
-            go="Open churn patterns"
+            go={t('Open churn patterns')}
           >
             {tenure.fact}
           </Brief>
@@ -88,16 +90,17 @@ export function Briefing({ book, links, onQueue, className }: BriefingProps) {
             tone="violet"
             title={
               <>
-                Calibration on validation <Tag>VALIDATION</Tag>
+                {t('Calibration on validation')} <Tag>{t('VALIDATION')}</Tag>
               </>
             }
             to="/performance"
-            go="Open model performance"
+            go={t('Open model performance')}
           >
-            Expected calibration error {ece.toFixed(3)}{' '}
+            {t('Expected calibration error {0}', decimal(ece, 3))}{' '}
             <TermTip term="ECE">
-              Expected calibration error: how far stated probabilities sit from the churn observed
-              among customers given them, averaged over the score range. Lower is closer.
+              {t(
+                'Expected calibration error: how far stated probabilities sit from the churn observed among customers given them, averaged over the score range. Lower is closer.',
+              )}
             </TermTip>
           </Brief>
         )}
@@ -111,7 +114,7 @@ export function Briefing({ book, links, onQueue, className }: BriefingProps) {
               </>
             }
             to="/simulator"
-            go="Open the retention simulator"
+            go={t('Open the retention simulator')}
           >
             {campaign.fact}
           </Brief>

@@ -1,0 +1,29 @@
+.button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-7);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.button:hover {
+  background: var(--ghost-hover);
+  border-color: var(--line-hover);
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .button {
+    width: 40px;
+    height: 40px;
+  }
+}

@@ -9,8 +9,10 @@
 
 /* --- sidebar ------------------------------------------------------------ */
 
+/* Fixed at 264px in every language: a longer label wraps, it never widens the sidebar. */
 .side {
-  flex: 1 1 256px;
+  flex: 0 0 264px;
+  min-width: 0;
   box-sizing: border-box;
   background: var(--sidebar);
   border-right: 1px solid var(--line-soft);
@@ -40,10 +42,97 @@
   min-width: 0;
 }
 .brandName {
-  font-size: 15.5px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
   white-space: nowrap;
+}
+/* The wordmark: "ChurnSense" in the brand gradient, "AI" in a small ring. */
+.brandInk {
+  background: linear-gradient(100deg, #5cd6ea 0%, #8a7cf2 48%, #ef6fb0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 0.04em;
+}
+.brandAi {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  margin-bottom: 3px;
+  border-radius: 50%;
+  border: 1px solid #3a4552;
+  color: var(--ink-2);
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+/* The collapsed rail's mark: a "C" in the same gradient, on a ringed tile. */
+.brandTile {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(120% 90% at 30% 110%, rgba(138, 124, 242, 0.28), transparent 60%) padding-box,
+    linear-gradient(#0f151c, #0f151c) padding-box,
+    linear-gradient(135deg, #5cd6ea, #8a7cf2 50%, #ef6fb0) border-box;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  animation: brandGlow 6s ease-in-out infinite alternate;
+}
+.brandC {
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+  background: linear-gradient(
+    100deg,
+    #5cd6ea 0%,
+    #8a7cf2 25%,
+    #ef6fb0 50%,
+    #8a7cf2 75%,
+    #5cd6ea 100%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: brandFlow 4.5s linear infinite;
+}
+@keyframes brandFlow {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+@keyframes brandGlow {
+  from {
+    box-shadow: 0 0 0 0 rgba(92, 214, 234, 0);
+  }
+  to {
+    box-shadow: 0 0 18px -2px rgba(138, 124, 242, 0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brandTile,
+  .brandC {
+    animation: none;
+  }
 }
 .brandTag {
   font-size: 11.5px;
@@ -101,8 +190,8 @@
   flex-direction: column;
   line-height: 1.3;
 }
+/* A label longer than the fixed sidebar wraps to a second line (LOCALIZATION §2). */
 .navLabel {
-  white-space: nowrap;
   font-weight: 500;
 }
 .navLink[aria-current='page'] .navLabel {
@@ -227,80 +316,68 @@
   font-size: 10px;
   color: var(--accent-text);
 }
-.serving {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-12);
-  padding: 14px;
+/* --- the V2 Prototype group: after a rule, its label and a "local" pill ---- */
+.v2Rule {
+  height: 1px;
+  margin: 18px 6px 2px;
+  background: linear-gradient(90deg, transparent, #26303b 18%, #26303b 82%, transparent);
 }
-.servingHead {
+.v2Head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 10px 6px;
 }
-.label {
+.v2Head .group {
+  padding: 0;
+}
+.pill {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--placeholder);
+  border: 1px solid var(--line-stayed);
+  border-radius: 999px;
+  padding: 0 7px;
+  line-height: 16px;
+}
+.previewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 12px 11px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-12);
+  background: #0e1319;
+}
+.previewBadge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  color: var(--accent-text);
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.previewText {
+  font-size: 11.5px;
+  line-height: 1.55;
   color: var(--muted);
 }
-.status {
+.previewLink {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--ok-text);
-}
-.status[data-state='down'] {
-  color: var(--critical-ink);
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ok);
-}
-/* A served model breathes; reduced motion stops it (styles/base.css). */
-.status[data-state='up'] .dot {
-  animation: pulse 2.2s ease-out infinite;
-}
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 var(--ok-pulse);
-  }
-  70% {
-    box-shadow: 0 0 0 7px var(--ok-pulse-end);
-  }
-  100% {
-    box-shadow: 0 0 0 0 var(--ok-pulse-end);
-  }
-}
-.status[data-state='down'] .dot {
-  background: var(--critical);
-}
-.modelName {
-  font-weight: 600;
-  margin-top: 8px;
-}
-.modelNote {
+  gap: 4px;
+  min-height: 32px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--link);
 }
-.figures {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 8px;
-  margin-top: 12px;
-  font-size: 12px;
+.previewLink:hover {
+  color: var(--link-hover);
 }
-.figureName {
-  color: var(--muted);
-}
-.figureValue {
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
+
 .disclaimer {
   padding: 0 6px;
   font-size: 11.5px;
@@ -401,6 +478,112 @@
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
+}
+
+/* --- the language selector ---------------------------------------------- */
+
+.langSelect {
+  position: relative;
+  flex: none;
+}
+.langButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  min-width: 44px;
+  padding: 0 10px 0 9px;
+  border-radius: var(--radius-9);
+  border: 1px solid var(--line-input);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.langButton:hover {
+  background: var(--ghost-hover);
+  border-color: var(--line-hover);
+}
+.langButton[aria-expanded='true'] {
+  border-color: var(--accent-line);
+  background: #10171f;
+  color: var(--ink);
+}
+.langShort {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.langPop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 80;
+  width: 236px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: var(--radius-12);
+  border: 1px solid var(--line-stayed);
+  background: var(--surface);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+.langList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.langOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.langOption:hover {
+  background: #18202a;
+  color: var(--ink);
+}
+.langOption[aria-selected='true'] {
+  background: var(--accent-soft-2);
+  color: var(--ink);
+}
+.langName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 550;
+}
+.langTag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--placeholder);
+}
+.langCheck {
+  width: 14px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--accent-text);
+}
+.langHint {
+  margin: 4px 0 0;
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 /* --- small screens: the sidebar becomes a drawer ------------------------- */

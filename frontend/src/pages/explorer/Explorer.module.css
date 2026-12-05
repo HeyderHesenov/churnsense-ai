@@ -126,3 +126,35 @@
   align-items: flex-start;
   gap: 14px;
 }
+
+/*
+ * On a phone: the saved views scroll sideways in one row (to the page's
+ * edges) rather than stacking; the summary's tiles go two a row, the spread
+ * across both.
+ */
+@media (max-width: 600px) {
+  .presets {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-snap-type: x proximity;
+  }
+  .presets::-webkit-scrollbar {
+    display: none;
+  }
+  .presets > * {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .spreadTile {
+    grid-column: 1 / -1;
+  }
+  .reset {
+    margin-left: 0;
+  }
+}

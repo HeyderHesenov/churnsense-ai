@@ -4,10 +4,15 @@
  * and hides the churn of any group too small to show, and of any group that
  * would give a small one's away; this page draws what it is sent. No model
  * output appears here.
+ *
+ * Under the breakdown, churn by tenure and the segments to watch: the
+ * overview's figures (``/api/overview``, the request the overview makes, so
+ * one cached answer serves both pages) and the default breakdown's ranking.
+ * The association ranking runs across the foot of the page.
  */
 import { useState } from 'react';
 import { ApiError } from '../../api/client';
-import { useSegments, type Cell, type Segments } from '../../api/queries';
+import { useOverview, useSegments, type Cell, type Segments } from '../../api/queries';
 import { useParams } from '../../app/params';
 import { MIN_CUSTOMERS } from '../../lib/cells';
 import { Header } from '../../components/shell/Header';
@@ -16,6 +21,9 @@ import { DataSourceNote } from '../../components/ui/DataSourceNote';
 import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
+import { Card, CardHeader } from '../../components/ui/Surface';
+import { TenureLine } from '../overview/TenureLine';
+import { WatchSegments } from '../overview/WatchSegments';
 import { Associations } from './Associations';
 import { Controls } from './Controls';
 import {
@@ -24,8 +32,10 @@ import {
   focusText,
   lede,
   NOTE,
+  partitionStrip,
   population,
   showing,
+  shownView,
   TITLE,
   viewName,
   WITHHELD,
@@ -40,6 +50,7 @@ import {
   type PatternsState,
   type View,
 } from './patterns';
+import { t } from './messages';
 import { Ranked } from './Ranked';
 import styles from './Patterns.module.css';
 
@@ -66,15 +77,15 @@ export default function PatternsPage() {
 
   let body;
   if (query.isError && withheld(query.error)) {
-    body = <EmptyState title={WITHHELD.title}>{WITHHELD.body}</EmptyState>;
+    body = <EmptyState title={t(WITHHELD.title)}>{t(WITHHELD.body)}</EmptyState>;
   } else if (query.isError) {
     body = (
       <ErrorState onRetry={() => void query.refetch()} focusTo={MAIN_ID}>
-        {FAILED}
+        {t(FAILED)}
       </ErrorState>
     );
   } else if (query.isPending) {
-    body = <Skeleton label="Loading the breakdown" rows={8} />;
+    body = <Skeleton label={t('Loading the breakdown')} rows={8} />;
   } else {
     body = (
       <Breakdown
@@ -89,9 +100,11 @@ export default function PatternsPage() {
 
   return (
     <>
-      <Header section="Book" page="Churn patterns" />
+      <Header section="Book" page="Churn patterns">
+        {query.data && <span className={styles.strip}>{partitionStrip(query.data)}</span>}
+      </Header>
       <Page density="dense">
-        <PageHeader eyebrow="Churn patterns" title={TITLE} size="md">
+        <PageHeader eyebrow={t('Churn patterns')} title={t(TITLE)} size="md">
           {lede(query.data?.min_customers ?? MIN_CUSTOMERS, query.isError && withheld(query.error))}
         </PageHeader>
         <DataSourceNote parts={['evidence']} />
@@ -102,7 +115,7 @@ export default function PatternsPage() {
           onMeasure={(show) => set({ show }, { replace: true })}
         />
         {body}
-        <p className={styles.footnote}>{NOTE}</p>
+        <p className={styles.footnote}>{t(NOTE)}</p>
       </Page>
     </>
   );
@@ -139,27 +152,34 @@ function Breakdown({ data, state, next, onPin, onView }: BreakdownProps) {
         {next !== null
           ? showing(data, next)
           : pinned !== null
-            ? `Pinned: ${focusText(shown, pinned, data)}`
-            : `Showing ${viewName(shown)}.`}
+            ? t('Pinned: {0}', focusText(shown, pinned, data))
+            : shownView(shown)}
       </p>
       <div className={styles.workspace}>
-        <section className={styles.breakdown} aria-label="Breakdown" aria-busy={next !== null}>
-          <div className={styles.breakdownHead}>
-            <h2 className={styles.breakdownTitle}>{viewName(shown)}</h2>
-            <span className={styles.breakdownMeta}>{BREAKDOWN_META}</span>
-          </div>
-          <FocusLine view={shown} data={data} active={active} pinned={pinned} next={next} />
-          <CrossTab
-            view={shown}
-            data={data}
-            measure={state.show}
-            pinned={pinned}
-            stale={next !== null}
-            onActive={(cell) => setPointed({ data, cell })}
-            onToggle={toggle}
-            onUnpin={unpin}
-          />
-        </section>
+        <div className={styles.main}>
+          <section
+            className={styles.breakdown}
+            aria-label={t('Breakdown')}
+            aria-busy={next !== null}
+          >
+            <div className={styles.breakdownHead}>
+              <h2 className={styles.breakdownTitle}>{viewName(shown)}</h2>
+              <span className={styles.breakdownMeta}>{t(BREAKDOWN_META)}</span>
+            </div>
+            <FocusLine view={shown} data={data} active={active} pinned={pinned} next={next} />
+            <CrossTab
+              view={shown}
+              data={data}
+              measure={state.show}
+              pinned={pinned}
+              stale={next !== null}
+              onActive={(cell) => setPointed({ data, cell })}
+              onToggle={toggle}
+              onUnpin={unpin}
+            />
+          </section>
+          <Lifecycle />
+        </div>
         <div className={styles.side}>
           <Ranked
             view={shown}
@@ -169,9 +189,44 @@ function Breakdown({ data, state, next, onPin, onView }: BreakdownProps) {
             onToggle={toggle}
             onUnpin={unpin}
           />
-          <Associations data={data} view={next ?? shown} onView={onView} />
         </div>
       </div>
+      <Associations data={data} view={next ?? shown} onView={onView} />
     </>
+  );
+}
+
+/**
+ * Churn by tenure and the segments to watch, side by side under the
+ * breakdown. The tenure card reads the overview's figures; while they load
+ * it waits, and if they fail it says so and offers a retry. The segments
+ * card asks for nothing while the overview says outcomes are withheld.
+ */
+function Lifecycle() {
+  const book = useOverview();
+  const withheld = book.data?.withheld_reason ?? null;
+  return (
+    <div className={styles.lifecycle}>
+      {book.isPending ? (
+        <Card titleId="tenure" className={styles.tenureCard}>
+          <CardHeader id="tenure" focusable title={t('Churn by tenure')} />
+          <Skeleton label={t('Loading churn by tenure')} rows={1} rowHeight={150} />
+        </Card>
+      ) : book.isError ? (
+        <Card titleId="tenure" className={styles.tenureCard}>
+          <CardHeader id="tenure" focusable title={t('Churn by tenure')} />
+          <ErrorState inline onRetry={() => void book.refetch()} focusTo="tenure">
+            {t('Churn by tenure could not be loaded.')}
+          </ErrorState>
+        </Card>
+      ) : (
+        <TenureLine
+          lifecycle={book.data.lifecycle}
+          withheld={withheld}
+          className={styles.tenureCard}
+        />
+      )}
+      <WatchSegments withheld={withheld} className={styles.watchCard} />
+    </div>
   );
 }

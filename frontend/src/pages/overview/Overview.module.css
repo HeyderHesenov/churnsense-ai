@@ -5,6 +5,36 @@
   }
 }
 
+/* --- header: the search box and its "/" hint -------------------------------- */
+.searchBox {
+  position: relative;
+}
+.searchBox input {
+  padding-right: 34px;
+}
+.kbd {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-5);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+/* No keyboard to press it on a touch screen. */
+@media (pointer: coarse) {
+  .kbd {
+    display: none;
+  }
+}
+
 /* --- header: provenance panel ------------------------------------------------ */
 .facts {
   display: flex;
@@ -150,9 +180,14 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
 }
+/* Narrow: two tiles a row, an odd last one across both. */
 @media (max-width: 760px) {
   .figures {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .figures > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 .partitionTag {

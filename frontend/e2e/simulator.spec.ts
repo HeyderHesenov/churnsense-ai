@@ -179,7 +179,7 @@ test('the tabs keep the assumptions and the pins, and ask the server nothing mor
     if (isSweep(request.url())) asked += 1;
   });
   await open(page, '/simulator?cost=80');
-  await page.getByRole('button', { name: 'Pin these figures' }).click();
+  await page.getByRole('button', { name: 'Pin scenario' }).click();
   const tabs = page.getByRole('tablist', { name: 'Simulator sections' });
   await tabs.getByRole('tab', { name: /^Compare/ }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get('tab') === 'compare');

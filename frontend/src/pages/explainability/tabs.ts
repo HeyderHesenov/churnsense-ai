@@ -4,21 +4,32 @@
  * keep their meaning on both. One schema, so a tab change is one history
  * entry and Back steps through tabs, attributes and customers alike.
  */
-import { pageTabs } from '../../components/ui/PageTabs';
+import { pageTabs, type PageTabsDef } from '../../components/ui/PageTabs';
 import { EXPLAIN_PARAMS } from './explain';
 
 export const EXPLAIN_TABS = pageTabs([
   {
     value: 'global',
-    label: 'Global attributions',
-    hint: 'How the model uses each attribute',
+    label: 'Attributions',
+    hint: 'Every attribute, every customer',
   },
   {
     value: 'rankings',
     label: 'Two rankings',
-    hint: 'Association beside the model’s own order',
+    hint: 'Alone versus inside the model',
   },
 ]);
+
+/** The tabs in the reader's language: the values (the address) stay as they are. */
+export function localTabs<T extends string>(
+  def: PageTabsDef<T>,
+  t: (source: string) => string,
+): PageTabsDef<T> {
+  return {
+    ...def,
+    tabs: def.tabs.map((tab) => ({ ...tab, label: t(tab.label), hint: t(tab.hint) })),
+  };
+}
 
 export type ExplainTab = (typeof EXPLAIN_TABS.tabs)[number]['value'];
 

@@ -1,6 +1,6 @@
 /**
- * The V2 Preview workspace: its own navigation in the dashboard's frame, and
- * the page the address names. Loaded only from a build made with the preview
+ * The V2 Preview workspace: the dashboard's own frame and sidebar (where the
+ * V2 Prototype group lights up), and the page the address names. Loaded only from a build made with the preview
  * on (``flag``); a page that fails to render is contained, as in the dashboard.
  */
 import { Suspense } from 'react';
@@ -14,20 +14,20 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/States';
 import { SECTION } from './copy';
 import { V2_ROOT } from './flag';
+import { t } from './messages';
 import { v2RouteFor } from './routes';
-import { V2Sidebar } from './V2Sidebar';
 
 export default function Workspace() {
   const { pathname } = useLocation();
   const route = v2RouteFor(pathname);
   return (
-    <Shell sidebar={V2Sidebar}>
+    <Shell>
       {route ? (
-        <PageBoundary key={route.path} section={SECTION} page={route.label}>
+        <PageBoundary key={route.path} section={t(SECTION)} page={t(route.label)}>
           <Suspense
             fallback={
               <Page>
-                <Skeleton label="Loading the page" rows={4} rowHeight={120} />
+                <Skeleton label={t('Loading the page')} rows={4} rowHeight={120} />
               </Page>
             }
           >
@@ -36,13 +36,13 @@ export default function Workspace() {
         </PageBoundary>
       ) : (
         <>
-          <Header section={SECTION} page="Not found" />
+          <Header section={t(SECTION)} page={t('Not found')} />
           <Page>
-            <PageHeader eyebrow="Not found" title="There is no preview page here">
-              The address does not match any page of the V2 Preview.
+            <PageHeader eyebrow={t('Not found')} title={t('There is no preview page here')}>
+              {t('The address does not match any page of the V2 Preview.')}
             </PageHeader>
             <ButtonLink to={V2_ROOT} variant="secondary">
-              Preview home
+              {t('Preview home')}
             </ButtonLink>
           </Page>
         </>

@@ -23,7 +23,7 @@ function queueTitle() {
 async function loaded() {
   return screen.findByRole('heading', {
     level: 1,
-    name: 'Where retention risk sits in the book',
+    name: 'Where retention risk sits in the book today',
   });
 }
 
@@ -89,12 +89,6 @@ describe('Overview: the book at a glance', () => {
     );
     expect(within(scale).getByText('flag ≥ 0.36')).toBeInTheDocument();
     expect(within(scale).getByText('–100%')).toBeInTheDocument();
-  });
-
-  it('names the tenure card by what it shows, drawing no trend of its own', async () => {
-    showOverview('/', overview({ lifecycle: null, withheld_reason: 'the split is unverified.' }));
-    await loaded();
-    expect(screen.getByRole('region', { name: 'Churn by tenure' })).toBeInTheDocument();
   });
 
   it('withholds observed churn, saying why, when the partitions are unverified', async () => {
@@ -936,21 +930,6 @@ describe('Overview: what the risk is associated with', () => {
     expect(card).not.toHaveTextContent('how do stated probabilities compare');
     expect(card).not.toHaveTextContent('so this is not an independent test');
     expect(within(card).getByRole('img', { name: /bins\.$/ })).toBeInTheDocument();
-  });
-
-  it('shows when in the relationship customers left', async () => {
-    showOverview();
-    await loaded();
-    // Every reported bucket at or below the one before: the title may say churn falls.
-    const card = screen.getByRole('region', { name: 'Churn by tenure' });
-    expect(card).not.toHaveTextContent(/front-loaded/i);
-    expect(card).toHaveTextContent('median 10 mo churned · 37 stayed');
-    const table = within(card).getByRole('table', {
-      name: 'Observed churn by tenure, training partition',
-    });
-    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('0–3 months56.3% (360 of 640)');
-    expect(card).toHaveTextContent('avg 25.0%');
-    expect(within(card).getByText('TRAIN · 4,200')).toBeInTheDocument();
   });
 
   it('ranks what moves the score, in the model and on its own', async () => {

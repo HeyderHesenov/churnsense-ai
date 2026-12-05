@@ -10,19 +10,22 @@
 import type { Performance } from '../../api/queries';
 import { useSweepNote } from '../../components/ui/DataSourceNote';
 import { StatTile, Tag } from '../../components/ui/Surface';
-import { cut, int } from '../../lib/format';
+import { TermTip } from '../../components/ui/TermTip';
+import { cut } from '../../lib/format';
 import {
   churnersFlagged,
+  ECE_TIP,
   evaluatedOn,
   flaggedOutcomes,
   NO_TEST,
+  PR_AUC_TIP,
   TEST_NOTE,
   TEST_SCOPE,
-  unavailableText,
   VALIDATION_NOTE,
 } from './copy';
+import { t } from './messages';
 import { f1Of, precisionOf, recallOf, score } from './performance';
-import { Coded } from './Provenance';
+import { Coded, Unavailable } from './Unavailable';
 import styles from './Performance.module.css';
 
 /** PR-AUC on a 0-to-1 bar: the figure the tile states, drawn. */
@@ -45,43 +48,49 @@ export function ValidationTiles({ figures }: { figures: Performance }) {
   const sweepNote = useSweepNote();
   const measured = figures.validation_evaluation;
   if (!measured) {
-    return (
-      <p className={styles.unavailable}>{unavailableText(figures.withheld_reason, sweepNote)}</p>
-    );
+    return <Unavailable withheldReason={figures.withheld_reason} sweepNote={sweepNote} />;
   }
   const m = measured.metrics;
   return (
-    <div role="group" aria-label="Validation figures" className={styles.partBlock}>
+    <div role="group" aria-label={t('Validation figures')} className={styles.partBlock}>
       <p className={styles.partHead}>
-        <Tag>VALIDATION</Tag> <span>{int(m.n)} customers, measured live</span>
+        <Tag>{t('VALIDATION')}</Tag> <span>{t('{0} customers, measured live', m.n)}</span>
       </p>
       <div className={styles.tiles}>
         <div className={styles.wide}>
           <StatTile
             accent
-            label="PR-AUC (average precision)"
+            label={
+              <>
+                {t('PR-AUC (average precision)')} <TermTip term="PR-AUC">{t(PR_AUC_TIP)}</TermTip>
+              </>
+            }
             value={score(m.average_precision)}
-            sub="primary · precision averaged over recall levels"
+            sub={t('primary · precision averaged over recall levels')}
             visual={<ApBar value={m.average_precision} />}
           />
         </div>
         <StatTile
           label="ROC-AUC"
           value={score(m.roc_auc)}
-          sub="chance a churner is scored above a stayer"
+          sub={t('chance a churner is scored above a stayer')}
         />
         <StatTile
-          label="Brier score"
+          label={t('Brier score')}
           value={score(m.brier)}
-          sub="mean squared gap between probability and outcome; lower is better"
+          sub={t('mean squared gap between probability and outcome; lower is better')}
         />
         <StatTile
-          label="ECE"
+          label={
+            <>
+              ECE <TermTip term="ECE">{t(ECE_TIP)}</TermTip>
+            </>
+          }
           value={score(measured.ece)}
-          sub="gap between stated and observed rates across the bins; lower is better"
+          sub={t('gap between stated and observed rates across the bins; lower is better')}
         />
       </div>
-      <p className={styles.note}>{VALIDATION_NOTE}</p>
+      <p className={styles.note}>{t(VALIDATION_NOTE)}</p>
     </div>
   );
 }
@@ -90,16 +99,17 @@ export function TestTiles({ figures }: { figures: Performance }) {
   const test = figures.test;
   if (!test) {
     return (
-      <div role="note" aria-label="Test evaluation" className={styles.notRecorded}>
-        <p className={styles.notRecordedTitle}>{NO_TEST}</p>
+      <div role="note" aria-label={t('Test evaluation')} className={styles.notRecorded}>
+        <p className={styles.notRecordedTitle}>{t(NO_TEST)}</p>
         {figures.test_reason && (
           <p>
             <Coded text={figures.test_reason} />
           </p>
         )}
         <p>
-          The validation figures are the only measured evidence here, and they are somewhat
-          optimistic: validation set the cut.
+          {t(
+            'The validation figures are the only measured evidence here, and they are somewhat optimistic: validation set the cut.',
+          )}
         </p>
       </div>
     );
@@ -107,36 +117,44 @@ export function TestTiles({ figures }: { figures: Performance }) {
   const m = test.metrics;
   const flagged = m.tp + m.fp;
   return (
-    <div role="group" aria-label="Test figures" className={styles.partBlock}>
+    <div role="group" aria-label={t('Test figures')} className={styles.partBlock}>
       <p className={styles.partHead}>
-        <Tag>TEST</Tag>{' '}
+        <Tag>{t('TEST')}</Tag>{' '}
         <span>
-          {int(m.n)} customers, recorded {evaluatedOn(test.evaluated_at)} at the cut{' '}
-          {cut(m.threshold)}
+          {t(
+            '{0} customers, recorded {=1} at the cut {2}',
+            m.n,
+            evaluatedOn(test.evaluated_at),
+            cut(m.threshold),
+          )}
         </span>
       </p>
       <div className={styles.tiles}>
         <StatTile
-          label="Recall"
+          label={t('Recall')}
           value={recallOf(m.positives, m.recall)}
           sub={churnersFlagged(m.tp, m.positives)}
         />
         <StatTile
-          label="Precision"
+          label={t('Precision')}
           value={precisionOf(flagged, m.precision)}
           sub={flaggedOutcomes(m.tp, m.fp)}
         />
         <StatTile
           label="F1"
           value={f1Of(flagged, m.positives, m.f1)}
-          sub="balance of precision and recall"
+          sub={t('balance of precision and recall')}
         />
         <div className={styles.dashed}>
-          <StatTile label="Accuracy" value={score(m.accuracy)} sub="share classified right" />
+          <StatTile
+            label={t('Accuracy')}
+            value={score(m.accuracy)}
+            sub={t('share classified right')}
+          />
         </div>
       </div>
-      <p className={styles.note}>{TEST_NOTE}</p>
-      <p className={styles.note}>{TEST_SCOPE}</p>
+      <p className={styles.note}>{t(TEST_NOTE)}</p>
+      <p className={styles.note}>{t(TEST_SCOPE)}</p>
     </div>
   );
 }

@@ -382,3 +382,120 @@
 .label[data-label='1'] {
   color: var(--raises-text);
 }
+
+/* --- before a file: the demo file's first rows, and what comes back ---------------- */
+.idle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.previewWrap {
+  overflow-x: auto;
+  border-radius: var(--radius-8);
+}
+.previewWrap:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.previewTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.previewTable th {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.previewTable td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-row);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+/* Before the server's own lines, in a language they are not written in. */
+.detail {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* --- phones (BA-4, R-3, R-4) ----------------------------------------------------- */
+@media (max-width: 600px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* The scored rows as cards: the ID and the probability, then band, money and label. */
+  .table {
+    min-width: 0;
+  }
+  .head {
+    display: none;
+  }
+  .row,
+  .table[data-labelled='true'] .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'id prob'
+      'band monthly'
+      'profile profile'
+      'position label';
+    gap: 2px 12px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line-row);
+    white-space: normal;
+  }
+  .cell {
+    min-height: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .id {
+    grid-area: id;
+    font-weight: 600;
+  }
+  .prob {
+    grid-area: prob;
+    justify-content: flex-end;
+  }
+  .bandCell {
+    grid-area: band;
+  }
+  .monthly {
+    grid-area: monthly;
+  }
+  .profile {
+    grid-area: profile;
+    line-height: 1.45;
+    white-space: normal;
+  }
+  .position {
+    grid-area: position;
+    font-size: 11px;
+  }
+  .label {
+    grid-area: label;
+    justify-content: flex-end;
+  }
+  .position::before,
+  .label::before {
+    content: attr(data-term) ' ';
+    margin-right: 4px;
+    font-family: var(--font-sans);
+    color: var(--muted);
+  }
+}

@@ -11,6 +11,7 @@ import { probabilityPct } from '../../lib/format';
 import { cx } from '../../lib/style';
 import { cardMeta, LIVE_META, README_META } from './copy';
 import { choiceKey, type Shown } from './customer';
+import { t } from './messages';
 import type { Score } from './Prediction';
 import styles from './Customer.module.css';
 
@@ -39,7 +40,7 @@ export function Picker({
 }: PickerProps) {
   const current = choiceKey(shown);
   return (
-    <nav aria-label="Customers">
+    <nav aria-label={t('Customers')}>
       <ul className={styles.picker}>
         {choices.map((choice) => {
           const key = choiceKey(choice);
@@ -53,16 +54,16 @@ export function Picker({
                   score={
                     readme && { probability: readme.churn_probability, band: readme.risk_band }
                   }
-                  meta={!readme && readmeFailed ? 'not loaded' : README_META}
+                  meta={!readme && readmeFailed ? t('not loaded') : t(README_META)}
                 />
               ) : choice.kind === 'live' ? (
                 <Card
                   {...common}
-                  name="New customer"
+                  name={t('New customer')}
                   score={live}
-                  pending="live"
-                  pendingBand="Edit any input"
-                  meta={LIVE_META}
+                  pending={t('live')}
+                  pendingBand={t('Edit any input')}
+                  meta={t(LIVE_META)}
                   isLive
                 />
               ) : (
@@ -102,9 +103,9 @@ function BookCard({
         detail
           ? cardMeta(detail)
           : asked.error instanceof ApiError && asked.error.status === 404
-            ? 'not in the book'
+            ? t('not in the book')
             : asked.isError
-              ? 'not loaded'
+              ? t('not loaded')
               : '…'
       }
     />
@@ -162,7 +163,7 @@ function Card({
       <span className={styles.cardFoot}>
         <span className={styles.cardBand}>
           <span className={styles.swatch} aria-hidden="true" />
-          {score ? score.band : pendingBand}
+          {score ? t.known(score.band) : pendingBand}
         </span>{' '}
         <span>{meta}</span>
       </span>

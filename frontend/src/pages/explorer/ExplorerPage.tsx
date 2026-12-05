@@ -17,6 +17,7 @@ import { Button, ButtonLink } from '../../components/ui/Button';
 import { DataSourceNote, useSynthetic } from '../../components/ui/DataSourceNote';
 import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { ServerText } from '../../components/ui/ServerText';
 import { exportLabel, lede } from './copy';
 import { CustomerTable } from './CustomerTable';
 import { Detail } from './Detail';
@@ -32,6 +33,7 @@ import {
   neighbour,
 } from './explorer';
 import { Filters } from './Filters';
+import { t } from './messages';
 import { Presets } from './Presets';
 import { Summary } from './Summary';
 import styles from './Explorer.module.css';
@@ -151,11 +153,18 @@ export default function ExplorerPage() {
       </Header>
       <Page density="dense">
         <PageHeader
-          eyebrow="Customer explorer"
-          title="Every customer, scored and filterable"
+          eyebrow={t('Customer explorer')}
+          title={t('Every customer, scored and filterable')}
           size="md"
         >
           {lede(book.isError ? null : book.data?.total, withheld, synthetic)}
+          {/* The API's reason, as it wrote it (marked English on another page language). */}
+          {!synthetic && withheld && (
+            <>
+              {' '}
+              <ServerText text={withheld} />
+            </>
+          )}
         </PageHeader>
         <DataSourceNote parts={['customers', 'figures']} />
         <Presets state={state} set={set} />
@@ -176,6 +185,7 @@ export default function ExplorerPage() {
             idle={idle}
             info={info.data}
             withheld={withheld ?? null}
+            total={total}
             openIndex={openIndex}
             onOpen={open}
             onClose={close}

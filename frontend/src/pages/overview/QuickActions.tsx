@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { Link } from '../../app/router';
 import { icons } from '../../components/icons';
 import { Card, CardHeader } from '../../components/ui/Surface';
+import { t } from './messages';
 import styles from './QuickActions.module.css';
 
 interface Action {
@@ -47,7 +48,7 @@ export const QUICK_ACTIONS: readonly Action[] = [
 export function QuickActions({ className }: { className?: string | undefined }) {
   return (
     <Card titleId="quick" className={className}>
-      <CardHeader id="quick" title="Quick actions" />
+      <CardHeader id="quick" title={t('Quick actions')} />
       <ul className={styles.list}>
         {QUICK_ACTIONS.map(({ to, title, sub, tone, Icon }) => (
           <li key={to}>
@@ -56,8 +57,8 @@ export function QuickActions({ className }: { className?: string | undefined }) 
                 <Icon size={15} />
               </span>
               <span className={styles.text}>
-                <span className={styles.title}>{title}</span>{' '}
-                <span className={styles.sub}>{sub}</span>
+                <span className={styles.title}>{t(title)}</span>{' '}
+                <span className={styles.sub}>{t(sub)}</span>
               </span>
             </Link>
           </li>

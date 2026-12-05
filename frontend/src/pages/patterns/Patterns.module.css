@@ -14,8 +14,47 @@
   align-items: start;
 }
 @media (min-width: 1200px) {
+  /* The ranking's column runs as tall as the breakdown and the cards under it. */
   .workspace {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    align-items: stretch;
+  }
+}
+/* The breakdown, then churn by tenure beside the segments to watch. */
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 16px;
+}
+.tenureCard {
+  flex: 1.25 1 340px;
+  min-width: 0;
+}
+.watchCard {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+/* The header's strip: the partition and its churn, as served. */
+.strip {
+  padding: 4px 8px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-6);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .strip {
+    display: none;
   }
 }
 /* The breakdown is the page's subject: a card of its own, the views beside it. */
@@ -53,6 +92,9 @@
   gap: 16px;
   min-width: 0;
 }
+.side > * {
+  flex: 1;
+}
 .card {
   min-width: 0;
 }
@@ -84,10 +126,25 @@
   align-items: center;
   gap: 10px 14px;
 }
+/* Four suggested views in a row where they fit, two by two on a phone. */
 .suggested {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.suggested > * {
+  justify-content: center;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .suggested {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .suggested > * {
+    white-space: normal;
+  }
 }
 
 /* --- the focus line ------------------------------------------------------------ */
@@ -403,11 +460,11 @@
   color: var(--muted);
 }
 
-/* --- associations -------------------------------------------------------------- */
+/* --- associations: across the page, the attributes in as many columns as fit --- */
 .associations {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 2px 22px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -457,6 +514,22 @@
 }
 .strengthBar {
   fill: var(--count);
+}
+
+/* A phone: the group names stay in view while the table scrolls sideways. */
+@media (max-width: 600px) {
+  .table tbody th,
+  .corner {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 112px;
+    min-width: 112px;
+    max-width: 112px;
+    background: var(--well);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -37,7 +37,8 @@ import { RemovableChip, ToggleChip } from '../../components/ui/Toggle';
 import type { BandName } from '../../lib/bands';
 import { cents, cut, int } from '../../lib/format';
 import { SyntheticTag, useDataSource } from '../../components/ui/DataSourceNote';
-import { CHIP, isFeature, PARTITION_OPTIONS, profile } from '../../lib/labels';
+import { CHIP, isFeature, partitionOptions, profile } from '../../lib/labels';
+import { ServerText } from '../../components/ui/ServerText';
 import { cx } from '../../lib/style';
 import {
   chipBands,
@@ -50,7 +51,8 @@ import {
   type QUEUE_PARAMS,
   type QueueState,
 } from './queue';
-import { allFlaggedLink, unflaggedNote } from './copy';
+import { allFlaggedLink, bandName, unflaggedNote } from './copy';
+import { t } from './messages';
 import styles from './RetentionQueue.module.css';
 
 /** The queue's heading: where the reader continues when its controls go away. */
@@ -77,11 +79,15 @@ interface RetentionQueueProps {
  * What the queue asks, and of whom. Where the service lists generated customers,
  * its own sentence about their figures follows the question.
  */
-function queueSubtitle(source: DataSource | null): string {
-  const question = 'Which flagged customers carry the most monthly revenue at risk?';
-  return source?.customer_records === 'synthetic'
-    ? `${question} ${source.figures_note ?? source.title}`
-    : `${question} It is known only for customers recorded active. Test customers stay listed, status unknown: neither confirmed current nor churned.`;
+function queueSubtitle(source: DataSource | null) {
+  const question = t('Which flagged customers carry the most monthly revenue at risk?');
+  return source?.customer_records === 'synthetic' ? (
+    <>
+      {question} <ServerText text={source.figures_note ?? source.title} />
+    </>
+  ) : (
+    `${question} ${t('It is known only for customers recorded active. Test customers stay listed, status unknown: neither confirmed current nor churned.')}`
+  );
 }
 
 export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
@@ -115,9 +121,9 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
   // Said once the figures are the new ones, never while the last view's stand in.
   const status =
     bands.length === 0
-      ? 'No band selected.'
+      ? t('No band selected.')
       : page && !listing.isPlaceholderData
-        ? `${inScope(page)}, in scope.`
+        ? t('{0}, in scope.', inScope(page))
         : '';
 
   return (
@@ -136,10 +142,10 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
           focusable
           title={
             <>
-              Retention queue <SyntheticTag />{' '}
+              {t('Retention queue')} <SyntheticTag />{' '}
               <span className={styles.count}>
                 {bands.length === 0
-                  ? '0 flagged'
+                  ? t('{0} flagged', 0)
                   : page && !listing.isPlaceholderData
                     ? inScope(page)
                     : '…'}
@@ -157,8 +163,8 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
       </div>
 
       <div className={cx(styles.inset, styles.filters)}>
-        <span className={styles.filterLabel}>Band</span>
-        <div role="group" aria-label="Band" className={styles.chips}>
+        <span className={styles.filterLabel}>{t('Band')}</span>
+        <div role="group" aria-label={t('Band')} className={styles.chips}>
           {chipBands(book).map((band) => (
             <ToggleChip
               key={band.name}
@@ -167,7 +173,7 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
               count={chipCount(band.name)}
               onToggle={() => set({ bands: toggleBand(bands, band.name, book), page: 1 })}
             >
-              {band.name}
+              {bandName(band.name)}
             </ToggleChip>
           ))}
         </div>
@@ -176,21 +182,21 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
           <>
             <span className={styles.divider} aria-hidden="true" />
             <Select
-              label="Partition"
+              label={t('Partition')}
               value={state.part ?? 'all'}
-              options={PARTITION_OPTIONS}
+              options={partitionOptions()}
               onChange={(part) => set({ part: part === 'all' ? null : part, page: 1 })}
             />
           </>
         )}
         {state.q && (
-          <RemovableChip label="Clear search" onRemove={() => clear({ q: '', page: 1 })}>
-            id ∋ “{state.q}”
+          <RemovableChip label={t('Clear search')} onRemove={() => clear({ q: '', page: 1 })}>
+            {t('id ∋ “{=0}”', state.q)}
           </RemovableChip>
         )}
         {filtered && (
           <Button variant="quiet" size="sm" onClick={reset}>
-            Reset filters
+            {t('Reset filters')}
           </Button>
         )}
       </div>
@@ -198,27 +204,30 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
       {selected.size > 0 && <BulkBar selected={selected} onClear={() => setSelected(new Set())} />}
 
       {nobodyFlagged ? (
-        <EmptyState title="Nobody is flagged">
-          No customer reaches the {cut(book.threshold)} threshold.
+        <EmptyState title={t('Nobody is flagged')}>
+          {t('No customer reaches the {0} threshold.', cut(book.threshold))}
         </EmptyState>
       ) : bands.length === 0 ? (
-        <EmptyState title="No band selected" action={{ label: 'Reset filters', onClick: reset }}>
-          Choose at least one band to see flagged customers.
+        <EmptyState
+          title={t('No band selected')}
+          action={{ label: t('Reset filters'), onClick: reset }}
+        >
+          {t('Choose at least one band to see flagged customers.')}
         </EmptyState>
       ) : listing.isPending ? (
         <div className={styles.inset}>
-          <Skeleton label="Loading the queue" rows={PAGE_SIZE} rowHeight={44} />
+          <Skeleton label={t('Loading the queue')} rows={PAGE_SIZE} rowHeight={44} />
         </div>
       ) : listing.isError || !page ? (
         <div className={styles.inset}>
           <ErrorState inline onRetry={() => void listing.refetch()} focusTo={QUEUE_TITLE_ID}>
-            The queue could not be loaded.
+            {t('The queue could not be loaded.')}
           </ErrorState>
         </div>
       ) : page.rows.length === 0 ? (
         <EmptyState
           title={emptyTitle(bands, book, narrowed)}
-          {...(filtered && { action: { label: 'Reset filters', onClick: reset } })}
+          {...(filtered && { action: { label: t('Reset filters'), onClick: reset } })}
         >
           {emptyBody(bands, book, narrowed)}
         </EmptyState>
@@ -236,7 +245,12 @@ export function RetentionQueue({ book, state, set }: RetentionQueueProps) {
             page={page.page}
             pages={page.pages}
             onPage={(next) => set({ page: next })}
-            note={`Showing ${int((page.page - 1) * page.page_size + 1)}–${int((page.page - 1) * page.page_size + page.rows.length)} of ${int(page.total)} flagged`}
+            note={t(
+              'Showing {0}–{1} of {2} flagged',
+              (page.page - 1) * page.page_size + 1,
+              (page.page - 1) * page.page_size + page.rows.length,
+              page.total,
+            )}
           />
         </>
       )}
@@ -252,7 +266,12 @@ function unflaggedBand(bands: readonly BandName[], book: Overview) {
 
 /** "300 flagged: 225 active, 75 status unknown": the API's counts, never worked out here. */
 function inScope(page: { total: number; status_counts: { active: number; unknown: number } }) {
-  return `${int(page.total)} flagged: ${int(page.status_counts.active)} active, ${int(page.status_counts.unknown)} status unknown`;
+  return t(
+    '{0} flagged: {1} active, {2} status unknown',
+    page.total,
+    page.status_counts.active,
+    page.status_counts.unknown,
+  );
 }
 
 /** The bands chosen, if everyone flagged in them is recorded as churned. */
@@ -267,23 +286,28 @@ function churnedBands(bands: readonly BandName[], book: Overview) {
 
 function churnedName(chosen: readonly { name: string }[]): string {
   return chosen.length === 1
-    ? `the ${chosen[0]?.name ?? ''} band`
-    : `the ${chosen.map((b) => b.name).join(' and ')} bands`;
+    ? t('the {0} band', bandName(chosen[0]?.name ?? ''))
+    : t(
+        'the {0} bands',
+        chosen.map((b) => bandName(b.name)).reduce((names, name) => t('{0} and {1}', names, name)),
+      );
 }
 
 function emptyTitle(bands: readonly BandName[], book: Overview, narrowed: boolean): string {
   // Book-level counts say nothing of a partition or a search: those read as no match.
   const churned = narrowed ? undefined : churnedBands(bands, book);
-  if (churned) return `Everyone flagged in ${churnedName(churned)} is recorded as churned`;
+  if (churned) return t('Everyone flagged in {0} is recorded as churned', churnedName(churned));
   const band = unflaggedBand(bands, book);
-  return band ? `Nobody in the ${band.name} band is flagged` : 'No flagged customer matches';
+  return band
+    ? t('Nobody in the {0} band is flagged', bandName(band.name))
+    : t('No flagged customer matches');
 }
 
 function emptyBody(bands: readonly BandName[], book: Overview, narrowed: boolean): string {
   if (!narrowed && churnedBands(bands, book))
-    return 'The explorer still lists them, with their outcomes.';
+    return t('The explorer still lists them, with their outcomes.');
   const band = unflaggedBand(bands, book);
-  if (!band) return 'Try another band, partition or ID; the explorer searches the whole book.';
+  if (!band) return t('Try another band, partition or ID; the explorer searches the whole book.');
   return unflaggedNote(band, book.threshold);
 }
 
@@ -293,20 +317,20 @@ function BulkBar({ selected, onClear }: { selected: ReadonlySet<string>; onClear
   // A total that belongs to the last selection is never shown for this one.
   const atRisk = summary.isPlaceholderData ? undefined : summary.data?.summary.at_risk;
   return (
-    <div role="region" aria-label="Bulk actions" className={styles.bulk}>
-      <span className={styles.bulkCount}>{int(ids.length)} selected</span>
+    <div role="region" aria-label={t('Bulk actions')} className={styles.bulk}>
+      <span className={styles.bulkCount}>{t('{0} selected', ids.length)}</span>
       <span className={styles.bulkValue}>
-        {atRisk === undefined ? '…' : `${cents(atRisk)} / mo at risk, recorded active`}
+        {atRisk === undefined ? '…' : t('{0} / mo at risk, recorded active', cents(atRisk))}
       </span>
       {ids.length >= MAX_SELECTED && (
-        <span className={styles.bulkNote}>The most a selection can hold.</span>
+        <span className={styles.bulkNote}>{t('The most a selection can hold.')}</span>
       )}
       <span className={styles.spacer} />
       <ButtonLink href={exportUrl({ ids })} download size="sm">
-        Export selection
+        {t('Export selection')}
       </ButtonLink>
       <Button variant="quiet" size="sm" onClick={onClear}>
-        Clear
+        {t('Clear')}
       </Button>
     </div>
   );
@@ -346,14 +370,15 @@ function Table({ rows, state, set, selected, full, onSelect }: TableProps) {
     <>
       {explained.isError && (
         <p role="status" className={cx(styles.inset, styles.notice)}>
-          Attributions are unavailable right now.
+          {t('Attributions are unavailable right now.')}
         </p>
       )}
       {sideways && (
         <p id={SCROLL_HINT_ID} className={cx(styles.inset, styles.scrollHint)}>
           <icons.arrowRight size={14} />
-          Wider than the screen: scroll sideways for every column, or focus the table and use the
-          arrow keys.
+          {t(
+            'Wider than the screen: scroll sideways for every column, or focus the table and use the arrow keys.',
+          )}
         </p>
       )}
       {/* Only while it scrolls is it a stop on the keyboard's path: the arrow keys then move it. */}
@@ -363,12 +388,12 @@ function Table({ rows, state, set, selected, full, onSelect }: TableProps) {
         data-sideways={sideways}
         {...(region && {
           role: 'region',
-          'aria-label': 'Flagged customers, scrolls sideways',
+          'aria-label': t('Flagged customers, scrolls sideways'),
           tabIndex: 0,
         })}
         {...(sideways && { 'aria-describedby': SCROLL_HINT_ID })}
       >
-        <div role="table" aria-label="Flagged customers" className={styles.table}>
+        <div role="table" aria-label={t('Flagged customers')} className={styles.table}>
           <div role="rowgroup" className={styles.group}>
             <div role="row" className={cx(styles.row, styles.head)}>
               <div role="columnheader" className={cx(styles.headCell, styles.first)}>
@@ -381,35 +406,46 @@ function Table({ rows, state, set, selected, full, onSelect }: TableProps) {
                 />
               </div>
               <div role="columnheader" className={cx(styles.headCell, styles.folds)}>
-                Customer
+                {t('Customer')}
               </div>
-              <SortHeader column="probability" label="Probability" sort={sort} onSort={onSort} />
+              <SortHeader
+                column="probability"
+                label={t('Probability')}
+                sort={sort}
+                onSort={onSort}
+              />
               <div role="columnheader" className={cx(styles.headCell, styles.folds)}>
-                Band
+                {t('Band')}
               </div>
-              <SortHeader column="tenure" label="Tenure" sort={sort} onSort={onSort} align="end" />
+              <SortHeader
+                column="tenure"
+                label={t('Tenure')}
+                sort={sort}
+                onSort={onSort}
+                align="end"
+              />
               <SortHeader
                 column="monthly"
-                label="Monthly"
+                label={t('Monthly')}
                 sort={sort}
                 onSort={onSort}
                 align="end"
               />
               <SortHeader
                 column="at_risk"
-                label="At risk / mo"
+                label={t('At risk / mo')}
                 sort={sort}
                 onSort={onSort}
                 align="end"
               />
               <div role="columnheader" className={cx(styles.headCell, styles.folds)}>
-                Strongest attributions
+                {t('Strongest attributions')}
               </div>
               <div role="columnheader" className={cx(styles.headCell, styles.folds)}>
-                Outcome
+                {t('Outcome')}
               </div>
               <div role="columnheader" className={cx(styles.headCell, styles.last, styles.folds)}>
-                <span className="sr">Action</span>
+                <span className="sr">{t('Action')}</span>
               </div>
             </div>
           </div>
@@ -515,7 +551,7 @@ function PageCheckbox({
       ref={box}
       type="checkbox"
       className={styles.checkbox}
-      aria-label="Select all rows on this page"
+      aria-label={t('Select all rows on this page')}
       checked={checked}
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
@@ -571,7 +607,7 @@ function Row({ row, selected, disabled, onSelect, explanation, attributions }: R
         <input
           type="checkbox"
           className={styles.checkbox}
-          aria-label={`Select ${row.id}`}
+          aria-label={t('Select {=0}', row.id)}
           checked={selected}
           disabled={disabled}
           onChange={(event) => onSelect(event.target.checked)}
@@ -579,7 +615,9 @@ function Row({ row, selected, disabled, onSelect, explanation, attributions }: R
       </div>
       <div role="cell" className={cx(styles.cell, styles.customer)}>
         <span className={styles.id}>{row.id}</span>
-        {row.status === 'unknown' && <span className={styles.statusTag}>Status unknown</span>}
+        {row.status === 'unknown' && (
+          <span className={styles.statusTag}>{t('Status unknown')}</span>
+        )}
         <Profile text={profile(row.contract, row.internet_service, row.payment_method)} />
       </div>
       <div role="cell" className={cx(styles.cell, styles.probability)}>
@@ -589,24 +627,24 @@ function Row({ row, selected, disabled, onSelect, explanation, attributions }: R
         <BandLabel band={row.risk_band} />
       </div>
       <div role="cell" className={cx(styles.cell, styles.number, styles.tenure)}>
-        <CellLabel>Tenure</CellLabel>
-        {row.tenure} mo
+        <CellLabel>{t('Tenure')}</CellLabel>
+        {t('{0} mo', row.tenure)}
       </div>
       <div role="cell" className={cx(styles.cell, styles.number, styles.monthly)}>
-        <CellLabel>Monthly</CellLabel>
+        <CellLabel>{t('Monthly')}</CellLabel>
         {cents(row.monthly_charges)}
       </div>
       <div role="cell" className={cx(styles.cell, styles.number, styles.strong, styles.atRisk)}>
-        <CellLabel>At risk / mo</CellLabel>
+        <CellLabel>{t('At risk / mo')}</CellLabel>
         {row.at_risk === null ? '—' : cents(row.at_risk)}
       </div>
       <div role="cell" className={cx(styles.cell, styles.attributions)}>
-        <CellLabel>Strongest attributions</CellLabel>
+        <CellLabel>{t('Strongest attributions')}</CellLabel>
         {attributions === 'loading' ? (
           <>
             <span className={styles.chipSkeleton} aria-hidden="true" />
             <span className={styles.chipSkeleton} aria-hidden="true" />
-            <span className="sr">Loading attributions</span>
+            <span className="sr">{t('Loading attributions')}</span>
           </>
         ) : strongest.length === 0 ? (
           <span className={styles.none}>—</span>
@@ -614,7 +652,7 @@ function Row({ row, selected, disabled, onSelect, explanation, attributions }: R
           strongest.map((c) => (
             <AttributionChip
               key={c.feature}
-              label={isFeature(c.feature) ? CHIP[c.feature] : c.label}
+              label={isFeature(c.feature) ? t(CHIP[c.feature]) : c.label}
               value={c.shap_value}
             />
           ))
@@ -626,10 +664,10 @@ function Row({ row, selected, disabled, onSelect, explanation, attributions }: R
       <div role="cell" className={cx(styles.cell, styles.number, styles.last)}>
         <Link
           to={`/customer?${new URLSearchParams({ id: row.id }).toString()}`}
-          aria-label={`Explain ${row.id}`}
+          aria-label={t('Explain {=0}', row.id)}
           className={styles.explain}
         >
-          Explain
+          {t('Explain')}
         </Link>
       </div>
     </div>

@@ -4,9 +4,23 @@
  * Three kinds of figure are kept apart in the words as on the page: the
  * assumptions the reader sets, the counts measured on validation customers,
  * and the money simulated from both.
+ *
+ * Every sentence is English source, put in the reader's language when it is
+ * shown (``messages.ts``); the constants below stay English, and are passed
+ * through ``t`` where they are drawn.
  */
 import type { Sweep, SweepPoint } from '../../api/queries';
-import { cut, int, minorDigits, pct, price, signedMoney } from '../../lib/format';
+import {
+  cut,
+  cutKey,
+  decimal,
+  minorDigits,
+  months,
+  pct,
+  price,
+  signedMoney,
+} from '../../lib/format';
+import { t } from './messages';
 import {
   ADVANCED,
   FIELDS,
@@ -21,6 +35,8 @@ import {
   type Status,
 } from './simulator';
 
+export { t };
+
 export const LEDE =
   'A model that ranks customers well still needs someone to decide where to draw the line. ' +
   'Set what an offer costs and how often you assume it works; the API works out the curve ' +
@@ -34,12 +50,18 @@ export const SIMULATED_NOTE = {
     'compare the model’s scores with what validation customers did; the money assumes your inputs.',
 };
 
+/** English source: ``label`` names the field, ``noun`` is it inside a sentence. */
 export const FIELD_COPY: Record<FieldKey, { label: string; noun: string }> = {
   cost: { label: 'Cost of one offer', noun: 'the cost of one offer' },
   success: { label: 'Offer success rate', noun: 'the success rate' },
   horizon: { label: 'Revenue horizon', noun: 'the horizon' },
   margin: { label: 'Gross margin', noun: 'the gross margin' },
 };
+
+/** A field's name, in the reader's language. */
+export function fieldLabel(key: FieldKey): string {
+  return t(FIELD_COPY[key].label);
+}
 
 function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -49,7 +71,7 @@ function capital(text: string): string {
 export function fieldValue(spec: FieldSpec, value: number, currency: string): string {
   if (spec.unit === 'money') return price(value, currency);
   if (spec.unit === 'percent') return pct(value, 0);
-  return `${int(value)} ${value === 1 ? 'month' : 'months'}`;
+  return months(value);
 }
 
 export function rangeText(
@@ -57,97 +79,119 @@ export function rangeText(
   range: Pick<Range, 'min' | 'max'>,
   currency: string,
 ): string {
-  if (spec.unit === 'months') return `${int(range.min)} to ${int(range.max)} months`;
-  return `${fieldValue(spec, range.min, currency)} to ${fieldValue(spec, range.max, currency)}`;
+  if (spec.unit === 'months') return t('{0} to {1} months', range.min, range.max);
+  return t(
+    '{0} to {1}',
+    fieldValue(spec, range.min, currency),
+    fieldValue(spec, range.max, currency),
+  );
 }
 
 /** Under a field: what the API accepts, and the configured default. */
 export function boundsNote(spec: FieldSpec, range: Range, fallback: number, currency: string) {
-  return `${rangeText(spec, range, currency)} · default ${fieldValue(spec, fallback, currency)}`;
+  return t(
+    '{0} · default {1}',
+    rangeText(spec, range, currency),
+    fieldValue(spec, fallback, currency),
+  );
 }
 
 export function fieldMessage(spec: FieldSpec, problem: FieldProblem, currency: string): string {
-  const noun = FIELD_COPY[spec.key].noun;
+  const noun = t(FIELD_COPY[spec.key].noun);
+  const Noun = capital(noun);
   switch (problem.reason) {
     case 'required':
-      return `Enter ${noun}.`;
+      return t('Enter {0}.', noun);
     case 'long':
-      return `${capital(noun)} is written in at most ${MAX_TEXT} characters.`;
+      return t('{0} is written in at most {1} characters.', Noun, MAX_TEXT);
     case 'format':
-      return `${capital(noun)} is a number, written in digits with a point or a comma for any decimals.`;
+      return t(
+        '{0} is a number, written in digits with a point or a comma for any decimals.',
+        Noun,
+      );
     case 'whole':
-      return `${capital(noun)} is a whole number of months.`;
+      return t('{0} is a whole number of months.', Noun);
     case 'step': {
-      if (spec.unit !== 'money') return `${capital(noun)} is in whole percents.`;
+      if (spec.unit !== 'money') return t('{0} is in whole percents.', Noun);
       const digits = minorDigits(currency);
       return digits === 0
-        ? `${capital(noun)} is a whole amount.`
-        : `${capital(noun)} has at most ${digits} decimal places.`;
+        ? t('{0} is a whole amount.', Noun)
+        : t('{0} has at most {1} decimal places.', Noun, digits);
     }
     case 'range':
-      return `${capital(noun)} is ${rangeText(spec, problem, currency)}.`;
+      return t('{0} is {1}.', Noun, rangeText(spec, problem, currency));
   }
 }
 
 /** The assumptions a response was worked out for, from its echo, and on whom. */
 export function provenance(sweep: Sweep): string {
   const a = sweep.assumptions;
-  return (
-    `Figures for a ${price(a.retention_offer_cost, a.currency)} offer, ` +
-    `${pct(a.offer_success_rate, 0)} success, a ${int(a.expected_horizon_months)}-month horizon ` +
-    `and ${pct(a.gross_margin, 0)} margin, on ${int(sweep.customers)} validation customers ` +
-    `(${int(sweep.churners)} churned).`
+  return t(
+    'Figures for a {0} offer, {1} success, a {2}-month horizon and {3} margin, on {4} validation customers ({5} churned).',
+    price(a.retention_offer_cost, a.currency),
+    pct(a.offer_success_rate, 0),
+    a.expected_horizon_months,
+    pct(a.gross_margin, 0),
+    sweep.customers,
+    sweep.churners,
   );
 }
 
 /** What the reader must know about the figures shown, when they are not for what is set. */
 export function statusNote(status: Status, shown: boolean): string | null {
-  const named = 'the figures below are for the assumptions they name.';
   switch (status) {
     case 'updating':
-      return 'Updating. Until the new figures arrive, those below are for the assumptions they name.';
+      return t(
+        'Updating. Until the new figures arrive, those below are for the assumptions they name.',
+      );
     case 'unsent':
       return shown
-        ? `Not sent: correct the marked field. ${capital(named)}`
-        : 'Not sent: correct the marked field.';
+        ? t(
+            'Not sent: correct the marked field. The figures below are for the assumptions they name.',
+          )
+        : t('Not sent: correct the marked field.');
     case 'mismatch':
-      return 'The server answered for other assumptions than those set: the figures below are for the ones they name.';
+      return t(
+        'The server answered for other assumptions than those set: the figures below are for the ones they name.',
+      );
     default:
       return null;
   }
 }
 
+/** Which way the net goes, as it is shown: a stable key for the stylesheet, never a word. */
+export function netSign(net: number, currency: string): 'gain' | 'loss' | 'even' {
+  const amount = signedMoney(net, currency);
+  return amount.startsWith('+') ? 'gain' : amount.startsWith('−') ? 'loss' : 'even';
+}
+
 /** The net as shown, with a word for its direction, so the sign is never told by colour alone. */
 export function netParts(net: number, currency: string) {
   const amount = signedMoney(net, currency);
-  const word = amount.startsWith('+')
-    ? 'net gain'
-    : amount.startsWith('−')
-      ? 'net loss'
-      : 'break-even';
+  const sign = netSign(net, currency);
+  const word = sign === 'gain' ? t('net gain') : sign === 'loss' ? t('net loss') : t('break-even');
   return { amount, word };
 }
 
 /** Precision is not defined where nothing is flagged; the API writes it as 0 there. */
 export function precisionText(point: Pick<SweepPoint, 'flagged' | 'precision'>): string {
-  return point.flagged === 0 ? '—' : point.precision.toFixed(3);
+  return point.flagged === 0 ? '—' : decimal(point.precision, 3);
 }
 
 /** Recall is not defined without churners; the API writes it as 0 then. */
 export function recallText(point: Pick<SweepPoint, 'recall'>, churners: number): string {
-  return churners === 0 ? '—' : point.recall.toFixed(3);
+  return churners === 0 ? '—' : decimal(point.recall, 3);
 }
 
 /** A pinned scenario's assumptions, short: "$50 · 30% · 12 mo · 65%". */
 export function pinSummary(a: Echo): string {
-  return (
-    `${price(a.retention_offer_cost, a.currency)} · ${pct(a.offer_success_rate, 0)} · ` +
-    `${int(a.expected_horizon_months)} mo · ${pct(a.gross_margin, 0)}`
+  return t(
+    '{0} · {1} · {2} mo · {3}',
+    price(a.retention_offer_cost, a.currency),
+    pct(a.offer_success_rate, 0),
+    a.expected_horizon_months,
+    pct(a.gross_margin, 0),
   );
-}
-
-function flags(count: number): string {
-  return count === 0 ? 'no one' : count === 1 ? '1 customer' : `${int(count)} customers`;
 }
 
 /** Why the recommendation is not simply the peak, in the response's own figures. */
@@ -157,29 +201,49 @@ export function whyNotPeak(sweep: Sweep): string {
   const offer = price(sweep.assumptions.retention_offer_cost, currency);
   const net = (value: number) => signedMoney(value, currency);
   if (peak.net_benefit <= 0)
-    return (
-      `No cut pays under these assumptions: the best simulated net is ${net(peak.net_benefit)}, ` +
-      `at ${cut(peak.threshold)}. The recommendation, ${cut(rec.threshold)}, flags ${flags(rec.flagged)}.`
-    );
-  const same = cut(peak.threshold) === cut(rec.threshold);
+    return rec.flagged === 0
+      ? t(
+          'No cut pays under these assumptions: the best simulated net is {0}, at {1}. The recommendation, {2}, flags no one.',
+          net(peak.net_benefit),
+          cut(peak.threshold),
+          cut(rec.threshold),
+        )
+      : t(
+          'No cut pays under these assumptions: the best simulated net is {0}, at {1}. The recommendation, {2}, flags {3} {3|customer|customers}.',
+          net(peak.net_benefit),
+          cut(peak.threshold),
+          cut(rec.threshold),
+          rec.flagged,
+        );
+  const same = cutKey(peak.threshold) === cutKey(rec.threshold);
   if (sweep.assumptions.retention_offer_cost === 0)
     return same
-      ? `With an offer that costs nothing there is no tolerance, and the recommendation is the ` +
-          `peak: ${cut(rec.threshold)}, at ${net(rec.net_benefit)}.`
-      : `With an offer that costs nothing there is no tolerance: the recommendation, ` +
-          `${cut(rec.threshold)} (${net(rec.net_benefit)}), is the highest cut whose net equals ` +
-          `the peak’s (${cut(peak.threshold)}, ${net(peak.net_benefit)}).`;
+      ? t(
+          'With an offer that costs nothing there is no tolerance, and the recommendation is the peak: {0}, at {1}.',
+          cut(rec.threshold),
+          net(rec.net_benefit),
+        )
+      : t(
+          'With an offer that costs nothing there is no tolerance: the recommendation, {0} ({1}), is the highest cut whose net equals the peak’s ({2}, {3}).',
+          cut(rec.threshold),
+          net(rec.net_benefit),
+          cut(peak.threshold),
+          net(peak.net_benefit),
+        );
   if (same)
-    return (
-      `The recommendation is the peak: ${cut(rec.threshold)}, at ${net(rec.net_benefit)}. ` +
-      `No higher cut comes within one offer (${offer}) of it.`
+    return t(
+      'The recommendation is the peak: {0}, at {1}. No higher cut comes within one offer ({2}) of it.',
+      cut(rec.threshold),
+      net(rec.net_benefit),
+      offer,
     );
-  return (
-    `The peak sits at ${cut(peak.threshold)} (${net(peak.net_benefit)}). The recommendation, ` +
-    `${cut(rec.threshold)} (${net(rec.net_benefit)}), is the highest cut whose net is within ` +
-    `one offer (${offer}) of it: on a figure built from an assumed success rate, cuts that ` +
-    `close are treated as indistinguishable, and the tie goes to the higher cut, which makes ` +
-    `fewer offers.`
+  return t(
+    'The peak sits at {0} ({1}). The recommendation, {2} ({3}), is the highest cut whose net is within one offer ({4}) of it: on a figure built from an assumed success rate, cuts that close are treated as indistinguishable, and the tie goes to the higher cut, which makes fewer offers.',
+    cut(peak.threshold),
+    net(peak.net_benefit),
+    cut(rec.threshold),
+    net(rec.net_benefit),
+    offer,
   );
 }
 
@@ -188,31 +252,41 @@ export function sensitivityNote(rows: Sweep['sensitivity']): string | null {
   const first = rows[0];
   const last = rows.at(-1);
   if (!first || !last) return null;
-  const cuts = rows.map((row) => cut(row.threshold));
-  if (cuts.every((label) => label === cuts[0]))
-    return `Across these rates the recommended cut stays at ${cut(first.threshold)}.`;
-  if (cut(first.threshold) === cut(last.threshold)) {
-    // Labels on the 0.01 grid sort as their numbers do.
-    const sorted = [...cuts].sort();
-    return `Across these rates the recommended cut moves between ${sorted[0]} and ${sorted.at(-1)}.`;
+  const keys = rows.map((row) => cutKey(row.threshold));
+  if (keys.every((key) => key === keys[0]))
+    return t('Across these rates the recommended cut stays at {0}.', cut(first.threshold));
+  if (cutKey(first.threshold) === cutKey(last.threshold)) {
+    // Keys on the 0.01 grid sort as their numbers do.
+    const sorted = [...keys].sort();
+    return t(
+      'Across these rates the recommended cut moves between {0} and {1}.',
+      cut(Number(sorted[0])),
+      cut(Number(sorted.at(-1))),
+    );
   }
-  return (
-    `Across these rates the recommended cut moves from ${cut(first.threshold)} at ` +
-    `${pct(first.offer_success_rate, 0)} to ${cut(last.threshold)} at ` +
-    `${pct(last.offer_success_rate, 0)}: where to cut is a business decision as much as a model’s.`
+  return t(
+    'Across these rates the recommended cut moves from {0} at {1} to {2} at {3}: where to cut is a business decision as much as a model’s.',
+    cut(first.threshold),
+    pct(first.offer_success_rate, 0),
+    cut(last.threshold),
+    pct(last.offer_success_rate, 0),
   );
 }
 
 /** F1 is not defined where nothing is flagged or no one churned; the API writes it as 0 then. */
 export function f1Text(point: Pick<SweepPoint, 'flagged' | 'f1'>, churners: number): string {
-  return point.flagged === 0 || churners === 0 ? '—' : point.f1.toFixed(3);
+  return point.flagged === 0 || churners === 0 ? '—' : decimal(point.f1, 3);
 }
 
 /** The cut's figures in one line, each the response's own at that cut. */
 export function readout(point: SweepPoint, churners: number): string {
-  return (
-    `At ${cut(point.threshold)}: ${int(point.flagged)} flagged · precision ${precisionText(point)} · ` +
-    `recall ${recallText(point, churners)} · F1 ${f1Text(point, churners)}.`
+  return t(
+    'At {0}: {1} flagged · precision {2} · recall {3} · F1 {4}.',
+    cut(point.threshold),
+    point.flagged,
+    precisionText(point),
+    recallText(point, churners),
+    f1Text(point, churners),
   );
 }
 
@@ -221,11 +295,13 @@ export const CUT_CAPTION =
 
 /** Why the cut cannot be chosen yet, by what the figures are. */
 export function cutUnavailable(status: Status, malformed: boolean): string {
-  if (status === 'withheld') return 'No cut can be chosen while the sweep is withheld.';
-  if (status === 'failed') return 'No cut can be chosen: the sweep for these assumptions failed.';
-  if (status === 'unsent') return 'No cut can be chosen until every assumption can be sent.';
-  if (malformed) return 'No cut can be chosen: the sweep has no point at its own recommendation.';
-  return 'The cuts arrive with the sweep.';
+  if (status === 'withheld') return t('No cut can be chosen while the sweep is withheld.');
+  if (status === 'failed')
+    return t('No cut can be chosen: the sweep for these assumptions failed.');
+  if (status === 'unsent') return t('No cut can be chosen until every assumption can be sent.');
+  if (malformed)
+    return t('No cut can be chosen: the sweep has no point at its own recommendation.');
+  return t('The cuts arrive with the sweep.');
 }
 
 /** The Advanced controls' summary: the two values behind it, as set. */
@@ -233,7 +309,11 @@ export function advancedSummary(scenario: Scenario, currency: string): string {
   return FIELDS.filter((spec) => ADVANCED.includes(spec.key))
     .map((spec) => {
       const value = scenario.readings[spec.key].value;
-      return `${FIELD_COPY[spec.key].label} ${value === null ? 'not set' : fieldValue(spec, value, currency)}`;
+      return t(
+        '{0} {1}',
+        fieldLabel(spec.key),
+        value === null ? t('not set') : fieldValue(spec, value, currency),
+      );
     })
     .join(' · ');
 }
@@ -241,8 +321,13 @@ export function advancedSummary(scenario: Scenario, currency: string): string {
 /** One changed field: "Cost of one offer $80 (default $50)". */
 export function changeLine(change: Change, currency: string): string {
   const { spec, value, fallback } = change;
-  const now = value === null ? 'cannot be sent' : fieldValue(spec, value, currency);
-  return `${FIELD_COPY[spec.key].label} ${now} (default ${fieldValue(spec, fallback, currency)})`;
+  const now = value === null ? t('cannot be sent') : fieldValue(spec, value, currency);
+  return t(
+    '{0} {1} (default {2})',
+    fieldLabel(spec.key),
+    now,
+    fieldValue(spec, fallback, currency),
+  );
 }
 
 export const AT_DEFAULTS = 'Every assumption is at the served default.';

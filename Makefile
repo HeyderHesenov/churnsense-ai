@@ -23,7 +23,7 @@ V2_API_PORT ?= 8010
 V2_WEB_PORT ?= 5180
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-runtime check-python lock sbom data eda train explain demo-data dev evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-build v2-preview-serve e2e clean
+.PHONY: help setup setup-runtime check-python lock sbom data eda train explain demo-data dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-build v2-preview-serve e2e clean
 
 help:  ## Show the available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -106,6 +106,13 @@ demo-data:  ## Publish the dataset's aggregates and the demo attributions for th
 # The routine loop. Nothing in it reads the test partition, so it can be run
 # as often as development needs.
 dev: data eda train explain  ## Full development pipeline; never reads the test partition
+
+# Repeated 5-fold x 10 cross-validation of the whole training procedure on train +
+# validation only; no held-out row is selected, scored or summarised, and it writes no artifact, only
+# reports/cv_evaluation.{json,md}. Several minutes. CV_ARGS=--compare no-calibration
+# adds a paired comparison on the same folds.
+cv-evaluate:  ## Repeated CV of the training procedure on train + validation (writes reports/cv_evaluation.*)
+	$(PY) -m churnsense.evaluation.crossval $(CV_ARGS)
 
 # The only target that scores the held-out test partition. It refuses unless
 # asked explicitly: make evaluate CONFIRM=yes. A working tree gets one release, and the

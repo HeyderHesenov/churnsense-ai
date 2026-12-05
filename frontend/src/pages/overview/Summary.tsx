@@ -2,8 +2,9 @@
  * The top of the overview (what the page is, and the operating point on the
  * band scale) and its summary tab: the five key figures, then the bento -
  * risk at a glance, the briefing, the simulated campaign, the customers to
- * call first, the segments to watch, churn by tenure and quick actions.
- * Every figure is the API's; the page formats and places them.
+ * call first and quick actions. (The segments to watch and churn by tenure
+ * are on the churn patterns page.) Every figure is the API's; the page
+ * formats and places them.
  */
 import type { ModelInfo, Overview } from '../../api/queries';
 import { icons } from '../../components/icons';
@@ -11,35 +12,47 @@ import { BandSwatch } from '../../components/ui/Badges';
 import { ButtonLink } from '../../components/ui/Button';
 import { CountUp } from '../../components/ui/CountUp';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { ServerText } from '../../components/ui/ServerText';
 import { Card, StatTile } from '../../components/ui/Surface';
 import { bandTop } from '../../lib/bands';
 import { cut, int, money, pct } from '../../lib/format';
 import { Briefing } from './Briefing';
 import { CallFirst } from './CallFirst';
 import { CampaignCard } from './Campaign';
-import { scaleDescription, scaleLabel, SHOW_IN_QUEUE } from './copy';
+import { bandName, scaleDescription, scaleLabel, SHOW_IN_QUEUE } from './copy';
 import { BandRates, ChargeShares, MiniHistogram, ShareRing } from './KpiVisuals';
+import { t } from './messages';
 import { trackPercent } from './Meter';
 import { QuickActions } from './QuickActions';
 import { RiskDonut } from './RiskDonut';
-import { TenureLine } from './TenureLine';
-import { WatchSegments } from './WatchSegments';
 import bento from './Bento.module.css';
 import styles from './Overview.module.css';
 
 export function Intro({ book, info }: { book: Overview; info: ModelInfo | undefined }) {
   return (
-    <section className={styles.intro} aria-label="Overview">
+    <section className={styles.intro} aria-label={t('Overview')}>
       <PageHeader
-        eyebrow="Executive overview"
-        title="Where retention risk sits in the book"
+        eyebrow={t('Executive overview')}
+        title={t('Where retention risk sits in the book today')}
         className={styles.title}
       >
-        {int(book.customers)} customers, scored by one {info?.calibrated ? 'calibrated ' : ''}
-        model through the same path the API uses.{' '}
+        {info?.calibrated
+          ? t(
+              '{0} customers, scored by one calibrated model through the same path the API uses.',
+              book.customers,
+            )
+          : t(
+              '{0} customers, scored by one model through the same path the API uses.',
+              book.customers,
+            )}{' '}
         {book.withheld_reason
-          ? `Observed outcomes are withheld: ${book.withheld_reason}`
-          : 'Observed outcomes come from the train and validation partitions only; test outcomes stay withheld.'}
+          ? t.rich(
+              'Observed outcomes are withheld: {0}',
+              <ServerText text={book.withheld_reason} />,
+            )
+          : t(
+              'Observed outcomes come from the train and validation partitions only; test outcomes stay withheld.',
+            )}
       </PageHeader>
       <OperatingPoint book={book} />
     </section>
@@ -57,24 +70,33 @@ export function chipAnchor(threshold: number): 'start' | 'middle' | 'end' {
 /** The chip's box, in pixels from the threshold: as wide as "flag ≥ 0.00" in the mono face. */
 const CHIP = { width: 86, height: 18 };
 
+/** The chip's width for ``text``: wider for a language whose words are longer. Drawing only. */
+export function chipWidth(text: string): number {
+  return Math.max(CHIP.width, Math.ceil(text.length * 7.2 + 6));
+}
+
 function OperatingPoint({ book }: { book: Overview }) {
   const threshold = cut(book.threshold);
   const anchor = chipAnchor(book.threshold);
-  const chipX = anchor === 'start' ? -6 : anchor === 'end' ? 6 - CHIP.width : -CHIP.width / 2;
+  const chipText = t('flag ≥ {0}', threshold);
+  const width = chipWidth(chipText);
+  const chipX = anchor === 'start' ? -6 : anchor === 'end' ? 6 - width : -width / 2;
   return (
     <Card titleId="operating-point" className={styles.operating}>
       <div className={styles.operatingHead}>
         <div>
           <h2 id="operating-point" className={styles.operatingLabel}>
-            Operating point
+            {t('Operating point')}
           </h2>
           <div className={styles.operatingValue}>
             <span className={styles.threshold}>{threshold}</span>
-            <span className={styles.muted}>chosen on validation, stored with the artifact</span>
+            <span className={styles.muted}>
+              {t('chosen on validation, stored with the artifact')}
+            </span>
           </div>
         </div>
         <ButtonLink to="/simulator" variant="ghost" size="md">
-          Tune
+          {t('Tune')}
           <icons.arrowRight size={14} />
         </ButtonLink>
       </div>
@@ -113,12 +135,12 @@ function OperatingPoint({ book }: { book: Overview }) {
               className={styles.chip}
               x={chipX}
               y={0}
-              width={CHIP.width}
+              width={width}
               height={CHIP.height}
               rx={5}
             />
-            <text className={styles.chipText} x={chipX + CHIP.width / 2} y={13} textAnchor="middle">
-              flag ≥ {threshold}
+            <text className={styles.chipText} x={chipX + width / 2} y={13} textAnchor="middle">
+              {chipText}
             </text>
             <line className={styles.stem} x1={0} x2={0} y1={CHIP.height} y2={42} />
           </svg>
@@ -127,14 +149,15 @@ function OperatingPoint({ book }: { book: Overview }) {
           {book.bands.map((band, i) => (
             <li key={band.name}>
               <BandSwatch band={band.name} />
-              {band.name} <span className={styles.range}>{scaleLabel(band, i)}</span>
+              {bandName(band.name)} <span className={styles.range}>{scaleLabel(band, i)}</span>
             </li>
           ))}
         </ul>
       </div>
       <p className={styles.note}>
-        Bands are fixed ranges, independent of the threshold: retuning it never redefines what the
-        team calls Critical.
+        {t(
+          'Bands are fixed ranges, independent of the threshold: retuning it never redefines what the team calls Critical.',
+        )}
       </p>
     </Card>
   );
@@ -151,27 +174,32 @@ interface KeyFiguresProps {
 function KeyFigures({ book, links, onQueue }: KeyFiguresProps) {
   const threshold = cut(book.threshold);
   const share = (segment: Overview['flagged']) =>
-    `${int(segment.in_queue_active)} active, ${int(segment.in_queue_unknown)} status unknown · ${money(segment.in_queue_monthly)} / mo active`;
+    t(
+      '{0} active, {1} status unknown · {2} / mo active',
+      segment.in_queue_active,
+      segment.in_queue_unknown,
+      money(segment.in_queue_monthly),
+    );
   const observed = book.observed;
   const withheld = observed?.rate == null;
   return (
-    <section aria-label="Key figures" className={styles.figures}>
+    <section aria-label={t('Key figures')} className={styles.figures}>
       <StatTile
-        label="Customers scored"
+        label={t('Customers scored')}
         value={<CountUp value={book.customers} format={int} />}
-        sub="every row, one prediction path"
+        sub={t('every row, one prediction path')}
         visual={<MiniHistogram bins={book.histogram} />}
       />
       <StatTile
-        label="Observed churn rate"
-        value={withheld ? 'Withheld' : <CountUp value={observed.rate} format={pct} />}
+        label={t('Observed churn rate')}
+        value={withheld ? t('Withheld') : <CountUp value={observed.rate} format={pct} />}
         sub={
           withheld || observed.churned === null ? (
-            'outcomes not shown'
+            t('outcomes not shown')
           ) : (
             <>
-              {int(observed.churned)} of {int(observed.customers)} ·{' '}
-              <span className={styles.partitionTag}>TRAIN+VAL</span>
+              {t('{0} of {1}', observed.churned, observed.customers)} ·{' '}
+              <span className={styles.partitionTag}>{t('TRAIN+VAL')}</span>
             </>
           )
         }
@@ -180,18 +208,22 @@ function KeyFigures({ book, links, onQueue }: KeyFiguresProps) {
         }
       />
       <StatTile
-        label="Monthly charges"
+        label={t('Monthly charges')}
         value={
           book.current_monthly_charges === null ? (
-            'Unavailable'
+            t('Unavailable')
           ) : (
             <CountUp value={book.current_monthly_charges} format={money} />
           )
         }
         sub={
           book.unknown_customers === 0
-            ? 'customers recorded active'
-            : `customers recorded active; ${int(book.unknown_customers)} with unknown status (${money(book.unknown_monthly_charges)}) not counted`
+            ? t('customers recorded active')
+            : t(
+                'customers recorded active; {0} with unknown status ({1}) not counted',
+                book.unknown_customers,
+                money(book.unknown_monthly_charges),
+              )
         }
         visual={
           book.bands.every((band) => band.monthly_share !== null) ? (
@@ -200,10 +232,10 @@ function KeyFigures({ book, links, onQueue }: KeyFiguresProps) {
         }
       />
       <StatTile
-        label="High or Critical, in the queue"
+        label={t('High or Critical, in the queue')}
         value={<CountUp value={book.high_or_critical.in_queue} format={int} />}
         sub={share(book.high_or_critical)}
-        link={{ to: links.riskiest, description: SHOW_IN_QUEUE, onFollow: onQueue }}
+        link={{ to: links.riskiest, description: t(SHOW_IN_QUEUE), onFollow: onQueue }}
         visual={
           book.high_or_critical.in_queue_share === null ? undefined : (
             <ShareRing share={book.high_or_critical.in_queue_share} tone="violet" />
@@ -211,11 +243,11 @@ function KeyFigures({ book, links, onQueue }: KeyFiguresProps) {
         }
       />
       <StatTile
-        label={`Flagged at ${threshold}, in the queue`}
+        label={t('Flagged at {0}, in the queue', threshold)}
         value={<CountUp value={book.flagged.in_queue} format={int} />}
         sub={share(book.flagged)}
         accent
-        link={{ to: links.flagged, description: SHOW_IN_QUEUE, onFollow: onQueue }}
+        link={{ to: links.flagged, description: t(SHOW_IN_QUEUE), onFollow: onQueue }}
         visual={
           book.flagged.in_queue_share === null ? undefined : (
             <ShareRing share={book.flagged.in_queue_share} tone="accent" />
@@ -247,12 +279,6 @@ export function SummaryTab({ book, links, onQueue }: SummaryTabProps) {
         />
         <CampaignCard campaign={book.campaign} compact className={bento.campaign} />
         <CallFirst book={book} queue={links.queue} onQueue={onQueue} className={bento.callFirst} />
-        <WatchSegments withheld={book.withheld_reason} className={bento.watch} />
-        <TenureLine
-          lifecycle={book.lifecycle}
-          withheld={book.withheld_reason}
-          className={bento.tenure}
-        />
         <QuickActions className={bento.quick} />
       </div>
     </div>

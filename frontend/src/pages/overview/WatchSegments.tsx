@@ -1,20 +1,20 @@
 /**
- * "Segments to watch": the groups with the highest observed churn in the
- * contract-by-tenure breakdown of the training partition, as the API ranks
- * them (``/api/segments``, the churn patterns page's default view, so the two
- * share one request). The API decides which groups are reported and in what
- * order; the card shows the first few and computes nothing.
+ * "Segments to watch", on the churn patterns page: the groups with the
+ * highest observed churn in the contract-by-tenure breakdown of the training
+ * partition, as the API ranks them (``/api/segments``, the page's default
+ * view, so the two share one request). The API decides which groups are
+ * reported and in what order; the card shows the first few and computes nothing.
  */
 import type { ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { useSegments } from '../../api/queries';
-import { Link } from '../../app/router';
-import { icons } from '../../components/icons';
+import { ServerText } from '../../components/ui/ServerText';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { int, pct, times } from '../../lib/format';
+import { pct, times } from '../../lib/format';
 import { cellName } from '../patterns/copy';
 import { watchNote } from './copy';
+import { t } from './messages';
 import { Meter } from './Meter';
 import { scaleTop } from './scale';
 import styles from './WatchSegments.module.css';
@@ -25,7 +25,7 @@ export const WATCHED = 4;
 /** The breakdown the card reads: the churn patterns page's default view. */
 export const WATCH_VIEW = { rows: 'Contract', cols: 'tenure' } as const;
 
-/** The card's frame: its heading (with the partition tag once the API answers) and the patterns link. */
+/** The card's frame: its heading, with the partition tag once the API answers. */
 function WatchCard({
   tag,
   className,
@@ -40,22 +40,22 @@ function WatchCard({
       <CardHeader
         id="watch"
         focusable
-        title="Segments to watch"
-        subtitle="Highest observed churn, contract by tenure"
+        title={t('Segments to watch')}
+        subtitle={t('Highest observed churn, contract by tenure')}
         aside={tag}
       />
       {children}
-      <Link to="/patterns" className={styles.more}>
-        All patterns
-        <icons.arrowRight size={14} />
-      </Link>
     </Card>
   );
 }
 
 function withheldNote(reason: string | null) {
   return (
-    <p className={styles.note}>Observed outcomes are withheld{reason ? `: ${reason}` : '.'}</p>
+    <p className={styles.note}>
+      {reason
+        ? t.rich('Observed outcomes are withheld: {0}', <ServerText text={reason} />)
+        : t('Observed outcomes are withheld.')}
+    </p>
   );
 }
 
@@ -84,19 +84,19 @@ function WatchedGroups({ className }: { className?: string | undefined }) {
   return (
     <WatchCard
       className={className}
-      tag={data && <Tag>TRAIN · {int(data.partition_customers)}</Tag>}
+      tag={data && <Tag>{t('TRAIN · {0}', data.partition_customers)}</Tag>}
     >
       {refused ? (
         withheldNote(null)
       ) : segments.isPending ? (
-        <Skeleton label="Loading the segments to watch" rows={WATCHED} rowHeight={34} />
+        <Skeleton label={t('Loading the segments to watch')} rows={WATCHED} rowHeight={34} />
       ) : segments.isError || !data ? (
         <ErrorState inline onRetry={() => void segments.refetch()} focusTo="watch">
-          The segments could not be loaded.
+          {t('The segments could not be loaded.')}
         </ErrorState>
       ) : groups.length === 0 ? (
         <p className={styles.note}>
-          No group in this breakdown has enough customers for a rate to be shown.
+          {t('No group in this breakdown has enough customers for a rate to be shown.')}
         </p>
       ) : (
         <>
@@ -109,7 +109,9 @@ function WatchedGroups({ className }: { className?: string | undefined }) {
                 </span>
                 <Meter value={cell.rate / top} tone="risk" thin />
                 <span className={styles.meta}>
-                  {cell.lift === null ? '' : `${times(cell.lift, 1)} avg · `}n {int(cell.n)}
+                  {cell.lift === null
+                    ? t('n {0}', cell.n)
+                    : t('{0} avg · n {1}', times(cell.lift, 1), cell.n)}
                 </span>
               </li>
             ))}

@@ -7,6 +7,9 @@ this one covers everything else a person reads: the API's OpenAPI text, its
 fixed messages and caveats, and - once built - the front end's own bundle.
 """
 
+# Azerbaijani (ı) and Russian (Cyrillic) words are meant here, not look-alikes of Latin letters.
+# ruff: noqa: RUF001, RUF003
+
 from __future__ import annotations
 
 import ast
@@ -26,9 +29,33 @@ CAUSAL = re.compile(
     re.IGNORECASE,
 )
 
+#: The same rule in the interface's Azerbaijani and Russian (frontend/src/test/wording.ts):
+#: verbs and phrases that make one thing the cause of another, or promise an outcome. A noun
+#: that names the idea to deny it ("səbəb iddiası deyil", "не утверждение о причине") is not.
+CAUSAL_AZ = re.compile(
+    r"(səbəb ol(ur|ub|an|acaq|du)|səbəbindən|səbəbiylə|nəticəsində|gətirib çıxar|zəmanət|"
+    r"qarşısını al(ır|acaq))",
+    re.IGNORECASE,
+)
+CAUSAL_RU = re.compile(
+    r"(вызыва(ет|ют|ло|л)|вызвал|привод(ит|ят) к|привел[аио]? к|привёл к|из-за|"
+    r"является причиной|являются причиной|гарантир|предотвра)",
+    re.IGNORECASE,
+)
+
 
 def _offending(text: str) -> list[str]:
     return sorted({m.group(0).lower() for m in CAUSAL.finditer(text)})
+
+
+def _offending_translated(text: str) -> list[str]:
+    found = [*CAUSAL_AZ.finditer(text), *CAUSAL_RU.finditer(text)]
+    return sorted({m.group(0).lower() for m in found})
+
+
+def _unescaped(code: str) -> str:
+    """A bundle's text with any ``\\uXXXX`` escape written as its letter."""
+    return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), code)
 
 
 def _string_literals(path: Path) -> list[str]:
@@ -49,6 +76,13 @@ def _string_literals(path: Path) -> list[str]:
         and isinstance(node.value, str)
         and id(node) not in docstrings
     ]
+
+
+def test_the_translated_patterns_catch_what_they_are_for():
+    assert _offending_translated("Müqavilə itkiyə səbəb olur") == ["səbəb olur"]
+    assert _offending_translated("Срок приводит к оттоку из-за цены") == ["из-за", "приводит к"]
+    assert _offending_translated("Ehtimal oxşarlıqdır, səbəb iddiası deyil.") == []
+    assert _offending_translated("а не утверждение о причине") == []
 
 
 def test_the_patterns_catch_what_they_are_for():
@@ -123,4 +157,21 @@ def test_the_built_front_end_makes_no_causal_claim():
     files = _bundle_files()
     assert files, "frontend/dist/assets holds none of the app's own chunks"
     offenders = {p.name: found for p in files if (found := _offending(p.read_text()))}
+    assert not offenders, offenders
+
+
+@pytest.mark.skipif(
+    not _BUILD_REQUIRED and not _bundle_files(),
+    reason="the front end is not built (make frontend)",
+)
+def test_the_built_front_end_makes_no_causal_claim_in_azerbaijani_or_russian():
+    files = _bundle_files()
+    assert files, "frontend/dist/assets holds none of the app's own chunks"
+    texts = {p.name: _unescaped(p.read_text()) for p in files}
+    # The dictionaries are in the bundle, so the scan below reads them.
+    assert any("Обзор для руководства" in text for text in texts.values())
+    assert any("Rəhbərlik icmalı" in text for text in texts.values())
+    offenders = {
+        name: found for name, text in texts.items() if (found := _offending_translated(text))
+    }
     assert not offenders, offenders

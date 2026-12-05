@@ -60,7 +60,7 @@ const TABS = [
     name: /^Risk distribution/,
     region: 'Where the book sits on the probability scale',
   },
-  { value: 'associations', name: /^Associations/, region: 'Churn by segment' },
+  { value: 'associations', name: /^Drivers/, region: 'Churn by segment' },
   { value: 'queue', name: /^Retention queue/, region: /^Retention queue/ },
 ] as const;
 
@@ -119,7 +119,8 @@ test('the summary asks for one queue listing and no explanation; the queue tab, 
   await api.idle();
   expect(api.explains()).toHaveLength(0);
   expect(api.listings()).toHaveLength(1);
-  expect(api.segments()).toHaveLength(1);
+  // "Segments to watch" is on Churn patterns since v80 (owner decision E-4): none asked here.
+  expect(api.segments()).toHaveLength(0);
 
   await card.getByRole('link', { name: 'View explanations in Retention Queue' }).click();
   await expect(page).toHaveURL(/\/\?tab=queue$/);

@@ -1871,6 +1871,7 @@ opentelemetry-api==1.45.2 ; (platform_machine == 'arm64' and sys_platform == 'da
     --hash=sha256:d7b0008e21e5fd61cbe7a7f34ca3b6905a78ab677d9bc395e299359c75cda6b4
     # via
     #   -c requirements.txt
+    #   -r requirements.in
     #   fastapi
 packageurl-python==0.17.6 ; (platform_machine == 'arm64' and sys_platform == 'darwin') or sys_platform == 'linux' \
     --hash=sha256:1252ce3a102372ca6f86eb968e16f9014c4ba511c5c37d95a7f023e2ca6e5c25 \

@@ -6,10 +6,11 @@
 const PREFIX = 'churnsense:';
 
 /**
- * Every preference there is: the sidebar's width ("collapsed" or "expanded")
- * and whether the getting-started guide was dismissed ("hidden").
+ * Every preference there is: the sidebar's width ("collapsed" or "expanded"),
+ * whether the getting-started guide was dismissed ("hidden") and the interface
+ * language ("en", "az" or "ru").
  */
-export type PreferenceKey = 'sidebar' | 'guide';
+export type PreferenceKey = 'sidebar' | 'guide' | 'language';
 
 export function readPreference(key: PreferenceKey): string | null {
   try {

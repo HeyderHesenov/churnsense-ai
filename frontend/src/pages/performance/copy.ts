@@ -3,8 +3,13 @@
  * it from a served field through ``lib/format``; none claims more than the
  * evaluation supports (a re-used holdout is never "independent", a cut is
  * never "optimal", a probability is similarity to past churners, not cause).
+ *
+ * The constants hold the English source; a component puts one in the
+ * reader's language with ``t`` (``messages``) as it renders. The functions
+ * return their text already translated.
  */
-import { cut, int, money } from '../../lib/format';
+import { cut, decimal, localDigits, money } from '../../lib/format';
+import { t } from './messages';
 import type { Calibration, Candidate, Cut, Selection } from './performance';
 import { binLabel, precisionOf, recallOf, score, type Bin } from './performance';
 
@@ -16,14 +21,24 @@ export function lede(
   validation: number,
   recorded: boolean,
 ): string {
-  return (
-    `Chosen by ${folds === null ? '' : `${folds}-fold `}cross-validation on ${int(train)} ` +
-    `training customers; the cut, and whether to keep calibration, were decided on ` +
-    `${int(validation)} validation customers. ` +
-    (recorded
+  const chosen =
+    folds === null
+      ? t(
+          'Chosen by cross-validation on {0} training customers; the cut, and whether to keep calibration, were decided on {1} validation customers.',
+          train,
+          validation,
+        )
+      : t(
+          'Chosen by {0}-fold cross-validation on {1} training customers; the cut, and whether to keep calibration, were decided on {2} validation customers.',
+          folds,
+          train,
+          validation,
+        );
+  return `${chosen} ${t(
+    recorded
       ? "Test figures are the partition's one recorded release, counts and rates only, read on a re-used holdout."
-      : 'No test evaluation is shown for this model, so no figure here is a test result.')
-  );
+      : 'No test evaluation is shown for this model, so no figure here is a test result.',
+  )}`;
 }
 
 export const ROLES = {
@@ -45,15 +60,12 @@ export function evaluatedOn(iso: string): string {
 /** The note over a page that shows a recorded test evaluation. */
 export const REUSED_HOLDOUT = 'A re-used holdout, not an untouched one.';
 
+/** The server's reason, in a sentence (``Withheld`` shows it marked as the API's text). */
 export function withheld(reason: string): string {
-  return `Validation outcomes are withheld: ${reason}`;
+  return t('Validation outcomes are withheld: {0}', reason);
 }
 
-/** Why a validation figure is not shown: outcomes withheld, no published sweep, or neither. */
-export function unavailableText(withheldReason: string | null, sweepNote: string | null): string {
-  if (withheldReason) return withheld(withheldReason);
-  return sweepNote ?? UNAVAILABLE;
-}
+export const WITHHELD = 'Validation outcomes are withheld: {0}';
 
 export const UNAVAILABLE = 'Validation figures are not available for the served model.';
 
@@ -74,13 +86,20 @@ export const TEST_NOTE =
 
 export const NO_TEST = 'No test figures shown';
 
+/** What PR-AUC and ECE mean, for their term tips: no figure of a particular model. */
+export const PR_AUC_TIP =
+  'How well the model ranks real churners above everyone else, focused on the customers it flags. Random guessing scores about the churn rate; 1.0 is perfect.';
+
+export const ECE_TIP =
+  'How far a predicted probability is from what actually happened, on average. Lower is closer.';
+
 export function churnersFlagged(tp: number, positives: number): string {
-  return `${int(tp)} of ${int(positives)} churners flagged`;
+  return t('{0} of {1} churners flagged', tp, positives);
 }
 
 /** Who the flagged turned out to be, from the two cells, never their sum. */
 export function flaggedOutcomes(tp: number, fp: number): string {
-  return `of the flagged, ${int(tp)} churned and ${int(fp)} stayed`;
+  return t('of the flagged, {0} churned and {1} stayed', tp, fp);
 }
 
 export const TEST_SCOPE =
@@ -100,37 +119,48 @@ export const WAFFLE_MISMATCH =
   "The record's four cells do not add up to its customers, so no square-per-customer picture is drawn.";
 
 export function waffleSubtitle(n: number, threshold: number): string {
-  return `Each square is one of the ${int(n)} test customers, by what the cut ${cut(threshold)} did.`;
+  return t(
+    'Each square is one of the {0} test customers, by what the cut {1} did.',
+    n,
+    cut(threshold),
+  );
 }
 
 export function waffleLabel(
   counts: { tp: number; fn: number; fp: number; tn: number },
   threshold: number,
 ): string {
-  return (
-    `Test customers at the cut ${cut(threshold)}, one square each: ` +
-    `${int(counts.tp)} caught, ${int(counts.fn)} missed, ` +
-    `${int(counts.fp)} offers to stayers, ${int(counts.tn)} left alone.`
+  return t(
+    'Test customers at the cut {0}, one square each: {1} caught, {2} missed, {3} offers to stayers, {4} left alone.',
+    cut(threshold),
+    counts.tp,
+    counts.fn,
+    counts.fp,
+    counts.tn,
   );
 }
 
 /** The three plain-language cards: raw counts of the record, no ratio or rescaling. */
 export function plainCaught(tp: number, positives: number): string {
-  return `Of the ${int(positives)} test customers who churned, ${int(tp)} were flagged.`;
+  return t('Of the {0} test customers who churned, {1} were flagged.', positives, tp);
 }
 
 export function plainOffers(tp: number, fp: number): string {
-  return `Among the customers flagged, ${int(tp)} churned and ${int(fp)} stayed.`;
+  return t('Among the customers flagged, {0} churned and {1} stayed.', tp, fp);
 }
 
 export function plainMissed(fn: number, threshold: number): string {
-  return `${int(fn)} test customers who churned scored below the cut ${cut(threshold)} and were not flagged.`;
+  return t(
+    '{0} test customers who churned scored below the cut {1} and were not flagged.',
+    fn,
+    cut(threshold),
+  );
 }
 
 // --- errors at a cut --------------------------------------------------------------
 
 export function offerCost(cost: number, currency: string): string {
-  return `${money(cost, currency)} each if offered, assumed`;
+  return t('{0} each if offered, assumed', money(cost, currency));
 }
 
 /** The explored validation cut in one line: the sweep point's own figures. */
@@ -141,12 +171,25 @@ export function readoutAt(
   recall: string,
   f1: string,
 ): string {
-  return `At ${cut(threshold)}: ${int(flagged)} flagged · precision ${precision} · recall ${recall} · F1 ${f1}.`;
+  return t(
+    'At {0}: {1} flagged · precision {2} · recall {3} · F1 {4}.',
+    cut(threshold),
+    flagged,
+    precision,
+    recall,
+    f1,
+  );
 }
 
 /** The test record's table in one line, cell by cell. */
 export function recordAt(threshold: number, tp: number, fn: number, fp: number): string {
-  return `At ${cut(threshold)}: ${int(tp)} churners caught, ${int(fn)} missed; ${int(fp)} offers to stayers.`;
+  return t(
+    'At {0}: {1} churners caught, {2} missed; {3} offers to stayers.',
+    cut(threshold),
+    tp,
+    fn,
+    fp,
+  );
 }
 
 export const ONE_CUT =
@@ -163,12 +206,12 @@ export function prLabel(
   churners: number,
 ): string {
   const at = (p: Cut) =>
-    `precision ${precisionOf(p.flagged, p.precision)} and recall ${recallOf(churners, p.recall)}`;
+    [cut(p.threshold), precisionOf(p.flagged, p.precision), recallOf(churners, p.recall)] as const;
   return (
-    'Validation precision against recall across cuts that flag someone' +
-    (shipped ? `; the served cut ${cut(shipped.threshold)} has ${at(shipped)}` : '') +
+    t('Validation precision against recall across cuts that flag someone') +
+    (shipped ? t('; the served cut {0} has precision {1} and recall {2}', ...at(shipped)) : '') +
     (current && current !== shipped
-      ? `; the explored cut ${cut(current.threshold)} has ${at(current)}`
+      ? t('; the explored cut {0} has precision {1} and recall {2}', ...at(current))
       : '') +
     '.'
   );
@@ -176,24 +219,42 @@ export function prLabel(
 
 // --- calibration ------------------------------------------------------------------
 
+/** A calibration method as the API names it ("isotonic"), for a sentence. */
+function methodName(method: string): string {
+  return t.known(method.charAt(0).toUpperCase() + method.slice(1));
+}
+
 export function calibrationSentence(calibration: Calibration): string {
   const { method, uncalibrated_ece: before, calibrated_ece: after, epsilon } = calibration;
   const clamp =
     epsilon === null
       ? ''
-      : ` Probabilities are clamped to [ε, 1 − ε], ε = ${epsilon.toExponential(1)}.`;
+      : ` ${t(
+          'Probabilities are clamped to [ε, 1 − ε], ε = {0}.',
+          localDigits(epsilon.toExponential(1)),
+        )}`;
   if (method !== null) {
-    const name = method.charAt(0).toUpperCase() + method.slice(1);
-    const why =
+    const kept =
       before !== null && after !== null
-        ? ` because validation ECE on raw probabilities fell from ${score(before)} to ${score(after)}`
-        : '';
-    return `${name} calibration was kept${why}.${clamp}`;
+        ? t(
+            '{0} calibration was kept because validation ECE on raw probabilities fell from {1} to {2}.',
+            methodName(method),
+            score(before),
+            score(after),
+          )
+        : t('{0} calibration was kept.', methodName(method));
+    return kept + clamp;
   }
   if (before !== null && after !== null) {
-    return `Calibration was tried and not kept: validation ECE on raw probabilities was ${score(after)} calibrated against ${score(before)} without.${clamp}`;
+    return (
+      t(
+        'Calibration was tried and not kept: validation ECE on raw probabilities was {0} calibrated against {1} without.',
+        score(after),
+        score(before),
+      ) + clamp
+    );
   }
-  return `The served probabilities are not calibrated.${clamp}`;
+  return t('The served probabilities are not calibrated.') + clamp;
 }
 
 export type ReliabilityBin = Pick<Bin, 'low' | 'high'>;
@@ -201,20 +262,28 @@ export type ReliabilityBin = Pick<Bin, 'low' | 'high'>;
 /** What the calibration chart's bins are: tenths, or the intervals between the cuts a
  * public demo publishes its sweep at (which are uneven, and wider). */
 export function calibrationSubtitle(bins: readonly ReliabilityBin[] | null): string {
-  const said = 'Observed churn against the mean stated probability, for validation customers';
-  if (!bins || bins.length === 0) return `${said}.`;
+  if (!bins || bins.length === 0)
+    return t('Observed churn against the mean stated probability, for validation customers.');
   const tenths = bins.every((bin) => Math.abs(bin.high - bin.low - 0.1) < 1e-9);
   return tenths
-    ? `${said} in tenths of probability.`
-    : `${said} between the cuts the sweep is published at.`;
+    ? t(
+        'Observed churn against the mean stated probability, for validation customers in tenths of probability.',
+      )
+    : t(
+        'Observed churn against the mean stated probability, for validation customers between the cuts the sweep is published at.',
+      );
 }
 
 /** The bins too small to draw, said where a sighted reader sees the chart. */
 export function notDrawn(bins: readonly Bin[]): string {
   const hidden = bins.filter((bin) => bin.rate === null);
   if (hidden.length === 0) return '';
-  const listed = hidden.map((bin) => `${binLabel(bin)} (${int(bin.customers)} customers)`);
-  return `Not drawn: ${listed.join(', ')}, fewer than 20 customers${hidden.length > 1 ? ' each' : ''}.`;
+  const listed = hidden
+    .map((bin) => t('{0} ({1} customers)', binLabel(bin), bin.customers))
+    .join(', ');
+  return hidden.length > 1
+    ? t('Not drawn: {0}, fewer than 20 customers each.', listed)
+    : t('Not drawn: {0}, fewer than 20 customers.', listed);
 }
 
 export const AT_HALF_CAVEAT =
@@ -226,11 +295,14 @@ export const ECE_NOTE =
 // --- the one-standard-error rule -------------------------------------------------
 
 export function cv(value: number): string {
-  return value.toFixed(4);
+  return decimal(value, 4);
 }
 
 export function selectionSubtitle(folds: number): string {
-  return `Which candidates sit within one standard error of the leader? ${folds}-fold cross-validated PR-AUC on training customers, ±1 standard error.`;
+  return t(
+    'Which candidates sit within one standard error of the leader? {0}-fold cross-validated PR-AUC on training customers, ±1 standard error.',
+    folds,
+  );
 }
 
 /**
@@ -240,8 +312,13 @@ export function selectionSubtitle(folds: number): string {
  */
 export function cutoffCaption(selection: Selection, leader: Candidate | undefined): string {
   if (leader && Math.abs(leader.cv_pr_auc - selection.standard_error - selection.cutoff) < 5e-5)
-    return `cutoff ${cv(selection.cutoff)} = ${cv(leader.cv_pr_auc)} − ${cv(selection.standard_error)}`;
-  return `cutoff ${cv(selection.cutoff)}`;
+    return t(
+      'cutoff {0} = {1} − {2}',
+      cv(selection.cutoff),
+      cv(leader.cv_pr_auc),
+      cv(selection.standard_error),
+    );
+  return t('cutoff {0}', cv(selection.cutoff));
 }
 
 export function selectionNote(
@@ -250,11 +327,17 @@ export function selectionNote(
   lead: number | null | undefined,
   name: (model: string) => string,
 ): string {
-  if (!leader || !chosen) return 'The simplest model inside the cutoff is chosen.';
+  const simplest = () => t('The simplest model inside the cutoff is chosen.');
+  if (!leader || !chosen) return simplest();
   if (leader === chosen)
-    return `${name(chosen.model)} leads and is the simplest model inside the cutoff.`;
-  if (lead === null || lead === undefined) return 'The simplest model inside the cutoff is chosen.';
-  return `${name(leader.model)} leads ${name(chosen.model)} by ${cv(lead)}, inside one standard error, so the simpler model is chosen.`;
+    return t('{0} leads and is the simplest model inside the cutoff.', name(chosen.model));
+  if (lead === null || lead === undefined) return simplest();
+  return t(
+    '{0} leads {1} by {2}, inside one standard error, so the simpler model is chosen.',
+    name(leader.model),
+    name(chosen.model),
+    cv(lead),
+  );
 }
 
 export const CANDIDATES_NOTE =
@@ -263,11 +346,14 @@ export const CANDIDATES_NOTE =
 // --- segments ---------------------------------------------------------------------
 
 export function segmentsTitle(threshold: number): string {
-  return `Performance by segment at ${cut(threshold)}`;
+  return t('Performance by segment at {0}', cut(threshold));
 }
 
 export function segmentsSubtitle(threshold: number): string {
-  return `Does an aggregate recall hide a segment the model never flags? Validation customers at the cut ${cut(threshold)}.`;
+  return t(
+    'Does an aggregate recall hide a segment the model never flags? Validation customers at the cut {0}.',
+    cut(threshold),
+  );
 }
 
 export const UNSCANNED =
@@ -280,5 +366,8 @@ export const GENDER =
 
 // --- footer -----------------------------------------------------------------------
 
+/** The footer; ``{=0}`` is the command (``EVALUATE``), set as written in every language. */
 export const FOOTER =
-  'This page computes nothing from the test partition; test figures, when shown, are the record make evaluate CONFIRM=yes wrote for this artifact.';
+  'This page computes nothing from the test partition; test figures, when shown, are the record {=0} wrote for this artifact.';
+
+export const EVALUATE = 'make evaluate CONFIRM=yes';

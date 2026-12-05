@@ -5,9 +5,8 @@ import { App } from '../../app/App';
 import { entriesAdded } from '../../test/history';
 import { overviewApi, QUEUE_ROWS } from '../../test/overviewApi';
 import { explanations, overview } from '../../test/overviewFixtures';
-import { contractByTenure, hidden, reported } from '../../test/patternsApi';
 import { renderAt } from '../../test/render';
-import { answer, recordRequests, refuse, respond, server } from '../../test/server';
+import { recordRequests, refuse, respond, server } from '../../test/server';
 import { CAUSAL } from '../../test/wording';
 
 function showOverview(path = '/', book: Overview = overview()) {
@@ -16,7 +15,10 @@ function showOverview(path = '/', book: Overview = overview()) {
 }
 
 async function loaded() {
-  return screen.findByRole('heading', { level: 1, name: 'Where retention risk sits in the book' });
+  return screen.findByRole('heading', {
+    level: 1,
+    name: 'Where retention risk sits in the book today',
+  });
 }
 
 function tab(name: RegExp) {
@@ -42,7 +44,7 @@ describe('Overview: tabs', () => {
     expect(tabs.map((t) => t.textContent)).toEqual([
       '1Summary The book at a glance',
       '2Risk distribution Where customers sit',
-      '3Associations What risk goes with',
+      '3Drivers What risk goes with',
       '4Retention queue Who to contact first 1,900 in the queue',
     ]);
     expect(tab(/^Summary/)).toHaveAttribute('aria-selected', 'true');
@@ -70,11 +72,11 @@ describe('Overview: tabs', () => {
     showOverview('/?bands=High');
     await loaded();
     await userEvent.click(tab(/^Risk distribution/));
-    await userEvent.click(tab(/^Associations/));
+    await userEvent.click(tab(/^Drivers/));
     await userEvent.click(tab(/^Retention queue/));
     expect(window.location.search).toBe('?bands=High&tab=queue');
     act(() => window.history.back());
-    await waitFor(() => expect(tab(/^Associations/)).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(tab(/^Drivers/)).toHaveAttribute('aria-selected', 'true'));
     act(() => window.history.back());
     await waitFor(() => expect(tab(/^Risk distribution/)).toHaveAttribute('aria-selected', 'true'));
     act(() => window.history.back());
@@ -336,7 +338,7 @@ describe('Overview summary: customers to call first', () => {
     const queue = await screen.findByRole('table', { name: 'Flagged customers' });
     expect(await within(queue).findAllByText('Tenure +31.7')).not.toHaveLength(0);
     // And once answered, every tab again: the cached answer stands.
-    for (const name of [/^Summary/, /^Associations/, /^Retention queue/]) {
+    for (const name of [/^Summary/, /^Drivers/, /^Retention queue/]) {
       await userEvent.click(tab(name));
     }
     expect(within(queue).getAllByText('Tenure +31.7')).not.toHaveLength(0);
@@ -409,86 +411,6 @@ describe('Overview summary: customers to call first', () => {
     await settle();
     expect(within(card).queryByText('Attributions are unavailable right now.')).toBeNull();
     expect(seen.filter((url) => url.pathname === '/api/explain')).toEqual([]);
-  });
-});
-
-describe('Overview summary: segments to watch', () => {
-  it('shows the API’s ranked groups in its order, the first four, with its lift and size', async () => {
-    const seen = recordRequests();
-    const ranked = [
-      reported('Month-to-month', '0-3', 400, 240),
-      reported('Month-to-month', '4-72', 1040, 280),
-      reported('One year', '0-3', 100, 20),
-      reported('One year', '4-72', 988, 148),
-      reported('Two year', '4-72', 1000, 50),
-    ];
-    server.use(...overviewApi());
-    // Added after, so it answers first.
-    server.use(answer('get', '/api/segments', contractByTenure({ ranked })));
-    renderAt(<App />, '/');
-    const card = await screen.findByRole('region', { name: 'Segments to watch' });
-    const items = await within(card).findAllByRole('listitem');
-    expect(items).toHaveLength(4);
-    expect(items[0]).toHaveTextContent(
-      'Contract Month-to-month, tenure 0–3 months60.0%2.4× avg · n 400',
-    );
-    expect(items[3]).toHaveTextContent('Contract One year, tenure 4–72 months');
-    expect(card).toHaveTextContent('TRAIN · 4,000');
-    expect(card).toHaveTextContent('20 or more customers each');
-    const asked = seen.find((url) => url.pathname === '/api/segments');
-    expect(asked?.searchParams.get('rows')).toBe('Contract');
-    expect(asked?.searchParams.get('cols')).toBe('tenure');
-    expect(within(card).getByRole('link', { name: /All patterns/ })).toHaveAttribute(
-      'href',
-      '/patterns',
-    );
-  });
-
-  it('asks for no segments while the overview already says outcomes are withheld', async () => {
-    const seen = recordRequests();
-    showOverview('/', overview({ withheld_reason: 'the split is unverified.' }));
-    await loaded();
-    expect(region('Segments to watch')).toHaveTextContent(
-      'Observed outcomes are withheld: the split is unverified.',
-    );
-    expect(seen.filter((url) => url.pathname === '/api/segments')).toEqual([]);
-  });
-
-  it('says outcomes are withheld when the API withholds them', async () => {
-    server.use(...overviewApi());
-    server.use(refuse('get', '/api/segments', 409, 'outcomes_withheld'));
-    renderAt(<App />, '/');
-    await loaded();
-    expect(
-      await within(region('Segments to watch')).findByText('Observed outcomes are withheld.'),
-    ).toBeInTheDocument();
-  });
-});
-
-describe('Overview summary: churn by tenure', () => {
-  it('names the card by what its figures show, and breaks the line at a hidden bucket', async () => {
-    const book = overview();
-    const lifecycle = book.lifecycle;
-    if (!lifecycle) throw new Error('the fixture has a lifecycle');
-    showOverview('/', {
-      ...book,
-      lifecycle: {
-        ...lifecycle,
-        buckets: [
-          reported('0-3', null, 640, 360),
-          hidden('4-6', null, 12),
-          reported('7-12', null, 560, 400),
-        ],
-      },
-    });
-    await loaded();
-    const card = region('Churn by tenure');
-    expect(card).toHaveTextContent('hidden');
-    // Two dots, no area under a broken line.
-    expect(card.querySelectorAll('circle')).toHaveLength(2);
-    expect(card.querySelector('path[fill^="url("]')).toBeNull();
-    const path = card.querySelector('path')?.getAttribute('d') ?? '';
-    expect(path.match(/M/g)).toHaveLength(2);
   });
 });
 

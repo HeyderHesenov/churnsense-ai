@@ -1,11 +1,20 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { t } from '../../i18n/shared';
 import { icons, Logo } from '../icons';
+import { LanguageSelector } from './LanguageSelector';
 import { useShell } from './Shell';
 import styles from './Shell.module.css';
 
 interface HeaderProps {
+  /**
+   * The breadcrumb: a shared English name ("Book", "Executive overview") is
+   * put in the reader's language here; anything else is shown as given, so a
+   * page passes its own words already translated.
+   */
   section: string;
   page: string;
+  /** ``page`` is data (an account's name): shown as given and marked never translated. */
+  pageAsWritten?: boolean;
   /** The page's own controls, right-aligned. */
   children?: ReactNode;
   /** A search box between the breadcrumb and the actions (the overview's). */
@@ -14,8 +23,20 @@ interface HeaderProps {
   brandOnSmall?: boolean;
 }
 
-export function Header({ section, page, children, search, brandOnSmall = false }: HeaderProps) {
+export function Header({
+  section,
+  page,
+  pageAsWritten = false,
+  children,
+  search,
+  brandOnSmall = false,
+}: HeaderProps) {
   const { expanded, toggleSidebar, drawerOpen, openDrawer, menuButton } = useShell();
+  const title = t.known(page);
+  // The tab names the page, in the reader's language.
+  useEffect(() => {
+    document.title = `ChurnSense AI — ${title}`;
+  }, [title]);
   return (
     <header className={styles.header}>
       <button
@@ -23,7 +44,7 @@ export function Header({ section, page, children, search, brandOnSmall = false }
         type="button"
         className={`${styles.menuButton} ${styles.showSm}`}
         onClick={openDrawer}
-        aria-label="Open navigation menu"
+        aria-label={t('Open navigation menu')}
         aria-expanded={drawerOpen}
         aria-controls="navigation"
       >
@@ -39,23 +60,30 @@ export function Header({ section, page, children, search, brandOnSmall = false }
         type="button"
         className={`${styles.iconButton} ${styles.hideSm}`}
         onClick={toggleSidebar}
-        aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+        aria-label={expanded ? t('Collapse sidebar') : t('Expand sidebar')}
         aria-expanded={expanded}
       >
         <icons.sidebar />
       </button>
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t('Breadcrumb')}
         className={`${styles.crumbs} ${brandOnSmall ? styles.hideSm : ''}`}
       >
-        <span>{section}</span>
+        <span>{t.known(section)}</span>
         <span aria-hidden="true">/</span>
-        <span className={styles.crumbCurrent} aria-current="page">
-          {page}
+        <span
+          className={styles.crumbCurrent}
+          aria-current="page"
+          translate={pageAsWritten ? 'no' : undefined}
+        >
+          {title}
         </span>
       </nav>
       {search && <div className={styles.search}>{search}</div>}
-      <div className={styles.actions}>{children}</div>
+      <div className={styles.actions}>
+        {children}
+        <LanguageSelector />
+      </div>
     </header>
   );
 }

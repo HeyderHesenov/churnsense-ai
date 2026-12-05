@@ -8,7 +8,7 @@ import { screen, within } from '@testing-library/react';
 import { overviewApi } from '../test/overviewApi';
 import { renderAt } from '../test/render';
 import { recordRequests, server } from '../test/server';
-import { summary, v2Answer } from './test/v2Api';
+import { accountDetail, summary, v2Answer } from './test/v2Api';
 
 const FLAG = 'VITE_CHURNSENSE_V2_PREVIEW';
 
@@ -49,8 +49,9 @@ describe('with the preview switch off (the default)', () => {
     const App = await appBuiltWith(undefined);
     renderAt(<App />, '/');
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
-    expect(within(nav).queryByRole('link', { name: /V2 Preview/ })).toBeNull();
-    expect(within(nav).queryByRole('group', { name: 'Preview' })).toBeNull();
+    expect(within(nav).queryByRole('group', { name: 'V2 Prototype' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: /^(Data Hub|Portfolio|Accounts):/ })).toBeNull();
+    expect(nav.querySelector('a[href^="/v2"]')).toBeNull();
   });
 
   it('a value other than 1 does not turn it on', async () => {
@@ -63,29 +64,62 @@ describe('with the preview switch off (the default)', () => {
 });
 
 describe('with the preview switch on', () => {
-  it('the dashboard’s navigation has one link to the preview', async () => {
+  it('the dashboard’s navigation has one group for the V2 Prototype, apart from V1', async () => {
     server.use(...overviewApi());
     const App = await appBuiltWith('1');
     renderAt(<App />, '/');
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
-    const links = within(nav).getAllByRole('link', { name: /V2 Preview/ });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', '/v2');
+    const group = within(nav).getByRole('group', { name: 'V2 Prototype' });
+    expect(within(group).getByText('local')).toBeInTheDocument();
+    const links = within(group).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/v2/data-hub',
+      '/v2/portfolio',
+      '/v2/accounts',
+    ]);
+    // Every V2 link is in that group, none among the model's pages.
+    expect(nav.querySelectorAll('a[href^="/v2"]')).toHaveLength(3);
+    for (const v1 of ['Understand', 'Trust the model', 'Take action']) {
+      expect(
+        within(nav).getByRole('group', { name: v1 }).querySelector('a[href^="/v2"]'),
+      ).toBeNull();
+    }
+    // A V1 page keeps its own footer: the model's disclaimer, not the preview's.
+    expect(screen.getByText(/^Decision support, not a decision system\./)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Local preview' })).toBeNull();
   });
 
-  it('/v2 is the preview, in its own navigation with the way back', async () => {
+  it('/v2 is the preview, in the same sidebar, with its own footer', async () => {
     const App = await appBuiltWith('1');
     renderAt(<App />, '/v2');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Retention workspace preview' }),
     ).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Sections' });
-    for (const name of [/^Preview home/, /^Data Hub/, /^Portfolio/, /^Accounts/]) {
+    for (const name of [/^Data Hub:/, /^Portfolio:/, /^Accounts:/, /^Executive overview:/]) {
       expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: 'Back to the dashboard' })).toHaveAttribute(
+    const card = screen.getByRole('region', { name: 'Local preview' });
+    expect(within(card).getByRole('link', { name: 'About this preview' })).toHaveAttribute(
       'href',
-      '/',
+      '/v2',
+    );
+    expect(
+      screen.getByText(
+        'Rules, not a model: a level says what was observed, not why an account may leave.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Decision support, not a decision system\./)).toBeNull();
+  });
+
+  it('an account lights up the account list', async () => {
+    server.use(v2Answer('get', '/api/v2/accounts/{account_id}', accountDetail()));
+    const App = await appBuiltWith('1');
+    renderAt(<App />, '/v2/account?id=DEMO-ACC-000188');
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    expect(within(nav).getByRole('link', { name: /^Accounts:/ })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 
@@ -109,6 +143,6 @@ describe('with the preview switch on', () => {
     server.use(v2Answer('get', '/api/v2/portfolio/summary', summary()));
     const App = await appBuiltWith('1');
     renderAt(<App />, '/v2/portfolio');
-    expect(await screen.findByText('31 October 2026')).toBeInTheDocument();
+    expect(await screen.findByText('October 31, 2026')).toBeInTheDocument();
   });
 });

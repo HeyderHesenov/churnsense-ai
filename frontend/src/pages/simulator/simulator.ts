@@ -10,7 +10,7 @@
  */
 import type { Assumptions, ModelInfo, Sweep, SweepPoint } from '../../api/queries';
 import { param, type Values } from '../../app/params';
-import { cut, minorDigits } from '../../lib/format';
+import { cutKey, minorDigits } from '../../lib/format';
 
 export type Bounds = NonNullable<ModelInfo['assumption_bounds']>;
 export type Range = Bounds[keyof Bounds];
@@ -198,7 +198,7 @@ export function statusOf({
 
 /** The index of the point labelled ``label``, or -1. Ten grid values are inexact floats (0.35000000000000003), so labels, never floats, are compared. */
 function indexOf(points: readonly SweepPoint[], label: string): number {
-  return points.findIndex((point) => cut(point.threshold) === label);
+  return points.findIndex((point) => cutKey(point.threshold) === label);
 }
 
 export interface Selection {
@@ -214,7 +214,7 @@ export interface Selection {
 
 /** The cut ``t`` names, or the recommendation when it names none. */
 export function selection(sweep: Sweep, t: string): Selection {
-  const recommended = indexOf(sweep.points, cut(sweep.recommended.threshold));
+  const recommended = indexOf(sweep.points, cutKey(sweep.recommended.threshold));
   const named = t === '' ? -1 : indexOf(sweep.points, t);
   const index = named === -1 ? recommended : named;
   return { index, recommended, following: named === -1 };
@@ -224,7 +224,7 @@ export function selection(sweep: Sweep, t: string): Selection {
 export function cutAfter(sweep: Sweep, index: number): string {
   const point = sweep.points[index];
   if (!point || index === selection(sweep, '').recommended) return '';
-  return cut(point.threshold);
+  return cutKey(point.threshold);
 }
 
 /** One response kept as it came: its echo and the point at its cut. */

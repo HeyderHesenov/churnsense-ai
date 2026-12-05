@@ -646,3 +646,50 @@ describe('design v4', () => {
     expect(sent.count()).toBe(1);
   });
 });
+
+describe('design v80: what a file looks like (BA-1)', () => {
+  it('shows the bundled demo file’s first six rows as the file writes them, and sends nothing', async () => {
+    const sent = filesSent();
+    await showBatch();
+    const preview = await screen.findByRole('table', { name: 'Demo file, first six rows' });
+    const { default: text } = await import('../../../../tests/fixtures/demo_customers.csv?raw');
+    const [head = '', ...lines] = text.trim().split(/\r?\n/);
+    const names = head.split(',');
+    const shown = within(preview)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent);
+    expect(shown).toEqual([
+      'customerID',
+      'tenure',
+      'Contract',
+      'InternetService',
+      'MonthlyCharges',
+      'Churn',
+    ]);
+    // Each cell is the file's own text at that column: nothing is made up or worked out.
+    const expected = lines.slice(0, 6).map((line) => {
+      const cells = line.split(',');
+      return shown.map((name) => cells[names.indexOf(name)]);
+    });
+    const rows = within(preview)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      );
+    expect(rows).toEqual(expected);
+    expect(screen.getByRole('region', { name: 'What a file looks like' })).toHaveTextContent(
+      'First rows of demo_customers.csv, 6 of its 21 columns.',
+    );
+    expect(sent.count()).toBe(0);
+  });
+
+  it('gives way once a file is chosen', async () => {
+    await showBatch();
+    await screen.findByRole('table', { name: 'Demo file, first six rows' });
+    await choose();
+    expect(screen.queryByRole('table', { name: 'Demo file, first six rows' })).toBeNull();
+  });
+});

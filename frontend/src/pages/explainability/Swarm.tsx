@@ -13,10 +13,11 @@ import { useId, useMemo } from 'react';
 import type { Explanation, GlobalExplanation } from '../../api/queries';
 import { ChartFrame } from '../../components/charts/ChartFrame';
 import { Card, CardHeader } from '../../components/ui/Surface';
+import { TermTip } from '../../components/ui/TermTip';
 import { pct, signedPoints, tickLabels } from '../../lib/format';
 import { valueText } from '../../lib/labels';
 import { cx } from '../../lib/style';
-import { CARDS, featureName, rowDescription, SCALE } from './copy';
+import { ATTRIBUTION_TIP, attributeName, CARDS, points, rowDescription } from './copy';
 import {
   contributionDomain,
   contributionOf,
@@ -26,6 +27,7 @@ import {
   valueClasses,
   type ValueClass,
 } from './explain';
+import { t } from './messages';
 import styles from './Explain.module.css';
 
 /** The SVG's own width; it is stretched to its column, rows keep their height. */
@@ -50,19 +52,20 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
         .range([INSET, WIDTH - INSET]),
     [low, high],
   );
-  const rows = useMemo(
+  const drawn = useMemo(
     () =>
       global.importance.map((row, i) => {
         const j = global.features.indexOf(row.feature);
         const column = j < 0 ? [] : global.values.map((values) => values[j] ?? 0);
         return {
           ...row,
-          label: global.labels[row.feature] ?? featureName(row.feature),
           paths: swarmPaths(column, valueClasses(global, row.feature), x, i),
         };
       }),
     [global, x],
   );
+  // Named as it renders, in the reader's language; only the drawing is kept.
+  const rows = drawn.map((row) => ({ ...row, label: attributeName(global, row.feature) }));
   const ranks = modelRanks(global);
   const rowsId = useId();
   const ticks = x.ticks(5);
@@ -70,25 +73,39 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
   const height = rows.length * SWARM.row;
   const association = global.association_rank;
 
-  const columns = ['Attribute', 'Model rank', 'Mean |contribution| (pp)', 'Share'];
-  if (ringed) columns.push('Customer value', 'Customer contribution (pp)');
-  if (association) columns.push('Association rank');
+  const columns = [t('Attribute'), t('Model rank'), t('Mean |contribution| (pp)'), t('Share')];
+  if (ringed) columns.push(t('Customer value'), t('Customer contribution (pp)'));
+  if (association) columns.push(t('Association rank'));
 
   return (
     <Card titleId="swarm-title" className={styles.card}>
-      <CardHeader id="swarm-title" title={CARDS.swarm.title} subtitle={CARDS.swarm.subtitle} />
+      <CardHeader
+        id="swarm-title"
+        title={t(CARDS.swarm.title)}
+        subtitle={
+          <>
+            {t(CARDS.swarm.subtitle)}{' '}
+            <TermTip term={t('attribution')}>{t(ATTRIBUTION_TIP)}</TermTip>
+          </>
+        }
+      />
+      <p className={styles.swarmSwipe}>{t(CARDS.swarm.swipe)}</p>
       <div className={styles.swarmScroll}>
         <ChartFrame
           className={styles.swarmFrame}
-          label={`Contributions of ${rows.length} attributes for ${global.n_explained} explained customers, in ${SCALE}`}
+          label={t(
+            'Contributions of {0} attributes for {1} explained customers, in percentage points of churn probability',
+            rows.length,
+            global.n_explained,
+          )}
           table={{
-            caption: 'Attributes by mean absolute contribution',
+            caption: t('Attributes by mean absolute contribution'),
             columns,
             rows: rows.map((row) => {
               const cells = [
                 row.label,
                 String(ranks[row.feature] ?? ''),
-                (row.mean_abs_shap * 100).toFixed(1),
+                points(row.mean_abs_shap),
                 pct(row.share),
               ];
               const own = contributionOf(ringed, row.feature);
@@ -102,7 +119,7 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
             }),
           }}
           overlay={
-            <div role="group" aria-label="Attributes" className={styles.swarmRows}>
+            <div role="group" aria-label={t('Attributes')} className={styles.swarmRows}>
               {rows.map((row) => {
                 const on = row.feature === feature;
                 return (
@@ -116,7 +133,7 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
                   >
                     <span className={styles.rowLabel}>{row.label}</span>
                     <span />
-                    <span className={styles.rowMean}>{(row.mean_abs_shap * 100).toFixed(1)}</span>
+                    <span className={styles.rowMean}>{points(row.mean_abs_shap)}</span>
                     <span id={`${rowsId}-${row.feature}`} hidden>
                       {rowDescription(row.mean_abs_shap, ranks[row.feature] ?? 0)}
                     </span>
@@ -128,11 +145,12 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
           legend={
             <>
               <span className={styles.legendItem}>
-                low value <span className={styles.gradientKey} aria-hidden="true" /> high value
+                {t('low value')} <span className={styles.gradientKey} aria-hidden="true" />{' '}
+                {t('high value')}
               </span>
               <span className={styles.legendItem}>
                 <span className={cx(styles.dotKey, styles.category)} aria-hidden="true" />
-                category
+                {t('category')}
               </span>
               {ringed && (
                 <span className={styles.legendItem}>
@@ -144,7 +162,7 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
           }
         >
           <div className={styles.swarmHead}>
-            <span>Attribute</span>
+            <span className={styles.headName}>{t('Attribute')}</span>
             {/* No viewBox: the labels keep their size, placed at a share of the width. */}
             <svg className={styles.axisLabels} aria-hidden="true">
               {ticks.map((t, i) => (
@@ -153,7 +171,7 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
                 </text>
               ))}
             </svg>
-            <span className={styles.headMean}>mean |pp|</span>
+            <span className={styles.headMean}>{t('mean |pp|')}</span>
           </div>
           <div className={styles.swarmPlot}>
             <span />
@@ -225,7 +243,7 @@ export function Swarm({ global, feature, ringed, onPick }: Props) {
           </div>
         </ChartFrame>
       </div>
-      <p className={styles.note}>{CARDS.swarm.note}</p>
+      <p className={styles.note}>{t(CARDS.swarm.note)}</p>
     </Card>
   );
 }

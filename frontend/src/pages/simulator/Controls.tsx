@@ -18,16 +18,17 @@ import { Button } from '../../components/ui/Button';
 import { Disclosure } from '../../components/ui/Disclosure';
 import { Fader } from '../../components/ui/Fader';
 import { Card, CardHeader, Tag } from '../../components/ui/Surface';
-import { cut } from '../../lib/format';
+import { cut, pct } from '../../lib/format';
 import { cx } from '../../lib/style';
 import {
   advancedSummary,
   boundsNote,
   CUT_CAPTION,
-  FIELD_COPY,
+  fieldLabel,
   fieldMessage,
   fieldValue,
   readout,
+  t,
 } from './copy';
 import { ForAssumptions } from './ForAssumptions';
 import { Formula } from './Formula';
@@ -108,9 +109,11 @@ export function PrimaryControls({ control, ...assumptions }: PrimaryProps) {
     <Card titleId="controls-title" variant="sim" className={cx(styles.panel, styles.primary)}>
       <CardHeader
         id="controls-title"
-        title="Scenario controls"
-        subtitle="You set the assumptions; none is measured. The defaults are the served configuration’s."
-        aside={<Tag tone="sim">ASSUMED</Tag>}
+        title={t('Scenario controls')}
+        subtitle={t(
+          'You set the assumptions; none is measured. The defaults are the served configuration’s.',
+        )}
+        aside={<Tag tone="sim">{t('ASSUMED')}</Tag>}
       />
       <Fields {...assumptions} keys={['cost', 'success']} />
       <CutFader control={control} />
@@ -134,21 +137,21 @@ export function AdvancedControls(props: AssumptionProps) {
   return (
     <Card titleId="advanced-title" className={cx(styles.panel, styles.advanced)}>
       <h2 id="advanced-title" className="sr">
-        Advanced controls
+        {t('Advanced controls')}
       </h2>
       <Disclosure
         defaultOpen={openAtFirst}
         className={styles.advancedBox}
         summary={
           <span className={styles.advancedSummary}>
-            <span className={styles.advancedName}>Advanced controls</span>
+            <span className={styles.advancedName}>{t('Advanced controls')}</span>
             <span className={styles.advancedValues}>
               {advancedSummary(scenario, defaults.currency)}
             </span>
             {problem ? (
-              <span className={styles.needsFix}>needs correcting</span>
+              <span className={styles.needsFix}>{t('needs correcting')}</span>
             ) : (
-              changed && <Tag tone="sim">CHANGED</Tag>
+              changed && <Tag tone="sim">{t('CHANGED')}</Tag>
             )}
           </span>
         }
@@ -168,8 +171,8 @@ function CutFader({ control }: { control: CutControl }) {
     <div className={styles.cutBlock}>
       {control.echo && <ForAssumptions echo={control.echo} stale={control.stale} />}
       <Fader
-        label="Decision threshold"
-        caption={CUT_CAPTION}
+        label={t('Decision threshold')}
+        caption={t(CUT_CAPTION)}
         values={points.map((p) => p.threshold)}
         index={index}
         onChange={control.onCut}
@@ -183,12 +186,12 @@ function CutFader({ control }: { control: CutControl }) {
       <p className={styles.readout} aria-live="polite">
         {point && !loading
           ? readout(point, control.churners)
-          : (unavailable ?? 'Loading the cuts.')}
+          : (unavailable ?? t('Loading the cuts.'))}
       </p>
       {unavailable === null && points.length > 0 && (
         <div className={styles.follow}>
           <span className={styles.followNote}>
-            {control.following ? 'Following the recommendation' : 'Set by hand'}
+            {control.following ? t('Following the recommendation') : t('Set by hand')}
           </span>
           <Button
             variant="simGhost"
@@ -198,7 +201,7 @@ function CutFader({ control }: { control: CutControl }) {
               if (!control.following && !loading) control.onFollow();
             }}
           >
-            Use recommended
+            {t('Use recommended')}
           </Button>
         </div>
       )}
@@ -245,12 +248,12 @@ function AmountField(props: FieldProps) {
   const field = useField(props);
   const note = `${field.id}-bounds`;
   const error = `${field.id}-problem`;
-  const unit = props.spec.unit === 'months' ? 'months' : null;
+  const unit = props.spec.unit === 'months' ? t('months') : null;
   return (
     <div className={styles.field}>
       <div className={styles.fieldTop}>
         <label htmlFor={field.id} className={styles.label}>
-          {FIELD_COPY[props.spec.key].label}
+          {fieldLabel(props.spec.key)}
         </label>
         <span className={styles.fieldValue} aria-hidden="true">
           {field.shown}
@@ -293,7 +296,7 @@ function RateFader(props: FieldProps) {
     <>
       {props.spec.key === 'success' && (
         <span className={styles.caveat}>
-          Cannot be measured here: no campaign outcomes are recorded.{' '}
+          {t('Cannot be measured here: no campaign outcomes are recorded.')}{' '}
         </span>
       )}
       <span className={styles.boundsInline}>
@@ -305,7 +308,7 @@ function RateFader(props: FieldProps) {
   return (
     <div className={cx(styles.faderField, field.reading.problem && styles.invalidFader)}>
       <Fader
-        label={FIELD_COPY[props.spec.key].label}
+        label={fieldLabel(props.spec.key)}
         caption={caption}
         values={steps}
         index={index}
@@ -313,7 +316,7 @@ function RateFader(props: FieldProps) {
           const step = steps[i];
           if (step !== undefined) field.setDraft(percentText(step));
         }}
-        format={(step) => `${String(step)}%`}
+        format={(step) => pct(step / 100, 0)}
         unit="%"
         defaultIndex={fallback ?? undefined}
         tone="amber"

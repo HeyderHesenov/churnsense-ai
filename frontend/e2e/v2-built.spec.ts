@@ -52,15 +52,20 @@ test('the synthetic data is labelled with its own date', async ({ page }) => {
     await settled(page);
     const banner = page.getByRole('note', { name: 'About this data' });
     await expect(banner).toContainText('Synthetic demo data');
-    await expect(banner).toContainText('Snapshot 31 October 2026');
+    await expect(banner).toContainText('Snapshot October 31, 2026');
   }
 });
 
 test('the dashboard opens, and links to the preview', async ({ page }) => {
   await page.goto('/');
   await settled(page);
-  const nav = page.getByRole('navigation', { name: 'Sections' });
-  await nav.getByRole('link', { name: /V2 Preview/ }).click();
+  const group = page
+    .getByRole('navigation', { name: 'Sections' })
+    .getByRole('group', { name: 'V2 Prototype' });
+  await group.getByRole('link', { name: /^Data Hub/ }).click();
+  await settled(page);
+  await expect(page).toHaveURL('/v2/data-hub');
+  await page.getByRole('link', { name: 'About this preview' }).click();
   await settled(page);
   await expect(page).toHaveURL('/v2');
 });

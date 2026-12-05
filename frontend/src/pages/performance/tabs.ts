@@ -9,7 +9,7 @@
  * and has no figures of its own here.
  */
 import { param } from '../../app/params';
-import { pageTabs } from '../../components/ui/PageTabs';
+import { pageTabs, type PageTabsDef } from '../../components/ui/PageTabs';
 
 export const PERFORMANCE_TABS = pageTabs([
   { value: 'summary', label: 'Summary', hint: 'The headline figures' },
@@ -17,6 +17,17 @@ export const PERFORMANCE_TABS = pageTabs([
   { value: 'errors', label: 'Errors & trade-offs', hint: 'What each cut-off costs' },
   { value: 'calibration', label: 'Calibration & blind spots', hint: 'Can you trust a score' },
 ]);
+
+/** The tabs in the reader's language: the values (the address) stay as they are. */
+export function localTabs<T extends string>(
+  def: PageTabsDef<T>,
+  t: (source: string) => string,
+): PageTabsDef<T> {
+  return {
+    ...def,
+    tabs: def.tabs.map((tab) => ({ ...tab, label: t(tab.label), hint: t(tab.hint) })),
+  };
+}
 
 export type PerformanceTab = (typeof PERFORMANCE_TABS.tabs)[number]['value'];
 

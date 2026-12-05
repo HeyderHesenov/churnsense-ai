@@ -9,12 +9,14 @@
  */
 import { Button } from '../../components/ui/Button';
 import { canScore, type Stage } from './batch';
-import { moreProblems, validation, type Served } from './copy';
+import { language } from '../../i18n/lang';
+import { apiText, moreProblems, t, validation, type Served } from './copy';
 import styles from './Batch.module.css';
 
 const TITLE_ID = 'validation-title';
 
 interface Action {
+  /** English source, drawn through ``t``. */
   label: string;
   run: 'score' | 'choose' | 'remove';
 }
@@ -59,7 +61,7 @@ export function Validation({ stage, served, onScore, onChoose, onRemove }: Valid
     <section aria-labelledby={TITLE_ID} className={styles.panel} data-tone={panel.tone}>
       <div className={styles.panelHead}>
         <h2 id={TITLE_ID} className={styles.panelTitle}>
-          Validation
+          {t('Validation')}
         </h2>
         <span className={styles.code} data-tone={panel.tone}>
           {panel.code}
@@ -70,18 +72,31 @@ export function Validation({ stage, served, onScore, onChoose, onRemove }: Valid
       </p>
       {panel.body && <p className={styles.body}>{panel.body}</p>}
       {stage.kind === 'refused' && (
-        <ul aria-label="Problems" className={styles.problems}>
-          {stage.problems.map((problem, index) => (
-            <li key={index}>{problem}</li>
-          ))}
-          {stage.omitted > 0 && <li>{moreProblems(stage.omitted)}</li>}
-        </ul>
+        <>
+          {/* The API's lines carry no code to translate by: kept as it wrote them, in English. */}
+          {language() !== 'en' && stage.problems.length > 0 && (
+            <p className={styles.detail}>{t('Technical detail, as the server wrote it:')}</p>
+          )}
+          <ul aria-label={t('Problems')} className={styles.problems}>
+            {stage.problems.map((problem, index) => (
+              <li key={index} lang="en">
+                {problem}
+              </li>
+            ))}
+            {stage.omitted > 0 && <li>{moreProblems(stage.omitted)}</li>}
+          </ul>
+        </>
       )}
       {stage.kind === 'accepted' && stage.result.notes.length > 0 && (
-        <ul aria-label="Notes" className={styles.notes}>
-          {stage.result.notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
+        <ul aria-label={t('Notes')} className={styles.notes}>
+          {stage.result.notes.map((note) => {
+            const shown = apiText(note);
+            return (
+              <li key={note} lang={shown === note && language() !== 'en' ? 'en' : undefined}>
+                {shown}
+              </li>
+            );
+          })}
         </ul>
       )}
       {action && (
@@ -92,11 +107,11 @@ export function Validation({ stage, served, onScore, onChoose, onRemove }: Valid
             aria-disabled={action.run === 'score' && !canScore(stage)}
             onClick={{ score: onScore, choose: onChoose, remove: onRemove }[action.run]}
           >
-            {action.label}
+            {t(action.label)}
           </Button>
           {'name' in stage && action.run !== 'remove' && (
             <Button variant="ghost" onClick={onRemove}>
-              Remove file
+              {t('Remove file')}
             </Button>
           )}
         </div>
