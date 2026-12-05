@@ -36,37 +36,73 @@ SaaS accounts (V2).**
 
 ## Screenshots
 
-Real screenshots of the **V2 Preview** running locally (`make v2-preview`) on its synthetic
-demo data, taken on 2026-12-05 from `main` at `ed1ac04`. Every account shown is generated.
+Two products, pictured separately: **V1** is the machine-learning churn model, captured from
+the production website; **V2** is the rules-based retention workbench, captured from a local
+preview.
+
+### V1: production website
+
+Captured on **2026-12-05** in a desktop browser from the publicly accessible production
+website, [`https://churnsense.brimbyway.com/`](https://churnsense.brimbyway.com/). They show
+the deployed V1 application as it was served that day. Every customer record in them is a
+synthetic demo record, generated for the demo and labelled so on every page: none is real
+customer data. Which commit that build comes from has not been established
+([deployment status](docs/DEPLOYMENT.md#deployment-status)).
+
+**Executive overview:** where risk sits in the book, the operating point chosen on
+validation, and the simulated campaign at that cut.
+
+![V1 production: Executive overview with risk bands, the operating point and a simulated campaign, synthetic demo customers](docs/assets/screenshots/v1-overview-desktop.png)
+
+**Model performance:** where each figure comes from, and how well the served model ranks
+churners and how well its probabilities hold up, on validation.
+
+![V1 production: Model performance, the source of each figure and the validation metrics](docs/assets/screenshots/v1-performance-desktop.png)
+
+**Explainability:** SHAP attributions of the served model for every attribute, and how one
+attribute's contribution varies with its value.
+
+![V1 production: Explainability, SHAP attributions of the served model](docs/assets/screenshots/v1-explainability-desktop.png)
+
+**Retention simulator:** the cut-off under the analyst's own assumptions; every amount is a
+simulation, not a measured result.
+
+![V1 production: Retention simulator, simulated net benefit across cut-offs](docs/assets/screenshots/v1-simulator-desktop.png)
+
+### V2: local preview
+
+Captured on 2026-12-05 from the **local V2 Preview** (`make v2-preview`), built from `main` at
+`ed1ac04`: these are **not** production screenshots, because V2 is not deployed to
+production. Every account shown is a synthetic demo account from the deterministic
+generator, and its level comes from written rules, not a model: V2 computes no churn
+probability.
 
 **Portfolio:** accounts by rule level and recurring revenue per currency, never summed
 across currencies.
 
-![V2 Portfolio: accounts by rule level and MRR by currency, synthetic demo data](docs/assets/screenshots/v2-portfolio-desktop.png)
+![V2 local preview: Portfolio, accounts by rule level and MRR by currency, synthetic demo data](docs/assets/screenshots/v2-portfolio-desktop.png)
 
 **Account detail:** why one account is at its level, with the observed values, the rule and
 the snapshot history.
 
-![V2 Account detail: rule-based signals and snapshot history of a synthetic account](docs/assets/screenshots/v2-account-detail-desktop.png)
+![V2 local preview: Account detail, rule-based signals and snapshot history of a synthetic account](docs/assets/screenshots/v2-account-detail-desktop.png)
 
 **Data Hub:** a small synthetic CSV mapped, checked and previewed; nothing was imported or
 stored.
 
-![V2 Data Hub: column mapping and validation result of a synthetic CSV](docs/assets/screenshots/v2-data-hub-desktop.png)
+![V2 local preview: Data Hub, column mapping and validation result of a synthetic CSV](docs/assets/screenshots/v2-data-hub-desktop.png)
 
-On a phone: [the Accounts page at 375 px](docs/assets/screenshots/v2-accounts-mobile.png)
+On a phone: [the V2 local preview Accounts page at 375 px](docs/assets/screenshots/v2-accounts-mobile.png)
 (a tall full-page image; it opens on its own).
-
-V1 is not pictured. The only V1 screenshots available were taken against the browser-test
-server, whose customers and model are synthetic, so their figures are not the shipped
-model's.
 
 ## About this project
 
-- **Live demo:** [churnsense.brimbyway.com](https://churnsense.brimbyway.com): the V1 API
-  and React front end, serving generated demo customers only (see [Security](#security)).
-  V2 is not part of it. Its last recorded check, on 2026-11-21, found a build from before
-  the front-end redesign; PR #50 (merged 2026-12-05) has not been deployed
+- **V1 demo URL:** [churnsense.brimbyway.com](https://churnsense.brimbyway.com), for the V1
+  API and React front end, serving generated demo customers only (see [Security](#security)).
+  V2 is not part of it. The latest observation, from a browser on **2026-12-05**, found it
+  answering with the redesigned V1 interface (the V1 screenshots above). Which commit its
+  production build comes from, and whether that build includes PR #50 (merged 2026-12-05),
+  has not been established: it should not be assumed to run the latest `main`
   ([deployment status](docs/DEPLOYMENT.md#deployment-status)).
 - **Intended users:** a retention analyst and their manager, prioritising an outreach queue.
   It is decision support: a person reviews every flag, and nothing acts on its own.
@@ -120,7 +156,7 @@ flowchart LR
   end
   subgraph API["FastAPI (one app)"]
     R1["V1 routes<br/>/predict · /predict/batch · /api/*"]
-    R2["V2 routes /api/v2/*<br/>local mode + opt-in switch"]
+    R2["V2 routes /api/v2/*<br/>API gate: CHURNSENSE_V2_DATA_HUB_PREVIEW=1<br/>and deployment.mode = local"]
   end
   subgraph V2["V2 · rules-based prototype (synthetic, local preview)"]
     HUB["Data Hub preview<br/>CSV in, validated, stores nothing"]
@@ -128,7 +164,7 @@ flowchart LR
     RULES["Workbench rules<br/>no model, no probability"]
   end
   FE["React front end: V1 pages"]
-  FE2["React V2 Preview pages<br/>Data Hub · Portfolio · Accounts"]
+  FE2["React V2 Preview pages<br/>Data Hub · Portfolio · Accounts · Account detail<br/>build flag: VITE_CHURNSENSE_V2_PREVIEW=1"]
   RAW --> TRAIN --> ART
   ART --> PRED
   ART --> SHAP
@@ -147,6 +183,13 @@ flowchart LR
 
 V1 predictions and V2 assessments never mix: V2 reads neither the telecom dataset nor the
 model, and V1 reads nothing V2 produces.
+
+V2 has two separate gates, and neither switches on the other. The **API gate** is read when
+the API starts: `src/churnsense/api/main.py` calls the workspace installer, which adds the
+`/api/v2/*` routes only when `CHURNSENSE_V2_DATA_HUB_PREVIEW=1` and `deployment.mode` is
+`local`; otherwise it adds nothing, and the routes also refuse any non-local mode on every
+request. The **front-end gate** is the Vite build flag `VITE_CHURNSENSE_V2_PREVIEW=1`: without
+it the V2 pages are not in the build at all.
 
 ## Quickstart
 
@@ -329,9 +372,10 @@ Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 - **The public demo** is the one supported exception: the API and React front end, not the
   dashboard, behind Caddy with TLS ([deployment guide](docs/DEPLOYMENT.md)). Every customer it
   shows is generated and labelled synthetic; the dataset appears only as aggregates with small
-  groups suppressed. Its last recorded check (2026-11-21, in the deployment guide) found it
-  serving a front-end build from before the latest redesign. No later deployment is recorded,
-  PR #50 has not been deployed, and what the host runs today has not been checked again.
+  groups suppressed. Its fuller check of 2026-11-21 (in the deployment guide) found a
+  front-end build from before the redesign; a browser observation on 2026-12-05 found the
+  redesigned V1 interface. Which commit production runs, and whether it includes PR #50, has
+  not been established, and the host itself has not been checked again.
 - **Hardening.** Bounded bodies, validated uploads, formula-safe exports, a strict CSP, hashed
   locks (`--require-hashes`), `pip-audit` in CI, SHA-pinned actions, signed commits on `main`.
 

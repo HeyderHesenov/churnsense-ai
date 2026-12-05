@@ -17,16 +17,43 @@ no persistent workspaces and no database, and it must never hold real customer d
 
 ## Deployment status
 
-> **This is a dated snapshot, not a current reading.** Everything in this section up to
-> "Still open" was recorded on **2026-11-21** and has not been checked again since. After
-> that check, three pull requests were merged into `main`: the front-end redesign (#44,
-> 2026-11-21), the V2 Preview (#47, 2026-11-26) and the portfolio front door (#50, merged on
-> **2026-12-05** as `ed1ac0475f3e7164930fd7428c9a251fc441e42b`). **Pull request #50 has not
-> been deployed to production**, and no later deployment is recorded in this guide. So the
-> image and front-end build the host runs today are **not confirmed**: read them again on the
-> host (§11, and the image labels as below) before stating them. The V2 Preview remains
-> local only ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)): no deployed file sets either
-> of its switches, and the default build holds no V2 code.
+> **Two observations, from two dates.** The newest is the browser observation of
+> **2026-12-05** just below. Everything from "Snapshot of 2026-11-21" up to "Still open" is
+> the earlier and fuller check of **2026-11-21**, kept as history: it is not the current
+> state. After that check, three pull requests were merged into `main`: the front-end
+> redesign (#44, 2026-11-21), the V2 Preview (#47, 2026-11-26) and the portfolio front door
+> (#50, merged on **2026-12-05** as `ed1ac0475f3e7164930fd7428c9a251fc441e42b`). **Which
+> commit production runs, and whether its build includes pull request #50, has not been
+> independently established**: no host or image check has been made since 2026-11-21. Read
+> the image labels on the host (§11, and as below) before stating either. The V2 Preview
+> remains local only ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)): no deployed file sets
+> either of its switches, and the default build holds no V2 code.
+
+### Latest observation: 2026-12-05, from a browser
+
+Read-only, in a desktop browser (Chromium, 1440 × 1000) outside the host, without signing in;
+no form was sent and nothing was changed.
+
+- `https://churnsense.brimbyway.com/` answered **HTTP 200**, the final URL stayed on that
+  domain, and the page title is **ChurnSense AI**.
+- The site shows the **redesigned V1 interface**, as observed: the grouped sidebar and tabbed
+  pages of design v4 (`docs/frontend/PLAN.md`), which the 2026-11-21 check below did not find.
+- Its navigation lists eight V1 routes: `/`, `/explorer`, `/patterns`, `/performance`,
+  `/explainability`, `/customer`, `/simulator` and `/batch`. Four were opened (`/`,
+  `/performance`, `/explainability`, `/simulator`), and each rendered its content with no
+  console error and no failed request; the other four were listed, not opened.
+- Every customer shown is a generated `DEMO-` record, under a "Synthetic demo customers"
+  banner.
+- No link to the V2 Preview and no language selector was visible.
+- **Not established:** the deployed commit SHA, the image, and whether the build contains
+  pull request #50. This observation reads the pages only. It is not a host check, and none
+  of the host facts below (image, labels, memory, TLS, headers) was read again.
+
+Screenshots from this observation, one per opened page:
+[overview](assets/screenshots/v1-overview-desktop.png),
+[performance](assets/screenshots/v1-performance-desktop.png),
+[explainability](assets/screenshots/v1-explainability-desktop.png),
+[simulator](assets/screenshots/v1-simulator-desktop.png).
 
 **Snapshot of 2026-11-21: the demo was live** at `https://churnsense.brimbyway.com`: one
 VPS, Caddy in front of one app container, the architecture of §1 started as in §9. Checked
@@ -67,7 +94,8 @@ read-only from outside on 2026-11-21:
 
 So on 2026-11-21 production ran the image built from `d64455a`, from before the front-end
 redesign. The redesign was not merged at that check; it was merged afterwards as pull
-request #44, and no deployment of it, or of anything merged later, is recorded here.
+request #44. By 2026-12-05 the redesigned interface was live (above), so the production front
+end was updated after this check; which commit was deployed is not recorded here.
 
 ### Still open
 
@@ -82,15 +110,19 @@ request #44, and no deployment of it, or of anything merged later, is recorded h
 
 ### The next release: the front-end redesign (plan of 2026-11-21)
 
-*Partly superseded.* Steps 1 and 2 below were overtaken: the redesign was merged as pull
-request #44, and #47 and #50 followed (see the note at the top of this section). None of
-them is recorded as deployed. A release of today's `main` would repeat step 1's dependency
-checks on it and then follow steps 3 to 5 with the merge commit chosen; the tag to keep for a
-roll back is whichever one the host is found running then. The plan is kept as written:
+*A historical plan, written on 2026-11-21; not an active deployment procedure.* The status
+it states (the redesign on its branch, not merged, not deployed) was true when it was
+written. The redesign was merged afterwards as pull request #44, and #47 and #50 followed
+(see the note at the top of this section). The redesigned interface was live by 2026-12-05,
+but which of these merges the production build contains is not established. The steps
+below are kept as a record of that plan, with their original tags and dates: they are not
+instructions for a release today. A future release has to be planned from the state of
+`main` and of the host as read at that time (§7, §8, §14, §19).
 
-The redesign (design v4, `docs/frontend/PLAN.md`) is on the branch
+As written on 2026-11-21: the redesign (design v4, `docs/frontend/PLAN.md`) is on the branch
 `feature/frontend-redesign`: six local commits and the final QA's uncommitted checks and
-documents. It is not merged and not deployed. To release it:
+documents. It is not merged and not deployed (it was merged later, as pull request #44). To
+release it:
 
 1. Before the pull request, check the front end's dependencies again in `frontend/`:
    `npm audit --omit=dev` (0 on 2026-11-21) and `npm audit --audit-level=high` (passing

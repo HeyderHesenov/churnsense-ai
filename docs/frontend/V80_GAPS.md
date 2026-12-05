@@ -1,9 +1,11 @@
 # V80 design-to-application gap audit
 
-> **Historical snapshot of 2026-11-29.** This audit describes the application as it was
-> before the V80 implementation. That work was merged afterwards in pull request #50
-> (2026-12-05, merge commit `ed1ac0475f3e7164930fd7428c9a251fc441e42b`), so many of the gaps
-> below may have been closed since: for example, §2.1's "nothing exists yet" no longer holds,
+> **Historical snapshot of 2026-11-29.** This audit was made before pull request #50 and
+> compares the application of that day with design v80. The front-end implementation that
+> followed was merged in pull request #50 (2026-12-05, merge commit
+> `ed1ac0475f3e7164930fd7428c9a251fc441e42b`), which rebuilt the V1 dashboard and the V2
+> Prototype to design v85. So many of the gaps below may have been closed since, and some
+> may no longer apply as written: for example, §2.1's "nothing exists yet" no longer holds,
 > since the application now has an English, Azerbaijani and Russian interface
 > (`frontend/src/i18n/`). **No new audit has been made**, so this document is not a list of
 > the gaps that remain today: read each item as true on 2026-11-29, and check the current

@@ -446,11 +446,30 @@ here, so a model would have nothing to learn from or be checked against. Rules
 with stated thresholds are what can be defended without outcomes; the
 documentation calls them initial operational heuristics, not validated ones.
 
-The code shows the separation: V2 lives in `src/churnsense/workspace/`, does
-not import V1's contract, book, model or evaluation code, and V1 depends on
-nothing in it. V2's routes exist only with `CHURNSENSE_V2_DATA_HUB_PREVIEW=1`
-and `deployment.mode: local`; a public demo never serves them, and the default
-front-end build holds no V2 code.
+The code shows where the line is, and it is a **domain and data** line, not two
+separate services:
+
+- **Separate domain.** V2's code lives in `src/churnsense/workspace/`. It does
+  not import V1's telecom contract, book, model, prediction or evaluation code,
+  and the Workbench reads its own synthetic generator, never the telecom data or
+  the model. V1's model, prediction and business logic import nothing from V2's
+  domain logic either.
+- **One process, one shared API layer.** `src/churnsense/api/main.py` imports
+  `churnsense.workspace.api.install` and calls it at startup. The installer adds
+  V2's routes only when `CHURNSENSE_V2_DATA_HUB_PREVIEW=1` and
+  `deployment.mode` is `local`; otherwise it adds nothing, and the routes check
+  the mode again on every request, so a public demo never serves them.
+- **Shared infrastructure, on purpose.** The workspace reuses the API's
+  plumbing: the configuration (`churnsense.config`), the middleware (V2's routes
+  sit behind the same loopback, host, body-size and rate limits, and the
+  installer registers its paths with it), the batch slots
+  (`churnsense.api.state`), the `ErrorResponse` schema and the project's
+  `SchemaValidationError`.
+
+So the defensible phrasing is: the API knows how to mount V2, and V2 reuses
+the API's infrastructure, but neither side's domain logic depends on the
+other's. The front end has its own, separate gate: the V2 pages are built only
+with `VITE_CHURNSENSE_V2_PREVIEW=1`, and the default build holds no V2 code.
 
 ### Q26. Walk me through V2's data flow.
 

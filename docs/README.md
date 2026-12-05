@@ -1,7 +1,13 @@
 # ChurnSense AI documentation
 
-Every document in the repository, grouped by what a reader wants to do. ChurnSense has
-two separate parts, and the documents keep them apart:
+An index of the project's main documents, grouped by what a reader wants to do. It is not
+a complete list of every file: some are left out on purpose, such as the two release
+reports, `reports/final_evaluation.md` and `reports/held_out_release.md` (the historical
+`final_evaluation.md` holds figures the current disclosure policy no longer publishes; the
+release ledger is linked below instead, and [SECURITY.md](../SECURITY.md) explains why), the
+data files tracked under `reports/`, and reports that `make` writes locally.
+
+ChurnSense has two separate parts, and the documents keep them apart:
 
 - **V1** is a machine-learning churn model on the public IBM Telco dataset: calibrated
   probabilities, a threshold chosen on validation, SHAP explanations, and simulated
@@ -68,7 +74,7 @@ Dated documents say when they were written. Where one records the state of a pas
 | Document | Read it to |
 |---|---|
 | [Security policy](../SECURITY.md) | Report a vulnerability, and read how the held-out release is governed |
-| [Deployment guide](DEPLOYMENT.md) | Deploy the public V1 demo; its status section is a dated snapshot of 2026-11-21 |
+| [Deployment guide](DEPLOYMENT.md) | Deploy the public V1 demo; its status section holds a browser observation of 2026-12-05 and the fuller, historical check of 2026-11-21 |
 | [Release ledger](../governance/held_out_release.json) | See the record of the one published test release |
 
 ## Frontend and Design History
