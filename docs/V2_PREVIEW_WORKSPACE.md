@@ -9,17 +9,55 @@ pieces that are already served.
 | Data Hub | `/v2/data-hub` | `POST /api/v2/imports/preview` (M1, [V2_DATA_HUB_PREVIEW.md](V2_DATA_HUB_PREVIEW.md)) |
 | Portfolio | `/v2/portfolio` | `GET /api/v2/portfolio/summary` (M2, [V2_RETENTION_WORKBENCH.md](V2_RETENTION_WORKBENCH.md)) |
 | Accounts | `/v2/accounts` | `GET /api/v2/accounts` (M2) |
-| Account | `/v2/account?id=…` | `GET /api/v2/accounts/{account_id}` (M2) |
+| Account | `/v2/account?id=…` | `GET /api/v2/accounts/{account_id}` (M2), and its task card's workflow reads (M3) |
+| Actions | `/v2/actions` | The local workflow's task routes (M3, [V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md)) |
+| Measure | `/v2/measure` | The local workflow's outcome, retention and experiment routes (M4, [V2_RETENTION_IMPACT_EXPERIMENTS.md](V2_RETENTION_IMPACT_EXPERIMENTS.md)) |
 
-The preview asks the API for these four routes and nothing else. The Action
-Center (M3) and Impact & Experiments (M4) are contracts with no routes, and the
-preview has no page, link or request for either.
+The M1 and M2 pages ask the API for their four routes. The Actions and Measure
+pages, and the task card on an account, ask only for routes under
+`/api/v2/workflow`, which the API serves only with its local workflow switch
+on (`CHURNSENSE_V2_WORKFLOW_PREVIEW=1`, [V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)).
+With that switch off, the account page shows no task card and Actions and
+Measure say that the workflow is not available.
 
 **Local only.** The preview is switched off in every default and deployed build.
 It runs on this machine, against a local API: on the Vite dev server, or from a
 build of its own ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)).
 
-**Nothing is stored.** No page saves anything, in the browser or on the server.
+**Nothing is stored in the browser.** No page uses browser storage. The M1 and
+M2 pages save nothing on the server either; the workflow pages change only the
+local workflow's SQLite file, through its routes, and only by a person's click.
+
+## The local workflow pages
+
+- **Actions** lists the tasks with filters by status and opens one task: the M2
+  evidence it was proposed on, the playbook's steps, the assignee, the moves the
+  server allows next (approve, start, complete; dismiss and cancel need a
+  reason), the audit history and, for a completed task, the later observed
+  outcomes it can be linked to as an order in time.
+- **An account's task card** lists the playbooks the server says apply to that
+  account, the date and age of the evidence they rest on, and proposes a task
+  with an optional assignee and due date; on stale evidence (more than 30 days
+  old) it proposes nothing.
+- **Measure** shows retention for a window (logo retention, coverage, unknown and
+  not-yet-observed outcomes; GRR and NRR per currency), the experiments - each
+  version with its design, its counts and its descriptive intention-to-treat
+  table, the newest marked as the one that enrolls - the eligible accounts with
+  their snapshot's date and age and who is left out and why, forms to declare an
+  experiment or revise it as a new version, a form to record an outcome by hand
+  (`manual_import`), the recorded outcomes and the task-outcome links.
+- **The workspace bar** on both pages shows the simulated date, the acting
+  local reviewer ("No sign-in, no organization") and moves the date forward. The
+  date is kept in the workflow's file and moves only then.
+- **On a phone** the task list and the recorded outcomes become one card per
+  row: nothing is clipped and nothing scrolls sideways.
+
+What the pages send is only what a person chose: an account and a playbook, an
+assignee, a target status and a reason, an outcome's own fields, a design. Never
+a status the server derives, an actor, a time, evidence, an MRR baseline or an
+arm. Wherever synthetic outcomes appear, the banner "Synthetic demo outcomes —
+illustrative only, not real customer results." is shown. No page says that a
+task or an arm caused, improved or proved anything.
 
 ## Switching it on
 
@@ -236,9 +274,18 @@ to or removed from the contract fails the type check until the list matches.
   - `source.test.ts`: every V2 source file checked for:
     - no style attribute or HTML string, as the CSP requires;
     - no causal wording (the project's `CAUSAL` pattern);
-    - no M3 or M4 name, and no browser storage;
+    - no browser storage, and no M3 or M4 name outside the workflow files;
     - no reading of an uploaded file;
-    - only its own pages and the M1 and M2 routes under `/v2`.
+    - only its own pages, the M1 and M2 routes and, for the workflow files, the
+      routes under `/v2/workflow` under `/v2`;
+    - in the workflow files: no server-derived field in a request body, the exact
+      synthetic banner, the temporal-link and descriptive-only notes;
+  - `pages/WorkflowPages.test.tsx`: Actions (list, filter, approval only, a
+    reason to dismiss, refusals by code, linking as an order in time, the
+    simulated date), the account's task card (on and off), Measure (per-currency
+    retention, the banner word for word, ITT description, enrollment, synthetic
+    generation with no body, a manual outcome), and both pages in Azerbaijani and
+    Russian.
 - **Playwright**, project `v2-preview` (`e2e/v2-preview.spec.ts`). It uses a
   third API server, with its V2 routes on, behind a Vite dev server built with
   the preview on. `e2e/global-setup.ts` proves that the server's Workbench is on
@@ -251,6 +298,13 @@ to or removed from the contract fails the type check until the list matches.
     on the V2 Preview's build (project `v2-built`,
     [V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)).
   - **The phone drawer**, with axe.
+  - **The local workflow** (`e2e/v2-workflow.spec.ts`, `v2-preview` only, on a
+    temporary SQLite file): Journey A, from an account's signals to a completed
+    task, kept across a reload; Journey B, an experiment declared, enrolled,
+    matured on the simulated date and described; Journey C, a completed task
+    linked to a later outcome. Each checks axe, no server-derived field sent, and
+    no overflow at 375 px. `e2e/v2-i18n.spec.ts` reads Actions and Measure in all
+    three languages at 1440 and 375 px.
 - **pytest:** the front-end checks in `tests/test_workspace_workbench_api.py`
   (above).
 
@@ -282,10 +336,11 @@ with no copy cancelled, still fails. Every other project is checked as before.
 
 M5 does not add:
 
-- persistence, authentication or multi-tenancy;
+- authentication or multi-tenancy (the local workflow's file is its only
+  persistence);
 - onboarding of real customer data, or Stripe and CRM integrations;
-- M3 task execution or M4 experiment execution;
+- automatic task execution or delivery of an experiment's intervention;
 - email or notifications, autonomous agents or LLM features;
-- new routes, or any change to an M1 or M2 response;
+- any change to an M1 or M2 response;
 - any change to the V1 model, its training or its inference;
 - any production, Docker, Caddy, VPS or deployment change.

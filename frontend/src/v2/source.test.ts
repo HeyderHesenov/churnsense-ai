@@ -7,6 +7,8 @@ import { V2_API_PATHS } from './api';
 import * as copy from './copy';
 import { CANONICAL_FIELDS, REQUIRED, STATUSES } from './fields';
 import { V2_ROUTES } from './routes';
+import { WORKFLOW_API_PATHS, WORKFLOW_ROOT } from './workflow/api';
+import * as workflowCopy from './workflow/copy';
 
 const sources = Object.entries(
   import.meta.glob<string>(['./**/*.tsx', './**/*.ts'], {
@@ -15,6 +17,21 @@ const sources = Object.entries(
     eager: true,
   }),
 ).filter(([path]) => !path.includes('.test.') && !path.startsWith('./test/'));
+
+/**
+ * The local workflow preview's files: the only ones that may name an M3 or M4
+ * contract, because they request ``/api/v2/workflow``. The pages of M1 and M2
+ * still may not.
+ */
+const WORKFLOW_FILES = new Set([
+  './pages/ActionsPage.tsx',
+  './pages/MeasurePage.tsx',
+  './workflow/AccountTasks.tsx',
+  './workflow/api.ts',
+  './workflow/copy.ts',
+  './workflow/messages.ts',
+  './workflow/parts.tsx',
+]);
 
 /** ``source`` without its comments: what runs, not what explains it. */
 function code(source: string): string {
@@ -63,24 +80,62 @@ describe('the V2 source', () => {
     expect(source).not.toMatch(CAUSAL);
   });
 
-  it.each(sources)('%s asks for no M3 or M4 contract, and stores nothing', (_path, source) => {
-    // No identifier of the code names one, and no literal holds one's endpoint,
-    // field or schema name. Fixed API sentences kept as dictionary keys may use
-    // the English word ("outcomes"): a word in a sentence requests nothing.
-    expect(withoutLiterals(source)).not.toMatch(
-      /experiment|outcome|playbook|action_|retention_metric/i,
-    );
-    expect(literals(source).filter((literal) => CONTRACT_IN_LITERAL.test(literal))).toEqual([]);
+  it.each(sources)('%s stores nothing in the browser', (_path, source) => {
     expect(source).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
   });
+
+  it.each(sources.filter(([path]) => !WORKFLOW_FILES.has(path)))(
+    '%s asks for no M3 or M4 contract: only the workflow files do',
+    (_path, source) => {
+      // No identifier of the code names one, and no literal holds one's endpoint,
+      // field or schema name. Fixed API sentences kept as dictionary keys may use
+      // the English word ("outcomes"): a word in a sentence requests nothing.
+      expect(withoutLiterals(source)).not.toMatch(
+        /experiment|outcome|playbook|action_|retention_metric/i,
+      );
+      // A page's own address ('/v2/actions') is where a link goes, not a request.
+      const pages = new Set(V2_ROUTES.map((route) => `'${route.path}'`));
+      expect(
+        literals(source).filter(
+          (literal) => !pages.has(literal) && CONTRACT_IN_LITERAL.test(literal),
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('lists workflow files that exist', () => {
+    const paths = new Set(sources.map(([path]) => path));
+    expect([...WORKFLOW_FILES].filter((path) => !paths.has(path))).toEqual([]);
+  });
+
+  it.each(sources.filter(([path]) => WORKFLOW_FILES.has(path)))(
+    '%s sends no field the server derives',
+    (_path, source) => {
+      // A request names what a person chooses; the server sets these and refuses them.
+      for (const field of [
+        'actor_id',
+        'created_at',
+        'recorded_at',
+        'assigned_at',
+        'source_system:',
+        'provenance:',
+        'evidence:',
+        'baseline_mrr',
+        'arm:',
+      ]) {
+        const sent = [...code(source).matchAll(/json:\s*(\{[^}]*\}|[a-z]+)/g)].map((m) => m[1]);
+        expect(sent.filter((body) => body?.includes(field))).toEqual([]);
+      }
+    },
+  );
 
   it.each(sources)('%s reads no uploaded file in the browser', (_path, source) => {
     expect(source).not.toMatch(/FileReader|\.text\(\)|\.arrayBuffer\(\)|\.stream\(\)/);
   });
 
-  it('names only its own pages and the M1/M2 routes under /v2', () => {
+  it('names only its own pages, the M1/M2 routes and the workflow root under /v2', () => {
     const pages = new Set(V2_ROUTES.map((route) => route.path));
-    const api = new Set<string>(V2_API_PATHS);
+    const api = new Set<string>([...V2_API_PATHS, WORKFLOW_ROOT]);
     for (const [path, source] of sources) {
       for (const [literal] of source.matchAll(/['"`]\/v2[^'"`$?]*/g)) {
         const target = literal.slice(1);
@@ -104,6 +159,30 @@ describe('the V2 copy', () => {
     expect(copy.NOT_SAVED.body).toMatch(/Nothing is imported, stored or added to the portfolio/);
     expect(copy.SYNTHETIC.body).toMatch(/not your file and not real customers/);
     expect(copy.SYNTHETIC.body).toMatch(/not a model/);
+  });
+});
+
+describe('the workflow copy', () => {
+  const words = JSON.stringify(workflowCopy);
+
+  it('makes no causal claim and no claim of impact', () => {
+    expect(words).not.toMatch(CAUSAL);
+    expect(words).not.toMatch(/treatment caused|campaign improved|proven impact|revenue saved by/i);
+  });
+
+  it('carries the synthetic banner word for word, and says what a link is not', () => {
+    expect(workflowCopy.SYNTHETIC_FACTS_BANNER).toBe(
+      'Synthetic demo outcomes — illustrative only, not real customer results.',
+    );
+    expect(workflowCopy.TEMPORAL_LINK.body).toMatch(
+      /does not show that the task changed the outcome/,
+    );
+    expect(workflowCopy.DESCRIPTIVE_ONLY.body).toMatch(/No statistical test is run/);
+    expect(workflowCopy.MANUAL_ONLY.body).toMatch(/Nothing is sent to a customer/);
+  });
+
+  it('requests only the workflow’s own routes', () => {
+    for (const path of WORKFLOW_API_PATHS) expect(path.startsWith(`${WORKFLOW_ROOT}/`)).toBe(true);
   });
 });
 

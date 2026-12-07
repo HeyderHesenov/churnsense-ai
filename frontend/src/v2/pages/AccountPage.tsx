@@ -16,7 +16,8 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { cx } from '../../lib/style';
 import { useAccount, type AccountDetail, type Assessment, type Indicator } from '../api';
-import { SECTION, STATUS_LABEL } from '../copy';
+import { AccountTasks } from '../workflow/AccountTasks';
+import { CANCELLATION_REASON, SECTION, STATUS_LABEL } from '../copy';
 import { amount, count, longDate, shortDate } from '../format';
 import { ApiText, DatasetBanner, LevelBadge, Notes, SyntheticNote } from '../parts';
 import styles from '../V2.module.css';
@@ -222,7 +223,11 @@ function Detail({
             {sub.canceled_at && <Fact term={t('Canceled')}>{shortDate(sub.canceled_at)}</Fact>}
             {sub.cancellation_reason && (
               <Fact term={t('Cancellation reason')}>
-                <span translate="no">{sub.cancellation_reason}</span>
+                {Object.hasOwn(CANCELLATION_REASON, sub.cancellation_reason) ? (
+                  t(CANCELLATION_REASON[sub.cancellation_reason] ?? '')
+                ) : (
+                  <span translate="no">{sub.cancellation_reason}</span>
+                )}
               </Fact>
             )}
           </dl>
@@ -256,6 +261,7 @@ function Detail({
       </div>
 
       <AssessmentCard assessment={assessment} />
+      <AccountTasks accountId={data.account_id} />
       <HistoryChart data={data} metric={metric} onMetric={onMetric} />
       <SyntheticNote />
       <Notes notes={data.notes} />

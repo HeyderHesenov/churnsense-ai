@@ -2,8 +2,8 @@
 
 The rules are V1's for an upload (``churnsense.models.predict``), reimplemented
 here so the two domains share no code path: comma-separated UTF-8, a byte-order
-mark dropped wherever a line starts with one, a semicolon-separated file named
-as such, the column and row limits checked while reading, and one tokenizer -
+mark dropped wherever a line starts with one, a file separated by semicolons,
+tabs or pipes named as such, UTF-16 text named as such, the column and row limits checked while reading, and one tokenizer -
 the csv module, in strict mode - deciding what every record is.
 
 Rows are numbered as a spreadsheet shows them: the first record of the file is
@@ -66,7 +66,9 @@ class Tally:
 
 def _lines(payload: bytes) -> Iterator[str]:
     text = io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", errors="strict", newline="")
-    return (line.replace("\ufeff", "") for line in text)
+    # Only where a line starts with one (as a file joined from several exports has); a mark
+    # inside a value is the value's own, and the row rules refuse it.
+    return (line.removeprefix("\ufeff") for line in text)
 
 
 def _blank(record: list[str]) -> bool:
@@ -82,6 +84,10 @@ class CsvFile:
     """
 
     def __init__(self, payload: bytes, *, max_columns: int, max_rows: int) -> None:
+        if payload.startswith((b"\xff\xfe", b"\xfe\xff")):
+            raise SchemaValidationError(
+                "file is UTF-16 text; save it as CSV (UTF-8), not as Unicode text"
+            )
         if b"\x00" in payload:
             raise SchemaValidationError("file contains NUL bytes; it is not a text CSV file")
         self._max_columns = max_columns
@@ -113,10 +119,11 @@ class CsvFile:
             if _blank(record):
                 self.tally.blank(self._row)
                 continue
-            if len(record) == 1 and ";" in record[0]:
-                raise SchemaValidationError(
-                    "file looks semicolon-separated; save it as comma-separated CSV (UTF-8)"
-                )
+            for mark, name in ((";", "semicolon"), ("\t", "tab"), ("|", "pipe")):
+                if len(record) == 1 and mark in record[0]:
+                    raise SchemaValidationError(
+                        f"file looks {name}-separated; save it as comma-separated CSV (UTF-8)"
+                    )
             if len(record) > self._max_columns:
                 raise SchemaValidationError(
                     f"file has {len(record):,} columns; the limit is {self._max_columns:,}"

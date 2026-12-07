@@ -11,12 +11,17 @@ preview (``make v2-preview-build``) and needs ``api`` running beside it. A
 fourth, ``check``, starts nothing: it only looks at what a build needs.
 
 **Local only.** Both servers are bound to 127.0.0.1 and no option changes that.
-The API is the service as it is, with its V2 switch set in its own environment
-and a configuration whose ``deployment.mode`` is ``local`` - any other is refused
-before anything starts. No file, setting or route is changed.
+The API is the service as it is, with its two V2 switches (the preview's and the
+workflow's) set in its own environment and a configuration whose
+``deployment.mode`` is ``local`` - any other is refused before anything starts.
+No file, setting or route is changed. The workflow's tasks, outcomes and
+experiments live in one local SQLite file (``.local/v2-workflow/`` unless
+``CHURNSENSE_V2_WORKFLOW_DB`` names another): it is created when missing, with a
+fictional demo scenario, and an existing one is read as it is, never reset here.
 
 **Ready means checked.** The API is ready when its own V2 portfolio route
-answers with the documented synthetic dataset, not when the port answers; the
+answers with the documented synthetic dataset and its workflow route answers as
+a local preview, not when the port answers; the
 front end when its shell, its V2 addresses, its build-time switch and its
 forwarding of ``/api`` have each been seen to work.
 
@@ -65,16 +70,30 @@ API_PORT: Final = 8010
 WEB_PORT: Final = 5180
 
 API_FLAG: Final = "CHURNSENSE_V2_DATA_HUB_PREVIEW"
+#: The workflow's switch (M3 tasks, M4 outcomes and experiments); only with API_FLAG.
+WORKFLOW_FLAG: Final = "CHURNSENSE_V2_WORKFLOW_PREVIEW"
+#: Where the workflow's SQLite file is; passed on as it is when set.
+WORKFLOW_DB_VAR: Final = "CHURNSENSE_V2_WORKFLOW_DB"
+WORKFLOW_STATUS: Final = "/api/v2/workflow/status"
 WEB_FLAG: Final = "VITE_CHURNSENSE_V2_PREVIEW"
 CONFIG_VAR: Final = "CHURNSENSE_CONFIG"
 SUMMARY: Final = "/api/v2/portfolio/summary"
 #: The V2 addresses a reader may open or reload directly (``src/v2``).
-V2_PAGES: Final = ("/v2", "/v2/data-hub", "/v2/portfolio", "/v2/accounts", "/v2/account")
+V2_PAGES: Final = (
+    "/v2",
+    "/v2/data-hub",
+    "/v2/portfolio",
+    "/v2/accounts",
+    "/v2/account",
+    "/v2/actions",
+    "/v2/measure",
+)
 #: Text only a build with the preview on holds. The client adds "/api" to these paths.
 V2_MARKERS: Final = (
     "/v2/portfolio/summary",
     "/v2/imports/preview",
     "/v2/accounts",
+    "/v2/workflow",
     "V2 Preview",
     "exposed_mrr",
 )
@@ -113,7 +132,7 @@ def _base_env(environ: Mapping[str, str]) -> dict[str, str]:
     uvicorn reads every option from ``UVICORN_*`` as well as from its command line
     (``UVICORN_FD`` or ``UVICORN_UDS`` would replace the address it is given), its
     workers from ``WEB_CONCURRENCY`` and its proxies from ``FORWARDED_ALLOW_IPS``;
-    Vite reads extra allowed hosts from its own variable. The two V2 switches are
+    Vite reads extra allowed hosts from its own variable. The V2 switches are
     dropped too: each server is given its own, and only its own.
     """
     dropped = {
@@ -121,6 +140,7 @@ def _base_env(environ: Mapping[str, str]) -> dict[str, str]:
         "FORWARDED_ALLOW_IPS",
         "__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS",
         API_FLAG,
+        WORKFLOW_FLAG,
         WEB_FLAG,
     }
     return {
@@ -131,7 +151,7 @@ def _base_env(environ: Mapping[str, str]) -> dict[str, str]:
 
 
 def api_command(port: int, config: Path, environ: Mapping[str, str]) -> Command:
-    """The API as ``make api`` starts it, without the reloader, with its V2 switch on."""
+    """The API as ``make api`` starts it, without the reloader, with its V2 switches on."""
     return Command(
         name="API",
         argv=(
@@ -146,7 +166,7 @@ def api_command(port: int, config: Path, environ: Mapping[str, str]) -> Command:
             "--no-proxy-headers",
             "--no-access-log",
         ),
-        env={**_base_env(environ), API_FLAG: "1", CONFIG_VAR: str(config)},
+        env={**_base_env(environ), API_FLAG: "1", WORKFLOW_FLAG: "1", CONFIG_VAR: str(config)},
         cwd=ROOT,
     )
 
@@ -344,6 +364,36 @@ def synthetic_dataset(answer: Answer, where: str) -> DatasetInfo:
     return summary.dataset
 
 
+def workflow_store(environ: Mapping[str, str]) -> Path:
+    """Where the API will keep the workflow's state: the file named, or the default."""
+    from churnsense.workspace import workflow_store as store
+
+    return store.configured_path(environ)
+
+
+def check_workflow(port: int, where: str) -> None:
+    """The workflow routes answer as a local preview, or StartupError says why not."""
+    answer = get(port, WORKFLOW_STATUS)
+    if answer is None:
+        raise StartupError(f"{where}: {WORKFLOW_STATUS} does not answer.")
+    if answer.status == 404:
+        raise StartupError(
+            f"{where} serves the V2 preview but not its workflow ({WORKFLOW_STATUS}: 404). "
+            f"It was started without {WORKFLOW_FLAG}=1."
+        )
+    if answer.status != 200:
+        raise StartupError(
+            f"{where}: {WORKFLOW_STATUS} answered {answer.status}, not 200. "
+            "The workflow's SQLite file could not be opened; see the API's log."
+        )
+    try:
+        mode = json.loads(answer.body)["mode"]
+    except (ValueError, KeyError, TypeError):
+        mode = None
+    if mode != "local_preview":
+        raise StartupError(f"{where}: {WORKFLOW_STATUS} is not the local workflow preview.")
+
+
 def api_answer(port: int, where: str) -> DatasetInfo | None:
     """The API's V2 dataset, None while it is not up, StartupError if it is the wrong server."""
     health = get(port, "/health")
@@ -515,6 +565,12 @@ def _announce(mode: str, dataset: DatasetInfo, rows: Sequence[tuple[str, str]]) 
     print(flush=True)
 
 
+def _store_row() -> str:
+    path = workflow_store(os.environ)
+    shown = os.path.relpath(path, ROOT) if path.is_relative_to(ROOT) else str(path)
+    return f"{shown} (local SQLite; to reset, run make v2-preview-reset and confirm its path)"
+
+
 def _url(port: int, path: str = "") -> str:
     return f"http://{HOST}:{port}{path}"
 
@@ -522,9 +578,10 @@ def _url(port: int, path: str = "") -> str:
 def _start_api(supervisor: Supervisor, port: int, config: Path) -> DatasetInfo:
     print("Starting the API (the model and the book are loaded first)...", flush=True)
     supervisor.start(api_command(port, config, os.environ))
-    return supervisor.until(
-        lambda: api_answer(port, f"the server on port {port}"), "API", API_TIMEOUT
-    )
+    where = f"the server on port {port}"
+    dataset = supervisor.until(lambda: api_answer(port, where), "API", API_TIMEOUT)
+    check_workflow(port, where)
+    return dataset
 
 
 def _start_web(supervisor: Supervisor, command: Command, port: int) -> None:
@@ -548,7 +605,8 @@ def run_dev(supervisor: Supervisor, api_port: int, web_port: int) -> None:
         dataset,
         [
             ("Front end", _url(web_port, "/v2")),
-            ("API", f"{_url(api_port)} (deployment.mode local, {API_FLAG}=1)"),
+            ("API", f"{_url(api_port)} (deployment.mode local, {API_FLAG}=1, {WORKFLOW_FLAG}=1)"),
+            ("Workflow", _store_row()),
         ],
     )
 
@@ -561,7 +619,10 @@ def run_api(supervisor: Supervisor, api_port: int, _web_port: int) -> None:
     _announce(
         "local Preview, API only",
         dataset,
-        [("API", f"{_url(api_port)} (deployment.mode local, {API_FLAG}=1)")],
+        [
+            ("API", f"{_url(api_port)} (deployment.mode local, {API_FLAG}=1, {WORKFLOW_FLAG}=1)"),
+            ("Workflow", _store_row()),
+        ],
     )
 
 
@@ -576,6 +637,7 @@ def run_serve(supervisor: Supervisor, api_port: int, web_port: int) -> None:
             f"no API answers on port {api_port}. Start it first, in another terminal: "
             "make v2-preview-api"
         )
+    check_workflow(api_port, f"the server on port {api_port}")
     _start_web(supervisor, serve_command(node, web_port, api_port, os.environ), web_port)
     check_served_build(web_port)
     check_proxy(web_port)

@@ -40,8 +40,11 @@ Where it is served, every V1 layer still stands in front of it:
 
 - loopback peers only (`LoopbackOnly`);
 - the allowed hosts and origins (`TrustedHosts`);
-- the upload body limit (`BodySizeLimit`), which applies to this path only while
-  the route is installed. Everywhere else the path gets the 64 KiB limit.
+- the upload body limit (`BodySizeLimit`), which applies to this path only on
+  the application the route is installed on: `install` registers it on that
+  application's own state (`middleware.add_local_paths`), never in a module-wide
+  list, so another application in the same process is untouched. Everywhere else
+  the path gets the 64 KiB limit.
 - the per-client `batch` budget (`RateLimit`);
 - one of the service's two batch slots: past them, 429 at once.
 
@@ -160,7 +163,8 @@ only:
 - **exact**: the column's name, trimmed, is the field name;
 - **normalised**: the name as lowercase words joined by `_` is the field name.
   `Account External ID`, `accountExternalId` and `ACCOUNT-EXTERNAL-ID` all read
-  `account_external_id`.
+  `account_external_id`; a count and its unit stay together, so `Sessions 30D`
+  and `sessions30D` read `sessions_30d`.
 
 No fuzzy matching, synonyms or model is used. A field that two columns match is
 **ambiguous** and is not chosen. Every unambiguous match is applied, and the
@@ -173,6 +177,10 @@ With a `mapping` (a JSON object `{"source column": "field"}`), that mapping is
 if its name matches a field. It is refused as a whole (422) when it:
 
 - names a column the file lacks, or a name the file repeats;
+- names a shortened column name that more than one column shares. (A column
+  name too long to show whole is shown cut short, ending in `…`; a mapping may
+  name the column by that shortened name, as the page sends back what it
+  showed.)
 - names a personal column;
 - names an unknown field, or one field twice (including the same key twice);
 - leaves a required field out.
@@ -206,7 +214,8 @@ uploaded here.
 
 - **The whole file is refused (422, the service's `ErrorResponse`)** when:
   - it is empty, or has a header and no data rows;
-  - it is not UTF-8, contains NUL bytes, or is semicolon-separated;
+  - it is not UTF-8 (UTF-16 "Unicode text" is named as such), contains NUL
+    bytes, or is separated by semicolons, tabs or pipes (each named);
   - its quoting is malformed;
   - it has more columns than `api.max_upload_columns` (1,000) or more data rows
     than `api.max_batch_rows` (10,000);
@@ -233,6 +242,12 @@ uploaded here.
   `cancellation_reason` on one that is not cancelled.
 - **Rules between fields** apply only to values that were read. A field that
   fails its own check is not checked against another.
+- **A byte-order mark** is dropped only where a line starts with one (a file
+  joined from several exports has them); one inside a value is the value's own.
+- **Invisible characters** in a text value are `invalid_characters`, as control
+  characters are: C1 controls, zero-width spaces and joiners, direction marks and
+  overrides, and a byte-order mark inside a value. They would make two different
+  IDs look alike.
 - **No message repeats a value from the file**, and no value is logged. The log
   records counts only.
 

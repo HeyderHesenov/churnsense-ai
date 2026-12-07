@@ -53,7 +53,7 @@ export function V2EntryLink({
             {expanded && (
               <span className={styles.navText}>
                 <span className={styles.navLabel}>{label}</span>{' '}
-                <span className={styles.navNote}>{note}</span>
+                <span className={`${styles.navNote} ${styles.v2Note}`}>{note}</span>
               </span>
             )}
           </Link>

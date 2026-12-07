@@ -64,6 +64,14 @@ export function v2Refuse(
   return http[method](route(path), () => HttpResponse.json(body, { status }));
 }
 
+/**
+ * The API as the preview runs without its workflow switch: the workflow's routes
+ * answer 404, so an account page shows no task card and asks nothing more.
+ */
+export function workflowOff() {
+  return v2Refuse('get', '/api/v2/workflow/status', 404, 'not_found');
+}
+
 export const SUMMARY = '/api/v2/portfolio/summary';
 export const ACCOUNTS = '/api/v2/accounts';
 export const ACCOUNT = '/api/v2/accounts/{account_id}';

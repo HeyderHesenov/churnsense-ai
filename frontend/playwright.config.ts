@@ -19,8 +19,20 @@
  * A fourth, ``v2-built``, runs that spec and ``v2-built.spec.ts`` against the V2
  * Preview's own build (``build/v2-preview``), served as ``make v2-preview-serve``
  * serves it, by the same script, in front of the same third API server.
+ *
+ * The third API server has the local workflow on as well
+ * (CHURNSENSE_V2_WORKFLOW_PREVIEW=1), its SQLite file in a new temporary folder of
+ * this run (never the preview's own ``.local`` file), removed by the global teardown
+ * unless E2E_KEEP_WORKFLOW_DB=1. ``v2-workflow.spec.ts`` - the journeys that change
+ * that state - is a project of its own, ``v2-workflow``, which starts only once
+ * ``v2-preview`` and ``v2-built`` (whose ``v2-i18n.spec.ts`` reads the workflow's
+ * pages) have finished, so nothing reads the state while the journeys change it.
  */
+import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { WORKFLOW_FOLDER_PREFIX } from './e2e/global-teardown';
 
 const port = Number(process.env['E2E_PORT'] ?? 8799);
 // 127.0.0.1, never localhost: Node may resolve that to ::1, where nothing listens.
@@ -34,6 +46,28 @@ const v2Port = Number(process.env['E2E_V2_PORT'] ?? 5178);
 const v2URL = `http://127.0.0.1:${String(v2Port)}`;
 /** The specs that run against the V2 Preview, on its dev server and as built. */
 const V2_SPEC = /v2-(preview|i18n)\.spec\.ts$/;
+/**
+ * The workflow's journeys: they change its state (tasks, experiments, the date), so they run
+ * in a project of their own, after every project that reads the same API has finished: a
+ * page checked in another language or width never sees a journey's state half-way.
+ */
+const V2_WORKFLOW_SPEC = /v2-workflow\.spec\.ts$/;
+// One new file per run, named once: the workers inherit the name from this process. Only
+// named here, never made: loading the config (``playwright test --list``, an editor's
+// test explorer) leaves nothing behind. The API server the V2 projects start creates the
+// folder, owner-only, when it opens the file; the name is a random UUID, so no other run
+// shares it, and e2e/global-teardown.ts removes it (E2E_KEEP_WORKFLOW_DB=1 keeps it, to
+// look at a failure).
+if (!process.env['E2E_V2_WORKFLOW_DB']) {
+  process.env['E2E_V2_WORKFLOW_DB'] = join(
+    tmpdir(),
+    `${WORKFLOW_FOLDER_PREFIX}${randomUUID()}`,
+    'workflow.sqlite3',
+  );
+  // The process that named it: only its own teardown removes the folder (global-teardown.ts).
+  process.env['E2E_V2_WORKFLOW_DB_MADE'] = String(process.pid);
+}
+const v2WorkflowDb = process.env['E2E_V2_WORKFLOW_DB'];
 const v2BuiltPort = Number(process.env['E2E_V2_BUILT_PORT'] ?? 5177);
 const v2BuiltURL = `http://127.0.0.1:${String(v2BuiltPort)}`;
 /** The spec that runs against the V2 Preview as built, and only against it. */
@@ -50,6 +84,7 @@ const server = {
 export default defineConfig({
   testDir: 'e2e',
   globalSetup: './e2e/global-setup.ts',
+  globalTeardown: './e2e/global-teardown.ts',
   // The server explains three customers at a time; two workers stay within that.
   workers: 2,
   fullyParallel: false,
@@ -57,7 +92,12 @@ export default defineConfig({
   forbidOnly: Boolean(process.env['CI']),
   timeout: 30_000,
   expect: { timeout: 10_000 },
-  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // The audit reporter prints the run's API response ledger (e2e/responseBodies.ts).
+  reporter: [
+    ['list'],
+    ['./e2e/audit-reporter.ts'],
+    ...(process.env['CI'] ? [['html', { open: 'never' }] as const] : []),
+  ],
   use: {
     baseURL,
     locale: 'en-US',
@@ -74,7 +114,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: [PUBLIC_SPEC, V2_SPEC, V2_BUILT_SPEC],
+      testIgnore: [PUBLIC_SPEC, V2_SPEC, V2_BUILT_SPEC, V2_WORKFLOW_SPEC],
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -91,6 +131,12 @@ export default defineConfig({
       name: 'v2-built',
       testMatch: [V2_SPEC, V2_BUILT_SPEC],
       use: { ...devices['Desktop Chrome'], baseURL: v2BuiltURL },
+    },
+    {
+      name: 'v2-workflow',
+      testMatch: V2_WORKFLOW_SPEC,
+      dependencies: ['v2-preview', 'v2-built'],
+      use: { ...devices['Desktop Chrome'], baseURL: v2URL },
     },
   ],
   webServer: [
@@ -110,7 +156,11 @@ export default defineConfig({
       command: `../.venv/bin/python ../scripts/e2e_server.py --port ${String(v2ApiPort)}`,
       // Ready as the others are; that its V2 routes are on, global-setup proves.
       url: `http://127.0.0.1:${String(v2ApiPort)}/api/overview`,
-      env: { CHURNSENSE_V2_DATA_HUB_PREVIEW: '1' },
+      env: {
+        CHURNSENSE_V2_DATA_HUB_PREVIEW: '1',
+        CHURNSENSE_V2_WORKFLOW_PREVIEW: '1',
+        CHURNSENSE_V2_WORKFLOW_DB: v2WorkflowDb,
+      },
     },
     {
       ...server,

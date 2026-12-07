@@ -8,7 +8,7 @@ import { screen, within } from '@testing-library/react';
 import { overviewApi } from '../test/overviewApi';
 import { renderAt } from '../test/render';
 import { recordRequests, server } from '../test/server';
-import { accountDetail, summary, v2Answer } from './test/v2Api';
+import { accountDetail, summary, v2Answer, v2Refuse } from './test/v2Api';
 
 const FLAG = 'VITE_CHURNSENSE_V2_PREVIEW';
 
@@ -76,9 +76,11 @@ describe('with the preview switch on', () => {
       '/v2/data-hub',
       '/v2/portfolio',
       '/v2/accounts',
+      '/v2/actions',
+      '/v2/measure',
     ]);
     // Every V2 link is in that group, none among the model's pages.
-    expect(nav.querySelectorAll('a[href^="/v2"]')).toHaveLength(3);
+    expect(nav.querySelectorAll('a[href^="/v2"]')).toHaveLength(5);
     for (const v1 of ['Understand', 'Trust the model', 'Take action']) {
       expect(
         within(nav).getByRole('group', { name: v1 }).querySelector('a[href^="/v2"]'),
@@ -113,7 +115,10 @@ describe('with the preview switch on', () => {
   });
 
   it('an account lights up the account list', async () => {
-    server.use(v2Answer('get', '/api/v2/accounts/{account_id}', accountDetail()));
+    server.use(
+      v2Answer('get', '/api/v2/accounts/{account_id}', accountDetail()),
+      v2Refuse('get', '/api/v2/workflow/status', 404, 'not_found'),
+    );
     const App = await appBuiltWith('1');
     renderAt(<App />, '/v2/account?id=DEMO-ACC-000188');
     const nav = await screen.findByRole('navigation', { name: 'Sections' });

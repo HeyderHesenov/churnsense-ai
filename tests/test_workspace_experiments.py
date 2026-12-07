@@ -625,7 +625,7 @@ def test_complete_outcomes_give_itt_rates_and_the_primary_difference():
     assert analysis.observed_outcome_difference.treatment_minus_control_pp == Decimal("-8.3")
     assert analysis.observed_outcome_difference.basis == "observed_outcomes_only"
     codes = [lim.code for lim in analysis.limitations]
-    assert codes == ["descriptive_only", "immature_assignments"]
+    assert codes == ["descriptive_only", "immature_assignments", "small_arm"]
 
 
 @pytest.mark.parametrize(
@@ -717,11 +717,54 @@ def test_the_analysis_lists_every_limitation():
         "unknown_outcomes",
         "incomplete_outcome_data",
         "itt_comparison_unavailable",
+        "small_arm",
         "outcomes_not_used",
     ]
+    assert "(5 control, 5 treatment)" in codes["small_arm"]
     assert "1 control, 2 treatment" in codes["missing_outcomes"]
     assert "1 treatment" in codes["immature_assignments"]
     assert "not the ITT estimate" in codes["incomplete_outcome_data"]
+
+
+@pytest.mark.parametrize(
+    ("control", "treatment", "named"),
+    [
+        (30, 29, "(29 treatment)"),  # the boundary: 30 is not small, 29 is
+        (1, 30, "(1 control)"),
+        (29, 29, "(29 control, 29 treatment)"),
+        (30, 30, None),
+        (30, 0, None),  # an arm with nothing matured is another limitation, not a small one
+        (0, 5, "(5 treatment)"),
+    ],
+)
+def test_an_arm_with_fewer_than_30_matured_accounts_is_named_as_small(control, treatment, named):
+    assert ea.SMALL_ARM_MATURED == 30
+    assignments = [
+        *(assignment(f"c{i}", "control") for i in range(control)),
+        *(assignment(f"t{i}", "treatment") for i in range(treatment)),
+        # Immature accounts are assigned but not matured: they never make an arm look larger.
+        *(assignment(f"late{i}", "treatment", on=date(2026, 1, 25)) for i in range(5)),
+    ]
+    outcomes = [result(a.account_id) for a in assignments if a.assigned_on == date(2026, 1, 5)]
+    analysis = ea.analyze(definition(), assignments, outcomes, AS_OF)
+    small = [lim.message for lim in analysis.limitations if lim.code == "small_arm"]
+    if named is None:
+        assert small == []
+    else:
+        assert small == [
+            f"Arms with fewer than 30 matured accounts {named}: each account moves the rate "
+            "by several points."
+        ]
+
+
+def test_the_frontend_names_small_arms_at_the_same_size():
+    """The page builds its own sentence from the counts, so its threshold is the API's."""
+    import re
+    from pathlib import Path
+
+    copy = Path(__file__).resolve().parents[1] / "frontend" / "src" / "v2" / "workflow" / "copy.ts"
+    found = re.findall(r"export const SMALL_ARM_MATURED = (\d+);", copy.read_text("utf-8"))
+    assert found == [str(ea.SMALL_ARM_MATURED)]
 
 
 def test_a_negative_difference_is_cut_toward_zero():

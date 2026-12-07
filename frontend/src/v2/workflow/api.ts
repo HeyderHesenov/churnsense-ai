@@ -1,0 +1,418 @@
+/**
+ * The local workflow preview's requests: M3's retention tasks and M4's outcomes,
+ * retention measures and experiments, all under ``/api/v2/workflow``. Typed by the
+ * schema the API exports with both preview switches on (``npm run openapi:v2``)
+ * and sent through the app's one client, so errors, aborts and the same-origin
+ * rules are the other pages' own.
+ *
+ * A request names only what a person chooses: an account, a playbook, an
+ * assignee, a due date, a target status and its reason, outcome facts, an
+ * experiment design, accounts to enroll. Never a status the server sets, an
+ * actor, a time, risk evidence, MRR or an arm: the API derives those and refuses
+ * a body that carries them. Every figure shown is the API's.
+ */
+import {
+  keepPreviousData,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
+import { ApiError, request } from '../../api/client';
+import type { components, operations } from '../../api/v2.schema';
+
+type Schemas = components['schemas'];
+
+export type WorkflowStatus = Schemas['WorkflowStatus'];
+export type DemoClock = Schemas['DemoClock'];
+export type DemoPerson = Schemas['DemoPerson'];
+export type TaskCounts = Schemas['TaskStatusCounts'];
+export type AccountPlaybooks = Schemas['AccountPlaybooks'];
+export type ApplicablePlaybook = Schemas['ApplicablePlaybook'];
+export type Playbook = Schemas['Playbook'];
+export type PlaybookId = Playbook['playbook_id'];
+export type TaskPage = Schemas['TaskPage'];
+export type Task = Schemas['RetentionTask'];
+export type TaskStatus = Task['status'];
+export type TaskTarget = Schemas['TransitionTaskRequest']['to_status'];
+export type TaskDetail = Schemas['TaskDetail'];
+export type TaskEventPage = Schemas['TaskEventPage'];
+export type TaskEvent = Schemas['TaskAuditEvent'];
+export type LinkCandidates = Schemas['TaskLinkCandidates'];
+export type Association = Schemas['TaskOutcomeAssociation'];
+export type AssociationList = Schemas['AssociationList'];
+export type RecordedFact = Schemas['AccountOutcome'];
+export type FactPage = Schemas['OutcomePage'];
+export type FactSubmission = Schemas['OutcomeSubmission'];
+export type FactWindow = Schemas['OutcomeWindow'];
+export type FactWindows = Schemas['OutcomeWindows'];
+export type RetentionMeasures = Schemas['RetentionMetrics'];
+export type CountRatio = Schemas['CountRatio'];
+export type AmountRatio = Schemas['AmountRatio'];
+export type CurrencyRetention = Schemas['CurrencyRevenueRetention'];
+export type TrialOverview = Schemas['ExperimentOverview'];
+export type TrialVersion = Schemas['ExperimentVersionSummary'];
+export type TrialDetail = Schemas['ExperimentDetail'];
+export type TrialDesign = Schemas['CreateExperimentRequest'];
+export type EligiblePage = Schemas['EligibleAccountPage'];
+export type Freshness = Schemas['EvidenceFreshness'];
+export type Enrollment = Schemas['EnrollmentResult'];
+export type SyntheticResult = Schemas['SyntheticOutcomeResult'];
+export type TrialAnalysis = Schemas['ExperimentAnalysis'];
+export type ArmSummary = Schemas['ArmSummary'];
+
+/** The task list's query string, exactly as the API declares it. */
+export type TaskQuery = NonNullable<
+  operations['tasks_api_v2_workflow_tasks_get']['parameters']['query']
+>;
+
+export const WORKFLOW_ROOT = '/v2/workflow';
+const P = {
+  status: `${WORKFLOW_ROOT}/status`,
+  clock: `${WORKFLOW_ROOT}/clock/advance`,
+  tasks: `${WORKFLOW_ROOT}/tasks`,
+  counts: `${WORKFLOW_ROOT}/tasks/counts`,
+  accounts: `${WORKFLOW_ROOT}/accounts`,
+  facts: `${WORKFLOW_ROOT}/outcomes`,
+  windows: `${WORKFLOW_ROOT}/outcome-windows`,
+  measures: `${WORKFLOW_ROOT}/retention-metrics`,
+  trials: `${WORKFLOW_ROOT}/experiments`,
+  links: `${WORKFLOW_ROOT}/task-outcome-links`,
+} as const;
+
+/** Every workflow path this front end requests (an ID or version fills each ``{…}``). */
+export const WORKFLOW_API_PATHS = [
+  P.status,
+  P.clock,
+  P.tasks,
+  P.counts,
+  `${P.tasks}/{task_id}`,
+  `${P.tasks}/{task_id}/events`,
+  `${P.tasks}/{task_id}/assignee`,
+  `${P.tasks}/{task_id}/transitions`,
+  `${P.tasks}/{task_id}/outcome-candidates`,
+  `${P.accounts}/{account_id}/playbooks`,
+  P.facts,
+  P.windows,
+  P.measures,
+  P.trials,
+  `${P.trials}/{experiment_id}`,
+  `${P.trials}/{experiment_id}/versions`,
+  `${P.trials}/{experiment_id}/versions/{version}/eligible-accounts`,
+  `${P.trials}/{experiment_id}/versions/{version}/assignments`,
+  `${P.trials}/{experiment_id}/versions/{version}/synthetic-outcomes`,
+  `${P.trials}/{experiment_id}/versions/{version}/analysis`,
+  P.links,
+] as const;
+
+const id = encodeURIComponent;
+
+export const workflowKeys = {
+  all: ['v2', 'workflow'] as const,
+  status: ['v2', 'workflow', 'status'] as const,
+  tasks: (query: TaskQuery) => ['v2', 'workflow', 'tasks', query] as const,
+  counts: ['v2', 'workflow', 'task-counts'] as const,
+  task: (taskId: string) => ['v2', 'workflow', 'task', taskId] as const,
+  events: (taskId: string) => ['v2', 'workflow', 'events', taskId] as const,
+  candidates: (taskId: string) => ['v2', 'workflow', 'candidates', taskId] as const,
+  account: (accountId: string) => ['v2', 'workflow', 'account', accountId] as const,
+  windows: ['v2', 'workflow', 'windows'] as const,
+  measures: (start: string, end: string, asOf: string) =>
+    ['v2', 'workflow', 'measures', start, end, asOf] as const,
+  facts: (page: number) => ['v2', 'workflow', 'facts', page] as const,
+  trials: ['v2', 'workflow', 'trials'] as const,
+  trial: (trialId: string) => ['v2', 'workflow', 'trial', trialId] as const,
+  eligible: (trialId: string, version: number) =>
+    ['v2', 'workflow', 'eligible', trialId, version] as const,
+  analysis: (trialId: string, version: number, asOf: string) =>
+    ['v2', 'workflow', 'analysis', trialId, version, asOf] as const,
+  links: ['v2', 'workflow', 'links'] as const,
+};
+
+// --- reads ---------------------------------------------------------------------------------
+
+export function useWorkflowStatus(): UseQueryResult<WorkflowStatus> {
+  return useQuery({
+    queryKey: workflowKeys.status,
+    queryFn: ({ signal }) => request<WorkflowStatus>(P.status, { signal }),
+  });
+}
+
+export function useTasks(query: TaskQuery): UseQueryResult<TaskPage> {
+  return useQuery({
+    queryKey: workflowKeys.tasks(query),
+    queryFn: ({ signal }) => request<TaskPage>(P.tasks, { query, signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTaskCounts(): UseQueryResult<TaskCounts> {
+  return useQuery({
+    queryKey: workflowKeys.counts,
+    queryFn: ({ signal }) => request<TaskCounts>(P.counts, { signal }),
+  });
+}
+
+export function useTask(taskId: string | null): UseQueryResult<TaskDetail> {
+  return useQuery({
+    queryKey: workflowKeys.task(taskId ?? ''),
+    queryFn:
+      taskId === null
+        ? skipToken
+        : ({ signal }) => request<TaskDetail>(`${P.tasks}/${id(taskId)}`, { signal }),
+  });
+}
+
+export function useTaskEvents(taskId: string | null): UseQueryResult<TaskEventPage> {
+  return useQuery({
+    queryKey: workflowKeys.events(taskId ?? ''),
+    queryFn:
+      taskId === null
+        ? skipToken
+        : ({ signal }) =>
+            request<TaskEventPage>(`${P.tasks}/${id(taskId)}/events`, {
+              query: { page_size: 100 },
+              signal,
+            }),
+  });
+}
+
+export function useLinkCandidates(taskId: string | null): UseQueryResult<LinkCandidates> {
+  return useQuery({
+    queryKey: workflowKeys.candidates(taskId ?? ''),
+    queryFn:
+      taskId === null
+        ? skipToken
+        : ({ signal }) =>
+            request<LinkCandidates>(`${P.tasks}/${id(taskId)}/outcome-candidates`, { signal }),
+  });
+}
+
+export function useAccountPlaybooks(accountId: string | null): UseQueryResult<AccountPlaybooks> {
+  return useQuery({
+    queryKey: workflowKeys.account(accountId ?? ''),
+    queryFn:
+      accountId === null
+        ? skipToken
+        : ({ signal }) =>
+            request<AccountPlaybooks>(`${P.accounts}/${id(accountId)}/playbooks`, { signal }),
+    retry: false,
+  });
+}
+
+export function useFactWindows(): UseQueryResult<FactWindows> {
+  return useQuery({
+    queryKey: workflowKeys.windows,
+    queryFn: ({ signal }) => request<FactWindows>(P.windows, { signal }),
+  });
+}
+
+/**
+ * A measurement date after the workflow's date means the page holds an old date (the
+ * file was reset elsewhere, say): the date is read again, and the page asks with it.
+ */
+function onLaterDate(client: ReturnType<typeof useQueryClient>): (error: unknown) => never {
+  return (error) => {
+    if (error instanceof ApiError && error.code === 'as_of_after_today') {
+      void client.invalidateQueries({ queryKey: workflowKeys.status });
+    }
+    throw error;
+  };
+}
+
+export function useRetentionMeasures(
+  window: { start: string; end: string } | null,
+  asOf: string | null,
+): UseQueryResult<RetentionMeasures> {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: workflowKeys.measures(window?.start ?? '', window?.end ?? '', asOf ?? ''),
+    queryFn:
+      window === null || asOf === null
+        ? skipToken
+        : ({ signal }) =>
+            request<RetentionMeasures>(P.measures, {
+              query: { window_start: window.start, window_end: window.end, as_of: asOf },
+              signal,
+            }).catch(onLaterDate(client)),
+  });
+}
+
+export function useFacts(page: number): UseQueryResult<FactPage> {
+  return useQuery({
+    queryKey: workflowKeys.facts(page),
+    queryFn: ({ signal }) => request<FactPage>(P.facts, { query: { page, page_size: 10 }, signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTrials(): UseQueryResult<TrialOverview> {
+  return useQuery({
+    queryKey: workflowKeys.trials,
+    queryFn: ({ signal }) => request<TrialOverview>(P.trials, { signal }),
+  });
+}
+
+/** Every version of one experiment, oldest first: each readable, only the newest enrolls. */
+export function useTrial(trialId: string | null): UseQueryResult<TrialDetail> {
+  return useQuery({
+    queryKey: workflowKeys.trial(trialId ?? ''),
+    queryFn:
+      trialId === null
+        ? skipToken
+        : ({ signal }) => request<TrialDetail>(`${P.trials}/${id(trialId)}`, { signal }),
+  });
+}
+
+export function useEligible(trialId: string | null, version: number): UseQueryResult<EligiblePage> {
+  return useQuery({
+    queryKey: workflowKeys.eligible(trialId ?? '', version),
+    queryFn:
+      trialId === null
+        ? skipToken
+        : ({ signal }) =>
+            request<EligiblePage>(
+              `${P.trials}/${id(trialId)}/versions/${String(version)}/eligible-accounts`,
+              { query: { page_size: 100 }, signal },
+            ),
+  });
+}
+
+export function useTrialAnalysis(
+  trialId: string | null,
+  version: number,
+  asOf: string | null,
+): UseQueryResult<TrialAnalysis> {
+  const client = useQueryClient();
+  return useQuery({
+    queryKey: workflowKeys.analysis(trialId ?? '', version, asOf ?? ''),
+    queryFn:
+      trialId === null || asOf === null
+        ? skipToken
+        : ({ signal }) =>
+            request<TrialAnalysis>(
+              `${P.trials}/${id(trialId)}/versions/${String(version)}/analysis`,
+              { query: { as_of: asOf }, signal },
+            ).catch(onLaterDate(client)),
+    retry: false,
+  });
+}
+
+export function useAssociations(): UseQueryResult<AssociationList> {
+  return useQuery({
+    queryKey: workflowKeys.links,
+    queryFn: ({ signal }) => request<AssociationList>(P.links, { signal }),
+  });
+}
+
+// --- changes: each refreshes every workflow read, since one change moves several ------------
+
+function useChange<A, R>(send: (args: A) => Promise<R>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSettled: () => client.invalidateQueries({ queryKey: workflowKeys.all }),
+  });
+}
+
+export function useAdvanceClock() {
+  return useChange((days: number) =>
+    request<DemoClock>(P.clock, { method: 'POST', json: { days } }),
+  );
+}
+
+export interface ProposeArgs {
+  account_id: string;
+  playbook_id: PlaybookId;
+  assignee_id?: string | null;
+  due_date?: string | null;
+}
+
+export function usePropose() {
+  return useChange((body: ProposeArgs) =>
+    request<TaskDetail>(P.tasks, { method: 'POST', json: body }),
+  );
+}
+
+export function useAssign() {
+  return useChange(({ taskId, assignee }: { taskId: string; assignee: string | null }) =>
+    request<TaskDetail>(`${P.tasks}/${id(taskId)}/assignee`, {
+      method: 'POST',
+      json: { assignee_id: assignee },
+    }),
+  );
+}
+
+export function useMove() {
+  return useChange(
+    ({ taskId, to, reason }: { taskId: string; to: TaskTarget; reason?: string | undefined }) =>
+      request<TaskDetail>(`${P.tasks}/${id(taskId)}/transitions`, {
+        method: 'POST',
+        json: reason === undefined ? { to_status: to } : { to_status: to, reason },
+      }),
+  );
+}
+
+export function useLink() {
+  return useChange(({ taskId, factId }: { taskId: string; factId: string }) =>
+    request<Association>(P.links, {
+      method: 'POST',
+      json: { task_id: taskId, outcome_id: factId },
+    }),
+  );
+}
+
+export function useRecordFacts() {
+  return useChange((facts: FactSubmission[]) =>
+    request<Schemas['OutcomeImportResult']>(P.facts, {
+      method: 'POST',
+      json: { outcomes: facts },
+    }),
+  );
+}
+
+export function useCreateTrial() {
+  return useChange((design: TrialDesign) =>
+    request<TrialDetail>(P.trials, { method: 'POST', json: design }),
+  );
+}
+
+/** A changed design, declared as the experiment's next version; the earlier ones stay as they are. */
+/** The next version of ``baseVersion``: refused (409) if a newer one was declared meanwhile. */
+export function useReviseTrial() {
+  return useChange(
+    ({
+      trialId,
+      baseVersion,
+      design,
+    }: {
+      trialId: string;
+      baseVersion: number;
+      design: TrialDesign;
+    }) =>
+      request<TrialDetail>(`${P.trials}/${id(trialId)}/versions`, {
+        method: 'POST',
+        json: { ...design, base_version: baseVersion },
+      }),
+  );
+}
+
+export function useEnroll() {
+  return useChange(
+    ({ trialId, version, accounts }: { trialId: string; version: number; accounts: string[] }) =>
+      request<Enrollment>(`${P.trials}/${id(trialId)}/versions/${String(version)}/assignments`, {
+        method: 'POST',
+        json: { account_ids: accounts },
+      }),
+  );
+}
+
+export function useGenerateSynthetic() {
+  return useChange(({ trialId, version }: { trialId: string; version: number }) =>
+    request<SyntheticResult>(
+      `${P.trials}/${id(trialId)}/versions/${String(version)}/synthetic-outcomes`,
+      { method: 'POST' },
+    ),
+  );
+}

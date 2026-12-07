@@ -74,7 +74,10 @@ _SENSITIVE_PAIRS: Final = frozenset(
     }
 )
 
-_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Za-z])(?=[0-9])")
+#: Word boundaries inside a name: ``contactEmail``, ``Sessions30d``; a digit and then a
+#: capital start a word only when a lowercase letter follows (``30Days``), so a unit such as
+#: ``30D`` stays one word, as ``30d`` does.
+_CAMEL = re.compile(r"(?<=[a-z])(?=[A-Z])|(?<=[0-9])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])")
 _SEPARATORS = re.compile(r"[^a-z0-9]+")
 
 #: An email address anywhere in a value: something@something.tld.

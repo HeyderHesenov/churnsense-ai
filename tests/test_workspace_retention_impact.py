@@ -18,6 +18,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from starlette.datastructures import State
 
 from churnsense.exceptions import SchemaValidationError
 from churnsense.workspace import outcome_schemas as oc
@@ -244,7 +245,13 @@ def test_no_m4_request_has_a_server_derived_field(model):
 def test_a_client_cannot_inject_identity_provenance_or_ids(model, field):
     model.model_validate(SUBMISSIONS[model])  # the control
     if field in model.model_fields:
-        pytest.skip("a reference to an existing record, which this request names")
+        # A reference to an existing record, which this request names (the server reads it,
+        # tests/test_workspace_workflow.py): never a value the client makes up, only an ID.
+        assert field in oc.REFERENCE_FIELDS
+        with pytest.raises(ValidationError) as refused:
+            model.model_validate({**SUBMISSIONS[model], field: "not-an-id"})
+        assert [e["type"] for e in refused.value.errors()] == ["uuid_parsing"]
+        return
     with pytest.raises(ValidationError) as refused:
         model.model_validate({**SUBMISSIONS[model], field: str(MEMBER)})
     assert [e["type"] for e in refused.value.errors()] == ["extra_forbidden"]
@@ -674,22 +681,28 @@ def test_the_m4_modules_store_send_and_time_nothing(name):
         assert forbidden not in source, forbidden
 
 
-def test_nothing_serves_or_imports_m4():
+#: The local workflow preview, the only service that reaches M4 (``workflow_api`` serves it
+#: behind its own switch, in a local deployment only; tests/test_workspace_workflow_api.py).
+WORKFLOW_MODULES = ("workflow.py", "workflow_api.py", "workflow_schemas.py")
+
+
+def test_only_the_local_workflow_preview_serves_or_imports_m4():
     m4 = {f"churnsense.workspace.{name[:-3]}" for name in M4_MODULES}
     for path in sorted((ROOT / "src" / "churnsense").rglob("*.py")):
-        if path.name not in M4_MODULES:
-            assert not _imports(path) & m4, path
+        if path.name in M4_MODULES or (path.parent == WORKSPACE and path.name in WORKFLOW_MODULES):
+            continue
+        assert not _imports(path) & m4, path
 
 
 def test_the_preview_installs_no_m4_route(monkeypatch):
+    """The Data Hub preview's switch alone adds no M4 route: the workflow has a switch of its own."""
     from churnsense.api import main as api_main
-    from churnsense.api import middleware
     from churnsense.workspace import api as preview_api
 
     application = api_main.app
     routes = list(application.router.routes)
-    monkeypatch.setattr(middleware, "LOCAL_UPLOAD_PATHS", middleware.LOCAL_UPLOAD_PATHS)
-    monkeypatch.setattr(middleware, "LOCAL_QUERY_PATHS", middleware.LOCAL_QUERY_PATHS)
+    # The paths install registers live on the application: put its state back afterwards.
+    monkeypatch.setattr(application, "state", State(dict(application.state)))
     try:
         application.openapi_schema = None
         assert preview_api.install(application, {preview_api.FLAG: "1"})

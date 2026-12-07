@@ -22,6 +22,7 @@ from tempfile import SpooledTemporaryFile
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.datastructures import State
 
 from churnsense.config import PROJECT_ROOT, load_config
 from churnsense.workspace import api as preview_api
@@ -53,12 +54,11 @@ def _has_route(app) -> bool:
 def app(monkeypatch) -> Iterator:
     """The service's own application with the preview installed, for this test only."""
     from churnsense.api import main as api_main
-    from churnsense.api import middleware
 
     application = api_main.app
     routes = list(application.router.routes)
-    monkeypatch.setattr(middleware, "LOCAL_UPLOAD_PATHS", middleware.LOCAL_UPLOAD_PATHS)
-    monkeypatch.setattr(middleware, "LOCAL_QUERY_PATHS", middleware.LOCAL_QUERY_PATHS)
+    # The paths install registers live on the application: put its state back afterwards.
+    monkeypatch.setattr(application, "state", State(dict(application.state)))
     application.openapi_schema = None
     assert preview_api.install(application, ON)
     yield application
@@ -81,7 +81,7 @@ def test_the_preview_is_off_by_default():
 
     assert preview_api.FLAG not in os.environ
     assert not _has_route(api_main.app)
-    assert frozenset() == middleware.LOCAL_UPLOAD_PATHS
+    assert frozenset() == middleware.local_upload_paths(api_main.app)
     response = TestClient(api_main.app, base_url=LOCAL, client=LOOPBACK).post(
         PATH, files=_file(payload([row()]))
     )
@@ -124,7 +124,7 @@ _SERVICE = textwrap.dedent(
         "documented": {PATH!r} in main.app.openapi()["paths"],
         "v1_documented": "/api/batch/score" in main.app.openapi()["paths"],
         "status": answer.status_code,
-        "local_uploads": sorted(middleware.LOCAL_UPLOAD_PATHS),
+        "local_uploads": sorted(middleware.local_upload_paths(main.app)),
         "mode": main.load_config().deployment.mode,
     }}))
     """
@@ -208,13 +208,16 @@ def test_another_machine_is_refused(app):
     assert remote.post(PATH, files=_file(payload([row()]))).status_code == 403
 
 
-def test_it_takes_the_upload_limit_where_installed_and_64_kib_where_not(app, monkeypatch):
+def test_it_takes_the_upload_limit_where_installed_and_64_kib_where_not(app):
+    from fastapi import FastAPI
+
     from churnsense.api import middleware
 
     limit = middleware.BodySizeLimit(lambda *_: None, max_bytes=5 * 1_048_576)
-    assert limit.limit_for(PATH) == 5 * 1_048_576
-    assert limit.limit_for(PATH + "/") == middleware.SMALL_BODY_BYTES
-    monkeypatch.setattr(middleware, "LOCAL_UPLOAD_PATHS", frozenset())
+    assert limit.limit_for(PATH, app) == 5 * 1_048_576
+    assert limit.limit_for(PATH + "/", app) == middleware.SMALL_BODY_BYTES
+    # Registered on that application only: no other one, and no request without one.
+    assert limit.limit_for(PATH, FastAPI()) == middleware.SMALL_BODY_BYTES
     assert limit.limit_for(PATH) == middleware.SMALL_BODY_BYTES
 
 
@@ -480,3 +483,51 @@ def test_v1_routes_and_upload_paths_are_unchanged(app):
     assert {"/api/batch/score", "/api/predict/batch", "/predict/batch"} == middleware.BATCH_PATHS
     assert PATH not in spa.PAGES
     assert ("POST", PATH) not in middleware.RATE_LIMITED
+
+
+@pytest.mark.parametrize("owner", ["none", "foreign"])
+def test_a_request_without_the_installing_application_gets_no_local_limits(app, owner):
+    """Local paths belong to the application they were installed on. A request whose scope
+    names no application, or another one, gets the 64 KiB limit and spends no local budget."""
+    import asyncio
+
+    from fastapi import FastAPI
+
+    from churnsense.api import middleware
+    from churnsense.config import RateLimit
+
+    scope_app = None if owner == "none" else FastAPI()
+    limit = middleware.BodySizeLimit(lambda *_: None, max_bytes=5 * 1_048_576)
+    assert limit.limit_for(PATH, scope_app) == middleware.SMALL_BODY_BYTES
+    assert limit.limit_for(PATH, app) == 5 * 1_048_576
+
+    reached = []
+
+    async def inner(scope, receive, send):
+        reached.append(scope["path"])
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            reached.append(message["status"])
+
+    limiter = middleware.RateLimit(inner)
+    rules = {"batch": RateLimit(burst=1, per_seconds=3600)}
+    scope = {"type": "http", "method": "POST", "path": PATH, "client": ("127.0.0.1", 1)}
+    if scope_app is not None:
+        scope["app"] = scope_app
+    original = middleware.RATE_LIMITS
+    middleware.RATE_LIMITS = rules
+    try:
+        for _ in range(3):  # never budgeted here, so never refused
+            asyncio.run(limiter(dict(scope), receive, send))
+        assert reached == [PATH] * 3
+        # The installing application's own requests do spend the batch budget.
+        reached.clear()
+        for _ in range(2):
+            asyncio.run(limiter({**scope, "app": app}, receive, send))
+        assert reached == [PATH, 429]
+    finally:
+        middleware.RATE_LIMITS = original

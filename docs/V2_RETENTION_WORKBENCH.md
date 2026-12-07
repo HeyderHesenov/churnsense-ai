@@ -158,9 +158,9 @@ The prioritised account list.
 | `level` | `attention`, `watch`, `no_signals`, `not_assessed`; repeatable |
 | `status` | the contract's statuses; repeatable |
 | `currency` | three uppercase letters |
-| `segment` | an exact segment name, up to 64 characters |
+| `segment` | a whole segment name, up to 64 characters, in any letter case; surrounding spaces are ignored |
 | `renewal_within_days` | 0–366: assessed accounts renewing within that many days |
-| `q` | up to 100 characters, case-blind, matched in the account ID or name |
+| `q` | up to 100 characters, case-blind, matched in the account ID or name; surrounding spaces are ignored, and only spaces filter nothing |
 | `sort` | `priority` (default), `renewal_asc`, `mrr_desc` (needs `currency`) |
 | `page`, `page_size` | `page` from 1; `page_size` from 1 to 100, default 25 |
 
@@ -187,6 +187,9 @@ One account. It returns:
 - the `history`: all four snapshots, oldest first, each assessed with only itself
   and earlier snapshots.
 
+The page shows a cancellation reason by its contract code, in the reader's
+language (English, Azerbaijani or Russian), never as the raw code.
+
 An ID the dataset does not have returns the service's structured 404:
 `{"error": "not_found", "detail": "No account with that ID.", "problems": []}`.
 
@@ -210,10 +213,12 @@ M2 does not include:
 - authentication, organisations or persistence;
 - imports kept from the Data Hub;
 - native integrations;
-- Action Center work items or playbooks (M3 adds their contracts only:
-  `docs/V2_RETENTION_ACTION_CENTER.md`);
-- campaigns, intervention outcomes or experiments (M4 adds outcome and experiment
-  contracts only: `docs/V2_RETENTION_IMPACT_EXPERIMENTS.md`);
+- Action Center tasks or playbooks (M3 adds them, operational locally behind a
+  separate workflow switch: `docs/V2_RETENTION_ACTION_CENTER.md`; a task copies its
+  evidence from these assessments, and M2's responses are unchanged);
+- campaigns, intervention outcomes or experiments (M4 adds outcomes and descriptive
+  experiments, operational locally: `docs/V2_RETENTION_IMPACT_EXPERIMENTS.md`; no
+  outcome is ever derived from an M2 level or signal);
 - a SaaS model;
 - UI pages (M5 adds a local, opt-in preview front end over these reads:
   `docs/V2_PREVIEW_WORKSPACE.md`).

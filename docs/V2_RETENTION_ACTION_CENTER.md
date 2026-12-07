@@ -7,21 +7,30 @@ The third piece of ChurnSense V2. The V2 workflow is
 |---|---|---|
 | Data | M1 Data Hub preview (`docs/V2_DATA_HUB_PREVIEW.md`) | Served locally, stateless |
 | Understand risk, Prioritize | M2 Customer Intelligence and Retention Workbench (`docs/V2_RETENTION_WORKBENCH.md`) | Served locally, synthetic, stateless |
-| Act | **M3 Retention Action Center: this document** | **Contracts and checks only. Not served** |
-| Measure | M4 Retention Impact and Experiments (`docs/V2_RETENTION_IMPACT_EXPERIMENTS.md`) | Contracts and pure analysis only |
+| Act | **M3 Retention Action Center: this document** | **Operational locally**: served behind the workflow switch, stored in a local SQLite file, one fictional reviewer |
+| Measure | M4 Retention Impact and Experiments (`docs/V2_RETENTION_IMPACT_EXPERIMENTS.md`) | Operational locally, the same way |
 
-M3 is the foundation of the Act step. It defines how a future authenticated
-ChurnSense workspace will find a playbook for an M2 risk indicator, propose a
-retention task, assign it, require a person's approval before work starts,
-move it through its lifecycle, and keep the evidence for why it was proposed.
+M3 is the Act step. It finds a playbook for an M2 risk indicator, proposes a
+retention task, assigns it, requires a person's approval before work starts,
+moves it through its lifecycle, and keeps the evidence for why it was proposed.
 
-**Nothing in M3 is operational.** There is no route, no database, no stored
-task and no task execution. There are no notifications, no integrations and no
-user interface. M3 contains three things:
+**M3 is operational locally, as a portfolio demo.** With the local workflow
+preview switched on (`CHURNSENSE_V2_WORKFLOW_PREVIEW=1`, beside the V2 preview's
+own switch, in a `local` deployment only), the API serves the task routes below,
+stores tasks and their audit events in a local SQLite file, and the V2 front end
+has an Actions page and a task card on each account. It is **not** a production
+service: there is no sign-in, no organization and no tenant isolation; one fixed,
+fictional local reviewer acts, and the assignees are fictional demo people.
+Nothing is sent to a customer, and no playbook runs by itself.
 
-- a fixed, versioned playbook catalog;
-- typed, validated request and response contracts;
-- pure functions that check playbook applicability and lifecycle moves.
+M3 has two layers:
+
+- **the contracts** - a fixed, versioned playbook catalog; typed, validated
+  request and response models; pure functions that check playbook applicability
+  and lifecycle moves - which decide every rule;
+- **the local workflow service** (`docs/V2_PREVIEW_RUNTIME.md`, "The local
+  workflow") which carries them out on stored state and derives everything a
+  request may not carry.
 
 The code is in `src/churnsense/workspace/`, apart from V1 and from M1 and M2:
 
@@ -29,9 +38,15 @@ The code is in `src/churnsense/workspace/`, apart from V1 and from M1 and M2:
 |---|---|
 | `action_playbooks.py` | The playbook catalog, its indexes and applicability (`applicable`, `require_applicable`) |
 | `action_lifecycle.py` | Task statuses, the transition table and the checks for transitions, assignment and due dates |
-| `action_schemas.py` | The future API's typed requests and responses, and `check_proposal` |
+| `action_schemas.py` | The API's typed requests and responses, and `check_proposal` |
+| `workflow.py` | The local service: proposals, assignment, moves and audit events on stored state (M3), and M4's outcomes and experiments |
+| `workflow_store.py` | The local SQLite file: schema versions, foreign keys, append-only triggers, transactions |
+| `workflow_api.py` | The routes under `/api/v2/workflow`, behind both switches and `deployment.mode: local` |
+| `workflow_schemas.py` | The local preview's own response models (status, counts, the account's playbooks) |
 
-Tests are in `tests/test_workspace_action_center.py`.
+Tests are in `tests/test_workspace_action_center.py` (the contracts),
+`tests/test_workspace_workflow.py` (the service), `tests/test_workspace_workflow_store.py`
+(the file) and `tests/test_workspace_workflow_api.py` (the routes and their gate).
 
 ## Playbooks
 
@@ -136,7 +151,7 @@ of an intervention.
 
 ## The retention task contract
 
-These are the shapes a future service will return. They are in
+These are the shapes the local service returns. They are in
 `action_schemas.py`. Every model is frozen and refuses unknown fields. Every
 list is bounded, and every timestamp must carry a time zone. A refusal never
 quotes the value it refused.
@@ -204,7 +219,10 @@ The contract checks that the evidence is consistent:
 - `action`;
 - `actor_id`;
 - `occurred_at`;
-- `from_status`, `to_status`, `assignee_id` and `reason`, as the action needs.
+- `from_status`, `to_status`, `assignee_id` and `reason`, as the action needs;
+- `previous_assignee_id`, only on `task_assigned` and `task_unassigned`: who
+  the task was assigned to before, never the same as `assignee_id`. The
+  history reads "reassigned from X to Y" rather than only the new name.
 
 `action` is one of:
 
@@ -261,21 +279,51 @@ new error framework is added.
 The lifecycle is deliberately small. It has no custom statuses, no
 configurable state machine and no workflow engine.
 
-## Future API
+## The local API
 
-These operations are **designed, not implemented**. No route exists. The
-contracts are not in the OpenAPI schema, even with the V2 preview switched on.
-The paths are the intended design under `/api/v2`, behind authentication.
+These routes are served only with **both** V2 switches on
+(`CHURNSENSE_V2_DATA_HUB_PREVIEW=1` and `CHURNSENSE_V2_WORKFLOW_PREVIEW=1`) in a
+deployment whose `deployment.mode` is `local`. Otherwise they are not in the
+OpenAPI schema and every one answers 404; a public demo never installs them,
+whatever its environment says. They sit behind the service's own layers
+(loopback, hosts, same-origin writes, the 64 KB JSON limit, rate limits).
 
-| Operation | Intended request | Response contract |
+| Operation | Request | Response |
 |---|---|---|
-| List playbooks | `GET /api/v2/playbooks` | `PlaybookCatalog` (from `catalog_out()`) |
-| Propose a task | `POST /api/v2/tasks` with `CreateTaskRequest` | `TaskDetail` |
-| List tasks | `GET /api/v2/tasks` with `TaskListQuery` | `TaskPage` |
-| Task detail | `GET /api/v2/tasks/{task_id}` | `TaskDetail` |
-| Task audit trail | `GET /api/v2/tasks/{task_id}/events` | `TaskEventPage` |
-| Assign or unassign | `PUT /api/v2/tasks/{task_id}/assignee` with `AssignTaskRequest` | `TaskDetail` |
-| Approve, start, complete, dismiss, cancel | `POST /api/v2/tasks/{task_id}/transitions` with `TransitionTaskRequest` | `TaskDetail` |
+| Workflow status (principal, assignees, simulated date) | `GET /api/v2/workflow/status` | `WorkflowStatus` |
+| List playbooks | `GET /api/v2/workflow/playbooks` | `PlaybookCatalog` |
+| An account's applicable playbooks and tasks | `GET /api/v2/workflow/accounts/{account_id}/playbooks` | `AccountPlaybooks` |
+| Propose a task | `POST /api/v2/workflow/tasks` with `CreateTaskRequest` | `TaskDetail` (201) |
+| List tasks | `GET /api/v2/workflow/tasks` with `TaskListQuery` | `TaskPage` |
+| Task counts by status | `GET /api/v2/workflow/tasks/counts` | `TaskStatusCounts` |
+| Task detail | `GET /api/v2/workflow/tasks/{task_id}` | `TaskDetail` |
+| Task audit trail | `GET /api/v2/workflow/tasks/{task_id}/events` | `TaskEventPage` |
+| Assign or unassign | `POST /api/v2/workflow/tasks/{task_id}/assignee` with `AssignTaskRequest` | `TaskDetail` |
+| Approve, start, complete, dismiss, cancel | `POST /api/v2/workflow/tasks/{task_id}/transitions` with `TransitionTaskRequest` | `TaskDetail` |
+
+A refusal is the service's `ErrorResponse`: `error` is the rule's stable code
+(`approval_required`, `terminal_status`, `duplicate_open_task`,
+`playbook_not_applicable`, `unknown_playbook`, `unknown_status`, ...),
+`problems` lists the reasons. Every code the workflow can send has its own
+sentence on the page in English, Azerbaijani and Russian; a test scans the
+service's sources for codes and fails on one without words. A second open
+task from the same playbook for the same account is refused with 409 (a partial
+unique index enforces it even under concurrent requests). Every change and its
+audit event are written in one transaction: a failed audit write leaves no task
+and no event.
+
+A task is proposed only on fresh evidence. The M2 assessment is dated 31 October
+2026; once it is more than 30 days old on the simulated date
+(`MAX_EVIDENCE_AGE_DAYS`), a proposal is refused with `422 stale_assessment`.
+`AccountPlaybooks.evidence` gives its date, its age in days, the limit and
+whether it is stale, and the account's task card shows them. Its `tasks` are the
+newest ones with `tasks_total` beside them, so the card says "newest N of M",
+and an open task is found by its own query, never only among the newest; the applicable
+playbooks stay readable, and existing tasks keep moving through their lifecycle.
+The task card on Actions shows the same date and age, marked stale past the
+limit. After a move, the page announces the new status in a `role="status"`
+message and moves keyboard focus to it (the button pressed may no longer
+exist); a background refresh never takes focus.
 
 ### Requests
 
@@ -322,8 +370,12 @@ from the server's assessment. It creates, stores and changes nothing.
 
 ## Trust boundaries: tenant and actor
 
-The future workspace will be multi-tenant and authenticated. The contracts are
-built so a client cannot claim an identity or evidence:
+A production workspace would be multi-tenant and authenticated; the local
+preview is neither (one fixed reviewer, no organization). The contracts are
+built so a client cannot claim an identity or evidence, and the local service
+already keeps the actor and evidence rules: the actor is always the local
+principal, evidence is copied from the server's own M2 assessment, and every
+status and timestamp is the server's.
 
 - **`organization_id` is never accepted from a client.** The service takes the
   organization from the authenticated session. The service must also verify
@@ -354,53 +406,56 @@ produced.
 
 ## Implemented now, and deferred
 
-**Implemented (M3):**
+**Implemented (M3), operational locally:**
 
 - the playbook catalog and its exact M2 mapping;
-- applicability from recorded M2 evidence;
+- applicability from the account's current M2 assessment;
 - typed request and response contracts with their consistency rules;
 - the lifecycle table and its transition, assignment and due-date checks;
-- the proposal check;
-- tests and this document.
+- the routes above, with the proposal, assignment and move checks applied to
+  stored state, and an append-only audit event for every change, in one
+  transaction;
+- persistence in a local SQLite file (`docs/V2_PREVIEW_RUNTIME.md`);
+- a fixed local demo principal ("Local demo reviewer") and three fictional
+  demo assignees, standing in for authentication and organization membership;
+- a simulated date for due dates and the audit trail (the synthetic accounts
+  are as of 31 October 2026);
+- the Actions page (`/v2/actions`) and a task card on each account page
+  (`/v2/account`), in English, Azerbaijani and Russian;
+- tests: contracts, service, storage, routes and gate, front-end components,
+  and browser journeys (`frontend/e2e/v2-workflow.spec.ts`, Journey A).
 
-**Deliberately deferred.** None of these exist yet:
+**Still production-only.** None of these exist:
 
-- persistence: no database, models, migrations, repositories, cache or
-  in-memory task state;
-- creating, updating, assigning or moving a task;
-- any Action Center route;
 - authentication, authorization, organizations, memberships, tenant isolation
-  or row-level security;
+  or row-level security; the local principal is not an identity;
+- a managed or shared database, backups, migrations beyond the local file's own
+  schema versions;
 - notifications (email, SMS, Slack), Stripe, CRM or other integrations;
 - automatic customer outreach or automatic playbook execution;
 - agents, language-model calls or generated actions;
 - background jobs, schedulers or queues;
-- front-end pages;
-- measuring outcomes (the Measure step).
+- any deployment: the public demo and the default build have none of it.
 
 M3 does not change:
 
 - M1 or M2 behaviour, thresholds, synthetic data or validation;
-- the feature gate (`CHURNSENSE_V2_DATA_HUB_PREVIEW`);
-- `api/main.py` or the middleware;
-- the committed OpenAPI artifacts;
-- any deployment file;
-- the V1 model.
+- the V1 model, its scoring, thresholds, evaluation or API behaviour;
+- the middleware, the public demo or any deployment file.
 
-## How a future implementation connects
+## How a production implementation would connect
 
-A later authenticated, multi-tenant phase can build on these pieces without
-changing their meaning:
+A later authenticated, multi-tenant phase can keep the contracts and the
+service's checks and replace what the local preview supplies:
 
-1. An authentication layer establishes the principal: the organization and
-   the member.
-2. A persistence layer stores tasks and audit events under the organization.
-   It also keeps each account's latest M2 assessment.
-3. Routes for the operations above validate the request with these models.
-   They load the organization's account and assessment. They call
-   `check_proposal`, `validate_transition`, `validate_assignment` and
-   `validate_due_date`. Then they write the task and its audit event together,
-   with the principal as actor, and answer with these response models.
-4. The V2 feature gate and the V1 layers (loopback or proxy, hosts, origins,
-   body limits, rate limits) stay in front of those routes, as they do for M1
-   and M2.
+1. An authentication layer establishes the principal - the organization and
+   the member - in place of the fixed local reviewer.
+2. A managed database stores tasks and audit events under the organization,
+   with the same constraints (one open task per account and playbook,
+   append-only events) and keeps each account's latest M2 assessment.
+3. The routes keep validating with these models, load the organization's
+   account and assessment, call `check_proposal`, `validate_transition`,
+   `validate_assignment` and `validate_due_date`, and write the task and its
+   audit event together, with the principal as actor.
+4. The V2 feature gates and the V1 layers (loopback or proxy, hosts, origins,
+   body limits, rate limits) stay in front of those routes.

@@ -15,13 +15,29 @@
  *   suppressed group, or a final-evaluation figure in any API response, or an
  *   IBM Telco customer ID in any response or in the final page;
  * - on the public-demo server, a customer of its "dataset" (an ``E2E-`` ID) in
- *   any response or in the final page: that server may know none.
+ *   any response or in the final page: that server may know none;
+ * - an API request whose body would go unchecked (responseBodies.ts): one that
+ *   cannot be read while its document is still shown, or times out; one the shown
+ *   document sent that is still in flight when the bounded wait ends; one sent after
+ *   the checks began. Every API
+ *   request ends in one category of that ledger, counted in the test's attachment
+ *   and printed for the run by audit-reporter.ts; a body discarded with its document
+ *   (the page navigated on) or with the page, and a redirect, are expected, and
+ *   named in the test's annotations too.
  */
 import { expect, test as base, type Page, type Request, type Route } from '@playwright/test';
 import type { components } from '../src/api/schema';
-import { DATASET_PREFIX, PUBLIC_PROJECT, V2_PROJECT } from './global-setup';
+import { DATASET_PREFIX, PUBLIC_PROJECT, V2_PROJECT, V2_WORKFLOW_PROJECT } from './global-setup';
+import { AUDIT_ATTACHMENT, ResponseBodies, type Body } from './responseBodies';
 
 export type ErrorResponse = components['schemas']['ErrorResponse'];
+
+/**
+ * How long the checks wait for the API requests still in flight when a test ends, so
+ * that a response finishing just then is read and checked too; one that never finishes
+ * is not waited for past it, and fails the test.
+ */
+const SETTLE_MS = 3_000;
 
 /** The widths every page is laid out at: a narrow phone up to a desktop. */
 export const WIDTHS = [320, 375, 768, 1024, 1440] as const;
@@ -48,13 +64,6 @@ export interface Guard {
   allowFailedRequest: (pattern: RegExp) => void;
   /** A policy violation this test provokes on purpose (by its effective directive). */
   allowCspViolation: (directive: string) => void;
-}
-
-interface Body {
-  url: string;
-  type: string;
-  text: string;
-  status?: number;
 }
 
 /** Splits one CSV line into its cells, honouring quotes ("" is a quote inside one). */
@@ -113,7 +122,7 @@ function leaksInJson(value: unknown, at: string, found: string[]): void {
  * suppressed group's figures, a final-evaluation figure (none is recorded for
  * the synthetic model), or an IBM Telco customer ID.
  */
-export function leaks({ url, type, text }: Body): string[] {
+export function leaks({ url, type, text }: Pick<Body, 'url' | 'type' | 'text'>): string[] {
   const found: string[] = [];
   const path = new URL(url).pathname;
   if (datasetIds(text).length > 0) found.push(`${path}: an IBM Telco customer ID`);
@@ -244,9 +253,8 @@ export const test = base.extend<{ guard: Guard }>({
       const allowedCsp: string[] = [];
       const inFlight = new Map<string, number>();
       const keys = new WeakMap<Request, string>();
-      const bodies: Promise<Body | null>[] = [];
       // The V2 Preview runs on the Vite dev server, under StrictMode's double mount.
-      const devServer = testInfo.project.name === V2_PROJECT;
+      const devServer = [V2_PROJECT, V2_WORKFLOW_PROJECT].includes(testInfo.project.name);
       // Per request: its repeats while in flight, and its copies the page cancelled.
       const resent = new Map<string, { problem: string; times: number }>();
       const cancelled = new Map<string, number>();
@@ -290,6 +298,11 @@ export const test = base.extend<{ guard: Guard }>({
         navigation = null;
         generation += 1;
       });
+      const responses = new ResponseBodies({
+        document: () => generation,
+        closed: () => page.isClosed(),
+      });
+      const isApi = (url: string) => new URL(url).pathname.startsWith('/api/');
       page.on('request', (request) => {
         const url = request.url();
         if (url.startsWith('data:') || url.startsWith('blob:')) return;
@@ -298,6 +311,7 @@ export const test = base.extend<{ guard: Guard }>({
           if (request.frame() === page.mainFrame()) navigation = withoutHash(url);
           return;
         }
+        if (isApi(url)) responses.sent(request);
         const sent = key(request.method(), url, request.postData());
         const counted = `${String(generation)} ${sent}`;
         if (inFlight.has(counted)) {
@@ -328,24 +342,14 @@ export const test = base.extend<{ guard: Guard }>({
         const failure = request.failure()?.errorText ?? 'failed';
         // Navigating away, or the app cancelling a superseded query, aborts a request.
         const aborted = failure === 'net::ERR_ABORTED' && url.startsWith(origin);
+        if (isApi(url)) responses.failed(request, aborted);
         if (!aborted && !allowedFailures.some((p) => p.test(url))) {
           problems.push(`request failed (${failure}): ${url}`);
         }
       });
-      page.on('response', (response) => {
-        if (!new URL(response.url()).pathname.startsWith('/api/')) return;
-        bodies.push(
-          response.text().then(
-            (text) => ({
-              url: response.url(),
-              type: response.headers()['content-type'] ?? '',
-              text,
-              status: response.status(),
-            }),
-            // A body is gone once the page has navigated past it.
-            () => null,
-          ),
-        );
+      // Every API body that reached the page is read and checked (responseBodies.ts).
+      page.on('requestfinished', (request) => {
+        if (isApi(request.url())) responses.finished(request);
       });
 
       await use({
@@ -354,6 +358,9 @@ export const test = base.extend<{ guard: Guard }>({
         allowCspViolation: (directive) => allowedCsp.push(directive),
       });
 
+      // The responses finishing as the test ends are read too, and every read is waited
+      // for; then the ledger is sealed: an API request after this fails the test.
+      await responses.settle(SETTLE_MS);
       // Each repeat must be matched by a cancelled copy: StrictMode's double mount
       // sends a GET twice and cancels one. A third copy, or none cancelled, fails.
       for (const [counted, { problem, times }] of resent) {
@@ -361,8 +368,7 @@ export const test = base.extend<{ guard: Guard }>({
       }
       const publicDemo = testInfo.project.name === PUBLIC_PROJECT;
       const refused = new Map<string, string>();
-      for (const body of await Promise.all(bodies)) {
-        if (!body) continue;
+      for (const body of responses.bodies) {
         problems.push(...leaks(body));
         if (body.status === 429) refused.set(body.url, refusal(body.text));
         if (publicDemo && body.text.includes(DATASET_PREFIX)) {
@@ -377,6 +383,17 @@ export const test = base.extend<{ guard: Guard }>({
           problems.push('the page shows a customer of the dataset');
         }
       }
+      // The ledger, once the checks are done: a body unchecked for no expected reason
+      // fails the test; the expected ones are named; the counts go to the reporter.
+      const audit = responses.audit();
+      problems.push(...audit.problems);
+      for (const note of audit.notes) {
+        testInfo.annotations.push({ type: 'API body not checked', description: note });
+      }
+      await testInfo.attach(AUDIT_ATTACHMENT, {
+        body: JSON.stringify({ counts: audit.counts, unchecked: audit.unchecked }),
+        contentType: 'application/json',
+      });
       // A refusal the test did not expect names whose limit it was: a budget's
       // (rate_limited) or the in-flight cap's (too_many_in_flight).
       const named = problems.map((problem) => {

@@ -204,6 +204,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A V2 Prototype note (a longer translation) wraps under its label rather than being cut. */
+.navNote.v2Note {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
 .navLink[aria-current='page'] .navNote {
   color: var(--ink-2);
 }

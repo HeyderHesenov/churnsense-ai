@@ -170,8 +170,13 @@ def _explicit(
 ) -> list[Assignment]:
     """``explicit`` checked against the file and the contract; every problem, or the assignments."""
     by_name: dict[str, list[Column]] = {}
+    # A long name is shown cut short; the page sends back what it was shown, so the shortened
+    # name finds its column too (and names every column it could be).
+    by_shown: dict[str, list[Column]] = {}
     for column in kept:
         by_name.setdefault(column.header.strip(), []).append(column)
+        if column.name != column.header.strip() and column.name.endswith("…"):
+            by_shown.setdefault(column.name, []).append(column)
     personal = {c.header.strip() for c in dropped}
     problems: list[str] = []
     applied: list[Assignment] = []
@@ -184,7 +189,7 @@ def _explicit(
                 f"'{_shown(source)}' holds personal identifiers and cannot be mapped to any field"
             )
             continue
-        found = by_name.get(name, [])
+        found = by_name.get(name) or by_shown.get(name, [])
         if not found:
             problems.append(f"'{_shown(source)}' is not a column of the file")
         elif len(found) > 1:

@@ -29,7 +29,13 @@ SaaS accounts (V2).**
   never imported or stored.
 - Runs on your own machine only. No authentication, no managed database, no persistent
   customer-data storage; not a production or multi-tenant SaaS, and never for real customer
-  data. The later workflow steps (Action Center, Impact & Experiments) are contracts only.
+  data.
+- The later workflow steps run locally too, behind their own switch: the Action Center
+  proposes and tracks human-approved retention tasks, and Impact & Experiments records
+  outcomes and describes experiments by assigned arm, in a local SQLite file with one
+  fictional reviewer. Their synthetic outcomes are illustrative only, and no result is
+  presented as causal ([Action Center](docs/V2_RETENTION_ACTION_CENTER.md),
+  [Impact & Experiments](docs/V2_RETENTION_IMPACT_EXPERIMENTS.md)).
 
 [V1 and V2 compared](#v1-and-v2-are-different-things) · [Screenshots](#screenshots) ·
 [Quickstart](#quickstart) · [Documentation index](docs/README.md)

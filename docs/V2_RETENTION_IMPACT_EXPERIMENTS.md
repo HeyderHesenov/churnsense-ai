@@ -7,8 +7,8 @@ The fourth piece of ChurnSense V2. The V2 workflow is
 |---|---|---|
 | Data | M1 Data Hub preview (`docs/V2_DATA_HUB_PREVIEW.md`) | Served locally, stateless |
 | Understand risk, Prioritize | M2 Customer Intelligence and Retention Workbench (`docs/V2_RETENTION_WORKBENCH.md`) | Served locally, synthetic, stateless |
-| Act | M3 Retention Action Center (`docs/V2_RETENTION_ACTION_CENTER.md`) | Contracts and checks only |
-| Measure | **M4 Retention Impact and Experiments: this document** | **Contracts, pure metrics and a descriptive analysis only. Not served** |
+| Act | M3 Retention Action Center (`docs/V2_RETENTION_ACTION_CENTER.md`) | Operational locally, behind the workflow switch |
+| Measure | **M4 Retention Impact and Experiments: this document** | **Operational locally**: served behind the workflow switch, stored in a local SQLite file, descriptive only |
 
 ## Why measure
 
@@ -33,10 +33,31 @@ and the wording:
    is descriptive only. It is not a causal estimate and not a significance
    test, and it never names a winning arm.
 
-**Nothing in M4 is operational.** There is no route, no stored outcome or
-experiment, no enrollment, no randomization and no execution. M4 uses nothing
-from M2's synthetic data. No synthetic account, status or risk signal is ever
-treated as an outcome.
+**M4 is operational locally, as a portfolio demo.** With the local workflow
+preview switched on (`CHURNSENSE_V2_WORKFLOW_PREVIEW=1`, beside the V2 preview's
+own switch, in a `local` deployment only), the API records outcomes, computes
+retention per window and currency, stores experiments, enrolls accounts with a
+server-side random assignment and describes them by assigned arm; the V2 front
+end has a Measure page. It is not a production service: no sign-in, no
+organization, no real customer, no integration. Nothing is ever sent to an
+account, and no experiment delivers an intervention.
+
+Outcomes have two sources in the preview, never mixed up:
+
+- **`manual_import`**: a fact a person types on the Measure page (or posts to
+  `POST /api/v2/workflow/outcomes`). The server records the source, the
+  recorder (the local reviewer) and the time.
+- **`synthetic_demo`**: illustrative outcomes the preview generates for its own
+  synthetic accounts, so the measurement workflow has something to show. Every
+  place that shows them carries the banner **"Synthetic demo outcomes —
+  illustrative only, not real customer results."** They are drawn by
+  `synthetic_outcomes.py` from the account identifier, the window, the starting
+  MRR and the currency only - deterministically, from a SHA-256 of a fixed
+  seed - and never from an M2 level, an indicator, a task or an experiment arm.
+  A test reads the module's source to prove it. No synthetic outcome is
+  evidence of anything.
+
+No M2 status or risk signal is ever treated as an outcome.
 
 The code is in `src/churnsense/workspace/`, in the same flat layout as M1 to M3:
 
@@ -46,9 +67,13 @@ The code is in `src/churnsense/workspace/`, in the same flat layout as M1 to M3:
 | `retention_metrics.py` | Pure logo retention, GRR, NRR and coverage |
 | `experiment_schemas.py` | Experiment definition, assignment, outcome link and analysis result shapes |
 | `experiment_analysis.py` | Pure assignment checks, outcome linking and the descriptive analysis |
+| `workflow.py`, `workflow_store.py`, `workflow_api.py`, `workflow_schemas.py` | The local service, its SQLite file and its routes (shared with M3, `docs/V2_RETENTION_ACTION_CENTER.md`) |
+| `synthetic_outcomes.py` | The illustrative `synthetic_demo` outcomes, independent of every risk signal and arm |
 
-Tests are in `tests/test_workspace_retention_impact.py` and
-`tests/test_workspace_experiments.py`. Every outcome, assignment and experiment
+Tests are in `tests/test_workspace_retention_impact.py`,
+`tests/test_workspace_experiments.py`, and for the local service
+`tests/test_workspace_workflow*.py` and `frontend/e2e/v2-workflow.spec.ts`
+(Journeys B and C). In the contract tests, every outcome, assignment and experiment
 in them is test data, written by hand. None of it is a measured result.
 
 ## The outcome record
@@ -449,10 +474,13 @@ with its count per arm:
 - `incomplete_outcome_data`, for arms whose ITT rate is unavailable. It notes
   that the observed-outcome diagnostic is not the ITT estimate;
 - `itt_comparison_unavailable`;
+- `small_arm`, for an arm with fewer than 30 matured accounts (and more than
+  none): there each account moves its rate by several points;
 - `outcomes_not_used`, for records that match no assignment's account and
   window.
 
-There is no minimum sample size: the actual counts and coverage are reported.
+There is no minimum sample size and no power calculation: the actual counts and
+coverage are reported, and a small arm is named rather than hidden.
 
 ### Why the result cannot be read as causal
 
@@ -482,28 +510,115 @@ A higher rate in one arm, ITT or observed, is not evidence that the treatment wo
 Without a statistical analysis it may be chance. Missing or unknown outcomes
 that differ between arms can also move the observed rates.
 
-## Future API (contracts only)
+## The local API
 
-These operations are **designed, not implemented**. No route exists, and the
-OpenAPI schema is unchanged, even with the V2 preview switched on. A test
-checks this. The paths are the intended design under `/api/v2`, behind
-authentication.
+Served only with both V2 switches on in a `local` deployment, under
+`/api/v2/workflow`; otherwise absent from the OpenAPI schema and 404. The
+service's layers (loopback, hosts, same-origin writes, body limit, rate limits)
+stay in front.
 
-| Operation | Intended request | Contract |
+| Operation | Request | Response |
 |---|---|---|
-| Submit or import outcomes | `POST /api/v2/outcomes` | `OutcomeImportRequest` (of `OutcomeSubmission`) → `AccountOutcome` records |
-| Retention metrics for a window | `GET /api/v2/retention/metrics` | `RetentionMetricsQuery` → `RetentionMetrics` |
-| Outcome coverage and quality | `GET /api/v2/retention/coverage` | `RetentionMetricsQuery` → `MeasurementCoverage` |
-| Create an experiment | `POST /api/v2/experiments` | `CreateExperimentRequest` → `ExperimentDefinition` |
-| List experiments | `GET /api/v2/experiments` | `ExperimentList` |
-| Record a trusted assignment | `POST /api/v2/experiments/{experiment_id}/versions/{version}/enrollments` | `EnrollAccountRequest` → `ExperimentAssignment` (arm chosen by the server) |
-| Descriptive analysis | `GET /api/v2/experiments/{experiment_id}/versions/{version}/analysis` | `ExperimentAnalysisQuery` → `ExperimentAnalysis` |
-| Link a completed task to an outcome | `POST /api/v2/task-outcome-links` | `LinkTaskOutcomeRequest` → `TaskOutcomeAssociation` |
+| Record outcomes (manual import) | `POST /outcomes` with `OutcomeImportRequest` | `OutcomeImportResult` (201) |
+| List outcomes | `GET /outcomes` | `OutcomePage` |
+| The windows with outcomes | `GET /outcome-windows` | `OutcomeWindows` |
+| Retention for a window | `GET /retention-metrics` | `RetentionMetrics` |
+| Outcome coverage | `GET /coverage` | `MeasurementCoverage` |
+| Declare an experiment | `POST /experiments` with `CreateExperimentRequest` | `ExperimentDetail` (201) |
+| A new version of a design | `POST /experiments/{experiment_id}/versions` | `ExperimentDetail` |
+| List experiments, or one | `GET /experiments`, `GET /experiments/{experiment_id}` | `ExperimentOverview`, `ExperimentDetail` |
+| Eligible accounts (from the M2 baseline) | `GET …/versions/{version}/eligible-accounts` | `EligiblePage` |
+| Enroll accounts (arm chosen by the server) | `POST …/versions/{version}/assignments` | the assignments (201) |
+| Assignments | `GET …/versions/{version}/assignments` | the assignments |
+| Experiment outcome links | `GET …/versions/{version}/outcomes` | the links |
+| Generate synthetic outcomes (no body) | `POST …/versions/{version}/synthetic-outcomes` | counts and the banner |
+| Descriptive ITT analysis | `GET …/versions/{version}/analysis` | `ExperimentAnalysis` |
+| A completed task's later outcomes | `GET /tasks/{task_id}/outcome-candidates` | `TaskLinkCandidates` |
+| Link a completed task to an outcome | `POST /task-outcome-links` with `LinkTaskOutcomeRequest` | `TaskOutcomeAssociation` (201) |
+| Links | `GET /task-outcome-links` | `AssociationList` |
 
-Refusals reuse the existing conventions. A contract violation is a 422 through
-FastAPI's validation handler. A rule check raises `SchemaValidationError` or
-M3's `ActionRefused`, which the service already answers as a 422
-`invalid_input` with `problems`.
+The rules the service enforces on stored state:
+
+- **Outcomes**: one record per account and window; the source, recorder and
+  time are the server's; an unknown or not-yet-observed outcome is never
+  counted as churned, retained or zero MRR. A manual import that contradicts the
+  demo account's own snapshots is refused whole with `422
+  contradicts_snapshot`: a currency the account never bills in, or, when a
+  snapshot is dated on the window's first day, a starting MRR other than that
+  snapshot's.
+- **Lists say how many there are**: the outcome windows (newest 100), the
+  experiments and the task-outcome links (newest 200) each carry `total`, and
+  the page says "N of M" when it shows fewer than there are.
+- **Experiments**: a declared definition never changes (a changed design is a
+  new version); enrollment only inside the declared enrollment period; only
+  accounts eligible on the M2 baseline snapshot (an account with zero MRR is
+  refused); an account already in that experiment version is refused (409,
+  and none of the request is enrolled); only the newest version enrolls; the arm is drawn
+  by the server with an injectable random generator (`random.SystemRandom` in
+  the service, a seeded one in tests) and never accepted from a request. It is
+  simple randomization: each account is drawn independently with the declared
+  allocation, so the arms' sizes can differ from it (there is no blocking or
+  stratification).
+- **One design per name, one revision per version**: declaring a new experiment
+  whose name matches an existing one (ignoring case and surrounding spaces) is
+  refused with `409 experiment_exists`, so a double submit does not create two;
+  a changed design is revised instead. A revision names the version it was based
+  on (`base_version`, a JSON integer): if a newer version exists it is refused
+  with `409 version_conflict`, and a design identical to the newest version's is
+  refused with `422 unchanged_design`.
+- **Why a version enrolls nobody**: the eligibility list of a superseded
+  version, or of one outside its enrollment period on the simulated date, has no
+  rows and says why in `closed` (`version_superseded`, `enrollment_not_started`
+  or `enrollment_closed`), with the same rule as an enrollment request.
+- **One experiment at a time per account**: an account is never in two
+  assignments whose outcome windows overlap, across every experiment and
+  version. Each window runs from the assignment date for its version's
+  `outcome_window_days` (both ends included, as in the analysis). A request
+  naming such an account is refused whole with `409 enrolled_elsewhere`,
+  checked in the same `BEGIN IMMEDIATE` transaction as the enrollment, so two
+  concurrent enrollments cannot both win; the answer names neither the other
+  experiment nor its version. The eligibility list leaves those accounts out
+  (`excluded.overlapping_assignment`). An assignment whose window has ended does
+  not block a later one: an account is never banned for good. Assignments
+  already recorded, and their analysis, are unchanged.
+- **Fresh baselines only**: a baseline snapshot more than 30 days old on the
+  simulated date is stale; enrolling on one is refused (`422
+  stale_assessment`) and the eligibility list leaves it out
+  (`excluded.stale_assessment`). Each eligible account carries its snapshot's
+  date and age (`snapshot_age_days`).
+- **The measurement date** (`as_of`) of retention metrics, coverage and the
+  analysis may not be after the simulated date (`422 as_of_after_today`). An
+  earlier date works as before; an account whose window has not ended by it is
+  immature, never missing.
+- **Versions on Measure**: the page lists every version of the shown
+  experiment, each with its own immutable design, enrollment counts by arm and
+  analysis. The newest is marked as the one that enrolls; an earlier one is
+  read only. "Revise as version N" declares the changed design as the next
+  version (`POST /experiments/{experiment_id}/versions`), leaving the earlier
+  versions, their assignments, outcomes and links as they were.
+- **The whole workspace's evidence**: `GET /status` carries `evidence`, the
+  freshness of the synthetic snapshot on the simulated date. Once it is stale,
+  Actions and Measure say so once under the workspace bar: nothing new can be
+  proposed or enrolled, everything recorded stays readable, and since the date
+  never moves back the only way to fresh evidence is the confirmed reset
+  ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)). Nothing rewrites the date or
+  bypasses the limit.
+- **Words on Measure**: the API keeps its codes and counts language-neutral. The
+  page builds every analysis sentence (an arm's missing ITT rate, why a
+  comparison is unavailable, each limitation by its `code`) from those codes and
+  counts in English, Azerbaijani or Russian, and names the measurement date
+  rather than `as_of`. Experiment names, objectives and a person's reasons are
+  shown as written (`translate="no"`).
+- **Analysis**: intention to treat over every assigned account whose window has
+  matured. Missing and unknown outcomes are not imputed: if any arm has one, its
+  ITT rate is unavailable (`incomplete_outcome_data`) and only the
+  observed-outcome diagnostic is shown, labelled as not the ITT estimate. No
+  statistical test is run and no arm is called better.
+- **Links**: only a completed task, only a later observed outcome of the same
+  account, described as an order in time, not an effect.
+
+Refusals use the service's `ErrorResponse` with a stable `error` code and
+`problems`.
 
 ## Trust boundaries
 
@@ -530,38 +645,35 @@ source references and experiment text that contain contact details are refused.
 
 ## Implemented now, and deferred
 
-**Implemented in M4:**
+**Implemented in M4, operational locally:**
 
 - typed, immutable outcome contracts with their checks;
-- pure logo retention, GRR, NRR and coverage calculations;
-- task-to-outcome association checks;
-- experiment definition and assignment contracts and checks, including
-  pre-assignment eligibility evidence from the M2 snapshot;
-- experiment outcome links;
-- the pure descriptive experiment analysis;
-- tests and this document.
+- logo retention, GRR, NRR and coverage per window and currency;
+- task-to-outcome association checks and stored links;
+- experiment definitions (immutable, versioned), eligibility from the M2
+  baseline, server-side random assignment, refused duplicate and zero-MRR
+  enrollments, experiment outcome links;
+- the descriptive intention-to-treat analysis;
+- outcome recording as `manual_import`, and synthetic demo outcomes kept apart
+  under their banner;
+- persistence in a local SQLite file and a simulated date to let windows mature;
+- the Measure page (`/v2/measure`) in English, Azerbaijani and Russian;
+- tests, browser journeys and this document.
 
-**Deferred.** None of these exist yet:
+**Still production-only.** None of these exist:
 
-- persistent storage of outcomes, experiments, assignments or links;
-- real enrollment and randomization;
-- experiment execution or delivery of any intervention;
-- authenticated user and organization context, memberships and tenant
-  isolation;
-- billing, CRM or other integrations, and notifications;
+- real outcome sources: billing, CRM or other integrations;
+- delivery of any intervention, notifications, campaigns;
+- authenticated users, organizations, memberships and tenant isolation;
 - statistical inference: tests, intervals and validated causal-effect
   estimation;
-- routes, a public API and front-end pages.
+- a managed database or any deployment of it.
 
-M4 does not yet run real experiments. It does not show that any retention
-action improves outcomes.
+M4 does not run a real experiment. It does not show that any retention action
+improves outcomes, and nothing on the Measure page says so.
 
 M4 does not change:
 
-- M1, M2 or M3 behaviour: thresholds, synthetic data, validation, playbooks,
-  lifecycle or task contracts;
-- V1;
-- the feature gate or middleware;
-- route registration;
-- the committed OpenAPI artifacts;
-- any deployment file.
+- M1 or M2 behaviour, thresholds or synthetic data;
+- V1: its model, scoring, thresholds, evaluation or API behaviour;
+- the middleware, the public demo or any deployment file.

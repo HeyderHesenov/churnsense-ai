@@ -248,7 +248,10 @@
   font: inherit;
   font-size: 13px;
 }
-.control:focus-visible {
+.control:focus-visible,
+/* A date field's calendar button is focused inside the field, where the field itself no
+   longer matches :focus-visible: the ring stays on the field while any part of it has focus. */
+.control[type='date']:focus-within {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -325,4 +328,42 @@ button.link {
   border-radius: var(--radius-12);
   background: var(--well);
   list-style: none;
+}
+
+/* --- shared controls, V2 only ------------------------------------------------------ */
+/*
+ * The box around every V2 page (Workspace.tsx). It draws nothing (display: contents);
+ * it scopes V2's adjustments of shared controls, so the dashboard keeps its own.
+ */
+.scope {
+  display: contents;
+}
+/*
+ * A hidden tip is fixed, so it takes no room in a scrolling frame (a narrow table
+ * would otherwise scroll sideways into an invisible tip); shown, it sits by its
+ * element. Visibility changes at once (only opacity and transform fade), so the
+ * switch is never seen.
+ */
+.scope :global([data-tip])::after {
+  position: fixed;
+}
+.scope :global([data-tip]:hover)::after,
+.scope :global([data-tip]:focus-visible)::after {
+  position: absolute;
+}
+/*
+ * On a phone a segmented control wider than its card (longer words in Azerbaijani or
+ * Russian) wraps onto a second row inside its frame, so every option stays in sight:
+ * one that scrolled sideways hid its last option behind the edge. Each option keeps
+ * its words on one line and the rows share the width.
+ */
+@media (max-width: 600px) {
+  .scope :global([role='group']:has(> button[aria-pressed])) {
+    flex-wrap: wrap;
+    max-width: 100%;
+    overflow-x: visible;
+  }
+  .scope :global([role='group'] > button[aria-pressed]) {
+    flex: 1 1 auto;
+  }
 }

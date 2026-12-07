@@ -17,6 +17,7 @@ import {
   overflow,
   rememberLanguage,
   sidebarWidth,
+  sidewaysInside,
 } from './languages';
 
 const PAGES = [
@@ -27,6 +28,8 @@ const PAGES = [
   { path: '/v2/account?id=DEMO-ACC-000188', label: 'Account (renewal due)' },
   { path: '/v2/account?id=DEMO-ACC-000404', label: 'Account (declines)' },
   { path: '/v2/account?id=DEMO-ACC-000005', label: 'Account (not assessed)' },
+  { path: '/v2/actions', label: 'Actions' },
+  { path: '/v2/measure', label: 'Measure' },
 ] as const;
 
 for (const lang of LANGS) {
@@ -54,6 +57,27 @@ for (const lang of LANGS) {
       expect(untranslated).toEqual([]);
     });
   }
+}
+
+/**
+ * Nothing inside a page scrolls or cuts sideways at any width either: the account
+ * list becomes cards, chip rows wrap, long fields wrap (``sidewaysInside``).
+ */
+for (const lang of LANGS) {
+  test(`no part of a V2 page scrolls sideways in ${lang}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await rememberLanguage(page, lang);
+    for (const width of [1440, 1024, 768, 430, 375, 320] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const { path, label } of PAGES) {
+        await page.goto(path);
+        await settled(page);
+        const where = `${label} at ${String(width)}px`;
+        expect(await overflow(page), `${where}: wider than the window`).toBeLessThanOrEqual(0);
+        expect(await sidewaysInside(page), `${where}: scrolls inside`).toEqual([]);
+      }
+    }
+  });
 }
 
 /**

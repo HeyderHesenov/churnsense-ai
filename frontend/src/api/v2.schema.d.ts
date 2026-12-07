@@ -468,6 +468,511 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/workflow/accounts/{account_id}/playbooks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Account Playbooks
+     * @description The playbooks the account's current rule assessment points to, and the account's tasks.
+     */
+    get: operations['account_playbooks_api_v2_workflow_accounts__account_id__playbooks_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/clock/advance': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Advance Clock
+     * @description Move the simulated date forward by whole days, so outcome windows can mature.
+     *
+     *     The only way the date changes: it is kept in the local file, never read from the
+     *     machine's clock, and never moves back.
+     */
+    post: operations['advance_clock_api_v2_workflow_clock_advance_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/coverage': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Coverage
+     * @description Where every outcome record of one window stands as of ``as_of``.
+     *
+     *     ``as_of`` may not be after the simulated date (422 ``as_of_after_today``).
+     */
+    get: operations['coverage_api_v2_workflow_coverage_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Experiments */
+    get: operations['experiments_api_v2_workflow_experiments_get'];
+    put?: never;
+    /**
+     * Create Experiment
+     * @description Declare an experiment (version 1) before its enrollment starts. It is never edited.
+     */
+    post: operations['create_experiment_api_v2_workflow_experiments_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Experiment */
+    get: operations['experiment_api_v2_workflow_experiments__experiment_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * New Version
+     * @description A changed design: the next version of the experiment. Earlier versions stay as they were.
+     *
+     *     ``base_version`` must be the newest version (409 ``version_conflict`` otherwise), and the
+     *     design must differ from it (422 ``unchanged_design``).
+     */
+    post: operations['new_version_api_v2_workflow_experiments__experiment_id__versions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/analysis': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Analysis
+     * @description A descriptive summary by assigned arm: no causal effect, no statistical test, no winner.
+     *
+     *     ``as_of`` may not be after the simulated date (422 ``as_of_after_today``).
+     */
+    get: operations['analysis_api_v2_workflow_experiments__experiment_id__versions__version__analysis_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/assignments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Assignments */
+    get: operations['assignments_api_v2_workflow_experiments__experiment_id__versions__version__assignments_get'];
+    put?: never;
+    /**
+     * Enroll
+     * @description Assign each named eligible account to an arm, at random, on the server: all or none.
+     *
+     *     Refused when an account is already in this version (409 ``already_enrolled``), has
+     *     an assignment elsewhere whose outcome window overlaps this one (409
+     *     ``enrolled_elsewhere``, naming no other experiment) or a baseline snapshot more
+     *     than 30 days old (422 ``stale_assessment``).
+     */
+    post: operations['enroll_api_v2_workflow_experiments__experiment_id__versions__version__assignments_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/eligible-accounts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Eligible Accounts
+     * @description Demo accounts this version may enroll on the simulated date, and how many others are not
+     *     offered and why: not paying, already in it, an overlapping assignment elsewhere, stale.
+     */
+    get: operations['eligible_accounts_api_v2_workflow_experiments__experiment_id__versions__version__eligible_accounts_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/outcomes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Experiment Outcomes
+     * @description Each assignment matched to the recorded outcome of its own outcome window.
+     */
+    get: operations['experiment_outcomes_api_v2_workflow_experiments__experiment_id__versions__version__outcomes_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/synthetic-outcomes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Synthetic Outcomes
+     * @description Record synthetic demo outcomes for the matured windows: illustrative, never real results.
+     */
+    post: operations['synthetic_outcomes_api_v2_workflow_experiments__experiment_id__versions__version__synthetic_outcomes_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/outcome-windows': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Outcome Windows
+     * @description The measurement windows that have outcome records, newest first.
+     */
+    get: operations['outcome_windows_api_v2_workflow_outcome_windows_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/outcomes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Outcomes */
+    get: operations['outcomes_api_v2_workflow_outcomes_get'];
+    put?: never;
+    /**
+     * Record Outcomes
+     * @description Record outcomes of demo accounts as ``manual_import``: all of them, or none.
+     */
+    post: operations['record_outcomes_api_v2_workflow_outcomes_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/playbooks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Playbook Catalog
+     * @description The built-in playbooks: manual guidance, each approved by a person before work starts.
+     */
+    get: operations['playbook_catalog_api_v2_workflow_playbooks_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/retention-metrics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Retention Metrics
+     * @description Logo retention, and GRR and NRR per currency, of one window as of ``as_of``.
+     *
+     *     ``as_of`` may not be after the simulated date (422 ``as_of_after_today``).
+     */
+    get: operations['retention_metrics_api_v2_workflow_retention_metrics_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Status
+     * @description Who acts in this local preview (a fictional reviewer), its assignees and its simulated date.
+     */
+    get: operations['status_api_v2_workflow_status_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/task-outcome-links': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Associations */
+    get: operations['associations_api_v2_workflow_task_outcome_links_get'];
+    put?: never;
+    /**
+     * Link
+     * @description Record that a completed task came before an observed outcome: a link in time, not an effect.
+     */
+    post: operations['link_api_v2_workflow_task_outcome_links_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Tasks
+     * @description Tasks, filtered by status, account, assignee and playbook; by due date or newest first.
+     */
+    get: operations['tasks_api_v2_workflow_tasks_get'];
+    put?: never;
+    /**
+     * Propose Task
+     * @description Propose a task from a playbook that applies to the account's current assessment.
+     *
+     *     The evidence, the playbook version, the creator and the time are the server's;
+     *     the task starts ``proposed`` and no work starts before a person approves it. An
+     *     assessment more than 30 days old on the simulated date proposes nothing (422
+     *     ``stale_assessment``).
+     */
+    post: operations['propose_task_api_v2_workflow_tasks_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/counts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Task Counts
+     * @description How many tasks are in each status.
+     */
+    get: operations['task_counts_api_v2_workflow_tasks_counts_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/{task_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Task */
+    get: operations['task_api_v2_workflow_tasks__task_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/{task_id}/assignee': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Assign Task
+     * @description Assign the task to a demo assignee, or unassign it (``null``). A closed task keeps its own.
+     */
+    post: operations['assign_task_api_v2_workflow_tasks__task_id__assignee_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/{task_id}/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Task Events
+     * @description The task's audit trail, oldest first.
+     */
+    get: operations['task_events_api_v2_workflow_tasks__task_id__events_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/{task_id}/outcome-candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Outcome Candidates
+     * @description The outcomes of the task's account, and whether each may be linked to it.
+     */
+    get: operations['outcome_candidates_api_v2_workflow_tasks__task_id__outcome_candidates_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/{task_id}/transitions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Transition Task
+     * @description Move the task as the lifecycle allows; dismissing or cancelling needs a reason.
+     */
+    post: operations['transition_task_api_v2_workflow_tasks__task_id__transitions_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/health': {
     parameters: {
       query?: never;
@@ -609,6 +1114,60 @@ export interface components {
       subscription: components['schemas']['Subscription'];
     };
     /**
+     * AccountOutcome
+     * @description One recorded outcome, as the server keeps it.
+     */
+    AccountOutcome: {
+      /** Account Id */
+      account_id: string;
+      /** Currency */
+      currency: string;
+      /**
+       * Ending Mrr
+       * @description MRR on window_end. Required: null exactly when the status is unknown.
+       */
+      ending_mrr: string | null;
+      /**
+       * Observed On
+       * Format: date
+       * @description The day the source was read for the state at window_end: on or after it.
+       */
+      observed_on: string;
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+      provenance: components['schemas']['OutcomeProvenance'];
+      /**
+       * Source Reference
+       * @description The record's reference in the source system, if any.
+       */
+      source_reference?: string | null;
+      /**
+       * Starting Mrr
+       * @description MRR on window_start. Zero means the account was not a paying customer then, so it is not in that window's starting cohort.
+       */
+      starting_mrr: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned' | 'unknown';
+      /**
+       * Window End
+       * Format: date
+       * @description Last day of the measurement window.
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       * @description First day of the measurement window: the starting cohort is set here.
+       */
+      window_start: string;
+    };
+    /**
      * AccountPage
      * @description The prioritised account list: one page of the accounts that match.
      */
@@ -635,6 +1194,39 @@ export interface components {
        * @description Accounts matching the filters.
        */
       total: number;
+    };
+    /**
+     * AccountPlaybooks
+     * @description The playbooks that apply to one account now, and its tasks: derived by the server.
+     */
+    AccountPlaybooks: {
+      /** Account Id */
+      account_id: string;
+      /** Applicable */
+      applicable: components['schemas']['ApplicablePlaybook'][];
+      /** Assessed */
+      assessed: boolean;
+      /**
+       * Assessment As Of Date
+       * Format: date
+       */
+      assessment_as_of_date: string;
+      /** @description The assessment's age on the simulated date: a stale one proposes nothing. */
+      evidence: components['schemas']['EvidenceFreshness'];
+      /** Level */
+      level: ('attention' | 'watch' | 'no_signals') | null;
+      /** Notes */
+      notes: string[];
+      /**
+       * Tasks
+       * @description The account's newest tasks, newest first.
+       */
+      tasks: components['schemas']['RetentionTask'][];
+      /**
+       * Tasks Total
+       * @description How many tasks the account has in all.
+       */
+      tasks_total: number;
     };
     /** AccountRow */
     AccountRow: {
@@ -725,6 +1317,46 @@ export interface components {
       /** Usage Period Start */
       usage_period_start?: string | null;
     };
+    /**
+     * AdvanceClockRequest
+     * @description Move the simulated date forward. It never moves back.
+     */
+    AdvanceClockRequest: {
+      /** Days */
+      days: number;
+    };
+    /**
+     * AmountRatio
+     * @description A ratio of amounts in one currency. NRR may exceed 100; GRR and coverage may not.
+     */
+    AmountRatio: {
+      /** Can Exceed 100 */
+      can_exceed_100: boolean;
+      /** Denominator */
+      denominator: string;
+      /** Numerator */
+      numerator: string;
+      /**
+       * Percent
+       * @description numerator / denominator x 100, cut toward zero to one decimal place.
+       */
+      percent: string | null;
+      /** Unavailable Reason */
+      unavailable_reason: string | null;
+    };
+    /**
+     * ApplicablePlaybook
+     * @description A playbook the account's current assessment points to, with the evidence it would record.
+     */
+    ApplicablePlaybook: {
+      evidence: components['schemas']['TaskEvidence'];
+      /**
+       * Open Task Id
+       * @description The account's open task from this playbook, if any: a second is refused.
+       */
+      open_task_id: string | null;
+      playbook: components['schemas']['Playbook'];
+    };
     /** AppliedFilters */
     AppliedFilters: {
       /** Currency */
@@ -739,6 +1371,68 @@ export interface components {
       segment: string | null;
       /** Status */
       status: ('trialing' | 'active' | 'past_due' | 'paused' | 'canceled')[];
+    };
+    /** ArmDesign */
+    ArmDesign: {
+      /**
+       * Allocation Percent
+       * @description Whole percent of accounts.
+       */
+      allocation_percent: number;
+      /**
+       * Arm
+       * @enum {string}
+       */
+      arm: 'control' | 'treatment';
+      /**
+       * Description
+       * @description What this arm's accounts receive.
+       */
+      description: string;
+    };
+    /**
+     * ArmSummary
+     * @description One arm, every account as assigned. ``assigned = immature + matured``;
+     *     ``matured = retained + churned + unknown + missing``: the matured ITT population.
+     */
+    ArmSummary: {
+      /** Allocation Percent */
+      allocation_percent: number;
+      /**
+       * Arm
+       * @enum {string}
+       */
+      arm: 'control' | 'treatment';
+      /** Assigned */
+      assigned: number;
+      /** Churned */
+      churned: number;
+      /**
+       * Immature
+       * @description Outcome window ends after as_of: not yet in the matured population.
+       */
+      immature: number;
+      /** @description The primary rate. */
+      itt_retention_rate: components['schemas']['IttRetentionRate'];
+      /**
+       * Matured
+       * @description The matured intention-to-treat population.
+       */
+      matured: number;
+      /**
+       * Missing
+       * @description No outcome recorded and observed by as_of.
+       */
+      missing: number;
+      /** @description A complete-case diagnostic, never the primary rate. */
+      observed_outcome_diagnostic: components['schemas']['ObservedOutcomeDiagnostic'];
+      /** Retained */
+      retained: number;
+      /**
+       * Unknown
+       * @description An outcome was recorded as unknown.
+       */
+      unknown: number;
     };
     /**
      * Assessment
@@ -783,6 +1477,30 @@ export interface components {
       /** Trend Compared With */
       trend_compared_with: string | null;
     };
+    /**
+     * AssignTaskRequest
+     * @description Assign the task to a member of the caller's organization, or unassign it.
+     */
+    AssignTaskRequest: {
+      /**
+       * Assignee Id
+       * @description Required; null unassigns, so an empty body is refused, not read as an unassignment.
+       */
+      assignee_id: string | null;
+    };
+    /** AssignmentPage */
+    AssignmentPage: {
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['ExperimentAssignment'][];
+      /** Total */
+      total: number;
+    };
     /** Association */
     Association: {
       /** Feature */
@@ -791,6 +1509,21 @@ export interface components {
       measure: string;
       /** Strength */
       strength: number;
+    };
+    /** AssociationList */
+    AssociationList: {
+      /**
+       * Associations
+       * @description The newest links, newest first.
+       */
+      associations: components['schemas']['TaskOutcomeAssociation'][];
+      /** Note */
+      note: string;
+      /**
+       * Total
+       * @description How many links there are in all.
+       */
+      total: number;
     };
     /**
      * AssumptionBounds
@@ -1069,6 +1802,21 @@ export interface components {
       /** Levels */
       levels: components['schemas']['DependenceLevel'][];
     };
+    /** Closure */
+    Closure: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * By
+       * Format: uuid
+       */
+      by: string;
+      /** Reason */
+      reason: string;
+    };
     /**
      * ColumnRef
      * @description A column of the upload: its 1-based position and its name as it may be shown.
@@ -1095,6 +1843,21 @@ export interface components {
        */
       ignored: components['schemas']['ColumnRef'][];
     };
+    /** Completion */
+    Completion: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * By
+       * Format: uuid
+       */
+      by: string;
+      /** Note */
+      note?: string | null;
+    };
     /** Contribution */
     Contribution: {
       /** Feature */
@@ -1105,6 +1868,138 @@ export interface components {
       shap_value: number;
       /** Value */
       value: string | number;
+    };
+    /**
+     * CountRatio
+     * @description A share of accounts. ``percent`` is null, with a reason, when there is no denominator.
+     */
+    CountRatio: {
+      /** Denominator */
+      denominator: number;
+      /** Numerator */
+      numerator: number;
+      /**
+       * Percent
+       * @description numerator / denominator x 100, cut toward zero to one decimal place.
+       */
+      percent: string | null;
+      /** Unavailable Reason */
+      unavailable_reason: string | null;
+    };
+    /**
+     * CreateExperimentRequest
+     * @description Declare an experiment. Its ID, version and creator are the server's.
+     */
+    CreateExperimentRequest: {
+      /**
+       * Analysis Principle
+       * @default intention_to_treat
+       * @constant
+       */
+      analysis_principle: 'intention_to_treat';
+      /**
+       * Arms
+       * @description control first, then treatment.
+       */
+      arms: [components['schemas']['ArmDesign'], components['schemas']['ArmDesign']];
+      /**
+       * Enrollment End
+       * Format: date
+       * @description Last day an account may be assigned.
+       */
+      enrollment_end: string;
+      /**
+       * Enrollment Start
+       * Format: date
+       */
+      enrollment_start: string;
+      /**
+       * Hypothesis
+       * @description The testable statement, declared before enrollment.
+       */
+      hypothesis: string;
+      /** Name */
+      name: string;
+      /**
+       * Objective
+       * @description The business question the experiment informs.
+       */
+      objective: string;
+      /**
+       * Outcome Window Days
+       * @description Days from an account's assignment date to the end of its outcome window.
+       */
+      outcome_window_days: number;
+      /**
+       * Primary Metric
+       * @default logo_retention_rate
+       * @constant
+       */
+      primary_metric: 'logo_retention_rate';
+      /**
+       * Randomization Unit
+       * @default account
+       * @constant
+       */
+      randomization_unit: 'account';
+    };
+    /**
+     * CreateTaskRequest
+     * @description Propose a task for an account from a playbook.
+     *
+     *     The server checks that the account is in the caller's organization, that the
+     *     playbook applies to the account's current assessment, and that the assignee
+     *     is a member of the same organization; it records the evidence, the playbook
+     *     version, the creator and the time itself. A task starts ``proposed``.
+     */
+    CreateTaskRequest: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Assignee Id
+       * @description A member of the caller's organization, or none.
+       */
+      assignee_id?: string | null;
+      /**
+       * Due Date
+       * @description A calendar date, from today to 366 days ahead.
+       */
+      due_date?: string | null;
+      /**
+       * Playbook Id
+       * @enum {string}
+       */
+      playbook_id:
+        | 'payment_resolution'
+        | 'renewal_readiness'
+        | 'customer_reengagement'
+        | 'product_usage_investigation'
+        | 'adoption_coverage_improvement';
+    };
+    /**
+     * CurrencyRevenueRetention
+     * @description GRR and NRR of one currency's starting cohort. Never added to another currency's.
+     */
+    CurrencyRevenueRetention: {
+      counts: components['schemas']['OutcomeCounts'];
+      /** Currency */
+      currency: string;
+      /** @description Sum of min(starting, ending) MRR / starting MRR, over observed accounts. */
+      grr: components['schemas']['AmountRatio'];
+      /**
+       * Matured Starting Mrr
+       * @description Starting MRR of the matured accounts.
+       */
+      matured_starting_mrr: string;
+      /** @description Sum of ending MRR / starting MRR, over the same observed accounts. */
+      nrr: components['schemas']['AmountRatio'];
+      /** @description Starting MRR of observed accounts / starting MRR of matured accounts. */
+      revenue_coverage: components['schemas']['AmountRatio'];
+      /**
+       * Unknown Starting Mrr
+       * @description Starting MRR of the matured accounts whose outcome is unknown: in neither GRR nor NRR.
+       */
+      unknown_starting_mrr: string;
     };
     /**
      * CurrencySummary
@@ -1393,6 +2288,53 @@ export interface components {
       source: 'synthetic';
     };
     /**
+     * DemoClock
+     * @description The preview's simulated date, kept in the local file: it moves only when the reviewer
+     *     moves it, never with real time.
+     */
+    DemoClock: {
+      /**
+       * Dataset As Of
+       * Format: date
+       * @description The Workbench's fixed synthetic snapshot date.
+       */
+      dataset_as_of: string;
+      /**
+       * Now
+       * Format: date-time
+       * @description The time the latest change was stamped with, or the day's start.
+       */
+      now: string;
+      /**
+       * Simulated
+       * @constant
+       */
+      simulated: true;
+      /**
+       * Today
+       * Format: date
+       */
+      today: string;
+    };
+    /**
+     * DemoPerson
+     * @description A fictional person of the local demo workspace: not a user account or a member.
+     */
+    DemoPerson: {
+      /** Display Name */
+      display_name: string;
+      /**
+       * Member Id
+       * Format: uuid
+       */
+      member_id: string;
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: 'local_demo_principal' | 'demo_assignee';
+    };
+    /**
      * DependenceBin
      * @description Explained customers whose value lies in ``(low, high]``; the first group also holds ``low``.
      */
@@ -1418,6 +2360,105 @@ export interface components {
       /** Mean */
       mean: number | null;
     };
+    /**
+     * EligibilityEvidence
+     * @description Why the account could be assigned: its trusted M2 baseline snapshot, as the server read it.
+     *
+     *     Server-derived and immutable. ``baseline_mrr`` must be above zero: the primary
+     *     metric measures the retention of accounts that were paying at the baseline.
+     */
+    EligibilityEvidence: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Baseline Mrr
+       * @description The baseline snapshot's MRR: above zero.
+       */
+      baseline_mrr: string;
+      /** Currency */
+      currency: string;
+      /**
+       * Snapshot Date
+       * Format: date
+       * @description The baseline snapshot's as_of_date.
+       */
+      snapshot_date: string;
+    };
+    /**
+     * EligibilityExclusions
+     * @description Why the other demo accounts are not offered, counted. Each account is counted once, under
+     *     the first reason that applies; another experiment is never named.
+     */
+    EligibilityExclusions: {
+      /** Already In This Version */
+      already_in_this_version: number;
+      /** Not Paying */
+      not_paying: number;
+      /**
+       * Overlapping Assignment
+       * @description An assignment elsewhere whose outcome window overlaps this one's.
+       */
+      overlapping_assignment: number;
+      /** Stale Assessment */
+      stale_assessment: number;
+    };
+    /**
+     * EligibleAccount
+     * @description An account the trusted baseline snapshot admits, free to be enrolled in this version.
+     */
+    EligibleAccount: {
+      /** Account Id */
+      account_id: string;
+      /** Account Name */
+      account_name: string | null;
+      /** Baseline Mrr */
+      baseline_mrr: string;
+      /** Currency */
+      currency: string;
+      /** Snapshot Age Days */
+      snapshot_age_days: number;
+      /**
+       * Snapshot Date
+       * Format: date
+       */
+      snapshot_date: string;
+    };
+    /** EligibleAccountPage */
+    EligibleAccountPage: {
+      /**
+       * Closed
+       * @description Why this version enrolls nobody on the simulated date; then no account is offered. None while it enrolls.
+       */
+      closed?: ('version_superseded' | 'enrollment_not_started' | 'enrollment_closed') | null;
+      excluded: components['schemas']['EligibilityExclusions'];
+      /** Max Evidence Age Days */
+      max_evidence_age_days: number;
+      /** Notes */
+      notes: string[];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['EligibleAccount'][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * EnrollAccountsRequest
+     * @description Ask the server to assign several accounts. A client names accounts and nothing else.
+     */
+    EnrollAccountsRequest: {
+      /** Account Ids */
+      account_ids: string[];
+    };
+    /** EnrollmentResult */
+    EnrollmentResult: {
+      /** Assignments */
+      assignments: components['schemas']['ExperimentAssignment'][];
+    };
     /** ErrorResponse */
     ErrorResponse: {
       /** Detail */
@@ -1426,6 +2467,26 @@ export interface components {
       error: string;
       /** Problems */
       problems?: string[];
+    };
+    /**
+     * EvidenceFreshness
+     * @description How old dated M2 evidence is on the simulated date, by the server's one policy.
+     */
+    EvidenceFreshness: {
+      /** Age Days */
+      age_days: number;
+      /**
+       * As Of Date
+       * Format: date
+       */
+      as_of_date: string;
+      /** Max Age Days */
+      max_age_days: number;
+      /**
+       * Stale
+       * @description Older than max_age_days: no new task or enrollment on it.
+       */
+      stale: boolean;
     };
     /**
      * EvidenceValue
@@ -1447,6 +2508,250 @@ export interface components {
       /** Customers */
       customers: components['schemas']['CustomerDetail'][];
       readme_example: components['schemas']['CustomerFeatures'];
+    };
+    /**
+     * ExperimentAnalysis
+     * @description A descriptive summary of one experiment version. Not a causal or statistical result.
+     */
+    ExperimentAnalysis: {
+      /**
+       * Analysis Principle
+       * @constant
+       */
+      analysis_principle: 'intention_to_treat';
+      /**
+       * Analysis Type
+       * @constant
+       */
+      analysis_type: 'descriptive';
+      /**
+       * As Of
+       * Format: date
+       */
+      as_of: string;
+      /**
+       * Causal Interpretation
+       * @constant
+       */
+      causal_interpretation: 'not_established';
+      control: components['schemas']['ArmSummary'];
+      /**
+       * Experiment Id
+       * Format: uuid
+       */
+      experiment_id: string;
+      /** Experiment Version */
+      experiment_version: number;
+      /** @description The primary comparison: both arms' complete-data ITT rates. */
+      itt_retention_rate_difference: components['schemas']['RateDifference'];
+      /** Limitations */
+      limitations: components['schemas']['Limitation'][];
+      /** @description A diagnostic only: both arms' observed-outcome rates. Not the ITT comparison. */
+      observed_outcome_difference: components['schemas']['RateDifference'];
+      /**
+       * Outcomes Not Used
+       * @description Outcome records matching no assignment's account and window.
+       */
+      outcomes_not_used: number;
+      /**
+       * Primary Metric
+       * @constant
+       */
+      primary_metric: 'logo_retention_rate';
+      /** Statement */
+      statement: string;
+      /**
+       * Statistical Inference
+       * @constant
+       */
+      statistical_inference: 'not_performed';
+      treatment: components['schemas']['ArmSummary'];
+    };
+    /**
+     * ExperimentAssignment
+     * @description One account's arm in one experiment version, as the server assigned it, with the
+     *     eligibility evidence that admitted it.
+     */
+    ExperimentAssignment: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Arm
+       * @enum {string}
+       */
+      arm: 'control' | 'treatment';
+      /**
+       * Assigned At
+       * Format: date-time
+       */
+      assigned_at: string;
+      /**
+       * Assignment Id
+       * Format: uuid
+       */
+      assignment_id: string;
+      /**
+       * Assignment Method
+       * @constant
+       */
+      assignment_method: 'server_randomized';
+      eligibility: components['schemas']['EligibilityEvidence'];
+      /**
+       * Experiment Id
+       * Format: uuid
+       */
+      experiment_id: string;
+      /** Experiment Version */
+      experiment_version: number;
+    };
+    /**
+     * ExperimentDefinition
+     * @description One immutable version of an experiment, recorded before its enrollment starts.
+     */
+    ExperimentDefinition: {
+      /**
+       * Analysis Principle
+       * @default intention_to_treat
+       * @constant
+       */
+      analysis_principle: 'intention_to_treat';
+      /**
+       * Arms
+       * @description control first, then treatment.
+       */
+      arms: [components['schemas']['ArmDesign'], components['schemas']['ArmDesign']];
+      created: components['schemas']['Stamp'];
+      /**
+       * Enrollment End
+       * Format: date
+       * @description Last day an account may be assigned.
+       */
+      enrollment_end: string;
+      /**
+       * Enrollment Start
+       * Format: date
+       */
+      enrollment_start: string;
+      /**
+       * Experiment Id
+       * Format: uuid
+       */
+      experiment_id: string;
+      /**
+       * Hypothesis
+       * @description The testable statement, declared before enrollment.
+       */
+      hypothesis: string;
+      /** Name */
+      name: string;
+      /**
+       * Objective
+       * @description The business question the experiment informs.
+       */
+      objective: string;
+      /**
+       * Outcome Window Days
+       * @description Days from an account's assignment date to the end of its outcome window.
+       */
+      outcome_window_days: number;
+      /**
+       * Primary Metric
+       * @default logo_retention_rate
+       * @constant
+       */
+      primary_metric: 'logo_retention_rate';
+      /**
+       * Randomization Unit
+       * @default account
+       * @constant
+       */
+      randomization_unit: 'account';
+      /**
+       * Version
+       * @description A changed design is a new version, never an edit.
+       */
+      version: number;
+    };
+    /**
+     * ExperimentDetail
+     * @description Every version of one experiment, newest last. A version is never edited.
+     */
+    ExperimentDetail: {
+      /**
+       * Experiment Id
+       * Format: uuid
+       */
+      experiment_id: string;
+      /** Notes */
+      notes: string[];
+      /** Versions */
+      versions: components['schemas']['ExperimentVersionSummary'][];
+    };
+    /**
+     * ExperimentOutcome
+     * @description An assignment and the recorded outcome of its account's outcome window.
+     */
+    ExperimentOutcome: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Arm
+       * @description The assigned arm: the one the outcome is analysed in.
+       * @enum {string}
+       */
+      arm: 'control' | 'treatment';
+      /**
+       * Assignment Id
+       * Format: uuid
+       */
+      assignment_id: string;
+      /**
+       * Experiment Id
+       * Format: uuid
+       */
+      experiment_id: string;
+      /** Experiment Version */
+      experiment_version: number;
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+    };
+    /**
+     * ExperimentOutcomeLinks
+     * @description Each assignment matched to the recorded outcome of its own window, where one exists.
+     */
+    ExperimentOutcomeLinks: {
+      /** Assignments */
+      assignments: number;
+      /** Links */
+      links: components['schemas']['ExperimentOutcome'][];
+      /** Without Outcome */
+      without_outcome: number;
+    };
+    /** ExperimentOverview */
+    ExperimentOverview: {
+      /**
+       * Experiments
+       * @description Each experiment's newest version, the most recently declared first.
+       */
+      experiments: components['schemas']['ExperimentVersionSummary'][];
+      /**
+       * Total
+       * @description How many experiments there are in all.
+       */
+      total: number;
+    };
+    /** ExperimentVersionSummary */
+    ExperimentVersionSummary: {
+      /** Assigned */
+      assigned: number;
+      /** Control */
+      control: number;
+      definition: components['schemas']['ExperimentDefinition'];
+      /** Treatment */
+      treatment: number;
     };
     /**
      * ExplainRequest
@@ -1776,6 +3081,38 @@ export interface components {
       low: number;
     };
     /**
+     * IttRetentionRate
+     * @description The arm's intention-to-treat logo retention: retained / every matured assigned account.
+     *
+     *     Given only when every account in the population has a recorded retained or
+     *     churned outcome. A missing or unknown outcome is never imputed: the rate is then
+     *     null, ``unavailable`` says why, and the population still counts every account.
+     */
+    IttRetentionRate: {
+      /** Churned */
+      churned: number;
+      /** Missing */
+      missing: number;
+      /**
+       * Percent
+       * @description retained / population x 100, cut toward zero to one decimal place; null unless every account in the population has a retained or churned outcome.
+       */
+      percent: string | null;
+      /**
+       * Population
+       * @description Every matured account assigned to the arm.
+       */
+      population: number;
+      /** Retained */
+      retained: number;
+      /** Unavailable */
+      unavailable: ('no_matured_assignments' | 'incomplete_outcome_data') | null;
+      /** Unavailable Reason */
+      unavailable_reason: string | null;
+      /** Unknown */
+      unknown: number;
+    };
+    /**
      * LabelCheck
      * @description Precision and recall against the file's own labels, outside the held-out test rows;
      *     neither for fewer than 20 labelled rows.
@@ -1814,6 +3151,38 @@ export interface components {
       /** Partition Customers */
       partition_customers: number;
     };
+    /** Limitation */
+    Limitation: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+    };
+    /** LinkCandidate */
+    LinkCandidate: {
+      outcome: components['schemas']['AccountOutcome'];
+      /**
+       * Relationship
+       * @enum {string}
+       */
+      relationship: 'task_completed_before_window' | 'task_completed_during_window';
+    };
+    /**
+     * LinkTaskOutcomeRequest
+     * @description Link a completed task to an observed outcome. The server reads both and checks them.
+     */
+    LinkTaskOutcomeRequest: {
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+    };
     /** MappingReport */
     MappingReport: {
       /** Applied */
@@ -1833,6 +3202,47 @@ export interface components {
       suggestions: components['schemas']['FieldMatch'][];
       /** Unresolved */
       unresolved: components['schemas']['UnresolvedField'][];
+    };
+    /**
+     * MeasurementCoverage
+     * @description Every record given, and why each did or did not count.
+     */
+    MeasurementCoverage: {
+      /**
+       * As Of
+       * Format: date
+       */
+      as_of: string;
+      counts: components['schemas']['OutcomeCounts'];
+      /**
+       * Not In Starting Cohort
+       * @description Records in this window with zero starting MRR, such as new customers.
+       */
+      not_in_starting_cohort: number;
+      /**
+       * Other Window
+       * @description Records for a different window: not used.
+       */
+      other_window: number;
+      /**
+       * Records
+       * @description Outcome records given.
+       */
+      records: number;
+      window: components['schemas']['MeasurementWindow'];
+    };
+    /** MeasurementWindow */
+    MeasurementWindow: {
+      /**
+       * End
+       * Format: date
+       */
+      end: string;
+      /**
+       * Start
+       * Format: date
+       */
+      start: string;
     };
     /** Methodology */
     Methodology: {
@@ -1928,6 +3338,18 @@ export interface components {
       /** Trialing */
       trialing: number;
     };
+    /** NotLinkable */
+    NotLinkable: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+    };
     /**
      * NumericBounds
      * @description The data contract's hard bounds (``schema.NUMERIC_BOUNDS``): a record outside them is refused.
@@ -1969,6 +3391,210 @@ export interface components {
       customers: number;
       /** Rate */
       rate: number | null;
+    };
+    /**
+     * ObservedOutcomeDiagnostic
+     * @description A complete-case diagnostic: retention among the accounts whose outcome was observed.
+     *
+     *     Not the intention-to-treat estimate: it leaves out every account whose outcome is
+     *     missing or unknown, so it may differ from what the whole arm would show.
+     */
+    ObservedOutcomeDiagnostic: {
+      /** Missing */
+      missing: number;
+      /**
+       * Observed
+       * @description The denominator: retained + churned.
+       */
+      observed: number;
+      /** @description retained / observed. */
+      observed_retention_rate: components['schemas']['CountRatio'];
+      /** @description observed / matured. */
+      outcome_coverage: components['schemas']['CountRatio'];
+      /**
+       * Retained
+       * @description The numerator.
+       */
+      retained: number;
+      /** Unknown */
+      unknown: number;
+    };
+    /**
+     * OutcomeCounts
+     * @description Where every starting-cohort account stands as of ``as_of``: none is left out.
+     *
+     *     ``eligible = immature + not_yet_observed + matured``;
+     *     ``matured = retained + churned + unknown``; ``observed = retained + churned``.
+     */
+    OutcomeCounts: {
+      /** Churned */
+      churned: number;
+      /** @description observed / matured. */
+      coverage: components['schemas']['CountRatio'];
+      /**
+       * Eligible
+       * @description Starting-cohort accounts: starting MRR above zero.
+       */
+      eligible: number;
+      /**
+       * Immature
+       * @description The window ends after as_of.
+       */
+      immature: number;
+      /**
+       * Matured
+       * @description The window has ended and the outcome is known.
+       */
+      matured: number;
+      /**
+       * Not Yet Observed
+       * @description The window has ended, but the outcome was observed after as_of.
+       */
+      not_yet_observed: number;
+      /**
+       * Observed
+       * @description retained + churned.
+       */
+      observed: number;
+      /** Retained */
+      retained: number;
+      /** Unknown */
+      unknown: number;
+    };
+    /** OutcomeFilters */
+    OutcomeFilters: {
+      /** Account Id */
+      account_id?: string | null;
+      /** Source System */
+      source_system?: ('billing_system' | 'crm' | 'manual_import' | 'synthetic_demo') | null;
+      /** Window End */
+      window_end?: string | null;
+      /** Window Start */
+      window_start?: string | null;
+    };
+    /**
+     * OutcomeImportRequest
+     * @description Several outcomes at once, each account and window at most once.
+     */
+    OutcomeImportRequest: {
+      /** Outcomes */
+      outcomes: components['schemas']['OutcomeSubmission'][];
+    };
+    /** OutcomeImportResult */
+    OutcomeImportResult: {
+      /** Recorded */
+      recorded: components['schemas']['AccountOutcome'][];
+    };
+    /** OutcomePage */
+    OutcomePage: {
+      filters: components['schemas']['OutcomeFilters'];
+      /** Notes */
+      notes: string[];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['AccountOutcome'][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * OutcomeProvenance
+     * @description Where the outcome came from and who recorded it: set by the server, never by a client.
+     */
+    OutcomeProvenance: {
+      recorded: components['schemas']['Stamp'];
+      /**
+       * Source System
+       * @enum {string}
+       */
+      source_system: 'billing_system' | 'crm' | 'manual_import' | 'synthetic_demo';
+    };
+    /**
+     * OutcomeSubmission
+     * @description One outcome as a client submits it: the facts only. Everything else is the server's.
+     */
+    OutcomeSubmission: {
+      /** Account Id */
+      account_id: string;
+      /** Currency */
+      currency: string;
+      /**
+       * Ending Mrr
+       * @description MRR on window_end. Required: null exactly when the status is unknown.
+       */
+      ending_mrr: number | string | null;
+      /**
+       * Observed On
+       * Format: date
+       * @description The day the source was read for the state at window_end: on or after it.
+       */
+      observed_on: string;
+      /**
+       * Source Reference
+       * @description The record's reference in the source system, if any.
+       */
+      source_reference?: string | null;
+      /**
+       * Starting Mrr
+       * @description MRR on window_start. Zero means the account was not a paying customer then, so it is not in that window's starting cohort.
+       */
+      starting_mrr: number | string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned' | 'unknown';
+      /**
+       * Window End
+       * Format: date
+       * @description Last day of the measurement window.
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       * @description First day of the measurement window: the starting cohort is set here.
+       */
+      window_start: string;
+    };
+    /**
+     * OutcomeWindow
+     * @description One measurement window that has records, and how many of each source.
+     */
+    OutcomeWindow: {
+      /** Manual Import */
+      manual_import: number;
+      /** Records */
+      records: number;
+      /** Synthetic Demo */
+      synthetic_demo: number;
+      /**
+       * Window End
+       * Format: date
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       */
+      window_start: string;
+    };
+    /** OutcomeWindows */
+    OutcomeWindows: {
+      /**
+       * Total
+       * @description How many windows have outcomes in all.
+       */
+      total: number;
+      /**
+       * Windows
+       * @description The latest windows, latest first.
+       */
+      windows: components['schemas']['OutcomeWindow'][];
     };
     /** OverviewResponse */
     OverviewResponse: {
@@ -2024,6 +3650,100 @@ export interface components {
       validation_evaluation: components['schemas']['ValidationEvaluation'] | null;
       /** Withheld Reason */
       withheld_reason: string | null;
+    };
+    /**
+     * Playbook
+     * @description One built-in playbook: guidance a person follows, never run automatically.
+     */
+    Playbook: {
+      /** Description */
+      description: string;
+      /**
+       * Execution
+       * @description Every step is done by a person: nothing is sent to a customer or run automatically.
+       * @constant
+       */
+      execution: 'manual_only';
+      /**
+       * Playbook Id
+       * @enum {string}
+       */
+      playbook_id:
+        | 'payment_resolution'
+        | 'renewal_readiness'
+        | 'customer_reengagement'
+        | 'product_usage_investigation'
+        | 'adoption_coverage_improvement';
+      /**
+       * Requires Human Approval
+       * @description A task from this playbook is approved by a person before work starts.
+       * @constant
+       */
+      requires_human_approval: true;
+      /** Steps */
+      steps: components['schemas']['PlaybookStep'][];
+      /** Title */
+      title: string;
+      /**
+       * Triggers
+       * @description The M2 indicator codes this playbook applies to.
+       */
+      triggers: (
+        | 'payment_past_due'
+        | 'renewal_due'
+        | 'inactivity'
+        | 'sessions_decline'
+        | 'key_actions_decline'
+        | 'low_active_user_coverage'
+      )[];
+      /** Version */
+      version: number;
+    };
+    /**
+     * PlaybookCatalog
+     * @description ``GET`` the playbooks: the whole built-in catalog, in a fixed order.
+     */
+    PlaybookCatalog: {
+      /** Catalog Version */
+      catalog_version: string;
+      /**
+       * Indicator Rules Version
+       * @description The M2 rules version whose indicator codes the triggers name.
+       */
+      indicator_rules_version: string;
+      /** Notes */
+      notes: string[];
+      /** Playbooks */
+      playbooks: components['schemas']['Playbook'][];
+    };
+    /** PlaybookRef */
+    PlaybookRef: {
+      /**
+       * Playbook Id
+       * @enum {string}
+       */
+      playbook_id:
+        | 'payment_resolution'
+        | 'renewal_readiness'
+        | 'customer_reengagement'
+        | 'product_usage_investigation'
+        | 'adoption_coverage_improvement';
+      /** Title */
+      title: string;
+      /** Version */
+      version: number;
+    };
+    /** PlaybookStep */
+    PlaybookStep: {
+      /** Detail */
+      detail: string;
+      /**
+       * Position
+       * @description The step's place in the playbook, from 1.
+       */
+      position: number;
+      /** Title */
+      title: string;
     };
     /**
      * PortfolioSummary
@@ -2116,6 +3836,32 @@ export interface components {
       withheld_reason: string | null;
     };
     /**
+     * RateDifference
+     * @description Treatment's retention rate minus control's, in percentage points: a description.
+     *
+     *     ``basis`` says which rates were compared. Only ``intention_to_treat_complete_data``
+     *     is the primary comparison; ``observed_outcomes_only`` is a diagnostic.
+     */
+    RateDifference: {
+      /**
+       * Basis
+       * @enum {string}
+       */
+      basis: 'intention_to_treat_complete_data' | 'observed_outcomes_only';
+      /**
+       * Metric
+       * @constant
+       */
+      metric: 'logo_retention_rate';
+      /**
+       * Treatment Minus Control Pp
+       * @description The exact difference of the two rates x 100, cut toward zero to one decimal place. Null, with a reason, when either rate is unavailable.
+       */
+      treatment_minus_control_pp: string | null;
+      /** Unavailable Reason */
+      unavailable_reason: string | null;
+    };
+    /**
      * ReadinessResponse
      * @description Whether every page can be served: 200 when ``ready``, 503 otherwise. No reasons or paths.
      */
@@ -2193,6 +3939,124 @@ export interface components {
        * @constant
        */
       suppressed: false;
+    };
+    /**
+     * RetentionMetrics
+     * @description Logo retention, GRR and NRR for one measurement window, with full coverage.
+     */
+    RetentionMetrics: {
+      coverage: components['schemas']['MeasurementCoverage'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /** @description retained / (retained + churned), matured. */
+      logo_retention: components['schemas']['CountRatio'];
+      /** Metrics Version */
+      metrics_version: string;
+      /** Notes */
+      notes: string[];
+      /**
+       * Revenue
+       * @description One entry per currency.
+       */
+      revenue: components['schemas']['CurrencyRevenueRetention'][];
+    };
+    /**
+     * RetentionTask
+     * @description One retention task, consistent with its status: every stamp its path required, no other.
+     */
+    RetentionTask: {
+      /** Account Id */
+      account_id: string;
+      approved?: components['schemas']['Stamp'] | null;
+      /** Assignee Id */
+      assignee_id: string | null;
+      closed?: components['schemas']['Closure'] | null;
+      completed?: components['schemas']['Completion'] | null;
+      created: components['schemas']['Stamp'];
+      /** Due Date */
+      due_date: string | null;
+      evidence: components['schemas']['TaskEvidence'];
+      playbook: components['schemas']['PlaybookRef'];
+      started?: components['schemas']['Stamp'] | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled';
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /**
+     * ReviseExperimentRequest
+     * @description A changed design, declared as the next version of the version it was based on.
+     */
+    ReviseExperimentRequest: {
+      /**
+       * Analysis Principle
+       * @default intention_to_treat
+       * @constant
+       */
+      analysis_principle: 'intention_to_treat';
+      /**
+       * Arms
+       * @description control first, then treatment.
+       */
+      arms: [components['schemas']['ArmDesign'], components['schemas']['ArmDesign']];
+      /**
+       * Base Version
+       * @description The newest version the reviewer saw. If a newer one exists, the revision is refused rather than recorded on top of a design nobody reviewed.
+       */
+      base_version: number;
+      /**
+       * Enrollment End
+       * Format: date
+       * @description Last day an account may be assigned.
+       */
+      enrollment_end: string;
+      /**
+       * Enrollment Start
+       * Format: date
+       */
+      enrollment_start: string;
+      /**
+       * Hypothesis
+       * @description The testable statement, declared before enrollment.
+       */
+      hypothesis: string;
+      /** Name */
+      name: string;
+      /**
+       * Objective
+       * @description The business question the experiment informs.
+       */
+      objective: string;
+      /**
+       * Outcome Window Days
+       * @description Days from an account's assignment date to the end of its outcome window.
+       */
+      outcome_window_days: number;
+      /**
+       * Primary Metric
+       * @default logo_retention_rate
+       * @constant
+       */
+      primary_metric: 'logo_retention_rate';
+      /**
+       * Randomization Unit
+       * @default account
+       * @constant
+       */
+      randomization_unit: 'account';
     };
     /** RiskBand */
     RiskBand: {
@@ -2455,6 +4319,22 @@ export interface components {
       usage_period_start?: string | null;
     };
     /**
+     * Stamp
+     * @description Who did something, and when. ``by`` is the authenticated principal's member ID.
+     */
+    Stamp: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * By
+       * Format: uuid
+       */
+      by: string;
+    };
+    /**
      * StatusCounts
      * @description How many customers match, by what is known of them; these add up to the total.
      */
@@ -2571,6 +4451,314 @@ export interface components {
       sensitivity: components['schemas']['Sensitivity'][];
       /** Shipped Threshold */
       shipped_threshold: number;
+    };
+    /**
+     * SyntheticOutcomeResult
+     * @description What generating synthetic demonstration outcomes for an experiment did.
+     */
+    SyntheticOutcomeResult: {
+      /** Already Recorded */
+      already_recorded: number;
+      /** Banner */
+      banner: string;
+      /**
+       * Immature
+       * @description The outcome window has not ended on today's date.
+       */
+      immature: number;
+      /**
+       * Left Missing
+       * @description Drawn as missing: no record is written.
+       */
+      left_missing: number;
+      /** Recorded */
+      recorded: number;
+    };
+    /**
+     * TaskAuditEvent
+     * @description One recorded change to a task, written by the server, never sent by a client.
+     */
+    TaskAuditEvent: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: 'task_proposed' | 'task_assigned' | 'task_unassigned' | 'status_changed';
+      /**
+       * Actor Id
+       * Format: uuid
+       * @description The authenticated principal who acted.
+       */
+      actor_id: string;
+      /** Assignee Id */
+      assignee_id?: string | null;
+      /**
+       * Event Id
+       * Format: uuid
+       */
+      event_id: string;
+      /** From Status */
+      from_status?:
+        ('proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled') | null;
+      /**
+       * Occurred At
+       * Format: date-time
+       */
+      occurred_at: string;
+      /**
+       * Previous Assignee Id
+       * @description On an assignment event: who the task was assigned to before.
+       */
+      previous_assignee_id?: string | null;
+      /** Reason */
+      reason?: string | null;
+      /**
+       * Sequence
+       * @description The event's place in the task's history, from 1.
+       */
+      sequence: number;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+      /** To Status */
+      to_status?:
+        ('proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled') | null;
+    };
+    /**
+     * TaskDetail
+     * @description One task, the playbook version it follows, and the statuses it may move to next.
+     */
+    TaskDetail: {
+      /**
+       * Next Statuses
+       * @description The lifecycle's allowed moves from the task's status; empty when final.
+       */
+      next_statuses: ('approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled')[];
+      /** Notes */
+      notes: string[];
+      playbook: components['schemas']['Playbook'];
+      task: components['schemas']['RetentionTask'];
+    };
+    /**
+     * TaskEventPage
+     * @description One page of a task's audit trail, oldest first.
+     */
+    TaskEventPage: {
+      /** Events */
+      events: components['schemas']['TaskAuditEvent'][];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+      /** Total */
+      total: number;
+    };
+    /**
+     * TaskEvidence
+     * @description Why the task exists: the M2 assessment and the indicators that made its playbook apply.
+     *
+     *     Recorded from the server's assessment when the task is proposed, never from a request.
+     */
+    TaskEvidence: {
+      /**
+       * Account Level
+       * @description The account's M2 level on that date.
+       * @enum {string}
+       */
+      account_level: 'attention' | 'watch';
+      /**
+       * Assessment As Of Date
+       * Format: date
+       * @description The snapshot the assessment read.
+       */
+      assessment_as_of_date: string;
+      /**
+       * Indicators
+       * @description The triggering indicators, in M2's shape and order.
+       */
+      indicators: components['schemas']['Indicator'][];
+      /**
+       * Method
+       * @constant
+       */
+      method: 'rules';
+      /** Method Version */
+      method_version: string;
+      /** Trigger Codes */
+      trigger_codes: (
+        | 'payment_past_due'
+        | 'renewal_due'
+        | 'inactivity'
+        | 'sessions_decline'
+        | 'key_actions_decline'
+        | 'low_active_user_coverage'
+      )[];
+    };
+    /** TaskFilters */
+    TaskFilters: {
+      /** Account Id */
+      account_id?: string | null;
+      /** Assignee Id */
+      assignee_id?: string | null;
+      /** Playbook Id */
+      playbook_id?:
+        | (
+            | 'payment_resolution'
+            | 'renewal_readiness'
+            | 'customer_reengagement'
+            | 'product_usage_investigation'
+            | 'adoption_coverage_improvement'
+          )
+        | null;
+      /**
+       * Status
+       * @default []
+       */
+      status: ('proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled')[];
+    };
+    /**
+     * TaskLinkCandidates
+     * @description The outcomes of a task's account, and whether each may be linked to the task.
+     */
+    TaskLinkCandidates: {
+      /** Candidates */
+      candidates: components['schemas']['LinkCandidate'][];
+      /** Linked */
+      linked: components['schemas']['TaskOutcomeAssociation'][];
+      /** Not Linkable */
+      not_linkable: components['schemas']['NotLinkable'][];
+      /** Note */
+      note: string;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+    };
+    /**
+     * TaskOutcomeAssociation
+     * @description A completed M3 task and an observed outcome of the same account, ordered in time.
+     */
+    TaskOutcomeAssociation: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Association Id
+       * Format: uuid
+       */
+      association_id: string;
+      created: components['schemas']['Stamp'];
+      /**
+       * Interpretation
+       * @constant
+       */
+      interpretation: 'observed_temporal_association';
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+      /**
+       * Outcome Status
+       * @enum {string}
+       */
+      outcome_status: 'retained' | 'churned';
+      playbook: components['schemas']['PlaybookRef'];
+      /**
+       * Relationship
+       * @description When the task was completed (UTC date) relative to the outcome's window.
+       * @enum {string}
+       */
+      relationship: 'task_completed_before_window' | 'task_completed_during_window';
+      /**
+       * Task Completed On
+       * Format: date
+       */
+      task_completed_on: string;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+      /**
+       * Window End
+       * Format: date
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       */
+      window_start: string;
+    };
+    /**
+     * TaskPage
+     * @description One page of the caller's organization's tasks.
+     */
+    TaskPage: {
+      filters: components['schemas']['TaskFilters'];
+      /** Notes */
+      notes: string[];
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['RetentionTask'][];
+      /**
+       * Sort
+       * @enum {string}
+       */
+      sort: 'due_date_asc' | 'created_desc';
+      /** Total */
+      total: number;
+    };
+    /**
+     * TaskStatusCounts
+     * @description How many tasks are in each status, counted by the server.
+     */
+    TaskStatusCounts: {
+      /** Approved */
+      approved: number;
+      /** Cancelled */
+      cancelled: number;
+      /** Completed */
+      completed: number;
+      /** Dismissed */
+      dismissed: number;
+      /** In Progress */
+      in_progress: number;
+      /** Proposed */
+      proposed: number;
+      /** Total */
+      total: number;
+    };
+    /**
+     * TransitionTaskRequest
+     * @description Move a task to another status. Whoever asks is the authenticated principal.
+     */
+    TransitionTaskRequest: {
+      /**
+       * Reason
+       * @description Required to dismiss or cancel; otherwise an optional note for the audit trail.
+       */
+      reason?: string | null;
+      /**
+       * To Status
+       * @enum {string}
+       */
+      to_status: 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled';
     };
     /** UnresolvedField */
     UnresolvedField: {
@@ -2744,6 +4932,55 @@ export interface components {
       segment: string;
       /** Unscanned */
       unscanned: boolean | null;
+    };
+    /**
+     * WorkflowStatus
+     * @description What the local workflow preview is, who acts in it and what day it is there.
+     */
+    WorkflowStatus: {
+      /** Assignees */
+      assignees: components['schemas']['DemoPerson'][];
+      /**
+       * Authentication
+       * @constant
+       */
+      authentication: 'none';
+      clock: components['schemas']['DemoClock'];
+      /**
+       * Clock Origin
+       * @description Where the simulated date came from: the scenario, or a version 1 file's machine-clock offset, carried over as it stood when the file was migrated.
+       * @enum {string}
+       */
+      clock_origin: 'scenario' | 'migrated_from_v1';
+      /** @description The Workbench's synthetic snapshot (``clock.dataset_as_of``) on the simulated date. When stale, nothing new can be proposed or enrolled anywhere in the workspace, and since the date never moves back, only the confirmed reset makes it fresh again. */
+      evidence: components['schemas']['EvidenceFreshness'];
+      /**
+       * Evidence Max Age Days
+       * @description M2 evidence older than this on the simulated date is stale: shown, but no new task is proposed and no account is enrolled on it.
+       */
+      evidence_max_age_days: number;
+      /**
+       * Mode
+       * @constant
+       */
+      mode: 'local_preview';
+      /** Notes */
+      notes: string[];
+      principal: components['schemas']['DemoPerson'];
+      /** Scenario Version */
+      scenario_version: string;
+      /** Schema Version */
+      schema_version: number;
+      /**
+       * Storage
+       * @constant
+       */
+      storage: 'local_sqlite';
+      /**
+       * Tenant Isolation
+       * @constant
+       */
+      tenant_isolation: 'none';
     };
   };
   responses: never;
@@ -4136,6 +6373,2788 @@ export interface operations {
       };
       /** @description Internal Server Error */
       500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  account_playbooks_api_v2_workflow_accounts__account_id__playbooks_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        account_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountPlaybooks'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  advance_clock_api_v2_workflow_clock_advance_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdvanceClockRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DemoClock'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  coverage_api_v2_workflow_coverage_get: {
+    parameters: {
+      query: {
+        window_start: string;
+        window_end: string;
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MeasurementCoverage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  experiments_api_v2_workflow_experiments_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExperimentOverview'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  create_experiment_api_v2_workflow_experiments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateExperimentRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExperimentDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  experiment_api_v2_workflow_experiments__experiment_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        experiment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExperimentDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  new_version_api_v2_workflow_experiments__experiment_id__versions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        experiment_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReviseExperimentRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExperimentDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  analysis_api_v2_workflow_experiments__experiment_id__versions__version__analysis_get: {
+    parameters: {
+      query: {
+        as_of: string;
+      };
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExperimentAnalysis'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  assignments_api_v2_workflow_experiments__experiment_id__versions__version__assignments_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  enroll_api_v2_workflow_experiments__experiment_id__versions__version__assignments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EnrollAccountsRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EnrollmentResult'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  eligible_accounts_api_v2_workflow_experiments__experiment_id__versions__version__eligible_accounts_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EligibleAccountPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  experiment_outcomes_api_v2_workflow_experiments__experiment_id__versions__version__outcomes_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExperimentOutcomeLinks'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  synthetic_outcomes_api_v2_workflow_experiments__experiment_id__versions__version__synthetic_outcomes_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SyntheticOutcomeResult'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  outcome_windows_api_v2_workflow_outcome_windows_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OutcomeWindows'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  outcomes_api_v2_workflow_outcomes_get: {
+    parameters: {
+      query?: {
+        account_id?: string | null;
+        source_system?: ('billing_system' | 'crm' | 'manual_import' | 'synthetic_demo') | null;
+        window_start?: string | null;
+        window_end?: string | null;
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OutcomePage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  record_outcomes_api_v2_workflow_outcomes_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OutcomeImportRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OutcomeImportResult'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  playbook_catalog_api_v2_workflow_playbooks_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlaybookCatalog'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  retention_metrics_api_v2_workflow_retention_metrics_get: {
+    parameters: {
+      query: {
+        window_start: string;
+        window_end: string;
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RetentionMetrics'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  status_api_v2_workflow_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkflowStatus'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  associations_api_v2_workflow_task_outcome_links_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssociationList'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  link_api_v2_workflow_task_outcome_links_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LinkTaskOutcomeRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskOutcomeAssociation'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  tasks_api_v2_workflow_tasks_get: {
+    parameters: {
+      query?: {
+        status?:
+          | ('proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled')[]
+          | null;
+        account_id?: string | null;
+        assignee_id?: string | null;
+        playbook_id?:
+          | (
+              | 'payment_resolution'
+              | 'renewal_readiness'
+              | 'customer_reengagement'
+              | 'product_usage_investigation'
+              | 'adoption_coverage_improvement'
+            )
+          | null;
+        sort?: 'due_date_asc' | 'created_desc';
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  propose_task_api_v2_workflow_tasks_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateTaskRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  task_counts_api_v2_workflow_tasks_counts_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskStatusCounts'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  task_api_v2_workflow_tasks__task_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  assign_task_api_v2_workflow_tasks__task_id__assignee_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignTaskRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  task_events_api_v2_workflow_tasks__task_id__events_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskEventPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  outcome_candidates_api_v2_workflow_tasks__task_id__outcome_candidates_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskLinkCandidates'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  transition_task_api_v2_workflow_tasks__task_id__transitions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TransitionTaskRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
         headers: {
           [name: string]: unknown;
         };

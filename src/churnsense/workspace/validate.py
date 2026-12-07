@@ -39,7 +39,9 @@ _NEGATIVE = re.compile(r"-\s*\d+(?:\.\d+)?", re.ASCII)
 _COUNT = re.compile(r"\d{1,9}", re.ASCII)
 _NEGATIVE_COUNT = re.compile(r"-\s*\d+", re.ASCII)
 _CURRENCY = re.compile(r"[A-Z]{3}", re.ASCII)
-_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+#: C0 and C1 controls, and the invisible format characters that make two different IDs look
+#: alike: zero-width spaces and joiners, direction marks and overrides, the byte-order mark.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 
 #: Exact arithmetic for money: a sum that would round raises instead.
 MONEY: Final = Context(prec=60, traps=[Inexact, InvalidOperation])
