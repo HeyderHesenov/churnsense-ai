@@ -19,6 +19,7 @@ from importlib.metadata import packages_distributions
 from pathlib import Path
 
 import pytest
+from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
@@ -100,6 +101,60 @@ def test_requirements_dev_in_mirrors_the_extras_and_the_build_backend():
     build = _pyproject()["build-system"]["requires"]
     assert options == ["-r requirements.in", "-c requirements.txt"]
     assert requirements == _declared(extras["dev"] + extras["notebook"] + build)
+
+
+#: The environments of pyproject's [tool.uv] that the locks are resolved for, on each
+#: supported Python: a package one of them installs must be in the lock, or
+#: `pip install --require-hashes` refuses the whole lock there.
+SUPPORTED = [
+    {
+        "sys_platform": platform,
+        "platform_machine": machine,
+        "platform_system": system,
+        "python_version": version,
+        "python_full_version": f"{version}.0",
+    }
+    for platform, machine, system in (
+        ("darwin", "arm64", "Darwin"),
+        ("linux", "x86_64", "Linux"),
+        ("linux", "aarch64", "Linux"),
+    )
+    for version in ("3.12", "3.13")
+]
+
+
+@pytest.mark.parametrize(
+    ("source", "lock"),
+    [("requirements.in", RUNTIME_LOCK), ("requirements-dev.in", DEV_LOCK)],
+    ids=["requirements.txt", "requirements-dev.txt"],
+)
+def test_every_direct_requirement_is_locked_for_every_supported_environment(
+    source: str, lock: Path
+):
+    """A lock regenerated another way (pip-compile omits setuptools and pip unless
+    told to allow them, and resolves for one platform only) can drop a direct
+    requirement; `make setup` then fails to build the editable install
+    (`Cannot import 'setuptools.build_meta'`) or pip refuses the lock. Every
+    requirement of the .in file, the build backend included, is pinned at a
+    version it allows, and installed wherever it applies."""
+    requirements, _ = _in_file(ROOT / source)
+    if source == "requirements-dev.in":
+        requirements |= _in_file(ROOT / "requirements.in")[0]
+    entries = _lock(lock)
+    for name, _extras, specifier, marker in sorted(requirements):
+        assert name in entries, f"{lock.name}: {name} ({source}) is not locked"
+        pinned, locked_marker, _ = entries[name]
+        version = pinned.removeprefix("==")
+        assert Requirement(f"{name}{specifier}").specifier.contains(version, prereleases=True), (
+            f"{lock.name}: {name}{pinned} does not satisfy {specifier}"
+        )
+        for environment in SUPPORTED:
+            wanted = not marker or Marker(marker).evaluate(environment)
+            if wanted and locked_marker:
+                assert Marker(locked_marker).evaluate(environment), (
+                    f"{lock.name}: {name} is not installed on {environment['sys_platform']} "
+                    f"{environment['platform_machine']}, Python {environment['python_version']}"
+                )
 
 
 @pytest.mark.parametrize("lock", [RUNTIME_LOCK, DEV_LOCK], ids=lambda p: p.name)
