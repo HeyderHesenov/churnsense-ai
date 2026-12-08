@@ -10,6 +10,7 @@
  *   server (as ``chromium``'s) that has the V2 Preview routes on, whose
  *   Workbench serves the synthetic portfolio.
  * - ``v2-built``: the same, behind the server of the V2 Preview's own build.
+ * - ``v2-workflow``: the dev server again, for the workflow's journeys only.
  */
 import { request, type FullConfig } from '@playwright/test';
 import type { components } from '../src/api/schema';
@@ -24,6 +25,8 @@ export const DEMO_PREFIX = 'DEMO-';
 export const PUBLIC_PROJECT = 'public-demo';
 export const V2_PROJECT = 'v2-preview';
 export const V2_BUILT_PROJECT = 'v2-built';
+/** The workflow's journeys, on the dev server, after the projects above (they change state). */
+export const V2_WORKFLOW_PROJECT = 'v2-workflow';
 
 /** The V2 Workbench is on, and serves the synthetic portfolio only. */
 async function proveV2(baseURL: string): Promise<void> {
@@ -36,6 +39,28 @@ async function proveV2(baseURL: string): Promise<void> {
     const { dataset } = (await summary.json()) as { dataset: { source: string } };
     if (dataset.source !== 'synthetic') {
       throw new Error(`${baseURL}: its V2 portfolio is ${dataset.source}, not synthetic`);
+    }
+    // The local workflow is on too, as a local preview with its own file.
+    const workflow = await api.get('/api/v2/workflow/status');
+    if (!workflow.ok()) {
+      throw new Error(`${baseURL} has no V2 workflow: ${String(workflow.status())}`);
+    }
+    const { mode } = (await workflow.json()) as { mode: string };
+    if (mode !== 'local_preview') throw new Error(`${baseURL}: its workflow is ${mode}`);
+  } finally {
+    await api.dispose();
+  }
+}
+
+/** A public demo serves no V2 route, the workflow's included. */
+async function proveNoV2(baseURL: string): Promise<void> {
+  const api = await request.newContext({ baseURL });
+  try {
+    for (const path of ['/api/v2/portfolio/summary', '/api/v2/workflow/status']) {
+      const answer = await api.get(path);
+      if (answer.status() !== 404) {
+        throw new Error(`${baseURL}${path} answered ${String(answer.status())}, not 404`);
+      }
     }
   } finally {
     await api.dispose();
@@ -79,6 +104,8 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     const baseURL = project.use.baseURL;
     if (!baseURL) throw new Error(`playwright.config.ts sets no baseURL for ${project.name}`);
     await prove(baseURL, project.name === PUBLIC_PROJECT);
-    if ([V2_PROJECT, V2_BUILT_PROJECT].includes(project.name)) await proveV2(baseURL);
+    if ([V2_PROJECT, V2_BUILT_PROJECT, V2_WORKFLOW_PROJECT].includes(project.name))
+      await proveV2(baseURL);
+    else await proveNoV2(baseURL);
   }
 }

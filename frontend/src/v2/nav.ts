@@ -33,4 +33,16 @@ export const V2_NAV: readonly V2NavItem[] = [
     description: 'Prioritised by the rules',
     icon: 'accounts',
   },
+  {
+    path: '/v2/actions',
+    label: 'Actions',
+    description: 'Retention tasks, approved by a person',
+    icon: 'check',
+  },
+  {
+    path: '/v2/measure',
+    label: 'Measure',
+    description: 'Outcomes, retention and experiments',
+    icon: 'performance',
+  },
 ];

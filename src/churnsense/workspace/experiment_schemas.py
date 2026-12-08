@@ -123,7 +123,9 @@ class _Model(BaseModel):
 
 class ArmDesign(_Model):
     arm: ArmName
-    allocation_percent: int = Field(ge=1, le=99, description="Whole percent of accounts.")
+    allocation_percent: int = Field(
+        ge=1, le=99, strict=True, description="Whole percent of accounts."
+    )
     description: Text = Field(description="What this arm's accounts receive.")
 
 
@@ -140,6 +142,7 @@ class _Design(_Model):
     enrollment_start: OutcomeDate
     enrollment_end: OutcomeDate = Field(description="Last day an account may be assigned.")
     outcome_window_days: int = Field(
+        strict=True,
         ge=MIN_OUTCOME_WINDOW_DAYS,
         le=MAX_OUTCOME_WINDOW_DAYS,
         description="Days from an account's assignment date to the end of its outcome window.",
@@ -163,6 +166,21 @@ class _Design(_Model):
 
 class CreateExperimentRequest(_Design):
     """Declare an experiment. Its ID, version and creator are the server's."""
+
+    def design(self) -> dict[str, object]:
+        """The declared design alone, as a version records it."""
+        return self.model_dump(include=set(_Design.model_fields))
+
+
+class ReviseExperimentRequest(CreateExperimentRequest):
+    """A changed design, declared as the next version of the version it was based on."""
+
+    base_version: int = Field(
+        ge=1,
+        strict=True,
+        description="The newest version the reviewer saw. If a newer one exists, the revision "
+        "is refused rather than recorded on top of a design nobody reviewed.",
+    )
 
 
 class ExperimentDefinition(_Design):

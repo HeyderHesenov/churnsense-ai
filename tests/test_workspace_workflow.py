@@ -1,0 +1,1420 @@
+"""The local workflow preview's service: M3's tasks and M4's outcomes and experiments, operational.
+
+Every test runs on its own temporary SQLite file (``tmp_path``) with a seeded
+random source: never the preview's own database. Time moves only as the preview
+moves it, through ``advance_clock``: the service never reads the machine's clock. The contracts'
+rules are tested where they live (``test_workspace_action_center``,
+``test_workspace_retention_impact``, ``test_workspace_experiments``); here, that the
+service applies them to stored state, derives what only the server may derive,
+writes all of a change or none of it, and infers nothing.
+"""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import functools
+import inspect
+import itertools
+import random
+import sqlite3
+import threading
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from churnsense.workspace import action_playbooks as playbooks
+from churnsense.workspace import action_schemas as m3
+from churnsense.workspace import experiment_schemas as ex
+from churnsense.workspace import outcome_schemas as m4
+from churnsense.workspace import synthetic, synthetic_outcomes, workbench, workflow
+from churnsense.workspace import workflow_schemas as wf
+from churnsense.workspace.workflow import PRINCIPAL, WorkflowError, WorkflowService
+from churnsense.workspace.workflow_store import Store
+
+ROOT = Path(__file__).resolve().parents[1]
+#: An empty workspace opens on the scenario's date, the M2 snapshot date; its first change is
+#: stamped at the day's start.
+TODAY = workflow.SCENARIO_TODAY
+START = datetime.combine(TODAY, workflow.DAY_START)
+
+
+@pytest.fixture
+def svc(tmp_path) -> WorkflowService:
+    """An empty workspace: no scenario, on the scenario's date."""
+    return WorkflowService(Store(tmp_path / "wf" / "db.sqlite3"), rng=random.Random(7))
+
+
+def _advance(svc: WorkflowService, days: int) -> date:
+    return svc.advance_clock(wf.AdvanceClockRequest(days=days)).today
+
+
+@functools.cache
+def _book() -> workbench.Book:
+    return workbench.load_book()
+
+
+def _with_playbook(level: str | None = None) -> list[tuple[str, tuple[playbooks.Match, ...]]]:
+    return [
+        (e.latest.account_external_id, matches)
+        for e in _book().entries
+        if (matches := playbooks.applicable(e.assessment))
+        and (level is None or e.assessment.level == level)
+    ]
+
+
+def _first(predicate) -> str:
+    return next(e.latest.account_external_id for e in _book().entries if predicate(e))
+
+
+def _propose(
+    svc, account: str | None = None, playbook: str | None = None, **extra
+) -> m3.TaskDetail:
+    if account is None:
+        account, matches = _with_playbook("attention")[0]
+        playbook = playbook or matches[0].playbook.playbook_id
+    return svc.propose(
+        m3.CreateTaskRequest(account_id=account, playbook_id=playbook, **extra)  # type: ignore[arg-type]
+    )
+
+
+def _refusal(call) -> WorkflowError:
+    with pytest.raises(WorkflowError) as caught:
+        call()
+    return caught.value
+
+
+# --- M3: proposing a task ------------------------------------------------------------------------
+
+
+def test_a_proposed_task_records_the_servers_evidence_creator_and_time(svc):
+    account, matches = _with_playbook("attention")[0]
+    match = matches[0]
+    detail = _propose(svc, account, match.playbook.playbook_id)
+    task = detail.task
+    assert task.status == "proposed"
+    assert task.evidence == m3.task_evidence(match)
+    assert task.created == m3.Stamp(by=PRINCIPAL.member_id, at=START)
+    assert task.playbook.version == match.playbook.version
+    assert detail.next_statuses == ("approved", "dismissed", "cancelled")
+    events = svc.task_events(task.task_id, 1, 100).events
+    assert [(e.action, e.to_status, e.actor_id) for e in events] == [
+        ("task_proposed", "proposed", PRINCIPAL.member_id)
+    ]
+
+
+def test_a_task_with_an_assignee_records_the_assignment_too(svc):
+    assignee = workflow.ASSIGNEES[0].member_id
+    task = _propose(svc, assignee_id=assignee).task
+    events = svc.task_events(task.task_id, 1, 100).events
+    assert [(e.action, e.assignee_id) for e in events] == [
+        ("task_proposed", None),
+        ("task_assigned", assignee),
+    ]
+
+
+def test_a_playbook_that_does_not_apply_is_refused(svc):
+    account, matches = _with_playbook()[0]
+    applies = {m.playbook.playbook_id for m in matches}
+    other = next(p.playbook_id for p in playbooks.CATALOG if p.playbook_id not in applies)
+    error = _refusal(lambda: _propose(svc, account, other))
+    assert (error.status, error.code) == (422, "playbook_not_applicable")
+
+
+@pytest.mark.parametrize(
+    ("predicate", "code"),
+    [
+        (lambda e: not e.assessment.assessed, "account_not_assessed"),
+        (lambda e: e.assessment.level == "no_signals", "playbook_not_applicable"),
+    ],
+)
+def test_an_account_no_playbook_applies_to_gets_no_task(svc, predicate, code):
+    error = _refusal(lambda: _propose(svc, _first(predicate), "payment_resolution"))
+    assert (error.status, error.code) == (422, code)
+    assert svc.task_counts().total == 0
+
+
+def test_an_unknown_account_and_an_unknown_assignee_are_refused(svc):
+    assert _refusal(lambda: _propose(svc, "DEMO-ACC-999999", "payment_resolution")).status == 404
+    error = _refusal(lambda: _propose(svc, assignee_id=workflow._NAMESPACE))
+    assert (error.status, error.code) == (422, "unknown_assignee")
+
+
+@pytest.mark.parametrize(
+    ("due", "code"),
+    [
+        (TODAY - timedelta(days=1), "due_date_in_past"),
+        (TODAY + timedelta(days=367), "due_date_too_far"),
+    ],
+)
+def test_a_due_date_is_checked_against_the_previews_date(svc, due, code):
+    assert _refusal(lambda: _propose(svc, due_date=due)).code == code
+    assert _propose(svc, due_date=TODAY).task.due_date == TODAY
+
+
+def test_a_second_open_task_from_the_same_playbook_is_refused_until_the_first_closes(svc):
+    first = _propose(svc).task
+    error = _refusal(lambda: _propose(svc))
+    assert (error.status, error.code) == (409, "duplicate_open_task")
+    svc.transition(
+        first.task_id, m3.TransitionTaskRequest(to_status="dismissed", reason="Not now.")
+    )
+    assert _propose(svc).task.task_id != first.task_id
+
+
+def test_an_open_task_is_found_however_many_tasks_the_account_has(svc):
+    account, matches = next((a, m) for a, m in _with_playbook() if len(m) >= 2)
+    kept, churned = matches[0].playbook.playbook_id, matches[1].playbook.playbook_id
+    oldest_open = _propose(svc, account, kept).task
+    closed = wf.MAX_PAGE_SIZE + 5  # more closed tasks than one page holds, all newer
+    for _ in range(closed):
+        task = _propose(svc, account, churned).task
+        svc.transition(
+            task.task_id, m3.TransitionTaskRequest(to_status="dismissed", reason="Not now.")
+        )
+    found = svc.account_playbooks(account)
+    open_ids = {o.playbook.playbook_id: o.open_task_id for o in found.applicable}
+    assert open_ids[kept] == oldest_open.task_id  # older than every task on the page
+    assert open_ids[churned] is None
+    assert found.tasks_total == closed + 1
+    assert len(found.tasks) == wf.MAX_PAGE_SIZE
+    assert oldest_open.task_id not in {t.task_id for t in found.tasks}
+    stamps = [t.created.at for t in found.tasks]
+    assert stamps == sorted(stamps, reverse=True)  # the newest page, newest first
+    assert _refusal(lambda: _propose(svc, account, kept)).code == "duplicate_open_task"
+
+
+def test_a_request_cannot_carry_what_the_server_derives():
+    account, matches = _with_playbook("attention")[0]
+    base = {"account_id": account, "playbook_id": matches[0].playbook.playbook_id}
+    for field, value in (
+        ("status", "approved"),
+        ("evidence", {}),
+        ("actor_id", str(PRINCIPAL.member_id)),
+        ("created_at", START.isoformat()),
+        ("level", "attention"),
+        ("mrr", "100"),
+    ):
+        with pytest.raises(ValidationError):
+            m3.CreateTaskRequest.model_validate({**base, field: value})
+
+
+# --- M3: the lifecycle ---------------------------------------------------------------------------
+
+
+def test_work_never_starts_before_a_person_approves(svc):
+    task = _propose(svc).task
+    error = _refusal(
+        lambda: svc.transition(task.task_id, m3.TransitionTaskRequest(to_status="in_progress"))
+    )
+    assert (error.status, error.code) == (422, "approval_required")
+    assert svc.task(task.task_id).task.status == "proposed"
+    stamps = []
+    for target in ("approved", "in_progress", "completed"):
+        detail = svc.transition(task.task_id, m3.TransitionTaskRequest(to_status=target))
+        stamps.append(detail.task.updated_at)
+    done = detail.task
+    # One second apart, on a day that does not move: the history stays in order.
+    assert stamps == [START + timedelta(seconds=n) for n in (1, 2, 3)]
+    assert done.status == "completed" and detail.next_statuses == ()
+    assert (done.approved.at, done.started.at, done.completed.at) == tuple(stamps)
+    assert {done.approved.by, done.started.by, done.completed.by} == {PRINCIPAL.member_id}
+    events = svc.task_events(task.task_id, 1, 100).events
+    assert [(e.sequence, e.from_status, e.to_status) for e in events] == [
+        (1, None, "proposed"),
+        (2, "proposed", "approved"),
+        (3, "approved", "in_progress"),
+        (4, "in_progress", "completed"),
+    ]
+
+
+@pytest.mark.parametrize("target", ["dismissed", "cancelled"])
+def test_closing_without_completing_needs_a_reason_and_records_it(svc, target):
+    task = _propose(svc).task
+    with pytest.raises(ValidationError):
+        m3.TransitionTaskRequest(to_status=target)
+    with pytest.raises(ValidationError):
+        m3.TransitionTaskRequest(to_status=target, reason="   ")
+    closed = svc.transition(
+        task.task_id, m3.TransitionTaskRequest(to_status=target, reason="Covered elsewhere.")
+    ).task
+    assert closed.closed.reason == "Covered elsewhere."
+    assert svc.task_events(task.task_id, 1, 100).events[-1].reason == "Covered elsewhere."
+
+
+def test_a_terminal_task_is_never_reopened_or_reassigned(svc):
+    task = _propose(svc, assignee_id=workflow.ASSIGNEES[0].member_id).task
+    svc.transition(task.task_id, m3.TransitionTaskRequest(to_status="cancelled", reason="Stop."))
+    assert (
+        _refusal(
+            lambda: svc.transition(task.task_id, m3.TransitionTaskRequest(to_status="approved"))
+        ).code
+        == "terminal_status"
+    )
+    for assignee in (None, workflow.ASSIGNEES[1].member_id):
+        error = _refusal(
+            lambda a=assignee: svc.assign(task.task_id, m3.AssignTaskRequest(assignee_id=a))
+        )
+        assert error.code == "terminal_status"
+    assert svc.task(task.task_id).task.assignee_id == workflow.ASSIGNEES[0].member_id
+
+
+def test_assignment_and_unassignment_are_audited_and_a_no_op_is_refused(svc):
+    task = _propose(svc).task
+    one, two = (p.member_id for p in workflow.ASSIGNEES[:2])
+    svc.assign(task.task_id, m3.AssignTaskRequest(assignee_id=one))
+    assert _refusal(
+        lambda: svc.assign(task.task_id, m3.AssignTaskRequest(assignee_id=one))
+    ).code == ("no_op_assignment")
+    svc.assign(task.task_id, m3.AssignTaskRequest(assignee_id=two))
+    svc.assign(task.task_id, m3.AssignTaskRequest(assignee_id=None))
+    events = svc.task_events(task.task_id, 1, 100).events
+    assert [(e.action, e.assignee_id, e.previous_assignee_id) for e in events][1:] == [
+        ("task_assigned", one, None),
+        ("task_assigned", two, one),  # a reassignment says from whom
+        ("task_unassigned", None, two),
+    ]
+    assert svc.task(task.task_id).task.assignee_id is None
+
+
+def test_an_unknown_task_is_not_found(svc):
+    assert _refusal(lambda: svc.task(workflow._NAMESPACE)).status == 404
+
+
+def test_the_list_filters_sorts_and_counts(svc):
+    pairs = _with_playbook()[:3]
+    made = []
+    for account, matches in pairs:
+        made.append(_propose(svc, account, matches[0].playbook.playbook_id).task)
+    svc.transition(made[0].task_id, m3.TransitionTaskRequest(to_status="approved"))
+    newest = svc.tasks(m3.TaskListQuery(sort="created_desc"))
+    assert [t.task_id for t in newest.rows] == [t.task_id for t in reversed(made)]
+    approved = svc.tasks(m3.TaskListQuery(status=("approved",)))
+    assert [t.task_id for t in approved.rows] == [made[0].task_id]
+    by_account = svc.tasks(m3.TaskListQuery(account_id=made[1].account_id))
+    assert [t.task_id for t in by_account.rows] == [made[1].task_id]
+    counts = svc.task_counts()
+    assert (counts.total, counts.proposed, counts.approved) == (3, 2, 1)
+
+
+# --- M3: storage holds together ------------------------------------------------------------------
+
+
+def test_a_failed_audit_write_leaves_no_task_and_no_event(svc, monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("the audit write failed")
+
+    monkeypatch.setattr(WorkflowService, "_event", broken)
+    with pytest.raises(RuntimeError):
+        _propose(svc)
+    monkeypatch.undo()
+    assert svc.task_counts().total == 0
+    with svc.store.connection() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM task_events").fetchone()[0] == 0
+
+
+def test_a_failed_transition_leaves_the_task_as_it_was(svc, monkeypatch):
+    task = _propose(svc).task
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("the audit write failed")
+
+    monkeypatch.setattr(WorkflowService, "_event", broken)
+    with pytest.raises(RuntimeError):
+        svc.transition(task.task_id, m3.TransitionTaskRequest(to_status="approved"))
+    monkeypatch.undo()
+    assert svc.task(task.task_id).task == task
+    assert len(svc.task_events(task.task_id, 1, 100).events) == 1
+
+
+def test_concurrent_proposals_of_one_playbook_create_one_task(tmp_path):
+    path = tmp_path / "db.sqlite3"
+    Store(path)
+    results: list[object] = []
+    barrier = threading.Barrier(6)
+
+    def propose() -> None:
+        service = WorkflowService(Store(path))
+        barrier.wait()
+        try:
+            results.append(_propose(service).task.task_id)
+        except WorkflowError as error:
+            results.append(error.code)
+
+    threads = [threading.Thread(target=propose) for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sum(1 for r in results if not isinstance(r, str)) == 1
+    assert {r for r in results if isinstance(r, str)} <= {"duplicate_open_task", "conflict"}
+
+
+def test_tasks_and_their_history_survive_a_new_service_on_the_same_file(tmp_path):
+    path = tmp_path / "db.sqlite3"
+    first = WorkflowService(Store(path))
+    task = _propose(first).task
+    first.transition(task.task_id, m3.TransitionTaskRequest(to_status="approved"))
+    again = WorkflowService(Store(path))
+    assert again.task(task.task_id).task.status == "approved"
+    assert len(again.task_events(task.task_id, 1, 100).events) == 2
+
+
+# --- M4: outcomes ---------------------------------------------------------------------------------
+
+
+def _paying() -> list[tuple[str, Decimal, str]]:
+    return [
+        (e.latest.account_external_id, e.latest.mrr, e.latest.currency)
+        for e in _book().entries
+        if e.latest.mrr > 0
+    ]
+
+
+def _currency(account: str) -> str:
+    found = synthetic.find(account)
+    return found.latest.currency if found is not None else "USD"
+
+
+def _of(currency: str) -> list[str]:
+    return [a for a, _, c in _paying() if c == currency]
+
+
+def _fact(
+    account: str,
+    status: str,
+    start: date,
+    end: date,
+    starting: str | None = None,
+    ending="100.00",
+    currency: str | None = None,
+):
+    """A person's outcome: in the account's own currency, starting at its snapshot's MRR where
+    one is dated on the window's first day, unless a test says otherwise."""
+    currency = currency or _currency(account)
+    if starting is None:
+        found = synthetic.find(account)
+        snap = next((s for s in found.snapshots if s.as_of_date == start), None) if found else None
+        starting = str(snap.mrr) if snap is not None else "100.00"
+    return m4.OutcomeSubmission(
+        account_id=account,
+        window_start=start,
+        window_end=end,
+        observed_on=end,
+        status=status,
+        currency=currency,
+        starting_mrr=starting,
+        ending_mrr=None if status == "unknown" else ("0" if status == "churned" else ending),
+    )
+
+
+#: A window that ended before the workspace's date, so its outcomes are already observed.
+#: It starts between the accounts' snapshots (1 September and 1 October), so the starting MRR
+#: a test enters is not contradicted by a snapshot of that day.
+WINDOW = (date(2026, 9, 2), date(2026, 10, 2))
+
+
+def test_a_submitted_outcome_is_a_manual_import_recorded_by_the_server(svc):
+    account = _of("EUR")[0]
+    fact = _fact(
+        account, "retained", *WINDOW, starting="1250.50", ending="1300.1234", currency="EUR"
+    )
+    (recorded,) = svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(fact,))).recorded
+    assert recorded.provenance.source_system == "manual_import"
+    assert recorded.provenance.recorded == m3.Stamp(by=PRINCIPAL.member_id, at=START)
+    stored = svc.outcomes(wf.OutcomeFilters(account_id=account), 1, 25).rows[0]
+    assert stored == recorded
+    assert (stored.starting_mrr, stored.ending_mrr, stored.currency) == (
+        Decimal("1250.50"),
+        Decimal("1300.1234"),
+        "EUR",
+    )
+    assert '"ending_mrr":"1300.1234"' in stored.model_dump_json()
+
+
+def test_a_client_cannot_choose_or_forge_the_source(svc):
+    account = _paying()[0][0]
+    data = _fact(account, "retained", *WINDOW).model_dump(mode="json")
+    for field, value in (
+        ("source_system", "synthetic_demo"),
+        ("provenance", {"source_system": "billing_system"}),
+        ("recorded_at", START.isoformat()),
+        ("outcome_id", str(workflow._NAMESPACE)),
+    ):
+        with pytest.raises(ValidationError):
+            m4.OutcomeSubmission.model_validate({**data, field: value})
+
+
+def test_duplicate_outcomes_are_refused_and_nothing_of_the_batch_is_kept(svc):
+    one, two = (a for a, _, _ in _paying()[:2])
+    svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(_fact(one, "retained", *WINDOW),)))
+    batch = m4.OutcomeImportRequest(
+        outcomes=(_fact(two, "churned", *WINDOW), _fact(one, "churned", *WINDOW))
+    )
+    error = _refusal(lambda: svc.record_outcomes(batch))
+    assert (error.status, error.code) == (422, "outcomes_refused")
+    assert svc.outcomes(wf.OutcomeFilters(), 1, 25).total == 1
+    with pytest.raises(ValidationError):
+        m4.OutcomeImportRequest(outcomes=(_fact(two, "retained", *WINDOW),) * 2)
+
+
+def test_an_outcome_is_refused_for_an_unknown_account_or_an_observation_in_the_future(svc):
+    error = _refusal(
+        lambda: svc.record_outcomes(
+            m4.OutcomeImportRequest(outcomes=(_fact("DEMO-ACC-999999", "retained", *WINDOW),))
+        )
+    )
+    assert error.code == "unknown_account"
+    account = _paying()[0][0]
+    later = _fact(account, "retained", TODAY, TODAY + timedelta(days=30))
+    assert (
+        _refusal(lambda: svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(later,)))).code
+        == "outcomes_refused"
+    )
+    with pytest.raises(ValidationError):
+        _fact("someone@example.com", "retained", *WINDOW)
+
+
+def test_retention_metrics_count_unknown_outcomes_nowhere_and_never_mix_currencies(svc):
+    accounts = [*_of("USD")[:3], _of("EUR")[0]]
+    facts = (
+        _fact(accounts[0], "retained", *WINDOW, starting="100", ending="120", currency="USD"),
+        _fact(accounts[1], "churned", *WINDOW, starting="100", currency="USD"),
+        _fact(accounts[2], "unknown", *WINDOW, starting="50", currency="USD"),
+        _fact(accounts[3], "retained", *WINDOW, starting="200", ending="150", currency="EUR"),
+    )
+    svc.record_outcomes(m4.OutcomeImportRequest(outcomes=facts))
+    metrics = svc.metrics(
+        m4.RetentionMetricsQuery(window_start=WINDOW[0], window_end=WINDOW[1], as_of=TODAY)
+    )
+    assert (metrics.logo_retention.numerator, metrics.logo_retention.denominator) == (2, 3)
+    counts = metrics.coverage.counts
+    assert (counts.matured, counts.unknown, counts.observed) == (4, 1, 3)
+    by_currency = {r.currency: r for r in metrics.revenue}
+    assert set(by_currency) == {"EUR", "USD"}
+    usd = by_currency["USD"]
+    assert (usd.grr.numerator, usd.grr.denominator, usd.grr.percent) == (
+        Decimal(100),
+        Decimal(200),
+        Decimal("50.0"),
+    )
+    assert (usd.nrr.numerator, usd.nrr.percent) == (Decimal(120), Decimal("60.0"))
+    assert usd.unknown_starting_mrr == Decimal(50)
+    assert by_currency["EUR"].grr.percent == Decimal("75.0")
+    windows = svc.outcome_windows().windows
+    assert [(w.window_start, w.records, w.manual_import, w.synthetic_demo) for w in windows] == [
+        (WINDOW[0], 4, 4, 0)
+    ]
+
+
+def test_a_list_cut_short_says_how_many_there_are_in_all(svc):
+    account = _of("USD")[0]
+    windows = wf.MAX_WINDOWS_LISTED + 3
+    starts = [date(2026, 1, 2) + timedelta(days=n) for n in range(windows)]
+    for chunk in range(0, windows, 50):
+        facts = tuple(
+            _fact(account, "retained", s, s + timedelta(days=30))
+            for s in starts[chunk : chunk + 50]
+        )
+        svc.record_outcomes(m4.OutcomeImportRequest(outcomes=facts))
+    listed = svc.outcome_windows()
+    assert (len(listed.windows), listed.total) == (wf.MAX_WINDOWS_LISTED, windows)
+    assert listed.windows[0].window_start == starts[-1]  # the latest first
+    _experiment(svc)
+    _experiment(svc)
+    assert svc.experiments().total == 2
+    assert svc.associations().total == 0
+
+
+def test_metrics_of_a_window_without_outcomes_say_why_rather_than_show_zero(svc):
+    metrics = svc.metrics(
+        m4.RetentionMetricsQuery(window_start=WINDOW[0], window_end=WINDOW[1], as_of=TODAY)
+    )
+    assert metrics.logo_retention.percent is None
+    assert metrics.logo_retention.unavailable_reason
+    assert metrics.revenue == ()
+
+
+# --- M4: experiments ------------------------------------------------------------------------------
+
+
+def _design(start: date = TODAY, *, days: int = 30, control: int = 50, name: str = "Pilot"):
+    return ex.CreateExperimentRequest(
+        name=name,
+        objective="Describe logo retention by arm.",
+        hypothesis="The two arms show different logo retention.",
+        arms=(
+            ex.ArmDesign(arm="control", allocation_percent=control, description="As usual."),
+            ex.ArmDesign(
+                arm="treatment", allocation_percent=100 - control, description="A check-in."
+            ),
+        ),
+        enrollment_start=start,
+        enrollment_end=start + timedelta(days=6),
+        outcome_window_days=days,
+    )
+
+
+_NAMES = itertools.count(1)
+
+
+def _experiment(svc, **design) -> ex.ExperimentDefinition:
+    """A new experiment: each with a name of its own, as the service requires."""
+    design.setdefault("name", f"Pilot {next(_NAMES)}")
+    return svc.create_experiment(_design(**design)).versions[-1].definition
+
+
+def test_an_experiment_is_declared_before_its_enrollment_and_never_edited(svc):
+    error = _refusal(lambda: svc.create_experiment(_design(TODAY - timedelta(days=1))))
+    assert error.code == "enrollment_start_in_past"
+    first = _experiment(svc)
+    assert (first.version, first.created.by, first.created.at) == (1, PRINCIPAL.member_id, START)
+    second = svc.create_experiment(_design(name="Pilot, revised"), first.experiment_id)
+    assert [v.definition.version for v in second.versions] == [1, 2]
+    assert second.versions[0].definition == first
+    with (
+        contextlib.closing(sqlite3.connect(svc.store.path)) as connection,
+        connection,
+        pytest.raises(sqlite3.IntegrityError),
+    ):
+        connection.execute("UPDATE experiments SET record = '{}'")
+
+
+def _revision(base: int, **design) -> ex.ReviseExperimentRequest:
+    return ex.ReviseExperimentRequest(**_design(**design).model_dump(), base_version=base)
+
+
+def test_a_second_experiment_of_the_same_name_is_refused_as_a_double_submit(svc):
+    first = _experiment(svc, name="Renewal pilot")
+    for same in ("Renewal pilot", "  renewal PILOT "):
+        error = _refusal(lambda same=same: svc.create_experiment(_design(name=same)))
+        assert (error.status, error.code) == (409, "experiment_exists")
+    assert [e.definition.experiment_id for e in svc.experiments().experiments] == [
+        first.experiment_id
+    ]
+    svc.create_experiment(_revision(1, name="Renewal pilot, wider"), first.experiment_id)
+    error = _refusal(lambda: svc.create_experiment(_design(name="Renewal pilot, wider")))
+    assert error.code == "experiment_exists"  # the newest version's name counts
+
+
+def test_a_revision_must_change_the_newest_version_it_names(svc):
+    first = _experiment(svc, name="Pilot A")
+    same = _refusal(
+        lambda: svc.create_experiment(_revision(1, name="Pilot A"), first.experiment_id)
+    )
+    assert (same.status, same.code) == (422, "unchanged_design")
+    svc.create_experiment(_revision(1, name="Pilot A", days=14), first.experiment_id)
+    stale = _refusal(
+        lambda: svc.create_experiment(_revision(1, name="Pilot A", days=21), first.experiment_id)
+    )
+    assert (stale.status, stale.code) == (409, "version_conflict")
+    assert [v.definition.version for v in svc.experiment(first.experiment_id).versions] == [1, 2]
+
+
+def test_a_version_that_cannot_enroll_offers_no_account(svc):
+    later = _experiment(svc, start=TODAY + timedelta(days=2), name="Pilot C")
+    early = svc.eligible_accounts(later.experiment_id, 1, 1, 10)
+    assert (early.closed, early.total, early.rows) == ("enrollment_not_started", 0, ())
+    _advance(svc, 2)
+    open_ = svc.eligible_accounts(later.experiment_id, 1, 1, 10)
+    assert open_.closed is None and open_.total > 0
+    svc.create_experiment(
+        _revision(1, start=TODAY + timedelta(days=2), name="Pilot C", days=14), later.experiment_id
+    )
+    old = svc.eligible_accounts(later.experiment_id, 1, 1, 10)
+    assert (old.closed, old.total) == ("version_superseded", 0)
+    assert svc.eligible_accounts(later.experiment_id, 2, 1, 10).closed is None
+    _advance(svc, 7)
+    assert svc.eligible_accounts(later.experiment_id, 2, 1, 10).closed == "enrollment_closed"
+
+
+def test_concurrent_identical_revisions_record_one_version(tmp_path):
+    path = tmp_path / "wf" / "db.sqlite3"
+    first = _experiment(WorkflowService(Store(path)), name="Pilot B")
+    answers: list[str] = []
+    barrier = threading.Barrier(4)
+
+    def revise() -> None:
+        svc = WorkflowService(Store(path))
+        barrier.wait()
+        try:
+            svc.create_experiment(_revision(1, name="Pilot B", days=14), first.experiment_id)
+            answers.append("201")
+        except WorkflowError as error:
+            answers.append(error.code)
+
+    threads = [threading.Thread(target=revise) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(answers) == ["201", *["version_conflict"] * 3]
+    versions = WorkflowService(Store(path)).experiment(first.experiment_id).versions
+    assert [v.definition.version for v in versions] == [1, 2]
+
+
+def test_enrollment_assigns_arms_on_the_server_from_the_baseline_snapshot(svc):
+    definition = _experiment(svc)
+    accounts = _paying()[:40]
+    made = svc.enroll(
+        definition.experiment_id,
+        1,
+        wf.EnrollAccountsRequest(account_ids=tuple(a for a, _, _ in accounts)),
+    ).assignments
+    assert {a.arm for a in made} == {"control", "treatment"}
+    assert {a.assignment_method for a in made} == {"server_randomized"}
+    for assignment, (account, mrr, currency) in zip(made, accounts, strict=True):
+        assert assignment.account_id == account
+        assert assignment.eligibility.baseline_mrr == mrr
+        assert assignment.eligibility.currency == currency
+        assert assignment.eligibility.snapshot_date == _book().dataset.as_of_date
+        assert assignment.assigned_at == START + timedelta(seconds=1)
+    # The same seed gives the same arms: the random source is the server's, and injectable.
+    rng = random.Random(7)
+    expected = ["control" if rng.randrange(100) < 50 else "treatment" for _ in accounts]
+    assert [a.arm for a in made] == expected
+    with pytest.raises(ValidationError):
+        wf.EnrollAccountsRequest.model_validate(
+            {"account_ids": [accounts[0][0]], "arm": "treatment"}
+        )
+
+
+def test_an_ineligible_or_repeated_account_is_refused_and_nothing_is_enrolled(svc):
+    definition = _experiment(svc)
+    paying = _paying()[0][0]
+    zero = _first(lambda e: e.latest.mrr == 0)
+    error = _refusal(
+        lambda: svc.enroll(
+            definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=(paying, zero))
+        )
+    )
+    assert (error.code, len(error.problems)) == ("not_eligible", 1)
+    assert svc.assignments(definition.experiment_id, 1, 1, 25).total == 0
+    svc.enroll(definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=(paying,)))
+    error = _refusal(
+        lambda: svc.enroll(
+            definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=(paying,))
+        )
+    )
+    assert (error.status, error.code) == (409, "already_enrolled")
+    eligible = svc.eligible_accounts(definition.experiment_id, 1, 1, 100)
+    assert paying not in {r.account_id for r in eligible.rows}
+    assert zero not in {r.account_id for r in eligible.rows}
+    assert eligible.total == len(_paying()) - 1
+
+
+def test_enrollment_happens_only_inside_its_period_and_on_the_newest_version(svc):
+    later = _experiment(svc, start=TODAY + timedelta(days=3))
+    account = (_paying()[0][0],)
+    assert (
+        _refusal(
+            lambda: svc.enroll(
+                later.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=account)
+            )
+        ).code
+        == "enrollment_not_started"
+    )
+    today = _advance(svc, 10)
+    assert (
+        _refusal(
+            lambda: svc.enroll(
+                later.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=account)
+            )
+        ).code
+        == "enrollment_closed"
+    )
+    current = _experiment(svc, start=today)
+    svc.create_experiment(_design(today, name="v2"), current.experiment_id)
+    assert (
+        _refusal(
+            lambda: svc.enroll(
+                current.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=account)
+            )
+        ).code
+        == "version_superseded"
+    )
+
+
+def test_synthetic_outcomes_wait_for_the_window_and_are_never_imputed(svc):
+    definition = _experiment(svc, days=30)
+    ids = tuple(a for a, _, _ in _paying()[:60])
+    svc.enroll(definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=ids))
+    early = svc.generate_synthetic_outcomes(definition.experiment_id, 1)
+    assert (early.recorded, early.immature) == (0, 60)
+    today = _advance(svc, 30)
+    made = svc.generate_synthetic_outcomes(definition.experiment_id, 1)
+    assert made.banner == synthetic_outcomes.BANNER
+    assert made.recorded + made.left_missing == 60
+    assert made.left_missing > 0
+    again = svc.generate_synthetic_outcomes(definition.experiment_id, 1)
+    assert (again.recorded, again.already_recorded) == (0, made.recorded)
+    rows = svc.outcomes(wf.OutcomeFilters(source_system="synthetic_demo"), 1, 100).rows
+    assert len(rows) == made.recorded
+    assert {r.provenance.source_system for r in rows} == {"synthetic_demo"}
+    analysis = svc.analyze(definition.experiment_id, 1, today)
+    assert analysis.analysis_type == "descriptive"
+    assert analysis.causal_interpretation == "not_established"
+    assert analysis.statistical_inference == "not_performed"
+    missing = analysis.control.missing + analysis.treatment.missing
+    assert missing == made.left_missing
+    assert analysis.control.matured + analysis.treatment.matured == 60
+    if missing or analysis.control.unknown or analysis.treatment.unknown:
+        assert analysis.itt_retention_rate_difference.treatment_minus_control_pp is None
+    links = svc.experiment_outcomes(definition.experiment_id, 1)
+    assert (len(links.links), links.without_outcome) == (made.recorded, made.left_missing)
+
+
+def test_complete_outcome_data_gives_each_arm_an_itt_rate(svc):
+    definition = _experiment(svc, days=7)
+    accounts = _paying()[:6]
+    made = svc.enroll(
+        definition.experiment_id,
+        1,
+        wf.EnrollAccountsRequest(account_ids=tuple(a for a, _, _ in accounts)),
+    ).assignments
+    _advance(svc, 7)
+    start, end = TODAY, TODAY + timedelta(days=7)
+    facts = tuple(
+        _fact(
+            a.account_id,
+            "retained" if n % 2 else "churned",
+            start,
+            end,
+            starting=str(a.eligibility.baseline_mrr),
+            ending=str(a.eligibility.baseline_mrr),
+            currency=a.eligibility.currency,
+        )
+        for n, a in enumerate(made)
+    )
+    svc.record_outcomes(m4.OutcomeImportRequest(outcomes=facts))
+    analysis = svc.analyze(definition.experiment_id, 1, end)
+    for arm in (analysis.control, analysis.treatment):
+        if arm.matured:
+            assert arm.itt_retention_rate.percent is not None
+            assert (arm.missing, arm.unknown) == (0, 0)
+
+
+def test_an_outcome_that_contradicts_an_assignments_baseline_is_refused(svc):
+    definition = _experiment(svc, days=7)
+    account, mrr, currency = _paying()[0]
+    svc.enroll(definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=(account,)))
+    _advance(svc, 7)
+    wrong = _fact(
+        account,
+        "retained",
+        TODAY,
+        TODAY + timedelta(days=7),
+        starting=str(mrr + 1),
+        ending="1",
+        currency=currency,
+    )
+    error = _refusal(lambda: svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(wrong,))))
+    # The window starts on the snapshot the baseline was taken from: that snapshot refuses it.
+    assert error.code == "contradicts_snapshot"
+    assert "starting MRR" in error.problems[0]
+
+
+def test_an_outcome_between_snapshots_is_still_held_to_the_assignments_baseline(svc):
+    definition = _experiment(svc, days=7)
+    account, mrr, currency = _paying()[0]
+    _advance(svc, 1)  # assigned on 1 November: no snapshot is dated that day
+    svc.enroll(definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=(account,)))
+    _advance(svc, 7)
+    start = TODAY + timedelta(days=1)
+    wrong = _fact(
+        account, "retained", start, start + timedelta(days=7), str(mrr + 1), "1", currency
+    )
+    error = _refusal(lambda: svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(wrong,))))
+    assert error.code == "outcomes_refused"
+    assert "baseline" in error.problems[0]
+
+
+def test_an_outcome_in_another_currency_or_off_its_snapshot_is_refused(svc):
+    usd = _of("USD")[0]
+    found = synthetic.find(usd)
+    assert found is not None
+    first = found.snapshots[1]  # 1 September
+    cases = (
+        _fact(usd, "retained", *WINDOW, currency="JPY"),
+        _fact(usd, "retained", first.as_of_date, WINDOW[1], starting=str(first.mrr + 1)),
+    )
+    for fact in cases:
+        error = _refusal(
+            lambda fact=fact: svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(fact,)))
+        )
+        assert (error.status, error.code) == (422, "contradicts_snapshot")
+    same = _fact(usd, "retained", first.as_of_date, WINDOW[1], starting=str(first.mrr))
+    assert svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(same,))).recorded
+
+
+def test_an_analysis_dated_before_the_assignments_is_refused(svc):
+    definition = _experiment(svc)
+    svc.enroll(
+        definition.experiment_id, 1, wf.EnrollAccountsRequest(account_ids=(_paying()[0][0],))
+    )
+    error = _refusal(lambda: svc.analyze(definition.experiment_id, 1, TODAY - timedelta(days=1)))
+    assert error.code == "as_of_before_assignment"
+
+
+# --- synthetic outcomes read no signal and no arm -------------------------------------------------
+
+
+def test_the_synthetic_draw_reads_no_level_indicator_task_or_arm():
+    parameters = set(inspect.signature(synthetic_outcomes.draw).parameters)
+    assert parameters == {
+        "account_id",
+        "window_start",
+        "window_end",
+        "starting_mrr",
+        "currency",
+        "seed",
+    }
+    tree = ast.parse(Path(synthetic_outcomes.__file__).read_text(encoding="utf-8"))
+    imported = {
+        node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module
+    } | {a.name for node in ast.walk(tree) if isinstance(node, ast.Import) for a in node.names}
+    assert not {m for m in imported if m.startswith("churnsense")}
+
+
+def test_the_synthetic_draw_is_deterministic_and_covers_every_state():
+    accounts = _paying()
+    drawn = [synthetic_outcomes.draw(a, *WINDOW, mrr, c) for a, mrr, c in accounts]
+    assert drawn == [synthetic_outcomes.draw(a, *WINDOW, mrr, c) for a, mrr, c in accounts]
+    assert {d.status for d in drawn} == {"missing", "unknown", "churned", "retained"}
+    for d, (_, mrr, _) in zip(drawn, accounts, strict=True):
+        if d.status == "retained":
+            assert Decimal(0) < d.ending_mrr <= mrr * Decimal("1.2")
+    with pytest.raises(ValueError, match="paying"):
+        synthetic_outcomes.draw("DEMO-ACC-000001", *WINDOW, Decimal(0), "USD")
+
+
+# --- a task and an outcome, in time ---------------------------------------------------------------
+
+
+def _completed_task(svc) -> m3.RetentionTask:
+    task = _propose(svc).task
+    for target in ("approved", "in_progress", "completed"):
+        task = svc.transition(task.task_id, m3.TransitionTaskRequest(to_status=target)).task
+    return task
+
+
+def _outcome_for(svc, task, status, start, end) -> m4.AccountOutcome:
+    fact = _fact(task.account_id, status, start, end)
+    return svc.record_outcomes(m4.OutcomeImportRequest(outcomes=(fact,))).recorded[0]
+
+
+def test_a_completed_task_links_to_a_later_observed_outcome_as_a_temporal_association(svc):
+    task = _completed_task(svc)
+    completed_on = task.completed.at.date()
+    _advance(svc, 40)
+    outcome = _outcome_for(svc, task, "retained", completed_on, completed_on + timedelta(days=30))
+    candidates = svc.link_candidates(task.task_id)
+    assert [c.outcome.outcome_id for c in candidates.candidates] == [outcome.outcome_id]
+    link = svc.link(m4.LinkTaskOutcomeRequest(task_id=task.task_id, outcome_id=outcome.outcome_id))
+    assert link.interpretation == "observed_temporal_association"
+    assert link.relationship == "task_completed_during_window"
+    assert link.created.by == PRINCIPAL.member_id
+    assert svc.associations().associations == (link,)
+    assert "does not show that the task changed the outcome" in svc.associations().note
+    error = _refusal(
+        lambda: svc.link(
+            m4.LinkTaskOutcomeRequest(task_id=task.task_id, outcome_id=outcome.outcome_id)
+        )
+    )
+    assert (error.status, error.code) == (409, "already_linked")
+
+
+def test_a_link_naming_a_task_or_outcome_that_does_not_exist_is_not_found(svc):
+    """The request names existing records by ID: one that does not exist is 404, not a link."""
+    task = _completed_task(svc)
+    day = task.completed.at.date()
+    _advance(svc, 40)
+    outcome = _outcome_for(svc, task, "retained", day, day + timedelta(days=30))
+    missing = uuid.UUID(int=0xDEAD)
+    for task_id, outcome_id, what in (
+        (missing, outcome.outcome_id, "task"),
+        (task.task_id, missing, "outcome"),
+    ):
+        error = _refusal(
+            lambda t=task_id, o=outcome_id: svc.link(
+                m4.LinkTaskOutcomeRequest(task_id=t, outcome_id=o)
+            )
+        )
+        assert (error.status, error.code) == (404, "not_found")
+        assert what in str(error)
+    assert svc.associations().associations == ()
+
+
+def test_a_link_is_refused_for_an_unknown_outcome_an_open_task_or_another_account(svc):
+    task = _completed_task(svc)
+    day = task.completed.at.date()
+    open_task = _propose(
+        svc, *next((a, m[0].playbook.playbook_id) for a, m in _with_playbook()[1:2])
+    ).task
+    _advance(svc, 40)
+    unknown = _outcome_for(svc, task, "unknown", day, day + timedelta(days=30))
+    before = _outcome_for(svc, task, "retained", day - timedelta(days=60), day - timedelta(days=30))
+    for task_id, outcome_id, code in (
+        (task.task_id, unknown.outcome_id, "outcome_not_observed"),
+        (task.task_id, before.outcome_id, "task_after_window"),
+        (open_task.task_id, before.outcome_id, "account_mismatch"),
+    ):
+        error = _refusal(
+            lambda t=task_id, o=outcome_id: svc.link(
+                m4.LinkTaskOutcomeRequest(task_id=t, outcome_id=o)
+            )
+        )
+        assert (error.status, error.code) == (422, code)
+    candidates = svc.link_candidates(task.task_id)
+    assert {n.code for n in candidates.not_linkable} == {
+        "outcome_not_observed",
+        "task_after_window",
+    }
+    assert svc.associations().associations == ()
+
+
+# --- the simulated date -------------------------------------------------------------------------
+
+
+def test_the_simulated_date_only_moves_forward(svc):
+    assert svc.status().clock.today == TODAY
+    moved = svc.advance_clock(wf.AdvanceClockRequest(days=30))
+    assert moved.today == TODAY + timedelta(days=30)
+    assert svc.status().clock.today == TODAY + timedelta(days=30)
+    for days in (0, -1, wf.MAX_CLOCK_ADVANCE_DAYS + 1):
+        with pytest.raises(ValidationError):
+            wf.AdvanceClockRequest(days=days)
+
+
+def test_the_status_says_local_preview_without_authentication(svc):
+    status = svc.status()
+    assert (status.mode, status.authentication, status.tenant_isolation) == (
+        "local_preview",
+        "none",
+        "none",
+    )
+    assert status.principal == PRINCIPAL
+    assert all("fictional" in p.display_name for p in status.assignees)
+
+
+# --- the deterministic scenario -------------------------------------------------------------------
+
+
+def _dump(path: Path) -> dict[str, list[tuple]]:
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
+        return {
+            table: sorted(connection.execute(f"SELECT * FROM {table}").fetchall())
+            for table in ("tasks", "task_events", "outcomes", "experiments", "assignments")
+        }
+
+
+def test_a_new_database_gets_the_scenario_once_and_an_existing_one_is_left_alone(tmp_path):
+    service = WorkflowService(Store(tmp_path / "a.sqlite3"))
+    assert service.ensure_scenario()
+    assert not service.ensure_scenario()
+    status = service.status()
+    assert status.scenario_version == workflow.SCENARIO_VERSION
+    assert status.clock.today == workflow.SCENARIO_TODAY == synthetic.DEFAULT_AS_OF
+    counts = service.task_counts()
+    assert (counts.total, counts.completed) == (6, 2)
+    used = WorkflowService(Store(tmp_path / "b.sqlite3"))
+    _propose(used)
+    assert not used.ensure_scenario()
+    assert used.task_counts().total == 1
+
+
+def test_the_scenario_is_the_same_on_every_seed_and_reset_restores_it(tmp_path):
+    one = WorkflowService(Store(tmp_path / "one.sqlite3"))
+    two = WorkflowService(Store(tmp_path / "two.sqlite3"))
+    one.ensure_scenario()
+    two.ensure_scenario()
+    seeded, opened = _dump(one.store.path), one.status().clock
+    assert seeded == _dump(two.store.path)
+    assert two.status().clock == opened
+    _propose(one, *next((a, m[0].playbook.playbook_id) for a, m in _with_playbook("watch")[:1]))
+    one.advance_clock(wf.AdvanceClockRequest(days=5))
+    one.reset_scenario()
+    assert _dump(one.store.path) == seeded
+    assert one.status().clock == opened
+
+
+def _all_outcomes(service: WorkflowService) -> list[m4.AccountOutcome]:
+    rows, page = [], 1
+    while True:
+        found = service.outcomes(wf.OutcomeFilters(), page, 100)
+        rows += found.rows
+        if page >= found.pages:
+            return rows
+        page += 1
+
+
+def test_the_scenario_happens_on_or_before_its_date_with_fresh_evidence(tmp_path):
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    today = service.status().clock.today
+    assert today == synthetic.DEFAULT_AS_OF
+    with contextlib.closing(sqlite3.connect(service.store.path)) as connection, connection:
+        stamps = [
+            row[0]
+            for sql in (
+                "SELECT created_at FROM tasks",
+                "SELECT updated_at FROM tasks",
+                "SELECT recorded_at FROM outcomes",
+                "SELECT created_at FROM experiments",
+                "SELECT assigned_at FROM assignments",
+            )
+            for row in connection.execute(sql)
+        ]
+    assert stamps and max(datetime.fromisoformat(s).date() for s in stamps) <= today
+    assert max(datetime.fromisoformat(s) for s in stamps) <= service.status().clock.now
+    for task in service.tasks(m3.TaskListQuery(page_size=100)).rows:
+        assert task.evidence.assessment_as_of_date == today
+        assert service.account_playbooks(task.account_id).evidence.stale is False
+
+
+def test_the_scenarios_outcomes_never_contradict_the_accounts_own_snapshots(tmp_path):
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    start, end = workflow.SCENARIO_OUTCOME_WINDOW
+    rows = _all_outcomes(service)
+    assert {r.provenance.source_system for r in rows} == {"synthetic_demo"}
+    assert {(r.window_start, r.window_end, r.observed_on) for r in rows} == {(start, end, end)}
+    by_account = {r.account_id: r for r in rows}
+    statuses = set()
+    for account in synthetic.iter_accounts():
+        first, last = workflow._snapshot_on(account, start), workflow._snapshot_on(account, end)
+        got = by_account.get(account.account_id)
+        if first.mrr <= 0:
+            assert got is None
+            continue
+        expected = synthetic_outcomes.from_snapshot(
+            account.account_id, start, end, first.mrr, last.mrr, first.currency
+        )
+        statuses.add(expected.status)
+        if expected.status == "missing":
+            assert got is None
+            continue
+        assert (got.status, got.ending_mrr, got.starting_mrr) == (
+            expected.status,
+            expected.ending_mrr,
+            first.mrr,
+        )
+        if got.status != "unknown":  # what the Workbench shows on 31 October
+            assert got.ending_mrr == last.mrr
+            assert (got.status == "churned") == (last.mrr == 0)
+    assert statuses == {"missing", "unknown", "churned", "retained"}
+    detail = service.experiments().experiments[0]
+    assert detail.assigned == workflow.SCENARIO_ENROLLED
+    assignments = service.assignments(detail.definition.experiment_id, 1, 1, 100).rows
+    assert {a.eligibility.snapshot_date for a in assignments} == {start}
+    analysis = service.analyze(detail.definition.experiment_id, 1, end)
+    assert analysis.causal_interpretation == "not_established"
+    assert analysis.control.immature + analysis.treatment.immature == 0
+
+
+# --- one experiment at a time per account: overlapping outcome windows ----------------------------
+
+
+def _enroll(svc, definition: ex.ExperimentDefinition, *accounts: str):
+    return svc.enroll(
+        definition.experiment_id, definition.version, wf.EnrollAccountsRequest(account_ids=accounts)
+    )
+
+
+def test_an_account_is_never_in_two_experiments_whose_windows_overlap(svc):
+    account = _paying()[0][0]
+    first = _experiment(svc, name="First pilot")
+    second = _experiment(svc, name="Second pilot")
+    _enroll(svc, first, account)
+    error = _refusal(lambda: _enroll(svc, second, account, _paying()[1][0]))
+    assert (error.status, error.code) == (409, "enrolled_elsewhere")
+    assert error.problems == [f"{account}: an overlapping experiment assignment exists"]
+    # Nothing of the other experiment is told: not its ID, its name or its version.
+    told = " ".join([error.message, *error.problems])
+    assert str(first.experiment_id) not in told and "First pilot" not in told
+    assert svc.assignments(second.experiment_id, 1, 1, 25).total == 0  # all or none
+
+
+def test_an_account_is_never_in_two_versions_whose_windows_overlap(svc):
+    account = _paying()[0][0]
+    first = _experiment(svc)
+    _enroll(svc, first, account)
+    second = svc.create_experiment(_design(name="Pilot, revised"), first.experiment_id)
+    newest = second.versions[-1].definition
+    error = _refusal(lambda: _enroll(svc, newest, account))
+    assert (error.status, error.code) == (409, "enrolled_elsewhere")
+    # The same version still answers a repeat as before.
+    other = _experiment(svc, name="Other")
+    _enroll(svc, other, _paying()[1][0])
+    error = _refusal(lambda: _enroll(svc, other, _paying()[1][0]))
+    assert (error.status, error.code) == (409, "already_enrolled")
+
+
+def test_a_window_that_has_ended_does_not_block_a_later_assignment(svc):
+    account = _paying()[0][0]
+    short = _experiment(svc, days=7, name="Short")
+    (made,) = _enroll(svc, short, account).assignments
+    _, ends = workflow.analysis.outcome_window(short, made)
+    assert ends == TODAY + timedelta(days=7)
+    # On the window's last day the windows still meet: refused.
+    _advance(svc, 7)
+    on_the_last_day = _experiment(svc, start=ends, name="Same day")
+    assert _refusal(lambda: _enroll(svc, on_the_last_day, account)).code == "enrolled_elsewhere"
+    # The day after, the account is free again: no permanent ban.
+    later = _advance(svc, 1)
+    after = _experiment(svc, start=later, name="Later")
+    (again,) = _enroll(svc, after, account).assignments
+    assert again.assigned_on == later
+
+
+def test_an_account_with_an_overlapping_assignment_is_not_offered(svc):
+    account = _paying()[0][0]
+    first = _experiment(svc, name="First")
+    second = _experiment(svc, name="Second")
+    _enroll(svc, first, account)
+    eligible = svc.eligible_accounts(second.experiment_id, 1, 1, 100)
+    assert account not in {r.account_id for r in eligible.rows}
+    assert eligible.excluded.overlapping_assignment == 1
+    assert eligible.excluded.already_in_this_version == 0
+    here = svc.eligible_accounts(first.experiment_id, 1, 1, 100)
+    assert (here.excluded.already_in_this_version, here.excluded.overlapping_assignment) == (1, 0)
+    assert eligible.total == len(_paying()) - 1
+    assert all(r.snapshot_age_days == 0 for r in eligible.rows)
+
+
+def test_concurrent_enrollments_into_two_experiments_cannot_both_win(tmp_path):
+    path = tmp_path / "db.sqlite3"
+    setup = WorkflowService(Store(path))
+    designs = [_experiment(setup, name=f"Pilot {n}") for n in range(4)]
+    account = _paying()[0][0]
+    results: list[str] = []
+    barrier = threading.Barrier(len(designs))
+
+    def enroll(definition: ex.ExperimentDefinition) -> None:
+        service = WorkflowService(Store(path))
+        barrier.wait()
+        try:
+            _enroll(service, definition, account)
+            results.append("enrolled")
+        except WorkflowError as error:
+            results.append(error.code)
+
+    threads = [threading.Thread(target=enroll, args=(d,)) for d in designs]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(results) == ["enrolled", *["enrolled_elsewhere"] * (len(designs) - 1)]
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM assignments WHERE account_id = ?", (account,)
+        ).fetchone() == (1,)
+
+
+def test_the_overlap_rule_leaves_recorded_assignments_and_their_analysis_as_they_were(tmp_path):
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"), rng=random.Random(3))
+    service.ensure_scenario()
+    pilot = service.experiments().experiments[0].definition
+    before = service.analyze(pilot.experiment_id, 1, TODAY)
+    rows = service.assignments(pilot.experiment_id, 1, 1, 100).rows
+    enrolled = rows[0].account_id
+    # On 31 October the pilot's windows (1 to 31 October) still meet a new one.
+    fresh = _experiment(service, name="November pilot")
+    assert _refusal(lambda: _enroll(service, fresh, enrolled)).code == "enrolled_elsewhere"
+    offered = service.eligible_accounts(fresh.experiment_id, 1, 1, 100)
+    paying_now = {a for a, _, _ in _paying()}
+    assert offered.excluded.overlapping_assignment == sum(r.account_id in paying_now for r in rows)
+    assert not {r.account_id for r in rows} & {r.account_id for r in offered.rows}
+    # From 1 November they are free, and joining a new experiment changes nothing recorded.
+    later = _advance(service, 1)
+    november = _experiment(service, start=later, name="November pilot, again")
+    _enroll(service, november, enrolled)
+    assert service.analyze(pilot.experiment_id, 1, TODAY) == before
+    assert service.assignments(pilot.experiment_id, 1, 1, 100).rows == rows
+
+
+# --- the simulated clock is kept, never read from the machine ---------------------------------
+
+
+def test_reading_the_date_again_and_again_never_moves_it(svc):
+    first = svc.status().clock
+    for _ in range(5):
+        assert svc.status().clock == first
+    assert first.today == TODAY and first.now == START
+
+
+def test_the_service_never_reads_the_machines_clock():
+    """Waiting or a changed system date cannot move the preview: nothing asks for the time."""
+    for module in (workflow,):
+        tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+        calls = {
+            node.func.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        }
+        assert not calls & {"now", "today", "utcnow", "time", "monotonic", "perf_counter"}
+
+
+def test_a_changed_system_clock_leaves_the_date_where_it_was(svc, monkeypatch):
+    before = svc.status().clock
+
+    class Later(datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ARG003 - the machine's clock jumps a year ahead
+            return datetime(2027, 12, 1, tzinfo=UTC)
+
+    monkeypatch.setattr(workflow, "datetime", Later)
+    assert svc.status().clock == before
+    task = _propose(svc).task
+    assert task.created.at.date() == before.today
+
+
+def test_only_moving_forward_changes_the_date_and_a_restart_keeps_it(tmp_path):
+    path = tmp_path / "db.sqlite3"
+    service = WorkflowService(Store(path))
+    service.ensure_scenario()
+    opened = service.status().clock
+    moved = service.advance_clock(wf.AdvanceClockRequest(days=3))
+    assert moved.today == opened.today + timedelta(days=3)
+    assert moved.now == datetime.combine(moved.today, workflow.DAY_START)
+    restarted = WorkflowService(Store(path))
+    assert restarted.ensure_scenario() is False
+    assert restarted.status().clock == moved
+    # The first change of a new day is stamped at its start, then one second apart.
+    task = _propose(
+        restarted, *next((a, m[0].playbook.playbook_id) for a, m in _with_playbook()[5:6])
+    ).task
+    assert task.created.at == datetime.combine(moved.today, workflow.DAY_START)
+
+
+def test_concurrent_moves_forward_are_each_counted(tmp_path):
+    path = tmp_path / "db.sqlite3"
+    WorkflowService(Store(path))
+    barrier = threading.Barrier(8)
+    failures: list[BaseException] = []
+
+    def move() -> None:
+        service = WorkflowService(Store(path))
+        barrier.wait()
+        try:
+            service.advance_clock(wf.AdvanceClockRequest(days=1))
+        except BaseException as error:  # noqa: BLE001 - reported below
+            failures.append(error)
+
+    threads = [threading.Thread(target=move) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert failures == []
+    assert WorkflowService(Store(path)).status().clock.today == TODAY + timedelta(days=8)
+
+
+def test_stamps_never_go_back_even_on_a_long_day():
+    late = datetime.combine(TODAY, datetime.max.time(), tzinfo=UTC)
+    clock = workflow.SimulatedClock(TODAY, late)
+    assert clock.next_stamp() == late and clock.now == late
+    assert workflow.SimulatedClock(TODAY, None).next_stamp() == START
+    nearly = workflow.SimulatedClock(TODAY, late - timedelta(microseconds=1))
+    assert nearly.next_stamp() == late
+    assert workflow.SimulatedClock(TODAY + timedelta(days=1), late).next_stamp() == (
+        START + timedelta(days=1)
+    )
+
+
+# --- stale evidence: shown with its age, never acted on -----------------------------------------
+
+
+def _playbook_case() -> tuple[str, str]:
+    account, matches = _with_playbook("attention")[0]
+    return account, matches[0].playbook.playbook_id
+
+
+def test_evidence_thirty_days_old_still_proposes_a_task(svc):
+    account, playbook = _playbook_case()
+    _advance(svc, workflow.MAX_EVIDENCE_AGE_DAYS)
+    freshness = svc.account_playbooks(account).evidence
+    assert (freshness.age_days, freshness.stale) == (30, False)
+    assert _propose(svc, account, playbook).task.evidence.assessment_as_of_date == TODAY
+
+
+def test_evidence_thirty_one_days_old_proposes_nothing(svc):
+    account, playbook = _playbook_case()
+    _advance(svc, workflow.MAX_EVIDENCE_AGE_DAYS + 1)
+    found = svc.account_playbooks(account)
+    assert (found.evidence.age_days, found.evidence.stale) == (31, True)
+    assert found.applicable  # still shown, with its date and age
+    error = _refusal(lambda: _propose(svc, account, playbook))
+    assert (error.status, error.code) == (422, "stale_assessment")
+    assert svc.task_counts().total == 0
+
+
+def test_existing_tasks_and_assignments_stay_readable_when_their_evidence_goes_stale(svc):
+    task = _propose(svc).task
+    definition = _experiment(svc)
+    _enroll(svc, definition, _paying()[0][0])
+    _advance(svc, 45)
+    assert svc.task(task.task_id).task == task
+    assert svc.assignments(definition.experiment_id, 1, 1, 25).total == 1
+    assert svc.transition(task.task_id, m3.TransitionTaskRequest(to_status="approved"))
+
+
+@pytest.mark.parametrize(("days", "allowed"), [(30, True), (31, False)])
+def test_enrollment_on_a_baseline_snapshot_is_refused_after_thirty_days(svc, days, allowed):
+    today = _advance(svc, days)
+    definition = _experiment(svc, start=today)
+    eligible = svc.eligible_accounts(definition.experiment_id, 1, 1, 100)
+    account = _paying()[0][0]
+    if allowed:
+        assert eligible.total == len(_paying())
+        assert {r.snapshot_age_days for r in eligible.rows} == {30}
+        assert _enroll(svc, definition, account).assignments
+    else:
+        assert eligible.total == 0
+        assert eligible.excluded.stale_assessment == len(_paying())
+        error = _refusal(lambda: _enroll(svc, definition, account))
+        assert (error.status, error.code) == (422, "stale_assessment")
+        assert svc.assignments(definition.experiment_id, 1, 1, 25).total == 0
+
+
+# --- the measurement date is never after the simulated date --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("offset", "allowed"), [(-1, True), (0, True), (1, False)], ids=["before", "on", "after"]
+)
+def test_a_measurement_date_after_the_simulated_date_is_refused(svc, offset, allowed):
+    definition = _experiment(svc, days=7)
+    _enroll(svc, definition, _paying()[0][0])
+    today = _advance(svc, 10)
+    as_of = today + timedelta(days=offset)
+    query = m4.RetentionMetricsQuery(window_start=WINDOW[0], window_end=WINDOW[1], as_of=as_of)
+    calls = (
+        lambda: svc.metrics(query),
+        lambda: svc.coverage(query),
+        lambda: svc.analyze(definition.experiment_id, 1, as_of),
+    )
+    for call in calls:
+        if allowed:
+            call()
+        else:
+            error = _refusal(call)
+            assert (error.status, error.code) == (422, "as_of_after_today")
+
+
+def test_a_window_that_has_not_matured_is_immature_never_missing(svc):
+    definition = _experiment(svc, days=30)
+    ids = tuple(a for a, _, _ in _paying()[:10])
+    _enroll(svc, definition, *ids)
+    today = _advance(svc, 29)
+    analysis = svc.analyze(definition.experiment_id, 1, today)
+    assert analysis.control.immature + analysis.treatment.immature == 10
+    assert analysis.control.missing + analysis.treatment.missing == 0
+    far = today + timedelta(days=30)
+    assert _refusal(lambda: svc.analyze(definition.experiment_id, 1, far)).code == (
+        "as_of_after_today"
+    )

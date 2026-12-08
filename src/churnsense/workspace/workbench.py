@@ -210,7 +210,9 @@ class Filters:
             return False
         if self.currency is not None and s.currency != self.currency:
             return False
-        if self.segment is not None and s.segment != self.segment:
+        if self.segment is not None and (
+            s.segment is None or s.segment.casefold() != self.segment.casefold()
+        ):
             return False
         if self.renewal_within_days is not None:
             days = e.days_to_renewal

@@ -1,0 +1,1385 @@
+{
+  "status": {
+    "mode": "local_preview",
+    "authentication": "none",
+    "tenant_isolation": "none",
+    "principal": {
+      "member_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+      "display_name": "Local demo reviewer",
+      "role": "local_demo_principal"
+    },
+    "assignees": [
+      {
+        "member_id": "1fffb8af-b46e-5722-a6bc-c797d1863812",
+        "display_name": "Demo CSM 1 (fictional)",
+        "role": "demo_assignee"
+      },
+      {
+        "member_id": "bd817c01-b88f-587b-aaba-3be22dd24132",
+        "display_name": "Demo CSM 2 (fictional)",
+        "role": "demo_assignee"
+      },
+      {
+        "member_id": "df2386d4-3ccf-52c8-b974-35c989671658",
+        "display_name": "Demo account manager (fictional)",
+        "role": "demo_assignee"
+      }
+    ],
+    "clock": {
+      "now": "2026-10-31T16:30:00Z",
+      "today": "2026-10-31",
+      "simulated": true,
+      "dataset_as_of": "2026-10-31"
+    },
+    "evidence_max_age_days": 30,
+    "evidence": {
+      "as_of_date": "2026-10-31",
+      "age_days": 0,
+      "max_age_days": 30,
+      "stale": false
+    },
+    "clock_origin": "scenario",
+    "storage": "local_sqlite",
+    "schema_version": 2,
+    "scenario_version": "workflow_scenario.v2",
+    "notes": [
+      "Local demonstration workspace: one fictional reviewer acts, with no sign-in, no organization and no tenant isolation. Do not enter real customer data.",
+      "The date is simulated on the synthetic timeline of the demo accounts and kept in the local file: it moves forward only when the reviewer moves it, never with real time.",
+      "Rule evidence and baseline snapshots older than 30 days on the simulated date are stale: they stay visible, but no new task is proposed and no account is enrolled on them."
+    ]
+  },
+  "counts": {
+    "total": 6,
+    "proposed": 1,
+    "approved": 1,
+    "in_progress": 1,
+    "completed": 2,
+    "dismissed": 1,
+    "cancelled": 0
+  },
+  "tasks": {
+    "total": 6,
+    "page": 1,
+    "page_size": 25,
+    "pages": 1,
+    "sort": "due_date_asc",
+    "filters": {
+      "status": [],
+      "account_id": null,
+      "assignee_id": null,
+      "playbook_id": null
+    },
+    "rows": [
+      {
+        "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+        "account_id": "DEMO-ACC-000002",
+        "playbook": {
+          "playbook_id": "renewal_readiness",
+          "version": 1,
+          "title": "Renewal readiness"
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "watch",
+          "trigger_codes": ["renewal_due"],
+          "indicators": [
+            {
+              "code": "renewal_due",
+              "severity": "watch",
+              "title": "Renewal approaching",
+              "explanation": "The next renewal is in 55 days, on 2026-12-25.",
+              "observed": "55",
+              "unit": "days",
+              "rule": "Attention when the renewal is 0 to 30 days away; watch at 31 to 60 days.",
+              "observed_on": "2026-10-31",
+              "compared_with": null,
+              "evidence": [
+                {
+                  "field": "renewal_date",
+                  "as_of_date": "2026-10-31",
+                  "value": "2026-12-25"
+                }
+              ]
+            }
+          ]
+        },
+        "status": "completed",
+        "assignee_id": "bd817c01-b88f-587b-aaba-3be22dd24132",
+        "due_date": "2026-11-21",
+        "created": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T09:40:00Z"
+        },
+        "updated_at": "2026-10-31T12:40:00Z",
+        "approved": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T10:40:00Z"
+        },
+        "started": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T11:40:00Z"
+        },
+        "completed": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T12:40:00Z",
+          "note": "Renewal discussion held; findings recorded (synthetic)."
+        },
+        "closed": null
+      },
+      {
+        "task_id": "b0b3ab5b-32d9-5ea2-b709-583a60626f6c",
+        "account_id": "DEMO-ACC-000004",
+        "playbook": {
+          "playbook_id": "product_usage_investigation",
+          "version": 1,
+          "title": "Product usage investigation"
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "watch",
+          "trigger_codes": ["sessions_decline", "key_actions_decline"],
+          "indicators": [
+            {
+              "code": "sessions_decline",
+              "severity": "watch",
+              "title": "Fewer sessions",
+              "explanation": "30-day sessions fell from 196 to 150 (23.4% lower) against the 30 days before 2026-10-01.",
+              "observed": "23.4",
+              "unit": "percent",
+              "rule": "30-day sessions against the preceding 30-day period (a snapshot 30 to 45 days earlier): attention at a fall of 30% or more; watch from 15% to under 30%.",
+              "observed_on": "2026-10-31",
+              "compared_with": "2026-10-01",
+              "evidence": [
+                {
+                  "field": "sessions_30d",
+                  "as_of_date": "2026-10-01",
+                  "value": 196
+                },
+                {
+                  "field": "sessions_30d",
+                  "as_of_date": "2026-10-31",
+                  "value": 150
+                }
+              ]
+            },
+            {
+              "code": "key_actions_decline",
+              "severity": "watch",
+              "title": "Fewer key product actions",
+              "explanation": "30-day key product actions fell from 931 to 684 (26.5% lower) against the 30 days before 2026-10-01.",
+              "observed": "26.5",
+              "unit": "percent",
+              "rule": "30-day key product actions against the preceding 30-day period (a snapshot 30 to 45 days earlier): attention at a fall of 30% or more; watch from 15% to under 30%.",
+              "observed_on": "2026-10-31",
+              "compared_with": "2026-10-01",
+              "evidence": [
+                {
+                  "field": "key_actions_30d",
+                  "as_of_date": "2026-10-01",
+                  "value": 931
+                },
+                {
+                  "field": "key_actions_30d",
+                  "as_of_date": "2026-10-31",
+                  "value": 684
+                }
+              ]
+            }
+          ]
+        },
+        "status": "completed",
+        "assignee_id": "df2386d4-3ccf-52c8-b974-35c989671658",
+        "due_date": "2026-11-21",
+        "created": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T09:50:00Z"
+        },
+        "updated_at": "2026-10-31T15:50:00Z",
+        "approved": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T11:50:00Z"
+        },
+        "started": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T13:50:00Z"
+        },
+        "completed": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T15:50:00Z",
+          "note": "Renewal discussion held; findings recorded (synthetic)."
+        },
+        "closed": null
+      },
+      {
+        "task_id": "9085d07f-5aa8-5698-8526-0030423f40d4",
+        "account_id": "DEMO-ACC-000011",
+        "playbook": {
+          "playbook_id": "adoption_coverage_improvement",
+          "version": 1,
+          "title": "Adoption coverage improvement"
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "watch",
+          "trigger_codes": ["low_active_user_coverage"],
+          "indicators": [
+            {
+              "code": "low_active_user_coverage",
+              "severity": "watch",
+              "title": "Low active-user coverage",
+              "explanation": "23 active users for 228 purchased seats: 10.0% coverage.",
+              "observed": "10.0",
+              "unit": "percent",
+              "rule": "Active users as a share of purchased seats: attention below 10%; watch from 10% to below 25%.",
+              "observed_on": "2026-10-31",
+              "compared_with": null,
+              "evidence": [
+                {
+                  "field": "active_users",
+                  "as_of_date": "2026-10-31",
+                  "value": 23
+                },
+                {
+                  "field": "seats_purchased",
+                  "as_of_date": "2026-10-31",
+                  "value": 228
+                }
+              ]
+            }
+          ]
+        },
+        "status": "in_progress",
+        "assignee_id": "1fffb8af-b46e-5722-a6bc-c797d1863812",
+        "due_date": "2026-11-21",
+        "created": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T10:00:00Z"
+        },
+        "updated_at": "2026-10-31T16:00:00Z",
+        "approved": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T13:00:00Z"
+        },
+        "started": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T16:00:00Z"
+        },
+        "completed": null,
+        "closed": null
+      },
+      {
+        "task_id": "91dcf4a2-deb0-5fe8-a2ac-73df84a2f3c9",
+        "account_id": "DEMO-ACC-000070",
+        "playbook": {
+          "playbook_id": "renewal_readiness",
+          "version": 1,
+          "title": "Renewal readiness"
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "watch",
+          "trigger_codes": ["renewal_due"],
+          "indicators": [
+            {
+              "code": "renewal_due",
+              "severity": "watch",
+              "title": "Renewal approaching",
+              "explanation": "The next renewal is in 58 days, on 2026-12-28.",
+              "observed": "58",
+              "unit": "days",
+              "rule": "Attention when the renewal is 0 to 30 days away; watch at 31 to 60 days.",
+              "observed_on": "2026-10-31",
+              "compared_with": null,
+              "evidence": [
+                {
+                  "field": "renewal_date",
+                  "as_of_date": "2026-10-31",
+                  "value": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        "status": "approved",
+        "assignee_id": "bd817c01-b88f-587b-aaba-3be22dd24132",
+        "due_date": "2026-11-21",
+        "created": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T10:10:00Z"
+        },
+        "updated_at": "2026-10-31T14:10:00Z",
+        "approved": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T14:10:00Z"
+        },
+        "started": null,
+        "completed": null,
+        "closed": null
+      },
+      {
+        "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",
+        "account_id": "DEMO-ACC-000092",
+        "playbook": {
+          "playbook_id": "payment_resolution",
+          "version": 1,
+          "title": "Payment resolution"
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "attention",
+          "trigger_codes": ["payment_past_due"],
+          "indicators": [
+            {
+              "code": "payment_past_due",
+              "severity": "attention",
+              "title": "Payment past due",
+              "explanation": "At least one paid subscription has an overdue payment.",
+              "observed": null,
+              "unit": null,
+              "rule": "Attention when the account's status is past_due.",
+              "observed_on": "2026-10-31",
+              "compared_with": null,
+              "evidence": [
+                {
+                  "field": "status",
+                  "as_of_date": "2026-10-31",
+                  "value": "past_due"
+                }
+              ]
+            }
+          ]
+        },
+        "status": "proposed",
+        "assignee_id": "df2386d4-3ccf-52c8-b974-35c989671658",
+        "due_date": "2026-11-21",
+        "created": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T10:20:00Z"
+        },
+        "updated_at": "2026-10-31T10:20:00Z",
+        "approved": null,
+        "started": null,
+        "completed": null,
+        "closed": null
+      },
+      {
+        "task_id": "2c993806-53f0-5297-ac0c-8561d227d5db",
+        "account_id": "DEMO-ACC-000116",
+        "playbook": {
+          "playbook_id": "payment_resolution",
+          "version": 1,
+          "title": "Payment resolution"
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "attention",
+          "trigger_codes": ["payment_past_due"],
+          "indicators": [
+            {
+              "code": "payment_past_due",
+              "severity": "attention",
+              "title": "Payment past due",
+              "explanation": "At least one paid subscription has an overdue payment.",
+              "observed": null,
+              "unit": null,
+              "rule": "Attention when the account's status is past_due.",
+              "observed_on": "2026-10-31",
+              "compared_with": null,
+              "evidence": [
+                {
+                  "field": "status",
+                  "as_of_date": "2026-10-31",
+                  "value": "past_due"
+                }
+              ]
+            }
+          ]
+        },
+        "status": "dismissed",
+        "assignee_id": "1fffb8af-b46e-5722-a6bc-c797d1863812",
+        "due_date": "2026-11-21",
+        "created": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T10:30:00Z"
+        },
+        "updated_at": "2026-10-31T16:30:00Z",
+        "approved": null,
+        "started": null,
+        "completed": null,
+        "closed": {
+          "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "at": "2026-10-31T16:30:00Z",
+          "reason": "Duplicate of an existing account review (synthetic)."
+        }
+      }
+    ],
+    "notes": [
+      "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
+      "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task."
+    ]
+  },
+  "completedDetail": {
+    "task": {
+      "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+      "account_id": "DEMO-ACC-000002",
+      "playbook": {
+        "playbook_id": "renewal_readiness",
+        "version": 1,
+        "title": "Renewal readiness"
+      },
+      "evidence": {
+        "assessment_as_of_date": "2026-10-31",
+        "method": "rules",
+        "method_version": "workbench_rules.v1",
+        "account_level": "watch",
+        "trigger_codes": ["renewal_due"],
+        "indicators": [
+          {
+            "code": "renewal_due",
+            "severity": "watch",
+            "title": "Renewal approaching",
+            "explanation": "The next renewal is in 55 days, on 2026-12-25.",
+            "observed": "55",
+            "unit": "days",
+            "rule": "Attention when the renewal is 0 to 30 days away; watch at 31 to 60 days.",
+            "observed_on": "2026-10-31",
+            "compared_with": null,
+            "evidence": [
+              {
+                "field": "renewal_date",
+                "as_of_date": "2026-10-31",
+                "value": "2026-12-25"
+              }
+            ]
+          }
+        ]
+      },
+      "status": "completed",
+      "assignee_id": "bd817c01-b88f-587b-aaba-3be22dd24132",
+      "due_date": "2026-11-21",
+      "created": {
+        "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "at": "2026-10-31T09:40:00Z"
+      },
+      "updated_at": "2026-10-31T12:40:00Z",
+      "approved": {
+        "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "at": "2026-10-31T10:40:00Z"
+      },
+      "started": {
+        "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "at": "2026-10-31T11:40:00Z"
+      },
+      "completed": {
+        "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "at": "2026-10-31T12:40:00Z",
+        "note": "Renewal discussion held; findings recorded (synthetic)."
+      },
+      "closed": null
+    },
+    "playbook": {
+      "playbook_id": "renewal_readiness",
+      "version": 1,
+      "title": "Renewal readiness",
+      "description": "Prepare a human-led renewal discussion from the renewal date, the account's context and its product usage.",
+      "triggers": ["renewal_due"],
+      "steps": [
+        {
+          "position": 1,
+          "title": "Review the renewal",
+          "detail": "Review the renewal date and the account's relevant context."
+        },
+        {
+          "position": 2,
+          "title": "Review usage and history",
+          "detail": "Review the available product usage and account history."
+        },
+        {
+          "position": 3,
+          "title": "Prepare the renewal discussion",
+          "detail": "Prepare a human-led renewal discussion with the account."
+        },
+        {
+          "position": 4,
+          "title": "Record the outcome",
+          "detail": "Record risks, open questions and the agreed next steps."
+        }
+      ],
+      "execution": "manual_only",
+      "requires_human_approval": true
+    },
+    "next_statuses": [],
+    "notes": [
+      "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
+      "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task."
+    ]
+  },
+  "proposedDetail": {
+    "task": {
+      "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",
+      "account_id": "DEMO-ACC-000092",
+      "playbook": {
+        "playbook_id": "payment_resolution",
+        "version": 1,
+        "title": "Payment resolution"
+      },
+      "evidence": {
+        "assessment_as_of_date": "2026-10-31",
+        "method": "rules",
+        "method_version": "workbench_rules.v1",
+        "account_level": "attention",
+        "trigger_codes": ["payment_past_due"],
+        "indicators": [
+          {
+            "code": "payment_past_due",
+            "severity": "attention",
+            "title": "Payment past due",
+            "explanation": "At least one paid subscription has an overdue payment.",
+            "observed": null,
+            "unit": null,
+            "rule": "Attention when the account's status is past_due.",
+            "observed_on": "2026-10-31",
+            "compared_with": null,
+            "evidence": [
+              {
+                "field": "status",
+                "as_of_date": "2026-10-31",
+                "value": "past_due"
+              }
+            ]
+          }
+        ]
+      },
+      "status": "proposed",
+      "assignee_id": "df2386d4-3ccf-52c8-b974-35c989671658",
+      "due_date": "2026-11-21",
+      "created": {
+        "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "at": "2026-10-31T10:20:00Z"
+      },
+      "updated_at": "2026-10-31T10:20:00Z",
+      "approved": null,
+      "started": null,
+      "completed": null,
+      "closed": null
+    },
+    "playbook": {
+      "playbook_id": "payment_resolution",
+      "version": 1,
+      "title": "Payment resolution",
+      "description": "Review an overdue payment through the company's authorized billing process and agree on a human follow-up.",
+      "triggers": ["payment_past_due"],
+      "steps": [
+        {
+          "position": 1,
+          "title": "Review the billing status",
+          "detail": "Check the account's billing and payment status through the company's authorized billing process."
+        },
+        {
+          "position": 2,
+          "title": "Investigate the payment issue",
+          "detail": "Identify the reported payment issue and what is known about it."
+        },
+        {
+          "position": 3,
+          "title": "Recommend a human follow-up",
+          "detail": "Recommend the follow-up a member of the team should make with the account."
+        },
+        {
+          "position": 4,
+          "title": "Record the outcome",
+          "detail": "Record the findings and the agreed next steps."
+        }
+      ],
+      "execution": "manual_only",
+      "requires_human_approval": true
+    },
+    "next_statuses": ["approved", "dismissed", "cancelled"],
+    "notes": [
+      "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
+      "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task."
+    ]
+  },
+  "proposedEvents": {
+    "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",
+    "total": 2,
+    "page": 1,
+    "page_size": 100,
+    "pages": 1,
+    "events": [
+      {
+        "event_id": "02aefc2e-9f98-5913-93df-9f980f83b69e",
+        "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",
+        "sequence": 1,
+        "action": "task_proposed",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T10:20:00Z",
+        "from_status": null,
+        "to_status": "proposed",
+        "assignee_id": null,
+        "previous_assignee_id": null,
+        "reason": null
+      },
+      {
+        "event_id": "ee057284-b4b1-5de2-a9e2-5130773517f5",
+        "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",
+        "sequence": 2,
+        "action": "task_assigned",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T10:20:00Z",
+        "from_status": null,
+        "to_status": null,
+        "assignee_id": "df2386d4-3ccf-52c8-b974-35c989671658",
+        "previous_assignee_id": null,
+        "reason": null
+      }
+    ]
+  },
+  "completedEvents": {
+    "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+    "total": 5,
+    "page": 1,
+    "page_size": 100,
+    "pages": 1,
+    "events": [
+      {
+        "event_id": "1d3b0876-08d3-5ba8-912a-be93109e920a",
+        "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+        "sequence": 1,
+        "action": "task_proposed",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T09:40:00Z",
+        "from_status": null,
+        "to_status": "proposed",
+        "assignee_id": null,
+        "previous_assignee_id": null,
+        "reason": null
+      },
+      {
+        "event_id": "88ac8a92-6a0e-51f7-9bb5-54a49e650c1a",
+        "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+        "sequence": 2,
+        "action": "task_assigned",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T09:40:00Z",
+        "from_status": null,
+        "to_status": null,
+        "assignee_id": "bd817c01-b88f-587b-aaba-3be22dd24132",
+        "previous_assignee_id": null,
+        "reason": null
+      },
+      {
+        "event_id": "9827178f-a33a-5b68-9d52-d29e47dfb6fd",
+        "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+        "sequence": 3,
+        "action": "status_changed",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T10:40:00Z",
+        "from_status": "proposed",
+        "to_status": "approved",
+        "assignee_id": null,
+        "previous_assignee_id": null,
+        "reason": null
+      },
+      {
+        "event_id": "19448708-1bcf-5853-a14e-9809353a59b8",
+        "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+        "sequence": 4,
+        "action": "status_changed",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T11:40:00Z",
+        "from_status": "approved",
+        "to_status": "in_progress",
+        "assignee_id": null,
+        "previous_assignee_id": null,
+        "reason": null
+      },
+      {
+        "event_id": "37dee560-c549-569b-a4f9-8557ae5a948d",
+        "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+        "sequence": 5,
+        "action": "status_changed",
+        "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+        "occurred_at": "2026-10-31T12:40:00Z",
+        "from_status": "in_progress",
+        "to_status": "completed",
+        "assignee_id": null,
+        "previous_assignee_id": null,
+        "reason": "Renewal discussion held; findings recorded (synthetic)."
+      }
+    ]
+  },
+  "candidates": {
+    "task_id": "76f4a506-5d0f-5ce8-a0fc-3d4f0d038409",
+    "candidates": [
+      {
+        "outcome": {
+          "account_id": "DEMO-ACC-000002",
+          "window_start": "2026-10-01",
+          "window_end": "2026-10-31",
+          "observed_on": "2026-10-31",
+          "status": "retained",
+          "currency": "USD",
+          "starting_mrr": "4569.27",
+          "ending_mrr": "4569.27",
+          "source_reference": null,
+          "outcome_id": "43367d00-fe21-53d5-b5cc-18e08e7687cc",
+          "provenance": {
+            "source_system": "synthetic_demo",
+            "recorded": {
+              "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+              "at": "2026-10-31T09:15:00Z"
+            }
+          }
+        },
+        "relationship": "task_completed_during_window"
+      }
+    ],
+    "not_linkable": [],
+    "linked": [],
+    "note": "An association records that a completed retention task came before an observed outcome. It is a temporal and operational link: it does not show that the task changed the outcome, and it is not revenue saved or churn avoided."
+  },
+  "accountPlaybooks": {
+    "account_id": "DEMO-ACC-000006",
+    "assessed": true,
+    "level": "watch",
+    "assessment_as_of_date": "2026-10-31",
+    "evidence": {
+      "as_of_date": "2026-10-31",
+      "age_days": 0,
+      "max_age_days": 30,
+      "stale": false
+    },
+    "applicable": [
+      {
+        "playbook": {
+          "playbook_id": "product_usage_investigation",
+          "version": 1,
+          "title": "Product usage investigation",
+          "description": "Look into a fall in sessions or key product actions against its history, and recommend relevant guidance or enablement.",
+          "triggers": ["sessions_decline", "key_actions_decline"],
+          "steps": [
+            {
+              "position": 1,
+              "title": "Review the usage change",
+              "detail": "Review the observed change in usage and its historical context."
+            },
+            {
+              "position": 2,
+              "title": "Investigate barriers",
+              "detail": "Look for possible workflow or adoption barriers."
+            },
+            {
+              "position": 3,
+              "title": "Recommend guidance",
+              "detail": "Recommend relevant product guidance or customer enablement."
+            },
+            {
+              "position": 4,
+              "title": "Record the outcome",
+              "detail": "Record the findings and the follow-up actions."
+            }
+          ],
+          "execution": "manual_only",
+          "requires_human_approval": true
+        },
+        "evidence": {
+          "assessment_as_of_date": "2026-10-31",
+          "method": "rules",
+          "method_version": "workbench_rules.v1",
+          "account_level": "watch",
+          "trigger_codes": ["sessions_decline", "key_actions_decline"],
+          "indicators": [
+            {
+              "code": "sessions_decline",
+              "severity": "watch",
+              "title": "Fewer sessions",
+              "explanation": "30-day sessions fell from 1,154 to 930 (19.4% lower) against the 30 days before 2026-10-01.",
+              "observed": "19.4",
+              "unit": "percent",
+              "rule": "30-day sessions against the preceding 30-day period (a snapshot 30 to 45 days earlier): attention at a fall of 30% or more; watch from 15% to under 30%.",
+              "observed_on": "2026-10-31",
+              "compared_with": "2026-10-01",
+              "evidence": [
+                {
+                  "field": "sessions_30d",
+                  "as_of_date": "2026-10-01",
+                  "value": 1154
+                },
+                {
+                  "field": "sessions_30d",
+                  "as_of_date": "2026-10-31",
+                  "value": 930
+                }
+              ]
+            },
+            {
+              "code": "key_actions_decline",
+              "severity": "watch",
+              "title": "Fewer key product actions",
+              "explanation": "30-day key product actions fell from 2,635 to 2,080 (21.0% lower) against the 30 days before 2026-10-01.",
+              "observed": "21.0",
+              "unit": "percent",
+              "rule": "30-day key product actions against the preceding 30-day period (a snapshot 30 to 45 days earlier): attention at a fall of 30% or more; watch from 15% to under 30%.",
+              "observed_on": "2026-10-31",
+              "compared_with": "2026-10-01",
+              "evidence": [
+                {
+                  "field": "key_actions_30d",
+                  "as_of_date": "2026-10-01",
+                  "value": 2635
+                },
+                {
+                  "field": "key_actions_30d",
+                  "as_of_date": "2026-10-31",
+                  "value": 2080
+                }
+              ]
+            }
+          ]
+        },
+        "open_task_id": null
+      }
+    ],
+    "tasks": [],
+    "tasks_total": 0,
+    "notes": [
+      "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
+      "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task.",
+      "Playbooks apply to the indicators of the transparent rules (workbench_rules.v1). Trialing, paused and canceled accounts are not assessed by those rules and get none.",
+      "Rule evidence and baseline snapshots older than 30 days on the simulated date are stale: they stay visible, but no new task is proposed and no account is enrolled on them."
+    ]
+  },
+  "windows": {
+    "windows": [
+      {
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "records": 425,
+        "synthetic_demo": 425,
+        "manual_import": 0
+      }
+    ],
+    "total": 1
+  },
+  "measures": {
+    "metrics_version": "retention_metrics.v1",
+    "coverage": {
+      "window": {
+        "start": "2026-10-01",
+        "end": "2026-10-31"
+      },
+      "as_of": "2026-10-31",
+      "records": 425,
+      "other_window": 0,
+      "not_in_starting_cohort": 0,
+      "counts": {
+        "eligible": 425,
+        "immature": 0,
+        "not_yet_observed": 0,
+        "matured": 425,
+        "retained": 365,
+        "churned": 40,
+        "unknown": 20,
+        "observed": 405,
+        "coverage": {
+          "numerator": 405,
+          "denominator": 425,
+          "percent": "95.2",
+          "unavailable_reason": null
+        }
+      }
+    },
+    "logo_retention": {
+      "numerator": 365,
+      "denominator": 405,
+      "percent": "90.1",
+      "unavailable_reason": null
+    },
+    "revenue": [
+      {
+        "currency": "EUR",
+        "counts": {
+          "eligible": 87,
+          "immature": 0,
+          "not_yet_observed": 0,
+          "matured": 87,
+          "retained": 76,
+          "churned": 8,
+          "unknown": 3,
+          "observed": 84,
+          "coverage": {
+            "numerator": 84,
+            "denominator": 87,
+            "percent": "96.5",
+            "unavailable_reason": null
+          }
+        },
+        "matured_starting_mrr": "893016.57",
+        "unknown_starting_mrr": "34104.37",
+        "grr": {
+          "numerator": "762545.59",
+          "denominator": "858912.20",
+          "percent": "88.7",
+          "unavailable_reason": null,
+          "can_exceed_100": false
+        },
+        "nrr": {
+          "numerator": "762545.59",
+          "denominator": "858912.20",
+          "percent": "88.7",
+          "unavailable_reason": null,
+          "can_exceed_100": true
+        },
+        "revenue_coverage": {
+          "numerator": "858912.20",
+          "denominator": "893016.57",
+          "percent": "96.1",
+          "unavailable_reason": null,
+          "can_exceed_100": false
+        }
+      },
+      {
+        "currency": "GBP",
+        "counts": {
+          "eligible": 40,
+          "immature": 0,
+          "not_yet_observed": 0,
+          "matured": 40,
+          "retained": 36,
+          "churned": 3,
+          "unknown": 1,
+          "observed": 39,
+          "coverage": {
+            "numerator": 39,
+            "denominator": 40,
+            "percent": "97.5",
+            "unavailable_reason": null
+          }
+        },
+        "matured_starting_mrr": "336599.21",
+        "unknown_starting_mrr": "52480.40",
+        "grr": {
+          "numerator": "234647.37",
+          "denominator": "284118.81",
+          "percent": "82.5",
+          "unavailable_reason": null,
+          "can_exceed_100": false
+        },
+        "nrr": {
+          "numerator": "234647.37",
+          "denominator": "284118.81",
+          "percent": "82.5",
+          "unavailable_reason": null,
+          "can_exceed_100": true
+        },
+        "revenue_coverage": {
+          "numerator": "284118.81",
+          "denominator": "336599.21",
+          "percent": "84.4",
+          "unavailable_reason": null,
+          "can_exceed_100": false
+        }
+      },
+      {
+        "currency": "USD",
+        "counts": {
+          "eligible": 298,
+          "immature": 0,
+          "not_yet_observed": 0,
+          "matured": 298,
+          "retained": 253,
+          "churned": 29,
+          "unknown": 16,
+          "observed": 282,
+          "coverage": {
+            "numerator": 282,
+            "denominator": 298,
+            "percent": "94.6",
+            "unavailable_reason": null
+          }
+        },
+        "matured_starting_mrr": "2234198.59",
+        "unknown_starting_mrr": "114878.80",
+        "grr": {
+          "numerator": "1898604.55",
+          "denominator": "2119319.79",
+          "percent": "89.5",
+          "unavailable_reason": null,
+          "can_exceed_100": false
+        },
+        "nrr": {
+          "numerator": "1898604.55",
+          "denominator": "2119319.79",
+          "percent": "89.5",
+          "unavailable_reason": null,
+          "can_exceed_100": true
+        },
+        "revenue_coverage": {
+          "numerator": "2119319.79",
+          "denominator": "2234198.59",
+          "percent": "94.8",
+          "unavailable_reason": null,
+          "can_exceed_100": false
+        }
+      }
+    ],
+    "definitions": {
+      "starting_cohort": "Accounts whose outcome record is for this window and whose starting MRR on the window's first day is above zero. Customers acquired later are not in it.",
+      "matured": "The window ended on or before as_of and the outcome was observed on or before as_of.",
+      "logo_retention": "Retained accounts / (retained + churned accounts) x 100, over matured starting-cohort accounts. Unknown outcomes are in neither count.",
+      "grr": "Sum of min(starting MRR, ending MRR) / sum of starting MRR x 100, per currency, over matured starting-cohort accounts with an observed outcome. Expansion is excluded, so it cannot exceed 100.",
+      "nrr": "Sum of ending MRR / sum of starting MRR x 100, per currency, over the same accounts as GRR. Expansion and contraction are included, so it may exceed 100.",
+      "coverage": "Observed outcomes (retained or churned) / matured accounts x 100: how much of the matured cohort has a known outcome.",
+      "rounding": "Percentages are the exact ratio cut toward zero to one decimal place; the exact numerator and denominator are reported with each."
+    },
+    "notes": [
+      "Every outcome is a recorded fact from the source named in its provenance. No outcome is inferred from a status, a risk signal or a task.",
+      "Unknown outcomes and outcomes not yet observed are reported, never counted as churned, retained or zero MRR.",
+      "GRR and NRR are computed within each currency; amounts in different currencies are never added together.",
+      "These metrics describe what was observed. They do not show why accounts stayed or left."
+    ]
+  },
+  "trials": {
+    "experiments": [
+      {
+        "definition": {
+          "name": "Renewal check-in pilot (synthetic)",
+          "objective": "Describe logo retention of accounts offered a human-led renewal check-in against accounts handled as usual, in the synthetic demo workspace.",
+          "hypothesis": "Accounts offered a renewal check-in show a different logo retention rate over 30 days than accounts handled as usual.",
+          "primary_metric": "logo_retention_rate",
+          "randomization_unit": "account",
+          "analysis_principle": "intention_to_treat",
+          "arms": [
+            {
+              "arm": "control",
+              "allocation_percent": 50,
+              "description": "Handled as usual."
+            },
+            {
+              "arm": "treatment",
+              "allocation_percent": 50,
+              "description": "Offered a human-led renewal check-in (simulated, nothing is sent)."
+            }
+          ],
+          "enrollment_start": "2026-10-01",
+          "enrollment_end": "2026-10-07",
+          "outcome_window_days": 30,
+          "experiment_id": "98247da6-8f07-5591-a645-01e32f1faddd",
+          "version": 1,
+          "created": {
+            "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+            "at": "2026-10-01T08:00:00Z"
+          }
+        },
+        "assigned": 80,
+        "control": 38,
+        "treatment": 42
+      }
+    ],
+    "total": 1
+  },
+  "trialDetail": {
+    "experiment_id": "98247da6-8f07-5591-a645-01e32f1faddd",
+    "versions": [
+      {
+        "definition": {
+          "name": "Renewal check-in pilot (synthetic)",
+          "objective": "Describe logo retention of accounts offered a human-led renewal check-in against accounts handled as usual, in the synthetic demo workspace.",
+          "hypothesis": "Accounts offered a renewal check-in show a different logo retention rate over 30 days than accounts handled as usual.",
+          "primary_metric": "logo_retention_rate",
+          "randomization_unit": "account",
+          "analysis_principle": "intention_to_treat",
+          "arms": [
+            {
+              "arm": "control",
+              "allocation_percent": 50,
+              "description": "Handled as usual."
+            },
+            {
+              "arm": "treatment",
+              "allocation_percent": 50,
+              "description": "Offered a human-led renewal check-in (simulated, nothing is sent)."
+            }
+          ],
+          "enrollment_start": "2026-10-01",
+          "enrollment_end": "2026-10-07",
+          "outcome_window_days": 30,
+          "experiment_id": "98247da6-8f07-5591-a645-01e32f1faddd",
+          "version": 1,
+          "created": {
+            "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+            "at": "2026-10-01T08:00:00Z"
+          }
+        },
+        "assigned": 80,
+        "control": 38,
+        "treatment": 42
+      }
+    ],
+    "notes": [
+      "Experiment versions are immutable: a changed design is a new version. The server assigns each account to an arm at random, independently of the others, so the arms' sizes can differ from the allocation; the analysis is descriptive.",
+      "Descriptive comparison of observed logo retention by assigned arm. It does not establish a causal effect of the treatment, no statistical test was performed, and no arm is selected as better."
+    ]
+  },
+  "eligible": {
+    "total": 325,
+    "page": 1,
+    "page_size": 3,
+    "pages": 109,
+    "rows": [
+      {
+        "account_id": "DEMO-ACC-000097",
+        "account_name": "Synthetic Maple Analytics #97",
+        "snapshot_date": "2026-10-31",
+        "snapshot_age_days": 0,
+        "baseline_mrr": "1168.99",
+        "currency": "USD"
+      },
+      {
+        "account_id": "DEMO-ACC-000098",
+        "account_name": "Synthetic Kestrel Labs #98",
+        "snapshot_date": "2026-10-31",
+        "snapshot_age_days": 0,
+        "baseline_mrr": "5365.78",
+        "currency": "USD"
+      },
+      {
+        "account_id": "DEMO-ACC-000099",
+        "account_name": "Synthetic Cedar Health #99",
+        "snapshot_date": "2026-10-31",
+        "snapshot_age_days": 0,
+        "baseline_mrr": "1027.97",
+        "currency": "EUR"
+      }
+    ],
+    "excluded": {
+      "not_paying": 105,
+      "already_in_this_version": 0,
+      "overlapping_assignment": 70,
+      "stale_assessment": 0
+    },
+    "closed": null,
+    "max_evidence_age_days": 30,
+    "notes": [
+      "Eligible accounts are those whose trusted baseline snapshot shows MRR above zero, dated no later than the assignment and no more than 30 days old, and that have no other experiment assignment whose outcome window overlaps this one."
+    ]
+  },
+  "analysis": {
+    "analysis_type": "descriptive",
+    "causal_interpretation": "not_established",
+    "statistical_inference": "not_performed",
+    "statement": "Descriptive comparison of observed logo retention by assigned arm. It does not establish a causal effect of the treatment, no statistical test was performed, and no arm is selected as better.",
+    "experiment_id": "98247da6-8f07-5591-a645-01e32f1faddd",
+    "experiment_version": 1,
+    "primary_metric": "logo_retention_rate",
+    "analysis_principle": "intention_to_treat",
+    "as_of": "2026-10-31",
+    "control": {
+      "arm": "control",
+      "allocation_percent": 50,
+      "assigned": 38,
+      "immature": 0,
+      "matured": 38,
+      "retained": 28,
+      "churned": 8,
+      "unknown": 0,
+      "missing": 2,
+      "itt_retention_rate": {
+        "population": 38,
+        "retained": 28,
+        "churned": 8,
+        "unknown": 0,
+        "missing": 2,
+        "percent": null,
+        "unavailable": "incomplete_outcome_data",
+        "unavailable_reason": "Incomplete outcome data: 2 missing and 0 unknown of 38 matured control account(s). No outcome is imputed, so there is no ITT rate."
+      },
+      "observed_outcome_diagnostic": {
+        "retained": 28,
+        "observed": 36,
+        "unknown": 0,
+        "missing": 2,
+        "observed_retention_rate": {
+          "numerator": 28,
+          "denominator": 36,
+          "percent": "77.7",
+          "unavailable_reason": null
+        },
+        "outcome_coverage": {
+          "numerator": 36,
+          "denominator": 38,
+          "percent": "94.7",
+          "unavailable_reason": null
+        }
+      }
+    },
+    "treatment": {
+      "arm": "treatment",
+      "allocation_percent": 50,
+      "assigned": 42,
+      "immature": 0,
+      "matured": 42,
+      "retained": 37,
+      "churned": 2,
+      "unknown": 3,
+      "missing": 0,
+      "itt_retention_rate": {
+        "population": 42,
+        "retained": 37,
+        "churned": 2,
+        "unknown": 3,
+        "missing": 0,
+        "percent": null,
+        "unavailable": "incomplete_outcome_data",
+        "unavailable_reason": "Incomplete outcome data: 0 missing and 3 unknown of 42 matured treatment account(s). No outcome is imputed, so there is no ITT rate."
+      },
+      "observed_outcome_diagnostic": {
+        "retained": 37,
+        "observed": 39,
+        "unknown": 3,
+        "missing": 0,
+        "observed_retention_rate": {
+          "numerator": 37,
+          "denominator": 39,
+          "percent": "94.8",
+          "unavailable_reason": null
+        },
+        "outcome_coverage": {
+          "numerator": 39,
+          "denominator": 42,
+          "percent": "92.8",
+          "unavailable_reason": null
+        }
+      }
+    },
+    "itt_retention_rate_difference": {
+      "metric": "logo_retention_rate",
+      "basis": "intention_to_treat_complete_data",
+      "treatment_minus_control_pp": null,
+      "unavailable_reason": "The primary comparison needs a complete-data ITT retention rate in both arms (control: incomplete_outcome_data; treatment: incomplete_outcome_data)."
+    },
+    "observed_outcome_difference": {
+      "metric": "logo_retention_rate",
+      "basis": "observed_outcomes_only",
+      "treatment_minus_control_pp": "17.0",
+      "unavailable_reason": null
+    },
+    "outcomes_not_used": 0,
+    "limitations": [
+      {
+        "code": "descriptive_only",
+        "message": "The comparison describes observed outcomes by assigned arm. It does not establish causality or statistical significance."
+      },
+      {
+        "code": "missing_outcomes",
+        "message": "Assigned accounts (2 control) have no outcome recorded and observed by as_of."
+      },
+      {
+        "code": "unknown_outcomes",
+        "message": "Assigned accounts (3 treatment) have an outcome recorded as unknown."
+      },
+      {
+        "code": "incomplete_outcome_data",
+        "message": "The ITT retention rate of control and treatment is unavailable: missing and unknown outcomes are not imputed. The observed-outcome diagnostic leaves those accounts out, so it is not the ITT estimate."
+      },
+      {
+        "code": "itt_comparison_unavailable",
+        "message": "The primary comparison needs a complete-data ITT retention rate in both arms (control: incomplete_outcome_data; treatment: incomplete_outcome_data)."
+      }
+    ]
+  },
+  "facts": {
+    "total": 425,
+    "page": 1,
+    "page_size": 3,
+    "pages": 142,
+    "filters": {
+      "account_id": null,
+      "source_system": null,
+      "window_start": null,
+      "window_end": null
+    },
+    "rows": [
+      {
+        "account_id": "DEMO-ACC-000001",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "observed_on": "2026-10-31",
+        "status": "retained",
+        "currency": "USD",
+        "starting_mrr": "528.07",
+        "ending_mrr": "528.07",
+        "source_reference": null,
+        "outcome_id": "f36b1bc6-a8c8-5458-8f61-71601114b4a6",
+        "provenance": {
+          "source_system": "synthetic_demo",
+          "recorded": {
+            "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+            "at": "2026-10-31T09:15:00Z"
+          }
+        }
+      },
+      {
+        "account_id": "DEMO-ACC-000002",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "observed_on": "2026-10-31",
+        "status": "retained",
+        "currency": "USD",
+        "starting_mrr": "4569.27",
+        "ending_mrr": "4569.27",
+        "source_reference": null,
+        "outcome_id": "43367d00-fe21-53d5-b5cc-18e08e7687cc",
+        "provenance": {
+          "source_system": "synthetic_demo",
+          "recorded": {
+            "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+            "at": "2026-10-31T09:15:00Z"
+          }
+        }
+      },
+      {
+        "account_id": "DEMO-ACC-000003",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "observed_on": "2026-10-31",
+        "status": "retained",
+        "currency": "EUR",
+        "starting_mrr": "1374.31",
+        "ending_mrr": "1374.31",
+        "source_reference": null,
+        "outcome_id": "325fb4b1-75cf-5fd2-810d-e0e161ef4deb",
+        "provenance": {
+          "source_system": "synthetic_demo",
+          "recorded": {
+            "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+            "at": "2026-10-31T09:15:00Z"
+          }
+        }
+      }
+    ],
+    "notes": [
+      "Every outcome is a recorded fact from the source named in its provenance. No outcome is inferred from a status, a risk signal or a task.",
+      "Outcomes submitted in this preview are recorded as manual imports, with the server as their recorder; synthetic demo outcomes are recorded as synthetic_demo.",
+      "Synthetic demo outcomes — illustrative only, not real customer results."
+    ]
+  },
+  "links": {
+    "associations": [],
+    "total": 0,
+    "note": "An association records that a completed retention task came before an observed outcome. It is a temporal and operational link: it does not show that the task changed the outcome, and it is not revenue saved or churn avoided."
+  }
+}

@@ -26,6 +26,17 @@ export const V2_SHARED: Messages = {
   Start: ['Başlanğıc', 'Начало'],
   'Your file': ['Sizin faylınız', 'Ваш файл'],
   'Synthetic demo': ['Sintetik demo', 'Синтетическое демо'],
+  'Local workflow': ['Lokal iş axını', 'Локальный процесс'],
+  Actions: ['Tədbirlər', 'Действия'],
+  'Retention tasks, approved by a person': [
+    'Saxlama tapşırıqları, insan təsdiqi ilə',
+    'Задачи удержания, с одобрения человека',
+  ],
+  Measure: ['Ölçmə', 'Измерение'],
+  'Outcomes, retention and experiments': [
+    'Nəticələr, saxlama və eksperimentlər',
+    'Исходы, удержание и эксперименты',
+  ],
   'Local preview': ['Lokal önizləmə', 'Локальный предпросмотр'],
   'This workspace runs only on this machine, behind two local switches. Nothing you upload is saved, and the portfolio is synthetic demo data.':
     [
@@ -53,6 +64,17 @@ export const V2_SHARED: Messages = {
   Trialing: ['Sınaq dövrü', 'Пробный период'],
   Active: ['Aktiv', 'Активна'],
   'Past due': ['Ödəniş gecikib', 'Просрочена'],
+  'Too expensive': ['Çox bahalıdır', 'Слишком дорого'],
+  'Budget cut': ['Büdcə azaldılıb', 'Сокращение бюджета'],
+  'Missing features': ['Lazımi funksiyalar yoxdur', 'Не хватает функций'],
+  'Product issues': ['Məhsulda problemlər', 'Проблемы с продуктом'],
+  'Support experience': ['Dəstək təcrübəsi', 'Опыт поддержки'],
+  'Switched to a competitor': ['Rəqibə keçib', 'Перешёл к конкуренту'],
+  'Low adoption': ['Az istifadə', 'Низкое использование'],
+  'Business closed': ['Biznes bağlanıb', 'Бизнес закрыт'],
+  'Acquired or merged': ['Satın alınıb və ya birləşib', 'Поглощён или объединён'],
+  'Payment failure': ['Ödəniş alınmayıb', 'Сбой оплаты'],
+  Other: ['Digər', 'Другое'],
   Paused: ['Dayandırılıb', 'Приостановлена'],
   Canceled: ['Ləğv edilib', 'Отменена'],
 

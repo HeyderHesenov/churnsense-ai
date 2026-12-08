@@ -29,6 +29,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping
 
 from fastapi.responses import JSONResponse
+from starlette.applications import Starlette
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -363,16 +364,40 @@ class TrustedHosts:
 #: The only paths whose body may be an upload; every other body is ``SMALL_BODY_BYTES``.
 BATCH_PATHS = frozenset({"/api/batch/score", "/api/predict/batch", "/predict/batch"})
 
-#: Upload paths of routes served only in a local deployment, added by the route as
-#: it is installed (``churnsense.workspace.api.install``) and empty otherwise. No
-#: public deployment has one, so deploy/Caddyfile lists ``BATCH_PATHS`` alone. Each
-#: gets the upload limit and spends the ``batch`` budget, as ``BATCH_PATHS`` do.
-LOCAL_UPLOAD_PATHS: frozenset[str] = frozenset()
 
-#: GET paths of routes served only in a local deployment that compute over a whole
-#: dataset on every request, added as they are installed and empty otherwise. Each
-#: spends the ``query`` budget, as the customer list and the segment tables do.
-LOCAL_QUERY_PATHS: frozenset[str] = frozenset()
+def add_local_paths(
+    app: Starlette, *, uploads: Iterable[str] = (), queries: Iterable[str] = ()
+) -> None:
+    """Register paths of routes served only in a local deployment on ``app`` itself.
+
+    Each route adds its own as it is installed (``churnsense.workspace.api.install``);
+    an application with none installed has none, and no other application in the
+    process is touched. No public deployment has one, so deploy/Caddyfile lists
+    ``BATCH_PATHS`` alone.
+
+    * ``uploads`` - POST paths that take an upload: each gets the upload limit and
+      spends the ``batch`` budget, as ``BATCH_PATHS`` do.
+    * ``queries`` - GET paths that compute over a whole dataset on every request:
+      each spends the ``query`` budget, as the customer list and segment tables do.
+    """
+    state = app.state
+    state.local_upload_paths = local_upload_paths(app) | frozenset(uploads)
+    state.local_query_paths = local_query_paths(app) | frozenset(queries)
+
+
+def _registered(app: object | None, name: str) -> frozenset[str]:
+    return getattr(getattr(app, "state", None), name, frozenset())
+
+
+def local_upload_paths(app: object | None) -> frozenset[str]:
+    """The local upload paths registered on ``app`` (``scope["app"]``); none by default."""
+    return _registered(app, "local_upload_paths")
+
+
+def local_query_paths(app: object | None) -> frozenset[str]:
+    """The local query paths registered on ``app`` (``scope["app"]``); none by default."""
+    return _registered(app, "local_query_paths")
+
 
 #: Which (method, path) spends from which budget. A legacy path shares its
 #: budget with its /api twin, so the alias is not a way around it; a HEAD is
@@ -498,9 +523,13 @@ class RateLimit:
         try:
             method = "GET" if scope["method"] == "HEAD" else scope["method"]
             budget = RATE_LIMITED.get((method, scope["path"]))
-            if budget is None and method == "POST" and scope["path"] in LOCAL_UPLOAD_PATHS:
+            # Local paths belong to the application serving the request (Starlette sets
+            # scope["app"] before any middleware). Without it there are none: such a path
+            # is then not routed either, so no budget is needed for it.
+            app = scope.get("app")
+            if budget is None and method == "POST" and scope["path"] in local_upload_paths(app):
                 budget = "batch"
-            if budget is None and method == "GET" and scope["path"] in LOCAL_QUERY_PATHS:
+            if budget is None and method == "GET" and scope["path"] in local_query_paths(app):
                 budget = "query"
             rule = self._limits().get(budget) if budget else None
             if rule is not None:
@@ -539,9 +568,10 @@ class BodySizeLimit:
     cut off the moment it crosses the limit.
 
     The limit depends on the path alone - never on the content type or the
-    method - and only the exact ``BATCH_PATHS`` (and ``LOCAL_UPLOAD_PATHS``, where
-    a local route is installed) get the upload limit (``max_bytes``); any other
-    path, an alias or a trailing-slash variant included, gets ``SMALL_BODY_BYTES``.
+    method - and only the exact ``BATCH_PATHS`` (and the application's
+    ``local_upload_paths``, where a local route is installed) get the upload
+    limit (``max_bytes``); any other path, an alias or a trailing-slash variant
+    included, gets ``SMALL_BODY_BYTES``.
 
     Without an explicit ``max_bytes`` the upload limit is read from the config -
     the same cached value ``predict_batch`` reads, so the two can never
@@ -560,8 +590,9 @@ class BodySizeLimit:
             return self._max_bytes
         return load_config().api.max_upload_bytes + MULTIPART_OVERHEAD_BYTES
 
-    def limit_for(self, path: str) -> int:
-        uploads = path in BATCH_PATHS or path in LOCAL_UPLOAD_PATHS
+    def limit_for(self, path: str, app: object | None = None) -> int:
+        """The body limit of ``path`` on ``app``, the application serving the request."""
+        uploads = path in BATCH_PATHS or path in local_upload_paths(app)
         return self.max_bytes if uploads else SMALL_BODY_BYTES
 
     @staticmethod
@@ -579,9 +610,10 @@ class BodySizeLimit:
         # Past 18 digits a length exceeds any limit, and int() refuses a string
         # past 4,300 digits outright.
         path = scope["path"]
+        app = scope.get("app")
         declared = Headers(scope=scope).get("content-length", "")
         if declared.isascii() and declared.isdigit():
-            limit = self.limit_for(path)
+            limit = self.limit_for(path, app)
             if len(declared) > 18 or int(declared) > limit:
                 await error_response(413, self._too_large(limit))(scope, receive, send)
                 return
@@ -593,7 +625,7 @@ class BodySizeLimit:
             message = await receive()
             if message["type"] == "http.request" and (body := message.get("body", b"")):
                 received += len(body)
-                limit = self.limit_for(path)  # read only once a body arrives
+                limit = self.limit_for(path, app)  # read only once a body arrives
                 if received > limit:
                     # FastAPI re-raises an HTTPException met while reading the
                     # body, so this reaches the client as an ordinary 413.

@@ -23,7 +23,7 @@ V2_API_PORT ?= 8010
 V2_WEB_PORT ?= 5180
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-runtime check-python lock sbom data eda train explain demo-data dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-build v2-preview-serve e2e clean
+.PHONY: help setup setup-runtime check-python lock sbom data eda train explain demo-data dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
 
 help:  ## Show the available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -179,6 +179,25 @@ v2-preview:  ## Start the local V2 Preview: the API and the Vite dev server (Ctr
 v2-preview-api:  ## Start only the local V2 Preview's API, for v2-preview-serve
 	$(NEEDS_VENV)
 	@$(V2_PREVIEW) api $(V2_PORTS)
+
+# Drops the workflow's tasks, outcomes and experiments and writes the demo scenario
+# again. The file is the preview's own (CHURNSENSE_V2_WORKFLOW_DB, else .local/v2-workflow);
+# without CONFIRM=<that file's exact path, as printed> it only reads what the file holds,
+# changing nothing. Never run by another target.
+v2-preview-reset:  ## Reset the local V2 workflow file to its demo scenario (CONFIRM=<its path>)
+	$(NEEDS_VENV)
+	@$(PY) scripts/v2_workflow_reset.py $(if $(CONFIRM),--confirm "$$CONFIRM",)
+
+# A whole, checked, owner-only copy of the same file, in backups/ beside it (also the export).
+v2-preview-backup:  ## Keep a copy of the local V2 workflow file, beside it in backups/
+	$(NEEDS_VENV)
+	@$(PY) scripts/v2_workflow_backup.py
+
+# Without COPY it lists the kept copies; without CONFIRM=<the file's path> it changes nothing.
+# Confirmed, it keeps a copy of the file as it is, then puts COPY back.
+v2-preview-restore:  ## Put a kept copy back (COPY=<the copy> CONFIRM=<the file's path>)
+	$(NEEDS_VENV)
+	@$(PY) scripts/v2_workflow_backup.py $(if $(COPY),--restore "$$COPY",--list) $(if $(CONFIRM),--confirm "$$CONFIRM",)
 
 # Into build/v2-preview, never frontend/dist; frontend/vite.config.ts refuses any other pairing.
 v2-preview-build:  ## Build the front end with the V2 Preview on, into build/v2-preview

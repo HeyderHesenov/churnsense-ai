@@ -536,8 +536,12 @@ so wherever a level is shown.
   model performance or business outcomes.
 - **Exposed MRR is not a forecast.** It is the gross MRR of accounts with an
   attention or watch signal, not predicted loss and not revenue saved.
-- **The later workflow is contracts only.** The Action Center (tasks) and
-  Impact & Experiments are defined as contracts; nothing can be run.
+- **The later workflow is local and descriptive.** The Action Center (tasks)
+  and Impact & Experiments run on this machine only, behind their own switch,
+  in a local SQLite file with one fictional reviewer and a simulated date.
+  Nothing is sent to a customer, the synthetic outcomes are illustrative only,
+  and an experiment is described by assigned arm with no test and no causal
+  claim.
 - **Not deployed.** The public demo serves V1 only.
 
 ---

@@ -96,6 +96,12 @@ def handlers() -> Iterator[None]:
         signal.signal(number, handler)
 
 
+@pytest.fixture(autouse=True)
+def _own_workflow_file(tmp_path, monkeypatch) -> None:
+    """Any API a test here starts keeps its workflow state in this test's folder, never the preview's."""
+    monkeypatch.setenv(runtime.WORKFLOW_DB_VAR, str(tmp_path / "own-workflow.sqlite3"))
+
+
 class Run:
     """``scripts/v2_preview.py`` as a user runs it, its output kept in a file."""
 
@@ -103,7 +109,14 @@ class Run:
         self.log = tmp_path / f"{arguments[0]}.log"
         environ = {**os.environ, "PYTHONUNBUFFERED": "1"}
         # Set wrongly on purpose: each server must get its own switch, not these.
-        environ |= {runtime.API_FLAG: "0", runtime.WEB_FLAG: "0", "UVICORN_HOST": "0.0.0.0"}
+        environ |= {
+            runtime.API_FLAG: "0",
+            runtime.WORKFLOW_FLAG: "0",
+            runtime.WEB_FLAG: "0",
+            "UVICORN_HOST": "0.0.0.0",
+        }
+        # Never the preview's own workflow file: one of this test's own.
+        environ[runtime.WORKFLOW_DB_VAR] = str(tmp_path / "workflow" / f"{arguments[0]}.sqlite3")
         if config is not None:
             environ["CHURNSENSE_CONFIG"] = str(config)
         with self.log.open("wb") as out:
@@ -192,6 +205,7 @@ def site() -> Iterator[Callable[[dict[str, tuple[int, bytes]]], int]]:
 HOSTILE = {
     "PATH": "/usr/bin",
     runtime.API_FLAG: "0",
+    runtime.WORKFLOW_FLAG: "0",
     runtime.WEB_FLAG: "0",
     "UVICORN_HOST": "0.0.0.0",
     "UVICORN_FD": "3",
@@ -213,11 +227,13 @@ def _commands() -> list:
 
 def test_each_server_gets_its_own_switch_and_only_its_own():
     api, dev, serve = _commands()
-    assert api.env[runtime.API_FLAG] == "1" and runtime.WEB_FLAG not in api.env
+    assert api.env[runtime.API_FLAG] == api.env[runtime.WORKFLOW_FLAG] == "1"
+    assert runtime.WEB_FLAG not in api.env
     assert api.env["CHURNSENSE_CONFIG"] == "/c.yaml"
-    assert dev.env[runtime.WEB_FLAG] == "1" and runtime.API_FLAG not in dev.env
+    assert dev.env[runtime.WEB_FLAG] == "1"
+    assert not {runtime.API_FLAG, runtime.WORKFLOW_FLAG} & dev.env.keys()
     # What a built preview holds was decided when it was built.
-    assert runtime.WEB_FLAG not in serve.env and runtime.API_FLAG not in serve.env
+    assert not {runtime.WEB_FLAG, runtime.API_FLAG, runtime.WORKFLOW_FLAG} & serve.env.keys()
     assert dev.env["API_PORT"] == serve.env["API_PORT"] == "8010"
 
 
@@ -385,6 +401,33 @@ HEALTH = (200, b'{"status": "degraded", "model_loaded": false, "detail": null}')
 
 def _api(summary_answer: tuple[int, bytes], health=HEALTH) -> dict[str, tuple[int, bytes]]:
     return {"/health": health, runtime.SUMMARY: summary_answer}
+
+
+def test_the_workflow_must_answer_as_a_local_preview(site):
+    runtime.check_workflow(
+        site({runtime.WORKFLOW_STATUS: (200, b'{"mode": "local_preview"}')}), "it"
+    )
+    with pytest.raises(runtime.StartupError, match=runtime.WORKFLOW_FLAG):
+        runtime.check_workflow(site({}), "it")
+    with pytest.raises(runtime.StartupError, match="SQLite"):
+        runtime.check_workflow(site({runtime.WORKFLOW_STATUS: (503, b"{}")}), "it")
+    for body in (b"{}", b"[1]", b"<html>", b'{"mode": "production"}'):
+        with pytest.raises(runtime.StartupError, match="not the local workflow"):
+            runtime.check_workflow(site({runtime.WORKFLOW_STATUS: (200, body)}), "it")
+    with pytest.raises(runtime.StartupError, match="does not answer"):
+        runtime.check_workflow(_free_port(), "it")
+
+
+def test_the_workflow_file_is_the_one_named_or_the_ignored_default():
+    from churnsense.workspace import workflow_store
+
+    assert runtime.workflow_store({}) == workflow_store.DEFAULT_DB_PATH
+    assert runtime.workflow_store({runtime.WORKFLOW_DB_VAR: "/tmp/w.sqlite3"}) == Path(
+        "/tmp/w.sqlite3"
+    )
+    # Passed on to the API as it is: the user's choice, not one that moves a server.
+    api = runtime.api_command(8010, Path("/c.yaml"), {runtime.WORKFLOW_DB_VAR: "/tmp/w.sqlite3"})
+    assert api.env[runtime.WORKFLOW_DB_VAR] == "/tmp/w.sqlite3"
 
 
 def test_the_v2_api_is_ready_with_its_documented_dataset(site, summary):
@@ -591,8 +634,11 @@ def test_the_api_starts_with_its_switch_on_and_stops_when_asked(run, local_confi
     said = one.ready()
     assert f"http://127.0.0.1:{port}" in said and "deployment.mode local" in said
     assert "synthetic" in said and "31 October 2026" in said
+    assert runtime.WORKFLOW_FLAG in said and "workflow" in said
     dataset = runtime.api_answer(port, "it")
     assert dataset is not None and dataset.source == "synthetic"
+    runtime.check_workflow(port, "it")
+    assert (one.log.parent / "workflow" / "api.sqlite3").is_file()
     (child,) = one.children()
     assert one.stop(number) == 0
     assert "Stopped." in one.output

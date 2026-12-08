@@ -19,6 +19,7 @@ from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
+from starlette.datastructures import State
 
 from churnsense.exceptions import SchemaValidationError
 from churnsense.workspace import action_lifecycle as lifecycle
@@ -896,11 +897,20 @@ def test_the_m3_modules_serve_store_send_and_time_nothing(name):
         assert forbidden not in source, forbidden
 
 
-def test_nothing_serves_or_imports_the_action_center():
-    """No route, router or service module reaches M3: it is contracts only."""
+#: The local workflow preview, the only service that reaches M3 (``workflow_api`` serves it
+#: behind its own switch, in a local deployment only; tests/test_workspace_workflow_api.py).
+WORKFLOW_MODULES = ("workflow.py", "workflow_api.py", "workflow_schemas.py")
+
+
+def test_only_the_local_workflow_preview_serves_or_imports_the_action_center():
+    """M3's modules stay pure contracts; the one service that uses them is the local workflow."""
     m3 = {f"churnsense.workspace.{name[:-3]}" for name in M3_MODULES}
     for path in sorted((ROOT / "src" / "churnsense").rglob("*.py")):
-        if path.name in M3_MODULES or path.name in CONTRACT_ONLY_IMPORTERS:
+        if (
+            path.name in M3_MODULES
+            or path.name in CONTRACT_ONLY_IMPORTERS
+            or (path.parent == WORKSPACE and path.name in WORKFLOW_MODULES)
+        ):
             continue
         imported = _imports(path)
         assert not imported & m3, path
@@ -916,14 +926,14 @@ def test_nothing_serves_or_imports_the_action_center():
 
 
 def test_the_preview_installs_no_action_center_route(monkeypatch):
+    """The Data Hub preview's switch alone adds no M3 route: the workflow has a switch of its own."""
     from churnsense.api import main as api_main
-    from churnsense.api import middleware
     from churnsense.workspace import api as preview_api
 
     application = api_main.app
     routes = list(application.router.routes)
-    monkeypatch.setattr(middleware, "LOCAL_UPLOAD_PATHS", middleware.LOCAL_UPLOAD_PATHS)
-    monkeypatch.setattr(middleware, "LOCAL_QUERY_PATHS", middleware.LOCAL_QUERY_PATHS)
+    # The paths install registers live on the application: put its state back afterwards.
+    monkeypatch.setattr(application, "state", State(dict(application.state)))
     try:
         application.openapi_schema = None
         assert preview_api.install(application, {preview_api.FLAG: "1"})

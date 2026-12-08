@@ -5,11 +5,13 @@
  *
  * A sentence the API writes with a value in it (an explanation, where to look
  * first) is rebuilt from those identifiers and values, first in English: only
- * when that English is exactly what the API sent is the reader's language
- * shown. Anything else - a sentence this page does not know, or one the API
- * words differently - is shown as the API sent it, marked as English. Nothing
- * the API wrote is parsed, and no figure is computed: ``observed`` is the
- * API's decimal text, written with the language's decimal mark.
+ * when that English is exactly what the API sent is the sentence shown in the
+ * reader's language, English included, with its dates written as the page writes
+ * every date (``longDate``: "October 31, 2026", never the API's "2026-10-31").
+ * Anything else - a sentence this page does not know, or one the API words
+ * differently - is shown as the API sent it, marked as English. Nothing the API
+ * wrote is parsed, and no figure is computed: ``observed`` is the API's decimal
+ * text, written with the language's decimal mark.
  */
 import { counted } from '../../../i18n/translate';
 import { language } from '../../../i18n/lang';
@@ -50,10 +52,13 @@ function oneStop(text: string): string {
   return text.replace(/(?<!\.)\.\.(?!\.)/g, '.');
 }
 
-/** ``build()`` when ``english`` is what the API sent, else the API's text as sent. */
+/**
+ * ``build()`` when ``english`` is what the API sent, else the API's text as sent. In
+ * English too: the words are the API's, its ISO dates written as the page's dates.
+ */
 function rebuilt(served: string, english: string | null, build: () => string): Shown {
   if (english === null || english !== served) return asSent(served);
-  return { text: language() === 'en' ? served : oneStop(build()), lang: undefined };
+  return { text: oneStop(build()), lang: undefined };
 }
 
 /** A count as Python's ``f"{n:,}"`` writes it. */

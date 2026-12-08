@@ -40,7 +40,7 @@ const KEPT = new Set(
   (
     'ChurnSense AI ID IDs CSV MRR API ECE SHAP PR AUC ROC DSL URL JSON DEMO ACC IBM Telco README ' +
     'V1 V2 UTF KB MB USD EUR GBP AZN RUB ISO SaaS Fiber optic F1 pp max min Geist en az ru ' +
-    'EN AZ RU English Azərbaycan TV PDF ok Predictor seed Lift'
+    'EN AZ RU English Azərbaycan TV PDF ok Predictor seed Lift SQLite'
   ).split(' '),
 );
 
@@ -111,6 +111,37 @@ export function overflow(page: Page): Promise<number> {
       worst = Math.max(worst, box.right - edge);
     });
     return Math.round(worst);
+  });
+}
+
+/**
+ * Every visible box that scrolls or cuts sideways inside the page (a table frame, a
+ * chip row, a form field whose text runs past it), as ``"<tag>.<class> +<px>"``. The
+ * window's own overflow is ``overflow`` above; this is what it leaves out on purpose.
+ */
+export function sidewaysInside(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const shown = (node: Element) => {
+      for (let up: Element | null = node; up; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        if (style.clipPath.includes('inset(50%')) return false; // visually hidden on purpose
+      }
+      return true;
+    };
+    document.querySelectorAll('main *').forEach((node) => {
+      const over = node.scrollWidth - node.clientWidth;
+      if (over <= 1 || node.clientWidth <= 2 || !shown(node)) return;
+      const style = getComputedStyle(node);
+      const field = node instanceof HTMLInputElement && node.type !== 'hidden';
+      if (!field && style.overflowX === 'visible') return;
+      if (style.textOverflow === 'ellipsis') return; // a shortened label with its full text
+      found.push(
+        `${node.tagName.toLowerCase()}.${(node.getAttribute('class') ?? '').split(' ')[0] ?? ''} +${String(over)}`,
+      );
+    });
+    return found;
   });
 }
 

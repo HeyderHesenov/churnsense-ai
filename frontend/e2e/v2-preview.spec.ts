@@ -11,12 +11,18 @@ import { expect, settled, test } from './fixtures';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** M1's preview and M2's three reads: the only API routes the preview may ask for. */
+/**
+ * M1's preview and M2's three reads, and the two reads an account page makes of
+ * the local workflow for its task card: the only API routes this path may ask for.
+ * Nothing here changes the workflow (v2-workflow.spec.ts does).
+ */
 const ALLOWED = [
   /^\/api\/v2\/imports\/preview$/,
   /^\/api\/v2\/portfolio\/summary$/,
   /^\/api\/v2\/accounts$/,
   /^\/api\/v2\/accounts\/[^/]+$/,
+  /^\/api\/v2\/workflow\/status$/,
+  /^\/api\/v2\/workflow\/accounts\/[^/]+\/playbooks$/,
 ];
 
 /** A file whose required columns the server cannot match by name, and one status to translate. */

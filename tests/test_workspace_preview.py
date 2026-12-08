@@ -203,6 +203,10 @@ def test_surrounding_spaces_in_a_header_still_match_exactly():
         ("MRR", "mrr"),
         ("Sessions30d", "sessions_30d"),
         ("key actions 30d", "key_actions_30d"),
+        ("Sessions 30D", "sessions_30d"),
+        ("Key Actions 30D", "key_actions_30d"),
+        ("Sessions_30D", "sessions_30d"),
+        ("keyActions30D", "key_actions_30d"),
     ],
 )
 def test_normalised_headers_are_matched(header, field):
@@ -231,6 +235,30 @@ def test_an_explicit_mapping_is_used_as_sent_and_is_complete():
     assert result.preview[0].segment is None
     assert [c.name for c in result.columns.ignored] == ["segment"]
     assert any(m.field == "segment" for m in result.mapping.suggestions)
+
+
+def test_a_long_column_name_is_mapped_by_the_shortened_name_the_page_was_shown():
+    long = "Plan tier selected at checkout for the account " + "x" * 30
+    body = f"account_external_id,as_of_date,status,mrr,currency,{long}\nSYN-1,2026-10-31,active,10,USD,Gold\n"
+    first = preview(raw=body.encode())
+    shown = next(c.name for c in first.columns.ignored if c.position == 6)
+    assert shown.endswith("…") and len(shown) == privacy.NAME_DISPLAY_LENGTH
+    explicit = {f: f for f in contract.REQUIRED} | {shown: "industry"}
+    result = preview(raw=body.encode(), mapping_text=json.dumps(explicit))
+    assert result.status == "valid", result.problems
+    assert result.preview[0].industry == "Gold"
+    assert {m.column.position for m in result.mapping.applied if m.field == "industry"} == {6}
+
+
+def test_a_shortened_name_shared_by_two_columns_is_refused_not_guessed():
+    stem = "Plan tier selected at checkout for the account " + "x" * 30
+    body = (
+        f"account_external_id,as_of_date,status,mrr,currency,{stem}A,{stem}B\n"
+        "SYN-1,2026-10-31,active,10,USD,Gold,Silver\n"
+    )
+    shown = preview(raw=body.encode()).columns.ignored[0].name
+    explicit = {f: f for f in contract.REQUIRED} | {shown: "industry"}
+    assert "names 2 columns" in refused(raw=body.encode(), mapping_text=json.dumps(explicit))
 
 
 def test_without_a_mapping_a_missing_required_field_asks_for_one_and_validates_nothing():
@@ -488,6 +516,21 @@ def test_an_account_id_that_is_too_long_odd_or_personal_is_rejected(value, code)
     assert (2, "account_external_id", code) in rejected_one(account_external_id=value)
 
 
+@pytest.mark.parametrize("mark", ["\ufeff", "\u200b", "\u200d", "\u202e", "\u2060", "\x85"])
+def test_an_invisible_character_inside_an_id_is_refused_not_dropped(mark):
+    assert (2, "account_external_id", "invalid_characters") in rejected_one(
+        account_external_id=f"SYN{mark}-1"
+    )
+
+
+def test_a_byte_order_mark_is_dropped_only_where_a_line_starts():
+    body = text([row()]).encode("utf-8")
+    assert preview(raw=b"\xef\xbb\xbf" + body).status == "valid"
+    header, data = body.split(b"\n", 1)
+    joined = b"\xef\xbb\xbf" + header + b"\n\xef\xbb\xbf" + data  # two exports pasted together
+    assert preview(raw=joined).status == "valid"
+
+
 def test_an_account_name_is_bounded_and_never_a_contact_detail():
     assert accepted_one(account_name="S" * 200).account_name == "S" * 200
     assert (2, "account_name", "too_long") in rejected_one(account_name="S" * 201)
@@ -725,7 +768,10 @@ def test_a_byte_order_mark_does_not_rename_the_first_column():
         (b'account_external_id,as_of_date\n"SYN-1,2026-10-31\n', "could not be read as CSV"),
         (b'account_external_id,as_of_date\n"SYN-1"x,2026-10-31\n', "could not be read as CSV"),
         (b"account_external_id,mrr\nSYN-1,\x0010\n", "NUL bytes"),
-        ("account_external_id,mrr\nSYN-1,10\n".encode("utf-16"), "NUL bytes"),
+        ("account_external_id,mrr\nSYN-1,10\n".encode("utf-16"), "UTF-16"),
+        ("account_external_id,mrr\nSYN-1,10\n".encode("utf-16-le"), "NUL bytes"),
+        (b"account_external_id\tas_of_date\tstatus\nSYN-1\t2026-10-31\tactive\n", "tab-separated"),
+        (b"account_external_id|as_of_date|status\nSYN-1|2026-10-31|active\n", "pipe-separated"),
         (b"account_external_id,mrr\nSYN-\xe9,10\n", "not UTF-8"),
         (b"account_external_id;as_of_date;status\nSYN-1;2026-10-31;active\n", "semicolon"),
     ],

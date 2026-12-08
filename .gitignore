@@ -7,6 +7,11 @@
 credentials.json
 .streamlit/secrets.toml
 
+# --- Local preview state: the V2 workflow preview's data folder (never committed) ---
+# Its SQLite file and the -wal and -shm files SQLite keeps beside it all live in
+# .local/v2-workflow/ (CHURNSENSE_V2_WORKFLOW_DB may name a file outside the project).
+/.local/
+
 # --- Python ---
 __pycache__/
 *.py[cod]

@@ -21,10 +21,11 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.datastructures import State
 
 from churnsense.config import PROJECT_ROOT, load_config
 from churnsense.workspace import api as preview_api
-from churnsense.workspace import risk, synthetic, workbench, workbench_api
+from churnsense.workspace import contract, risk, synthetic, workbench, workbench_api
 from tests.workspace_csv import payload, row
 from tests.workspace_snapshots import AS_OF, snap
 
@@ -48,12 +49,11 @@ def _paths(app) -> set[str]:
 def app(monkeypatch) -> Iterator:
     """The service's own application with V2 installed, for this test only."""
     from churnsense.api import main as api_main
-    from churnsense.api import middleware
 
     application = api_main.app
     routes = list(application.router.routes)
-    monkeypatch.setattr(middleware, "LOCAL_UPLOAD_PATHS", middleware.LOCAL_UPLOAD_PATHS)
-    monkeypatch.setattr(middleware, "LOCAL_QUERY_PATHS", middleware.LOCAL_QUERY_PATHS)
+    # The paths install registers live on the application: put its state back afterwards.
+    monkeypatch.setattr(application, "state", State(dict(application.state)))
     application.openapi_schema = None
     assert preview_api.install(application, ON)
     yield application
@@ -87,7 +87,7 @@ def test_the_workbench_is_off_by_default():
 
     assert preview_api.FLAG not in os.environ
     assert not V2_PATHS & _paths(api_main.app)
-    assert frozenset() == middleware.LOCAL_QUERY_PATHS
+    assert frozenset() == middleware.local_query_paths(api_main.app)
     plain = TestClient(api_main.app, base_url=LOCAL, client=LOOPBACK)
     for path in (SUMMARY, ACCOUNTS, ACCOUNTS + "/DEMO-ACC-000001"):
         answer = plain.get(path)
@@ -99,7 +99,7 @@ def test_a_local_opt_in_serves_exactly_the_v2_routes(app, client):
     from churnsense.api import middleware
 
     assert {p for p in _paths(app) if p.startswith(PREFIX)} == V2_PATHS
-    assert {SUMMARY, ACCOUNTS} == middleware.LOCAL_QUERY_PATHS
+    assert {SUMMARY, ACCOUNTS} == middleware.local_query_paths(app)
     for path in (SUMMARY, ACCOUNTS, ACCOUNTS + "/DEMO-ACC-000001"):
         assert client.get(path).status_code == 200
 
@@ -125,7 +125,7 @@ _SERVICE = textwrap.dedent(
         "documented": sorted(p for p in documented if p.startswith({PREFIX!r})),
         "v1_documented": "/api/customers" in documented and "/predict" in documented,
         "statuses": [client.get(p).status_code for p in paths],
-        "local_queries": sorted(middleware.LOCAL_QUERY_PATHS),
+        "local_queries": sorted(middleware.local_query_paths(main.app)),
         "mode": main.load_config().deployment.mode,
     }}))
     """
@@ -280,7 +280,14 @@ def test_the_built_front_end_has_no_v2_preview():
     found = {
         p.name: marker
         for p in chunks
-        for marker in ("/v2/portfolio/summary", "/v2/imports/preview", "V2 Preview", "exposed_mrr")
+        for marker in (
+            "/v2/portfolio/summary",
+            "/v2/imports/preview",
+            "/v2/workflow",
+            "V2 Preview",
+            "exposed_mrr",
+            "illustrative only, not real customer results",
+        )
         if marker in p.read_text(errors="ignore")
     }
     assert found == {}
@@ -305,12 +312,12 @@ def test_every_answer_carries_the_security_headers_and_the_csp(client):
             assert answer.headers[name] == value
 
 
-def test_a_body_gets_the_small_limit_not_the_upload_one(client):
+def test_a_body_gets_the_small_limit_not_the_upload_one(app, client):
     from churnsense.api import middleware
 
     limit = middleware.BodySizeLimit(lambda *_: None, max_bytes=5 * 1_048_576)
     for path in (SUMMARY, ACCOUNTS, ACCOUNTS + "/DEMO-ACC-000001"):
-        assert limit.limit_for(path) == middleware.SMALL_BODY_BYTES
+        assert limit.limit_for(path, app) == middleware.SMALL_BODY_BYTES
     big = b"x" * (middleware.SMALL_BODY_BYTES + 1)
     assert client.request("GET", ACCOUNTS, content=big).status_code == 413
 
@@ -476,7 +483,15 @@ def test_status_segment_and_search_filters(client):
     assert all(r["assessment"]["eligibility"] == "not_assessed" for r in rows)
     enterprise = _all_rows(client, segment="Enterprise")
     assert enterprise and {r["segment"] for r in enterprise} == {"Enterprise"}
-    assert client.get(ACCOUNTS, params={"segment": "enterprise"}).json()["total"] == 0
+    # A typed name: letter case and surrounding spaces do not matter, a part of a name does.
+    for typed in ("enterprise", " ENTERPRISE "):
+        same = client.get(ACCOUNTS, params={"segment": typed}).json()["total"]
+        assert same == len(enterprise)
+    assert client.get(ACCOUNTS, params={"segment": "Enter"}).json()["total"] == 0
+    padded = client.get(ACCOUNTS, params={"q": " DEMO-ACC-000042 "}).json()
+    assert [r["account_id"] for r in padded["rows"]] == ["DEMO-ACC-000042"]
+    blank = client.get(ACCOUNTS, params={"q": "   "}).json()
+    assert blank["total"] == client.get(ACCOUNTS).json()["total"]
     one = client.get(ACCOUNTS, params={"q": "demo-acc-000042"}).json()
     assert [r["account_id"] for r in one["rows"]] == ["DEMO-ACC-000042"]
     name = synthetic.generate_account(42).latest.account_name
@@ -684,3 +699,14 @@ def test_no_module_keeps_anything_between_requests(client):
         assert before[name].keys() == after[name].keys()
         assert all(before[name][k] is after[name][k] for k in before[name]), name
     assert risk.Rules() == risk.RULES
+
+
+def test_every_cancellation_reason_has_words_on_the_account_page():
+    """The page shows a reason in the reader's language, never the contract's code."""
+    import re
+
+    copy = (PROJECT_ROOT / "frontend" / "src" / "v2" / "copy.ts").read_text(encoding="utf-8")
+    table = copy[copy.index("export const CANCELLATION_REASON") :]
+    table = table[: table.index("};")]
+    worded = set(re.findall(r"^\s+([a-z_]+):", table, re.MULTILINE))
+    assert worded == set(contract.CANCELLATION_REASONS)

@@ -14,6 +14,7 @@ import {
   v2Answer,
   v2Refuse,
   v2Respond,
+  workflowOff,
 } from '../test/v2Api';
 
 /** The list's query strings, in the order the page asked. */
@@ -25,6 +26,9 @@ function listQueries(): URLSearchParams[] {
   });
   return seen;
 }
+
+// The preview's API without its workflow switch: the M2 pages as they were.
+beforeEach(() => server.use(workflowOff()));
 
 describe('the portfolio', () => {
   it('shows the synthetic dataset, its snapshot date and the API’s figures', async () => {
@@ -170,7 +174,10 @@ describe('the account list', () => {
 
     await userEvent.type(screen.getByRole('searchbox', { name: /Search account/ }), 'Copper');
     await waitFor(() => expect(queries.at(-1)?.get('q')).toBe('Copper'));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Segment (exact name)' }), 'SMB');
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Segment (whole name, any case)' }),
+      'SMB',
+    );
     await waitFor(() => expect(queries.at(-1)?.get('segment')).toBe('SMB'));
 
     await userEvent.click(screen.getByRole('button', { name: /Next page/ }));
@@ -257,10 +264,13 @@ describe('an account', () => {
     expect(screen.getByRole('note', { name: 'About this data' })).toHaveTextContent(
       'October 31, 2026',
     );
+    // The API's sentences, with their ISO dates written as the page writes every date.
     expect(screen.getByText('Where to look first.').parentElement).toHaveTextContent(
-      'Prepare for the renewal on 2026-10-31.',
+      'Prepare for the renewal on October 31, 2026.',
     );
     const signals = screen.getByRole('list', { name: 'Signals' });
+    expect(signals).toHaveTextContent('The next renewal is today, on October 31, 2026.');
+    expect(screen.getByRole('main')).not.toHaveTextContent(/\b\d{4}-\d{2}-\d{2}\b/);
     expect(signals).toHaveTextContent('Renewal approaching');
     expect(signals).toHaveTextContent('0 days');
     expect(screen.getByLabelText('Evidence: Renewal approaching')).toHaveTextContent(
@@ -318,7 +328,7 @@ describe('an account', () => {
 });
 
 describe('the requests the preview makes', () => {
-  it('are the M1 and M2 routes only, across every page', async () => {
+  it('are the M1 and M2 routes, and on an account one probe of the workflow, which is off', async () => {
     const seen = recordRequests();
     server.use(
       v2Answer('get', SUMMARY, summary()),
@@ -340,6 +350,8 @@ describe('the requests the preview makes', () => {
       /^\/api\/v2\/portfolio\/summary$/,
       /^\/api\/v2\/accounts$/,
       /^\/api\/v2\/accounts\/[^/]+$/,
+      // The account page asks whether the workflow is on; off (404), it asks nothing more.
+      /^\/api\/v2\/workflow\/status$/,
     ];
     expect(seen.length).toBeGreaterThan(0);
     for (const url of seen) {

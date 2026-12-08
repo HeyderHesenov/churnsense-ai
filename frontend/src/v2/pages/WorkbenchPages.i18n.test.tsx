@@ -23,6 +23,7 @@ import {
   SUMMARY,
   summary,
   v2Answer,
+  workflowOff,
 } from '../test/v2Api';
 import { STATUSES } from '../fields';
 import Workspace from '../Workspace';
@@ -88,6 +89,9 @@ function useLanguageLeavingState(lang: Lang, seen: readonly URL[]) {
 function indicator(overrides: Partial<Indicator>): Indicator {
   return { ...renewalIndicator(), ...overrides };
 }
+
+// The preview's API without its workflow switch: the M2 pages as they were.
+beforeEach(() => server.use(workflowOff()));
 
 describe('the Preview home', () => {
   it.each([

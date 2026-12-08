@@ -5,6 +5,9 @@
  * and the same rows as a table. Amounts are not drawn: an amount is the API's
  * exact decimal text and is shown only as text, in the table.
  */
+/* The table carries its table roles explicitly (see the table below); the lint rules call
+   them redundant, or wrongly treat table cells as interactive. */
+/* eslint-disable jsx-a11y-x/no-redundant-roles, jsx-a11y-x/no-interactive-element-to-noninteractive-role */
 import { ChartFrame } from '../../../components/charts/ChartFrame';
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import { Segmented } from '../../../components/ui/Toggle';
@@ -128,50 +131,63 @@ export function HistoryChart({
           </div>
         </ChartFrame>
       )}
-      <div className={styles.tableWrap}>
+      {/* Cards in a narrow frame (Workbench.module.css, `.historyFrame`): the roles keep it
+          a table for screen readers, since a changed `display` drops the native semantics. */}
+      <div className={cx(styles.tableWrap, w.historyFrame)}>
         <table
+          role="table"
           aria-label={t('Snapshot history table')}
-          className={cx(styles.table, w.cardTable, w.historyTable)}
+          className={cx(styles.table, w.historyTable)}
         >
-          <thead>
-            <tr>
-              <th scope="col">{t('Snapshot')}</th>
-              <th scope="col">{t('Status')}</th>
-              <th scope="col" className={styles.num}>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {t('Snapshot')}
+              </th>
+              <th scope="col" role="columnheader">
+                {t('Status')}
+              </th>
+              <th scope="col" role="columnheader" className={styles.num}>
                 MRR
               </th>
-              <th scope="col" className={styles.num}>
+              <th scope="col" role="columnheader" className={styles.num}>
                 {t('Active users')}
               </th>
-              <th scope="col" className={styles.num}>
+              <th scope="col" role="columnheader" className={styles.num}>
                 {t('Sessions, 30 days')}
               </th>
-              <th scope="col" className={styles.num}>
+              <th scope="col" role="columnheader" className={styles.num}>
                 {t('Key actions, 30 days')}
               </th>
-              <th scope="col">{t('Level')}</th>
+              <th scope="col" role="columnheader">
+                {t('Level')}
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {history.map((entry) => {
               const { snapshot, assessment } = entry;
               return (
-                <tr key={snapshot.as_of_date}>
-                  <th scope="row">{shortDate(snapshot.as_of_date)}</th>
-                  <td data-label={t('Status')}>{t(STATUS_LABEL[snapshot.status])}</td>
-                  <td className={styles.num} data-label="MRR">
+                <tr role="row" key={snapshot.as_of_date}>
+                  <th scope="row" role="rowheader">
+                    {shortDate(snapshot.as_of_date)}
+                  </th>
+                  <td role="cell" data-label={t('Status')}>
+                    {t(STATUS_LABEL[snapshot.status])}
+                  </td>
+                  <td role="cell" className={styles.num} data-label="MRR">
                     {amount(snapshot.mrr, snapshot.currency)}
                   </td>
-                  <td className={styles.num} data-label={t('Active users')}>
+                  <td role="cell" className={styles.num} data-label={t('Active users')}>
                     {maybe(snapshot.active_users)}
                   </td>
-                  <td className={styles.num} data-label={t('Sessions, 30 days')}>
+                  <td role="cell" className={styles.num} data-label={t('Sessions, 30 days')}>
                     {maybe(snapshot.sessions_30d)}
                   </td>
-                  <td className={styles.num} data-label={t('Key actions, 30 days')}>
+                  <td role="cell" className={styles.num} data-label={t('Key actions, 30 days')}>
                     {maybe(snapshot.key_actions_30d)}
                   </td>
-                  <td data-label={t('Level')}>
+                  <td role="cell" data-label={t('Level')}>
                     <LevelBadge level={assessment.level} />
                     {assessment.indicators.length > 0 && (
                       <span className={styles.cellNote}>{titles(entry)}</span>

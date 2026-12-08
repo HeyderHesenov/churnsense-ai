@@ -1,10 +1,11 @@
-"""The Retention Action Center's API contracts: typed and validated, and not served yet.
+"""The Retention Action Center's API contracts: typed and validated.
 
-**Contracts only.** No route uses these models, and nothing stores a task. They
-fix the shapes a future authenticated, multi-tenant service will accept and
-return (``docs/V2_RETENTION_ACTION_CENTER.md``), and every rule a shape can hold
-on its own is checked here, so that service cannot return a task in a state the
-lifecycle (``action_lifecycle``) would never reach.
+**Contracts, served locally.** These models fix the shapes the service accepts
+and returns (``docs/V2_RETENTION_ACTION_CENTER.md``) - today the local workflow
+preview (``workflow_api``), later an authenticated, multi-tenant service - and
+every rule a shape can hold on its own is checked here, so no service can return
+a task in a state the lifecycle (``action_lifecycle``) would never reach. Nothing
+here stores a task or reads a clock.
 
 **The trust boundary is in the shapes.** A request holds only what a person
 chooses: an account, a playbook, a due date, an assignee, a status to move to
@@ -404,10 +405,20 @@ class TaskAuditEvent(_Model):
     from_status: TaskStatus | None = None
     to_status: TaskStatus | None = None
     assignee_id: UUID | None = None
+    previous_assignee_id: UUID | None = Field(
+        default=None, description="On an assignment event: who the task was assigned to before."
+    )
     reason: Reason | None = None
 
     @model_validator(mode="after")
     def _shape_of_action(self) -> TaskAuditEvent:
+        if self.previous_assignee_id is not None and self.action not in {
+            "task_assigned",
+            "task_unassigned",
+        }:
+            raise ValueError("only an assignment event records the previous assignee")
+        if self.previous_assignee_id is not None and self.previous_assignee_id == self.assignee_id:
+            raise ValueError("an assignment event changes the assignee")
         match self.action:
             case "task_proposed":
                 if self.sequence != 1 or (self.from_status, self.to_status) != (None, "proposed"):

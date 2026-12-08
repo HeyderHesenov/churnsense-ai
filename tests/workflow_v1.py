@@ -1,0 +1,33 @@
+"""A V2 workflow file as schema version 1 left it, for the migration, reset and backup tests."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from churnsense.workspace import workflow, workflow_store
+
+
+def version_1_from_the_scenario(path: Path, offset_seconds: int) -> dict[str, int]:
+    """A version 1 file as that version left it: the scenario's records, no application
+    stamp, user_version 1, and a clock kept as an offset from the machine's clock."""
+    path.parent.mkdir(mode=0o700)
+    workflow.WorkflowService(workflow_store.Store(path)).ensure_scenario()
+    with sqlite3.connect(path) as connection:
+        connection.execute("PRAGMA journal_mode = DELETE")
+        connection.execute(
+            "DELETE FROM workspace_meta WHERE key IN (?, ?)",
+            (workflow_store.SIMULATED_DATE_KEY, workflow_store.CLOCK_LAST_KEY),
+        )
+        connection.execute(
+            "INSERT INTO workspace_meta (key, value) VALUES ('clock_offset_seconds', ?)",
+            (str(offset_seconds),),
+        )
+        connection.execute("PRAGMA application_id = 0")
+        connection.execute("PRAGMA user_version = 1")
+        counts = {
+            table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            for table in ("tasks", "task_events", "outcomes", "experiments", "assignments")
+        }
+    path.chmod(0o600)
+    return counts

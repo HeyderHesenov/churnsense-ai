@@ -64,7 +64,16 @@ OUTCOME_MEANINGS: Final[dict[str, str]] = {
     "churned.",
 }
 OBSERVED_STATUSES: Final = frozenset({"retained", "churned"})
-SourceSystem = Literal["billing_system", "crm", "manual_import"]
+#: Where a recorded outcome came from. ``synthetic_demo`` marks the local preview's generated
+#: illustration (``synthetic_outcomes``): never a real customer's result, and never chosen by a
+#: client - the server sets every source, ``manual_import`` for what a person submits.
+SourceSystem = Literal["billing_system", "crm", "manual_import", "synthetic_demo"]
+SOURCE_SYSTEMS: Final[tuple[str, ...]] = (
+    "billing_system",
+    "crm",
+    "manual_import",
+    "synthetic_demo",
+)
 TaskOutcomeRelationship = Literal["task_completed_before_window", "task_completed_during_window"]
 
 #: Fields only the server sets: M3's, and M4's own. No M4 request has any of them.

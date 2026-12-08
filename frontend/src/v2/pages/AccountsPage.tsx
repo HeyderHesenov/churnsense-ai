@@ -5,6 +5,13 @@
  * every figure are the API's. The chips' counts are the portfolio summary's
  * (``GET /api/v2/portfolio/summary``), never counted here.
  */
+/*
+ * The account table is laid out as cards in a narrow frame (Workbench.module.css,
+ * `.accountsFrame`). A changed `display` drops a table's native semantics in some
+ * browsers, so its elements carry their table roles explicitly; the lint rules below
+ * call those roles redundant (or wrongly treat table cells as interactive).
+ */
+/* eslint-disable jsx-a11y-x/no-redundant-roles, jsx-a11y-x/no-interactive-element-to-noninteractive-role */
 import { useId } from 'react';
 import { ApiError } from '../../api/client';
 import { param, useParams, type Values } from '../../app/params';
@@ -110,7 +117,7 @@ export default function AccountsPage() {
   const [state, set] = useParams(ACCOUNT_PARAMS);
   const listing = useAccounts(accountQuery(state));
   const summary = usePortfolioSummary();
-  const [search, setSearch] = useSettledDraft(state.q, (q) => set({ q, page: 1 }));
+  const [search, setSearch] = useSettledDraft(state.q, (q) => set({ q: q.trim(), page: 1 }));
   const filtered =
     state.level.length + state.status.length > 0 ||
     Boolean(state.currency || state.segment || state.q) ||
@@ -362,25 +369,39 @@ function Results({
   }
   return (
     <Card titleId={TITLE_ID} variant="flush">
-      <div className={styles.tableWrap} aria-busy={stale}>
-        <table className={cx(styles.table, w.cardTable, w.accounts)}>
+      {/* The roles keep the table a table for screen readers where its rows are laid out as
+          cards (a narrow frame), since a changed `display` drops the native table semantics. */}
+      <div className={cx(styles.tableWrap, w.accountsFrame)} aria-busy={stale}>
+        <table role="table" className={cx(styles.table, w.accounts)}>
           <caption>
             {t('{0} {0|account|accounts} match.', listing.total)} {t(ORDER_LINE[listing.sort])}
           </caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('Account')}</th>
-              <th scope="col">{t('Level')}</th>
-              <th scope="col">{t('Signals')}</th>
-              <th scope="col">{t('Status')}</th>
-              <th scope="col" className={styles.num}>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {t('Account')}
+              </th>
+              <th scope="col" role="columnheader">
+                {t('Level')}
+              </th>
+              <th scope="col" role="columnheader">
+                {t('Signals')}
+              </th>
+              <th scope="col" role="columnheader">
+                {t('Status')}
+              </th>
+              <th scope="col" role="columnheader" className={styles.num}>
                 MRR
               </th>
-              <th scope="col">{t('Renewal')}</th>
-              <th scope="col">{t('Where to look')}</th>
+              <th scope="col" role="columnheader">
+                {t('Renewal')}
+              </th>
+              <th scope="col" role="columnheader">
+                {t('Where to look')}
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {listing.rows.map((row) => (
               <Row key={row.account_id} row={row} />
             ))}
@@ -414,8 +435,8 @@ function Row({ row }: { row: AccountRow }) {
   const renewal = indicators.find((i) => i.code === 'renewal_due')?.severity;
   const step = nextStep(row.next_step_context, row.assessment, row.status);
   return (
-    <tr data-level={row.assessment.level ?? 'not_assessed'}>
-      <th scope="row" className={w.accountCell}>
+    <tr role="row" data-level={row.assessment.level ?? 'not_assessed'}>
+      <th scope="row" role="rowheader" className={w.accountCell}>
         <Link
           to={`/v2/account?id=${encodeURIComponent(row.account_id)}`}
           className={`${styles.link} ${styles.strong}`}
@@ -434,10 +455,10 @@ function Row({ row }: { row: AccountRow }) {
           )}
         </span>
       </th>
-      <td className={w.levelCell}>
+      <td role="cell" className={w.levelCell}>
         <LevelBadge level={row.assessment.level} />
       </td>
-      <td className={w.signalsCell}>
+      <td role="cell" className={w.signalsCell}>
         {indicators.length === 0 ? (
           <span className={styles.muted}>
             {row.assessment.eligibility === 'not_assessed' ? t('Not assessed') : t('None')}
@@ -478,10 +499,16 @@ function Row({ row }: { row: AccountRow }) {
           </ul>
         )}
       </td>
-      <td className={w.statusCell}>{t(STATUS_LABEL[row.status])}</td>
-      <td className={cx(styles.num, w.mrrCell)}>{amount(row.mrr, row.currency)}</td>
-      <td className={w.renewalCell} data-level={renewal}>
-        {row.renewal_date ? shortDate(row.renewal_date) : '—'}
+      <td role="cell" className={w.statusCell}>
+        {t(STATUS_LABEL[row.status])}
+      </td>
+      <td role="cell" className={cx(styles.num, w.mrrCell)}>
+        {amount(row.mrr, row.currency)}
+      </td>
+      <td role="cell" className={w.renewalCell} data-level={renewal}>
+        <span className={w.renewalDate}>
+          {row.renewal_date ? shortDate(row.renewal_date) : '—'}
+        </span>
         {row.days_to_renewal !== null && (
           <span className={cx(styles.cellNote, w.due)}>
             {row.days_to_renewal === 0
@@ -490,7 +517,7 @@ function Row({ row }: { row: AccountRow }) {
           </span>
         )}
       </td>
-      <td className={cx(styles.context, w.contextCell)}>
+      <td role="cell" className={cx(styles.context, w.contextCell)}>
         <span lang={step.lang}>{step.text}</span>
       </td>
     </tr>
@@ -534,13 +561,13 @@ function NativeSelect({
   );
 }
 
-/** The exact segment name the API filters by, written once typing pauses. */
+/** The segment name the API filters by (any letter case), written once typing pauses. */
 function SegmentField({ value, onSettle }: { value: string; onSettle: (value: string) => void }) {
-  const [text, setText] = useSettledDraft(value, onSettle);
+  const [text, setText] = useSettledDraft(value, (next) => onSettle(next.trim()));
   const id = useId();
   return (
     <span className={styles.label}>
-      <label htmlFor={id}>{t('Segment (exact name)')}</label>
+      <label htmlFor={id}>{t('Segment (whole name, any case)')}</label>
       <input
         id={id}
         className={styles.control}

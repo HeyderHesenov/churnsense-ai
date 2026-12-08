@@ -71,6 +71,11 @@ def _book() -> workbench.Book:
 router = APIRouter(tags=["v2 retention workbench"], dependencies=[Depends(_local_only)])
 
 
+def _trimmed(text: str | None) -> str | None:
+    """A typed filter without its surrounding spaces; nothing but spaces filters nothing."""
+    return (text.strip() or None) if text is not None else None
+
+
 @router.get(
     SUMMARY_PATH,
     response_model=out.PortfolioSummary,
@@ -122,9 +127,9 @@ def accounts(
         level=workbench.level_filter(level or ()),
         status=workbench.status_filter(status or ()),
         currency=currency,
-        segment=segment,
+        segment=_trimmed(segment),
         renewal_within_days=renewal_within_days,
-        q=q,
+        q=_trimmed(q),
     )
     return workbench.account_page(book, filters, sort, page, page_size)
 

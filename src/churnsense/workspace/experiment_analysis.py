@@ -35,6 +35,11 @@ coverage (observed / matured): a complete-case figure that leaves out missing an
 unknown outcomes. It is reported separately, with its own difference, and is never
 the primary ITT result.
 
+**Small arms are named.** An arm with fewer than ``SMALL_ARM_MATURED`` matured
+accounts is listed under ``small_arm``: there each account moves its rate by several
+points. Arms are assigned by simple randomization - each account independently - so
+their sizes can differ from the declared allocation.
+
 **Descriptive only.** There is no p-value, confidence interval, significance test,
 winner or revenue figure, and the result says so in fixed fields
 (``experiment_schemas.ExperimentAnalysis``).
@@ -56,6 +61,9 @@ from churnsense.workspace.retention_metrics import count_ratio, percent
 
 STANDINGS: Final[tuple[str, ...]] = ("immature", "missing", "unknown", "retained", "churned")
 NO_MATURED: Final = "No assignment in this arm has a matured outcome window as of as_of."
+SMALL_ARM_MATURED: Final = 30
+"""Below this many matured accounts (and above none), an arm's rate moves by several points
+for each account, so the analysis lists the arm under ``small_arm``."""
 LIMITATION_DESCRIPTIVE: Final = (
     "The comparison describes observed outcomes by assigned arm. It does not establish "
     "causality or statistical significance."
@@ -299,6 +307,14 @@ def _limitations(
     if itt.unavailable_reason is not None:
         found.append(
             ex.Limitation(code="itt_comparison_unavailable", message=itt.unavailable_reason)
+        )
+    if small := [f"{s.matured} {s.arm}" for s in arms if 0 < s.matured < SMALL_ARM_MATURED]:
+        found.append(
+            ex.Limitation(
+                code="small_arm",
+                message=f"Arms with fewer than {SMALL_ARM_MATURED} matured accounts "
+                f"({', '.join(small)}): each account moves the rate by several points.",
+            )
         )
     if unused:
         found.append(

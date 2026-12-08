@@ -214,7 +214,10 @@ export const WORKBENCH: Messages = {
   ],
   'Renewing within': ['Yenilənməyə qalan', 'Продление в течение'],
   'Any time': ['İstənilən vaxt', 'Любое время'],
-  'Segment (exact name)': ['Seqment (dəqiq ad)', 'Сегмент (точное название)'],
+  'Segment (whole name, any case)': [
+    'Seqment (tam ad, hərf ölçüsü fərq etmir)',
+    'Сегмент (полное название, регистр не важен)',
+  ],
   'e.g. {=0}': ['məsələn, {=0}', 'например, {=0}'],
   'Highest MRR orders within one currency only, since amounts in two currencies are not comparable: choose a currency first.':
     [

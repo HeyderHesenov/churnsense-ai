@@ -1,7 +1,10 @@
 """``POST /api/v2/imports/preview`` - served only where it was asked for, and never in public.
 
 The same gate serves the Retention Workbench's reads (``workbench_api``): ``install``
-adds them with the preview, or adds neither.
+adds them with the preview, or adds neither. The M3/M4 workflow preview
+(``workflow_api``) needs this gate **and** its own switch,
+``CHURNSENSE_V2_WORKFLOW_PREVIEW=1``; without it nothing under ``/api/v2/workflow``
+exists.
 
 **Off unless switched on, and never in a public demo.** ``install`` adds the
 route only when both hold:
@@ -224,15 +227,19 @@ def install(
 
     app.include_router(router, prefix=PREFIX)
     app.include_router(workbench_api.router, prefix=PREFIX)
-    middleware.LOCAL_UPLOAD_PATHS = middleware.LOCAL_UPLOAD_PATHS | {PREVIEW_PATH}
-    middleware.LOCAL_QUERY_PATHS = middleware.LOCAL_QUERY_PATHS | {
-        PREFIX + workbench_api.SUMMARY_PATH,
-        PREFIX + workbench_api.ACCOUNTS_PATH,
-    }
+    middleware.add_local_paths(
+        app,
+        uploads={PREVIEW_PATH},
+        queries={PREFIX + workbench_api.SUMMARY_PATH, PREFIX + workbench_api.ACCOUNTS_PATH},
+    )
     logger.warning(
         "the V2 Data Hub preview is enabled at %s, with the Retention Workbench under %s: "
         "local only, synthetic or test data only",
         PREVIEW_PATH,
         PREFIX,
     )
+    # The M3/M4 workflow has a switch of its own on top of this one (workflow_api.FLAG).
+    from churnsense.workspace import workflow_api
+
+    workflow_api.install(app, environ, cfg)
     return True

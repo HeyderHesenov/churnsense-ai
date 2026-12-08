@@ -45,6 +45,21 @@ export const STATUS_LABEL = {
   canceled: 'Canceled',
 } as const;
 
+/** The contract's cancellation reasons (``contract.CANCELLATION_REASONS``), in words. */
+export const CANCELLATION_REASON: Readonly<Record<string, string>> = {
+  too_expensive: 'Too expensive',
+  budget_cut: 'Budget cut',
+  missing_features: 'Missing features',
+  product_issues: 'Product issues',
+  support_experience: 'Support experience',
+  switched_to_competitor: 'Switched to a competitor',
+  low_adoption: 'Low adoption',
+  business_closed: 'Business closed',
+  acquired_or_merged: 'Acquired or merged',
+  payment_failure: 'Payment failure',
+  other: 'Other',
+};
+
 export const PREVIEW_STATUS = {
   valid: {
     title: 'Every row passed',

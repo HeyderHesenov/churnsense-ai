@@ -12,6 +12,7 @@ import { ButtonLink } from '../components/ui/Button';
 import { Page } from '../components/ui/Page';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/States';
+import v2 from './V2.module.css';
 import { SECTION } from './copy';
 import { V2_ROOT } from './flag';
 import { t } from './messages';
@@ -22,31 +23,34 @@ export default function Workspace() {
   const route = v2RouteFor(pathname);
   return (
     <Shell>
-      {route ? (
-        <PageBoundary key={route.path} section={t(SECTION)} page={t(route.label)}>
-          <Suspense
-            fallback={
-              <Page>
-                <Skeleton label={t('Loading the page')} rows={4} rowHeight={120} />
-              </Page>
-            }
-          >
-            <route.page />
-          </Suspense>
-        </PageBoundary>
-      ) : (
-        <>
-          <Header section={t(SECTION)} page={t('Not found')} />
-          <Page>
-            <PageHeader eyebrow={t('Not found')} title={t('There is no preview page here')}>
-              {t('The address does not match any page of the V2 Preview.')}
-            </PageHeader>
-            <ButtonLink to={V2_ROOT} variant="secondary">
-              {t('Preview home')}
-            </ButtonLink>
-          </Page>
-        </>
-      )}
+      {/* V2's own adjustments of shared controls apply inside this box only (V2.module.css). */}
+      <div className={v2.scope}>
+        {route ? (
+          <PageBoundary key={route.path} section={t(SECTION)} page={t(route.label)}>
+            <Suspense
+              fallback={
+                <Page>
+                  <Skeleton label={t('Loading the page')} rows={4} rowHeight={120} />
+                </Page>
+              }
+            >
+              <route.page />
+            </Suspense>
+          </PageBoundary>
+        ) : (
+          <>
+            <Header section={t(SECTION)} page={t('Not found')} />
+            <Page>
+              <PageHeader eyebrow={t('Not found')} title={t('There is no preview page here')}>
+                {t('The address does not match any page of the V2 Preview.')}
+              </PageHeader>
+              <ButtonLink to={V2_ROOT} variant="secondary">
+                {t('Preview home')}
+              </ButtonLink>
+            </Page>
+          </>
+        )}
+      </div>
     </Shell>
   );
 }
