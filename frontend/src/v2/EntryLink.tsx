@@ -71,7 +71,7 @@ export function V2SidebarFoot({ onFollow }: { onFollow: (() => void) | undefined
         <span className={styles.previewBadge}>{t('Local preview')}</span>
         <p className={styles.previewText}>
           {t(
-            'This workspace runs only on this machine, behind two local switches. Nothing you upload is saved, and the portfolio is synthetic demo data.',
+            'This workspace runs only on this machine, behind three local switches: for the pages, the API and the Actions and Measure workflow. Nothing you upload is saved, and the portfolio is synthetic demo data.',
           )}
         </p>
         <Link to={V2_ROOT} className={styles.previewLink} onClick={onFollow}>
