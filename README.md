@@ -77,29 +77,51 @@ simulation, not a measured result.
 
 ### V2: local preview
 
-Captured on 2026-12-05 from the **local V2 Preview** (`make v2-preview`), built from `main` at
-`ed1ac04`: these are **not** production screenshots, because V2 is not deployed to
-production. Every account shown is a synthetic demo account from the deterministic
-generator, and its level comes from written rules, not a model: V2 computes no churn
-probability.
+The desktop screenshots were captured on **2026-12-08** from the **local V2 Preview**
+(`make v2-preview`), running the code merged to `main` by PR #57 with the corrected sidebar
+wording. The three 375 px phone screenshots linked at the end are kept from an earlier
+capture of the same local preview and workflow state on **2026-12-06**, before the merge; on
+a phone the sidebar is closed, so its wording does not appear in them. None of these are
+production screenshots, because V2 is not deployed to production. Every account shown is a
+synthetic demo account from the deterministic generator, and its level comes from written
+rules, not a model: V2 computes no churn probability. The workflow pages show the local
+demo scenario on its **simulated date of 31 October 2026**, not today's date, after three
+steps taken through the pages themselves: one completed task linked to a later outcome, the
+demo experiment revised as version 2, and accounts enrolled in it. Their outcomes are
+synthetic and illustrative only. (Date fields show the capturing machine's regional format.)
 
 **Portfolio:** accounts by rule level and recurring revenue per currency, never summed
 across currencies.
 
-![V2 local preview: Portfolio, accounts by rule level and MRR by currency, synthetic demo data](docs/assets/screenshots/v2-portfolio-desktop.png)
+![V2 local preview: Portfolio, accounts by rule level and MRR by currency, synthetic demo data](docs/assets/screenshots/v2-final/portfolio-desktop.png)
 
-**Account detail:** why one account is at its level, with the observed values, the rule and
-the snapshot history.
+**Account detail:** why one account is at its level, with the observed values, the rule, its
+retention tasks and the snapshot history.
 
-![V2 local preview: Account detail, rule-based signals and snapshot history of a synthetic account](docs/assets/screenshots/v2-account-detail-desktop.png)
+![V2 local preview: Account detail, rule-based signals, retention tasks and snapshot history of a synthetic account](docs/assets/screenshots/v2-final/account-detail-desktop.png)
+
+**Action Center:** retention tasks proposed from an account's signals, approved by a person
+and tracked through their lifecycle, each with its audit history; one fictional reviewer,
+nothing sent to a customer.
+
+![V2 local preview: Action Center, retention tasks by status on the simulated date 31 October 2026, synthetic demo data](docs/assets/screenshots/v2-final/actions-desktop.png)
+
+**Outcomes & Experiments (Measure):** retention by window and per currency, and an experiment
+described by assigned arm (intention to treat), with no statistical test and no causal claim.
+
+![V2 local preview: Measure, retention per currency and a descriptive experiment on synthetic outcomes, simulated date 31 October 2026](docs/assets/screenshots/v2-final/measure-desktop.png)
 
 **Data Hub:** a small synthetic CSV mapped, checked and previewed; nothing was imported or
-stored.
+stored, and the workbench and workflow never see it.
 
-![V2 local preview: Data Hub, column mapping and validation result of a synthetic CSV](docs/assets/screenshots/v2-data-hub-desktop.png)
+![V2 local preview: Data Hub, column mapping and validation result of a synthetic CSV](docs/assets/screenshots/v2-final/data-hub-checked-desktop.png)
 
-On a phone: [the V2 local preview Accounts page at 375 px](docs/assets/screenshots/v2-accounts-mobile.png)
-(a tall full-page image; it opens on its own).
+More, each opening on its own: [Accounts](docs/assets/screenshots/v2-final/accounts-desktop.png),
+[an empty Data Hub](docs/assets/screenshots/v2-final/data-hub-desktop.png), and at 375 px
+(captured on 2026-12-06) [Actions](docs/assets/screenshots/v2-final/actions-mobile.png),
+[Measure](docs/assets/screenshots/v2-final/measure-mobile.png) and
+[an account](docs/assets/screenshots/v2-final/account-detail-mobile.png) (tall full-page
+images).
 
 ## About this project
 
@@ -127,7 +149,7 @@ On a phone: [the V2 local preview Accounts page at 375 px](docs/assets/screensho
 | Interfaces | React + TypeScript front end, Streamlit dashboard, FastAPI with typed schemas, batch CSV scoring |
 | Evaluation | repeated cross-validation of the whole training procedure (`make cv-evaluate`), and one governed release of the test partition |
 | Engineering | hashed dependency locks, CI on Python 3.12 and 3.13, browser and accessibility tests, a hardened Docker + Caddy deployment |
-| V2 preview | a SaaS-oriented prototype: CSV import preview and a rules-based account workbench on synthetic data (local only) |
+| V2 preview | a SaaS-oriented prototype on synthetic data (local only): a stateless CSV import check, a rules-based account workbench, an Action Center for human-approved retention tasks with an audit trail, and Outcomes & Experiments (retention per currency, experiments described by assigned arm), kept in a local SQLite file |
 
 ## V1 and V2 are different things
 
@@ -138,11 +160,14 @@ On a phone: [the V2 local preview Accounts page at 375 px](docs/assets/screensho
 | Output | churn probability, risk band, flag at threshold 0.36 | rule-based signals with the observed value and the rule in words; no probability field |
 | Explanations | SHAP attributions of the served model | the rule each signal came from |
 | Data Hub | n/a | CSV import *preview*: maps and checks columns, stores nothing, and does **not** populate the workbench |
-| Where it runs | locally, and in the public demo | locally only, behind two opt-in switches; not in the public demo |
+| Workflow | n/a | Action Center tasks (proposed, approved by a person, tracked, audited) and Outcomes & Experiments (descriptive, never causal), in a local SQLite file with one fictional reviewer and a simulated date |
+| Where it runs | locally, and in the public demo | locally only, behind three opt-in switches (the workflow needs the third); not in the public demo |
 
 V2's rule thresholds are initial heuristics, not learned from or validated against real churn
 outcomes, and no SaaS model has been trained. Details: [Data Hub](docs/V2_DATA_HUB_PREVIEW.md),
-[Workbench](docs/V2_RETENTION_WORKBENCH.md), [Preview pages](docs/V2_PREVIEW_WORKSPACE.md).
+[Workbench](docs/V2_RETENTION_WORKBENCH.md), [Action Center](docs/V2_RETENTION_ACTION_CENTER.md),
+[Impact & Experiments](docs/V2_RETENTION_IMPACT_EXPERIMENTS.md),
+[Preview pages](docs/V2_PREVIEW_WORKSPACE.md), [Preview runtime](docs/V2_PREVIEW_RUNTIME.md).
 
 ## Architecture
 
@@ -163,14 +188,17 @@ flowchart LR
   subgraph API["FastAPI (one app)"]
     R1["V1 routes<br/>/predict · /predict/batch · /api/*"]
     R2["V2 routes /api/v2/*<br/>API gate: CHURNSENSE_V2_DATA_HUB_PREVIEW=1<br/>and deployment.mode = local"]
+    R3["Workflow routes /api/v2/workflow/*<br/>workflow gate: CHURNSENSE_V2_WORKFLOW_PREVIEW=1<br/>only with the API gate"]
   end
   subgraph V2["V2 · rules-based prototype (synthetic, local preview)"]
     HUB["Data Hub preview<br/>CSV in, validated, stores nothing"]
     GEN[("Synthetic accounts<br/>deterministic generator")]
     RULES["Workbench rules<br/>no model, no probability"]
+    WF["Local workflow<br/>Action Center: tasks · approval · audit trail<br/>Outcomes & Experiments: descriptive, not causal<br/>one fictional reviewer · simulated date"]
+    DB[("Local SQLite file<br/>.local/v2-workflow/workflow.sqlite3<br/>backup · restore · reset with make")]
   end
   FE["React front end: V1 pages"]
-  FE2["React V2 Preview pages<br/>Data Hub · Portfolio · Accounts · Account detail<br/>build flag: VITE_CHURNSENSE_V2_PREVIEW=1"]
+  FE2["React V2 Preview pages<br/>Data Hub · Portfolio · Accounts · Account<br/>Actions · Measure<br/>build flag: VITE_CHURNSENSE_V2_PREVIEW=1"]
   RAW --> TRAIN --> ART
   ART --> PRED
   ART --> SHAP
@@ -183,19 +211,29 @@ flowchart LR
   HUB -.-|does not feed| RULES
   HUB --> R2
   RULES --> R2
+  RULES -->|evidence copied into a task| WF
+  WF -->|kept in| DB
+  WF --> R3
   R1 --> FE
   R2 --> FE2
+  R3 --> FE2
 ```
 
 V1 predictions and V2 assessments never mix: V2 reads neither the telecom dataset nor the
 model, and V1 reads nothing V2 produces.
 
-V2 has two separate gates, and neither switches on the other. The **API gate** is read when
-the API starts: `src/churnsense/api/main.py` calls the workspace installer, which adds the
-`/api/v2/*` routes only when `CHURNSENSE_V2_DATA_HUB_PREVIEW=1` and `deployment.mode` is
-`local`; otherwise it adds nothing, and the routes also refuse any non-local mode on every
-request. The **front-end gate** is the Vite build flag `VITE_CHURNSENSE_V2_PREVIEW=1`: without
-it the V2 pages are not in the build at all.
+V2 has three switches, and none switches on another. The **API gate** is read when the API
+starts: `src/churnsense/api/main.py` calls the workspace installer, which adds the `/api/v2/*`
+routes only when `CHURNSENSE_V2_DATA_HUB_PREVIEW=1` and `deployment.mode` is `local`;
+otherwise it adds nothing, and the routes also refuse any non-local mode on every request.
+The **workflow gate**, `CHURNSENSE_V2_WORKFLOW_PREVIEW=1`, also read at start-up and honoured
+only together with the API gate, adds the Action Center and Outcomes & Experiments routes
+under `/api/v2/workflow`; their state is one local SQLite file (`.local/v2-workflow/`, which
+Git ignores, or the file `CHURNSENSE_V2_WORKFLOW_DB` names). Without it the Data Hub and
+Workbench pages work and Actions and Measure say that the workflow is not available. The
+**front-end gate** is the Vite build flag `VITE_CHURNSENSE_V2_PREVIEW=1`: without it the V2
+pages are not in the build at all. `make v2-preview` sets all three for its own processes
+only ([runtime guide](docs/V2_PREVIEW_RUNTIME.md)).
 
 ## Quickstart
 

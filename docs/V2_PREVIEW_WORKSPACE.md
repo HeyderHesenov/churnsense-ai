@@ -1,7 +1,9 @@
 # V2 Preview Workspace (M5)
 
-The first front end of ChurnSense V2: a local, opt-in workspace over two V2
-pieces that are already served.
+The front end of ChurnSense V2: a local, opt-in workspace over what the local
+API serves for V2: the stateless Data Hub check (M1), the synthetic Workbench
+(M2) and, behind a switch of its own, the local workflow (M3, M4), the only part
+that keeps state.
 
 | Page | Address | What it reads |
 |---|---|---|
@@ -61,16 +63,26 @@ task or an arm caused, improved or proved anything.
 
 ## Switching it on
 
-Two switches, both needed:
+Three switches, in a local deployment only (`deployment.mode: local`; a
+`public_demo` never serves V2, whatever the environment says):
 
-1. The API's V2 routes: `CHURNSENSE_V2_DATA_HUB_PREVIEW=1`, in a local
-   deployment only (see [V2_DATA_HUB_PREVIEW.md](V2_DATA_HUB_PREVIEW.md)).
-2. The front end's V2 pages: `VITE_CHURNSENSE_V2_PREVIEW=1`, read by Vite when it
-   builds or serves the app.
+1. The API's V2 routes (M1, M2): `CHURNSENSE_V2_DATA_HUB_PREVIEW=1` (see
+   [V2_DATA_HUB_PREVIEW.md](V2_DATA_HUB_PREVIEW.md)).
+2. The API's local workflow routes (M3, M4), under `/api/v2/workflow`:
+   `CHURNSENSE_V2_WORKFLOW_PREVIEW=1`, honoured only together with the first.
+   Their state is one local SQLite file, `.local/v2-workflow/workflow.sqlite3`
+   by default, or the file `CHURNSENSE_V2_WORKFLOW_DB` names
+   ([the local workflow](V2_PREVIEW_RUNTIME.md#the-local-workflow)).
+3. The front end's V2 pages, Actions and Measure included:
+   `VITE_CHURNSENSE_V2_PREVIEW=1`, read by Vite when it builds or serves the app.
+
+The API reads its two switches when it starts. `make v2-preview` sets all three,
+each in the one process it belongs to, and checks them
+([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)). By hand:
 
 ```bash
-# terminal 1: the API, with its V2 routes on (local deployment)
-CHURNSENSE_V2_DATA_HUB_PREVIEW=1 make api
+# terminal 1: the API, with its V2 routes and the local workflow on (local deployment)
+CHURNSENSE_V2_DATA_HUB_PREVIEW=1 CHURNSENSE_V2_WORKFLOW_PREVIEW=1 make api
 
 # terminal 2: the dev server, with the V2 pages on; it forwards /api to port 8000
 cd frontend
@@ -78,15 +90,19 @@ VITE_CHURNSENSE_V2_PREVIEW=1 npm run dev
 ```
 
 Then open <http://127.0.0.1:5173/v2>. The dashboard's navigation also gets one
-link, **V2 Preview**, under a "Preview" group. With the API's switch off, the
-preview's pages say that the local server does not serve the preview.
+link, **V2 Preview**, under a "Preview" group. With the API's V2 switch off,
+the preview's pages say that the local server does not serve the preview. With
+the V2 routes on and the workflow switch off, the Data Hub, Portfolio, Accounts
+and Account pages work, the account page shows no task card, and Actions and
+Measure say that the workflow is not available.
 
 `make api` serves the built app (`frontend/dist`) with a fixed list of V1 pages
 (`src/churnsense/api/spa.py`), so it answers `/v2` with its Not found page. A
 default build has no V2 code in any case (next section).
 
-M6 added one command that does both steps and checks them (`make v2-preview`), and
-a separate V2 Preview build with a local server of its own. Both are described in
+M6 added one command that does these steps and checks them (`make v2-preview`;
+the workflow switch came with M3 and M4), and a separate V2 Preview build with a
+local server of its own. Both are described in
 [V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md); the API's page list is unchanged.
 
 ## How it stays off
@@ -135,8 +151,12 @@ The workspace holds two tools that share nothing:
   written out ("31 October 2026"), the number of generated accounts, and "Not
   your uploaded file, not real customers".
 
-**A checked file never populates the Workbench.** The API keeps nothing between
-requests, so nothing connects the two. The preview home says this
+**A checked file never populates the Workbench.** The Data Hub and the Workbench
+keep nothing between requests, so nothing connects the two. The local workflow
+(Actions, Measure and an account's task card) is the only V2 state that persists,
+in its SQLite file: it is built on the synthetic Workbench's accounts and
+evidence and on what a person enters in its forms, and a file checked in the Data
+Hub never reaches it. The preview home says this
 ("Two separate tools."), and so do the Data Hub's own text ("does not feed the
 portfolio demo") and the Workbench's banner. The end-to-end test checks a file
 whose account IDs exist only in that file, then confirms that none of them
@@ -298,13 +318,30 @@ to or removed from the contract fails the type check until the list matches.
     on the V2 Preview's build (project `v2-built`,
     [V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)).
   - **The phone drawer**, with axe.
-  - **The local workflow** (`e2e/v2-workflow.spec.ts`, `v2-preview` only, on a
-    temporary SQLite file): Journey A, from an account's signals to a completed
-    task, kept across a reload; Journey B, an experiment declared, enrolled,
-    matured on the simulated date and described; Journey C, a completed task
-    linked to a later outcome. Each checks axe, no server-derived field sent, and
-    no overflow at 375 px. `e2e/v2-i18n.spec.ts` reads Actions and Measure in all
-    three languages at 1440 and 375 px.
+  - **The local workflow** (`e2e/v2-workflow.spec.ts`, its own project
+    `v2-workflow`, which starts once `v2-preview` and `v2-built` have finished:
+    the Vite dev server in front of an API with both V2 switches on and a
+    temporary SQLite file, removed after the run unless
+    `E2E_KEEP_WORKFLOW_DB=1`). The journeys run in this order:
+    - **A, Act:** from an account's signals to a proposed, assigned, approved
+      (by keyboard), started and completed task, kept across a reload with its
+      five audit events; on a phone too.
+    - **O, One at a time:** an account in one experiment is refused by another
+      whose outcome window overlaps, and is free once that window has ended.
+    - **B, Measure:** an experiment declared, accounts enrolled by the server,
+      the simulated date moved past the window, synthetic outcomes generated
+      and the descriptive analysis shown with the synthetic banner.
+    - **C, Connect:** a completed task linked to a later observed outcome,
+      described as an order in time.
+    - **T, Time:** the simulated date stays where it is across a wait, a reload
+      and a second API process on the same file (a restart).
+
+    A and B check axe, that no request body holds a server-derived field, and
+    that nothing overflows at 375 px; B also enrolls at 320 px in all three
+    languages, and O runs axe on Measure. `e2e/v2-i18n.spec.ts` reads every V2
+    page, Actions and Measure included, in all three languages at 1440 and
+    375 px, and checks that nothing scrolls sideways at 1440, 1024, 768, 430,
+    375 and 320 px.
 - **pytest:** the front-end checks in `tests/test_workspace_workbench_api.py`
   (above).
 

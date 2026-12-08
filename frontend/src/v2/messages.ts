@@ -38,10 +38,10 @@ export const V2_SHARED: Messages = {
     'Исходы, удержание и эксперименты',
   ],
   'Local preview': ['Lokal önizləmə', 'Локальный предпросмотр'],
-  'This workspace runs only on this machine, behind two local switches. Nothing you upload is saved, and the portfolio is synthetic demo data.':
+  'This workspace runs only on this machine, behind three local switches: for the pages, the API and the Actions and Measure workflow. Nothing you upload is saved, and the portfolio is synthetic demo data.':
     [
-      'Bu iş sahəsi yalnız bu kompüterdə, iki lokal açarın arxasında işləyir. Yüklədiyiniz heç nə saxlanmır, portfel isə sintetik demo məlumatlarıdır.',
-      'Это рабочее пространство работает только на этом компьютере, за двумя локальными переключателями. Ничего из загруженного не сохраняется, а портфель — синтетические демо-данные.',
+      'Bu iş sahəsi yalnız bu kompüterdə, üç lokal açarın arxasında işləyir: səhifələr üçün, API üçün, bir də Tədbirlər və Ölçmə iş axını üçün. Yüklədiyiniz heç nə saxlanmır, portfel isə sintetik demo məlumatlarıdır.',
+      'Это рабочее пространство работает только на этом компьютере, за тремя локальными переключателями: для страниц, для API и для процесса в «Действиях» и «Измерении». Ничего из загруженного не сохраняется, а портфель — синтетические демо-данные.',
     ],
   'Rules, not a model: a level says what was observed, not why an account may leave.': [
     'Model deyil, qaydalar: səviyyə nəyin müşahidə edildiyini göstərir, hesabın niyə ayrıla biləcəyini yox.',

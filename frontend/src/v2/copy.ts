@@ -9,7 +9,7 @@ export const SECTION = 'V2 Prototype';
 
 export const PREVIEW_NOTE = {
   title: 'Local preview.',
-  body: 'This workspace runs only on this machine, behind two local switches. Nothing you upload is saved, and the portfolio is synthetic demo data.',
+  body: 'This workspace runs only on this machine, behind three local switches: for the pages, the API and the Actions and Measure workflow. Nothing you upload is saved, and the portfolio is synthetic demo data.',
 };
 
 export const BOUNDARY = {
