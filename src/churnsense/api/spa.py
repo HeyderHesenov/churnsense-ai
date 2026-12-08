@@ -10,6 +10,10 @@ A browser that navigates to an address no route has (a stale link, a typo) gets
 the same shell with status 404, so the app can show its own Not found page;
 everything else - a program's request, another method, any API, asset or docs
 path - keeps the JSON 404 (``not_found_page``).
+
+The V2 workspace's pages (``V2_PAGES``) are routed only where the public synthetic
+V2 gate is open (``churnsense.workspace.public_gate``); everywhere else each is an
+address no route has, answered exactly as before.
 """
 
 from __future__ import annotations
@@ -17,11 +21,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from churnsense.config import PROJECT_ROOT
+from churnsense.workspace import public_gate
 
 #: The Vite build output. Module-level and read per request, so tests can
 #: point it elsewhere and a rebuild needs no restart; never taken from a request.
@@ -37,6 +42,19 @@ PAGES: tuple[str, ...] = (
     "/customer",
     "/simulator",
     "/batch",
+)
+
+#: The V2 workspace's pages, one route each - only where the public synthetic V2 gate
+#: is open. The same seven addresses as the front end's V2 routes
+#: (``frontend/src/v2/routes.ts``) and the local preview's (``scripts/v2_preview.py``).
+V2_PAGES: tuple[str, ...] = (
+    "/v2",
+    "/v2/data-hub",
+    "/v2/portfolio",
+    "/v2/accounts",
+    "/v2/account",
+    "/v2/actions",
+    "/v2/measure",
 )
 
 #: A bundle file name: no separator, no leading dot, nothing a path could hide in.
@@ -111,8 +129,9 @@ def reserved_segments(app: FastAPI) -> frozenset[str]:
     only give a browser's typo under it the shell instead of the JSON 404.
     """
     top_level = (path for route in app.routes if (path := getattr(route, "path", None)))
+    pages = frozenset((*PAGES, *V2_PAGES))
     return frozenset(
-        path.split("/")[1] for path in (*app.openapi()["paths"], *top_level) if path not in PAGES
+        path.split("/")[1] for path in (*app.openapi()["paths"], *top_level) if path not in pages
     )
 
 
@@ -137,9 +156,23 @@ def not_found_page(request: Request, exc: StarletteHTTPException) -> FileRespons
     return FileResponse(index, status_code=404, media_type="text/html; charset=utf-8")
 
 
-def install(app: FastAPI) -> None:
-    """Add the front end's routes to ``app``; call it after every API route."""
+def install(app: FastAPI, *, v2: bool = False) -> None:
+    """Add the front end's routes to ``app``; call it after every API route.
+
+    ``v2`` adds the V2 pages too: pass ``public_gate.enabled()``, nothing else. Each V2
+    page checks the gate again on every request (``public_gate.require``).
+    """
     for path in PAGES:
         app.add_api_route(path, page, methods=["GET"], include_in_schema=False, name=f"page:{path}")
+    if v2:
+        for path in V2_PAGES:
+            app.add_api_route(
+                path,
+                page,
+                methods=["GET"],
+                include_in_schema=False,
+                name=f"page:{path}",
+                dependencies=[Depends(public_gate.require)],
+            )
     app.add_api_route("/assets/{name}", asset, methods=["GET"], include_in_schema=False)
     app.add_api_route("/favicon.svg", favicon, methods=["GET"], include_in_schema=False)

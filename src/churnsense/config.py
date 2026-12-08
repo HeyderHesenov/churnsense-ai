@@ -242,20 +242,32 @@ class ApiConfig:
 DEPLOYMENT_MODES: tuple[str, ...] = ("local", "public_demo")
 #: Whose rows a customer listing holds: the dataset's, or generated demo customers'.
 CUSTOMER_RECORDS: tuple[str, ...] = ("dataset", "synthetic")
+#: Whether the deployment serves the V2 workspace to the public: ``off``, or
+#: ``public_synthetic`` - only in a public demo of generated customers.
+V2_MODES: tuple[str, ...] = ("off", "public_synthetic")
+#: The keys a ``deployment`` section may set.
+DEPLOYMENT_KEYS: tuple[str, ...] = ("mode", "customer_records", "v2")
 
 
 @dataclass(frozen=True, slots=True)
 class Deployment:
-    """Where the service runs and which customers it may list: two stated choices.
+    """Where the service runs, which customers it may list, and whether it serves V2.
 
     The data-source policy is its own setting, read from nothing else - not from
-    the host names, not from the proxies. The one rule between the two: a public
-    demo lists generated customers only, so the combination that would put the
-    dataset's rows in front of anonymous visitors does not load.
+    the host names, not from the proxies. The one rule between the first two: a
+    public demo lists generated customers only, so the combination that would
+    put the dataset's rows in front of anonymous visitors does not load.
+
+    ``v2`` is off unless stated, and ``public_synthetic`` loads only beside
+    ``mode: public_demo`` and ``customer_records: synthetic``: the public V2
+    workspace is never a local deployment's, and never one of the dataset's rows.
+    The local V2 preview has switches of its own (``churnsense.workspace.api``),
+    which this setting neither reads nor turns on.
     """
 
     mode: str = "local"
     customer_records: str = "dataset"
+    v2: str = "off"
 
     def __post_init__(self) -> None:
         # Compared as text only: YAML reads a bare ``yes`` as a boolean.
@@ -273,6 +285,17 @@ class Deployment:
                 "a public demo lists synthetic customer records only: set "
                 "deployment.customer_records to synthetic"
             )
+        # Text only: YAML reads a bare off as the boolean False, so it is written "off".
+        if not isinstance(self.v2, str) or self.v2 not in V2_MODES:
+            raise ConfigError(
+                f'deployment.v2 must be one of {list(V2_MODES)}, as text (quote "off")'
+            )
+        if self.v2 == "public_synthetic" and not (self.public and self.synthetic):
+            raise ConfigError(
+                "deployment.v2 public_synthetic is served only by a public demo of synthetic "
+                "customer records: set deployment.mode to public_demo and "
+                "deployment.customer_records to synthetic, or deployment.v2 to off"
+            )
 
     @property
     def synthetic(self) -> bool:
@@ -289,9 +312,9 @@ def _deployment(given: object) -> Deployment:
     if given is None:
         return Deployment()
     if not isinstance(given, dict):
-        raise ConfigError("deployment must map mode and customer_records to their values")
-    if unknown := sorted(set(given) - {"mode", "customer_records"}):
-        raise ConfigError(f"deployment may only set mode and customer_records, not {unknown}")
+        raise ConfigError("deployment must map mode, customer_records and v2 to their values")
+    if unknown := sorted(set(given) - set(DEPLOYMENT_KEYS)):
+        raise ConfigError(f"deployment may only set mode, customer_records and v2, not {unknown}")
     return Deployment(**given)
 
 
