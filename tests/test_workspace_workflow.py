@@ -12,6 +12,7 @@ writes all of a change or none of it, and infers nothing.
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import inspect
 import itertools
@@ -575,7 +576,11 @@ def test_an_experiment_is_declared_before_its_enrollment_and_never_edited(svc):
     second = svc.create_experiment(_design(name="Pilot, revised"), first.experiment_id)
     assert [v.definition.version for v in second.versions] == [1, 2]
     assert second.versions[0].definition == first
-    with sqlite3.connect(svc.store.path) as connection, pytest.raises(sqlite3.IntegrityError):
+    with (
+        contextlib.closing(sqlite3.connect(svc.store.path)) as connection,
+        connection,
+        pytest.raises(sqlite3.IntegrityError),
+    ):
         connection.execute("UPDATE experiments SET record = '{}'")
 
 
@@ -1000,7 +1005,7 @@ def test_the_status_says_local_preview_without_authentication(svc):
 
 
 def _dump(path: Path) -> dict[str, list[tuple]]:
-    with sqlite3.connect(path) as connection:
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
         return {
             table: sorted(connection.execute(f"SELECT * FROM {table}").fetchall())
             for table in ("tasks", "task_events", "outcomes", "experiments", "assignments")
@@ -1052,7 +1057,7 @@ def test_the_scenario_happens_on_or_before_its_date_with_fresh_evidence(tmp_path
     service.ensure_scenario()
     today = service.status().clock.today
     assert today == synthetic.DEFAULT_AS_OF
-    with sqlite3.connect(service.store.path) as connection:
+    with contextlib.closing(sqlite3.connect(service.store.path)) as connection, connection:
         stamps = [
             row[0]
             for sql in (
@@ -1204,7 +1209,7 @@ def test_concurrent_enrollments_into_two_experiments_cannot_both_win(tmp_path):
     for thread in threads:
         thread.join()
     assert sorted(results) == ["enrolled", *["enrolled_elsewhere"] * (len(designs) - 1)]
-    with sqlite3.connect(path) as connection:
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM assignments WHERE account_id = ?", (account,)
         ).fetchone() == (1,)

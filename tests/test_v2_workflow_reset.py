@@ -7,6 +7,7 @@ that it was not.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
@@ -82,7 +83,7 @@ def test_the_dry_run_reads_without_changing_or_migrating_anything(database, caps
 
 def test_the_dry_run_of_a_version_1_file_does_not_migrate_it(database, capsys):
     database.parent.mkdir(mode=0o700)
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         for statement in workflow_store._statements(workflow_store.MIGRATIONS[0]):
             connection.execute(statement)
         connection.execute("PRAGMA user_version = 1")
@@ -91,7 +92,7 @@ def test_the_dry_run_of_a_version_1_file_does_not_migrate_it(database, capsys):
     assert reset.main([]) == 2
     assert "0 task(s)" in capsys.readouterr().out
     assert _state(database) == before
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
 
 
@@ -111,7 +112,7 @@ def test_a_damaged_file_is_reported_in_one_line_and_left_alone(database, capsys,
 
 def test_an_unrelated_database_is_never_reset(database, capsys):
     database.parent.mkdir(mode=0o700)
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         connection.execute("CREATE TABLE notes (body TEXT)")
         connection.execute("INSERT INTO notes VALUES ('keep me')")
     before = _state(database)
@@ -271,7 +272,7 @@ def test_a_version_1_file_opens_stale_stays_readable_and_only_the_confirmed_rese
     assert status.evidence.stale
 
     # 2. Every record is still there and readable.
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         for table, count in held.items():
             assert connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == count
     assert service.task_counts().total == held["tasks"]
@@ -331,7 +332,7 @@ def test_an_unknown_clock_origin_in_the_file_is_a_storage_error_not_a_guess(data
     database.parent.mkdir(mode=0o700)
     service = _service(database)
     service.ensure_scenario()
-    with sqlite3.connect(database) as connection:
+    with contextlib.closing(sqlite3.connect(database)) as connection, connection:
         connection.execute(
             "INSERT INTO workspace_meta (key, value) VALUES (?, 'edited by hand')",
             (workflow_store.CLOCK_ORIGIN_KEY,),

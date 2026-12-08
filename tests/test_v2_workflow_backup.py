@@ -6,6 +6,7 @@ before it is kept. Every test uses its own temporary file in ``CHURNSENSE_V2_WOR
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import sqlite3
@@ -59,7 +60,7 @@ def _mode(path: Path) -> int:
 def _rows(path: Path) -> dict[str, list[tuple]]:
     """Every row of every table, read without changing the file."""
     uri = f"{path.as_uri()}?mode=ro"
-    with sqlite3.connect(uri, uri=True) as connection:
+    with contextlib.closing(sqlite3.connect(uri, uri=True)) as connection, connection:
         return {
             table: sorted(connection.execute(f"SELECT * FROM {table}").fetchall(), key=repr)
             for table in workflow_store._TABLES
@@ -80,7 +81,7 @@ def test_a_copy_holds_every_row_owner_only_and_the_file_is_unchanged(database):
     assert held.tasks and held.events and held.outcomes and held.assignments
     assert held.experiment_versions >= held.experiments == 1
     assert workflow_store.backups(database) == [copy]
-    with sqlite3.connect(copy) as connection:
+    with contextlib.closing(sqlite3.connect(copy)) as connection, connection:
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
 
@@ -108,7 +109,7 @@ def test_a_version_1_file_is_copied_as_it_is_never_migrated(database):
 def test_no_copy_is_made_of_a_file_that_is_not_a_workflow_database(database, kind):
     database.parent.mkdir(mode=0o700)
     if kind == "foreign":
-        with sqlite3.connect(database) as connection:
+        with contextlib.closing(sqlite3.connect(database)) as connection, connection:
             connection.execute("CREATE TABLE notes (body TEXT)")
     else:
         database.write_bytes(b"not a database at all" * 100)
@@ -207,7 +208,7 @@ def test_a_restore_brings_every_row_back_with_its_own_dates_and_keeps_what_it_re
 def _in_order(path: Path) -> dict[str, list[tuple]]:
     """Every row of every table with its rowid, in the order it was written."""
     uri = f"{path.as_uri()}?mode=ro"
-    with sqlite3.connect(uri, uri=True) as connection:
+    with contextlib.closing(sqlite3.connect(uri, uri=True)) as connection, connection:
         return {
             table: connection.execute(f"SELECT rowid, * FROM {table} ORDER BY rowid").fetchall()
             for table in workflow_store._TABLES
@@ -268,7 +269,7 @@ def test_a_copy_that_is_not_a_workflow_database_is_never_restored(database, tmp_
     rows = _rows(database)
     copy = tmp_path / "copy.sqlite3"
     if kind == "foreign":
-        with sqlite3.connect(copy) as connection:
+        with contextlib.closing(sqlite3.connect(copy)) as connection, connection:
             connection.execute("CREATE TABLE notes (body TEXT)")
     elif kind == "damaged":
         copy.write_bytes(b"not a database at all" * 100)
@@ -283,7 +284,7 @@ def test_the_current_file_is_never_replaced_unless_it_is_a_workflow_database(dat
     copy, _ = workflow_store.backup(database)
     other = tmp_path / "other" / "notes.sqlite3"
     other.parent.mkdir(mode=0o700)
-    with sqlite3.connect(other) as connection:
+    with contextlib.closing(sqlite3.connect(other)) as connection, connection:
         connection.execute("CREATE TABLE notes (body TEXT)")
     before = other.read_bytes()
     with pytest.raises(workflow_store.StoreError):
