@@ -81,6 +81,7 @@ from churnsense.config import load_config
 from churnsense.exceptions import ModelNotAvailableError, SchemaValidationError
 from churnsense.logging_setup import configure_logging
 from churnsense.models.predict import upload_rules
+from churnsense.workspace import public_gate
 from churnsense.workspace.api import install as install_workspace_preview
 
 logger = logging.getLogger(__name__)
@@ -103,6 +104,8 @@ _SCORING_ERRORS: dict[int | str, dict] = {
 async def lifespan(app: FastAPI):
     """Load the model and build the book at startup, so the first visitor is not the slow one."""
     configure_logging()
+    # Once, now that logging is configured: whether the V2 pages were installed at import.
+    logger.info("public synthetic V2 gate open=%s", PUBLIC_V2_PAGES)
     try:
         predictor = get_predictor()
     except ModelNotAvailableError as exc:
@@ -373,5 +376,8 @@ app.include_router(dashboard_router, prefix="/api")
 # The V2 Data Hub preview: absent unless switched on in a local deployment, and
 # never in a public demo (churnsense.workspace.api, docs/V2_DATA_HUB_PREVIEW.md).
 install_workspace_preview(app)
+#: Whether the V2 pages are installed: decided once, from the configuration alone, where
+#: it opens the public synthetic V2 gate (churnsense.workspace.public_gate).
+PUBLIC_V2_PAGES = public_gate.enabled()
 # Last, so a page route can never shadow an API path.
-spa.install(app)
+spa.install(app, v2=PUBLIC_V2_PAGES)

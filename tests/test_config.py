@@ -305,3 +305,111 @@ def test_the_policy_reads_nothing_of_the_network_settings(tmp_path: Path):
     other = tmp_path / "public.yaml"  # load_config is cached by path
     other.write_text(yaml.safe_dump(raw), encoding="utf-8")
     assert load_config(other).deployment.synthetic
+
+
+# --- deployment.v2: whether the public V2 workspace is served ------------------------------
+
+PUBLIC_SYNTHETIC = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+
+
+def _fresh(tmp_path: Path, name: str, section: str | None) -> Path:
+    """``_config_with`` in a folder of its own: ``load_config`` is cached by path."""
+    folder = tmp_path / name
+    folder.mkdir()
+    return _config_with(folder, section)
+
+
+def test_v2_is_off_by_default(cfg: Config, tmp_path: Path):
+    """Off in the committed configurations, in a section without it, and with no section."""
+    from churnsense.config import DEFAULT_CONFIG_PATH, Deployment
+
+    assert Deployment().v2 == "off"
+    assert cfg.deployment.v2 == "off"
+    deploy = load_config(DEFAULT_CONFIG_PATH.parent / "deploy.yaml").deployment
+    assert (deploy.mode, deploy.customer_records, deploy.v2) == ("public_demo", "synthetic", "off")
+    assert load_config(_fresh(tmp_path, "none", None)).deployment.v2 == "off"
+    assert load_config(_fresh(tmp_path, "public", PUBLIC_SYNTHETIC)).deployment.v2 == "off"
+
+
+@pytest.mark.parametrize(
+    ("mode", "records"),
+    [("local", "dataset"), ("local", "synthetic"), ("public_demo", "synthetic")],
+)
+def test_v2_stated_off_loads_with_every_stated_deployment(tmp_path: Path, mode: str, records: str):
+    section = f'deployment:\n  mode: {mode}\n  customer_records: {records}\n  v2: "off"\n'
+    deployment = load_config(_config_with(tmp_path, section)).deployment
+    assert (deployment.mode, deployment.customer_records, deployment.v2) == (mode, records, "off")
+
+
+def test_public_synthetic_v2_loads_in_a_public_demo_of_synthetic_records(tmp_path: Path):
+    from churnsense.config import Deployment
+
+    deployment = load_config(_config_with(tmp_path, PUBLIC_SYNTHETIC + "  v2: public_synthetic\n"))
+    assert deployment.deployment == Deployment("public_demo", "synthetic", "public_synthetic")
+    assert deployment.deployment.public and deployment.deployment.synthetic
+
+
+@pytest.mark.parametrize("records", ["dataset", "synthetic"])
+def test_public_synthetic_v2_does_not_load_in_a_local_deployment(tmp_path: Path, records: str):
+    from churnsense.config import Deployment
+
+    section = f"deployment:\n  mode: local\n  customer_records: {records}\n  v2: public_synthetic\n"
+    with pytest.raises(ConfigError, match="public_synthetic is served only by a public demo"):
+        load_config(_config_with(tmp_path, section))
+    with pytest.raises(ConfigError, match="public_synthetic is served only by a public demo"):
+        Deployment("local", records, "public_synthetic")
+    # Left out, the mode is local: it never becomes public to make room for the setting.
+    bare = _fresh(tmp_path, "bare", "deployment:\n  v2: public_synthetic\n")
+    with pytest.raises(ConfigError, match="public_synthetic is served only by a public demo"):
+        load_config(bare)
+
+
+def test_public_synthetic_v2_does_not_load_beside_the_datasets_records(tmp_path: Path):
+    """A public demo of the dataset's rows does not load at all; with V2 asked for, neither."""
+    from churnsense.config import Deployment
+
+    section = "deployment:\n  mode: public_demo\n  customer_records: dataset\n"
+    with pytest.raises(ConfigError, match="synthetic customer records only"):
+        load_config(_config_with(tmp_path, section + "  v2: public_synthetic\n"))
+    with pytest.raises(ConfigError, match="synthetic customer records only"):
+        Deployment("public_demo", "dataset", "public_synthetic")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "on",  # YAML's boolean True
+        "off",  # YAML's boolean False: the text "off" must be quoted
+        "true",
+        "1",
+        "null",
+        '""',
+        "public",
+        "public-synthetic",
+        "PUBLIC_SYNTHETIC",
+        '"public_synthetic "',
+        "local",
+        "synthetic",
+        "[public_synthetic]",
+        "{public_synthetic: true}",
+    ],
+)
+def test_an_unknown_v2_value_does_not_load(tmp_path: Path, value: str):
+    with pytest.raises(
+        ConfigError, match=r"deployment\.v2 must be one of \['off', 'public_synthetic'\]"
+    ):
+        load_config(_config_with(tmp_path, PUBLIC_SYNTHETIC + f"  v2: {value}\n"))
+
+
+@pytest.mark.parametrize("value", [False, True, None, 0, b"public_synthetic", ("off",)])
+def test_a_v2_value_that_is_not_text_does_not_load(value: object):
+    from churnsense.config import Deployment
+
+    with pytest.raises(ConfigError, match=r"deployment\.v2 must be one of"):
+        Deployment("public_demo", "synthetic", value)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("key", ["v2_pages", "V2", "v2_api", "public_v2"])
+def test_another_v2_key_does_not_load(tmp_path: Path, key: str):
+    with pytest.raises(ConfigError, match="deployment may only set mode, customer_records and v2"):
+        load_config(_config_with(tmp_path, PUBLIC_SYNTHETIC + f"  {key}: public_synthetic\n"))
