@@ -117,6 +117,9 @@ test('the retention queue is of generated customers and says its figures are ill
   await expect(queue.getByText(NO_OUTCOME).first()).toBeVisible();
   await expect(queue.getByRole('combobox', { name: 'Partition' })).toHaveCount(0);
   await expect(page.getByText(`${stated.title} ·`).last()).toContainText('generated customers');
+  // The queue asks for its rows' explanations at once; the test ends only once they are answered.
+  await expect(queue.getByText('Loading attributions')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('Attributions are unavailable right now.')).toHaveCount(0);
 });
 
 test('at 1440 px the queue of generated customers fits its card, the widest outcome pill included', async ({
