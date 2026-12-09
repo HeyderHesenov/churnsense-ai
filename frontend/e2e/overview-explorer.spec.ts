@@ -119,6 +119,10 @@ test('a key figure opens the overview queue on its bands alone', async ({ page }
   ).toHaveText(
     `${int(body.total)} flagged: ${int(body.status_counts.active)} active, ${int(body.status_counts.unknown)} status unknown, in scope.`,
   );
+  // The queue asks for its rows' explanations at once; the test ends only once they are answered.
+  const table = page.getByRole('table', { name: 'Flagged customers' });
+  await expect(table.getByText('Loading attributions')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('Attributions are unavailable right now.')).toHaveCount(0);
 });
 
 test('reset brings the explorer back to the whole book, and Back returns', async ({ page }) => {
