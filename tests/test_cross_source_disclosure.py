@@ -38,6 +38,10 @@ from tests import test_public_evidence as built
 shap_cache = built.shap_cache
 live = built.live
 body = built.body
+# The same, of the fixed rule: for the migration test that needs customers above 0.6 and 0.7.
+fixed_shap_cache = built.fixed_shap_cache
+fixed_live = built.fixed_live
+fixed_body = built.fixed_body
 
 # --- the Two year subtraction, with invented counts -------------------------------------------
 
@@ -147,11 +151,8 @@ def test_the_tracked_ranking_has_at_most_two_decimals():
 # --- the reader, for the released model ------------------------------------------------------
 
 
-@pytest.fixture
-def released(monkeypatch, public_predictor):
-    """Treat the synthetic model as the released one, with a legacy sweep of its own:
-    the fixture's fine sweep at 0.1, ..., 0.8, printed to two decimals as the reports print."""
-    identity = evidence.identity_of(public_predictor)
+def _release(monkeypatch, predictor) -> dict:
+    identity = evidence.identity_of(predictor)
     monkeypatch.setattr(
         legacy_disclosures,
         "describes",
@@ -160,6 +161,19 @@ def released(monkeypatch, public_predictor):
         ),
     )
     return identity
+
+
+@pytest.fixture
+def released(monkeypatch, public_predictor):
+    """Treat the synthetic model as the released one, with a legacy sweep of its own:
+    the fixture's fine sweep at 0.1, ..., 0.8, printed to two decimals as the reports print."""
+    return _release(monkeypatch, public_predictor)
+
+
+@pytest.fixture
+def fixed_released(monkeypatch, fixed_disclosure_predictor):
+    """``released``, of the fixed rule."""
+    return _release(monkeypatch, fixed_disclosure_predictor)
 
 
 def _legacy_from(fine) -> tuple:
@@ -343,33 +357,41 @@ def test_the_migration_restricts_merges_and_guards_without_any_dataset(
 
 
 def test_the_migration_cuts_an_older_file_of_the_released_model_to_the_reports_rule(
-    released, body, live, public_predictor, monkeypatch
+    fixed_released, fixed_body, fixed_live, fixed_disclosure_predictor, monkeypatch
 ):
     """A format-2 file of the released model, cut before the reports' thresholds counted:
     the migration drops the cuts that split a legacy interval, merges the calibration bins
-    to the cuts it keeps, and the result loads - nothing left at a dropped cut."""
-    fine = live.sweep_basis()
-    # Two upper thresholds: on this sweep they split the older file's top cut, and dropping
+    to the cuts it keeps, and the result loads - nothing left at a dropped cut.
+
+    Of the fixed rule: whether a trained model's top interval is split depends on a churner
+    or two, which move with scikit-learn's version and the platform."""
+    fine = fixed_live.sweep_basis()
+    # Two upper thresholds: on this sweep they split the older file's top interval, and dropping
     # cuts (all a data-free migration can do) still leaves a sweep that keeps the rule.
     stated = tuple(p for p in _legacy_from(fine) if p.threshold in (0.6, 0.7))
+    assert [p.threshold for p in stated] == [0.6, 0.7]
+    assert all(p.flagged > 0 for p in stated)
     monkeypatch.setattr(legacy_disclosures, "LEGACY_SWEEP", stated)
     # The test report's segment churners are the IBM sample's, not this synthetic book's.
     monkeypatch.setattr(legacy_disclosures, "TEST_DIMENSIONS", ())
     legacy = sd.published_legacy(fine.churners)
-    older = copy.deepcopy(body)  # built while nothing was released: no legacy thresholds
+    older = copy.deepcopy(fixed_body)  # built while nothing was released: no legacy thresholds
     older["format"] = 2
     before = tuple(older["sweep_basis"]["thresholds"])
+    # The file, the sweep the legacy points come from and the released identity are one model's.
+    assert older["identity"] == fixed_released
+    assert migrate._basis(older["sweep_basis"]) == sd.restrict(fine, before)
     assert not sd.legacy_holds(migrate._basis(older["sweep_basis"]), legacy)
-    result = migrate.migrated(older, public_predictor)
+    result = migrate.migrated(older, fixed_disclosure_predictor)
     after = tuple(result["sweep_basis"]["thresholds"])
     assert set(after) < set(before)
-    assert public_predictor.threshold in after
+    assert fixed_disclosure_predictor.threshold in after
     assert sd.legacy_holds(migrate._basis(result["sweep_basis"]), legacy)
     bins = result["validation"]["reliability"]
     assert [b["low"] for b in bins] == list(after)
     customers = sum(b["customers"] for b in older["validation"]["reliability"])
     assert sum(b["customers"] for b in bins) == customers
-    evidence.parse(json.loads(evidence.dumps(result)), public_predictor)
+    evidence.parse(json.loads(evidence.dumps(result)), fixed_disclosure_predictor)
 
 
 def test_merged_calibration_bins_add_up_exactly():

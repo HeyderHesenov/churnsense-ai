@@ -253,7 +253,7 @@ reason for monitoring, not a reason to assume neutrality.
 | Attribution read as causation | SHAP output is labelled as model attribution; a test asserts causal phrasing never appears in narratives |
 | Simulated savings quoted as results | Every monetary figure is labelled SIMULATED and its assumptions shown beside it |
 | Differential treatment of similar customers | Risk bands are fixed and published; the threshold is explicit and auditable |
-| A silently stale or broken model | Missing artifact → HTTP 503 and a dead-end dashboard state, never a placeholder score; a scikit-learn version mismatch logs a warning |
+| A silently stale or broken model | Missing artifact → HTTP 503 and a dead-end dashboard state, never a placeholder score; an artifact trained under another scikit-learn version is refused before it is unpickled, so no prediction is served from it |
 | Over-contacting low-value customers | The economics weight by each customer's own charges, not an average |
 | **Discount leakage** — offers to people who would have stayed | Not mitigated. At threshold 0.36, **213 of 476 flagged test customers were not going to churn**. Precision 0.55 is the honest cost of recall 0.70 |
 
