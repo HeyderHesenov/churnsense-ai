@@ -1396,8 +1396,9 @@ def test_every_flagged_test_customer_stays_in_the_chips(served, cfg: Config):
     assert sum(counts.values()) == flagged["total"]
 
 
-def test_a_histogram_rate_is_drawn_at_its_customers_mean_score_inside_its_bin(served):
-    bins = _ok(served.get("/api/overview"))["histogram"]
+def test_a_histogram_rate_is_drawn_at_its_customers_mean_score_inside_its_bin(served_large):
+    """On the larger book: of eighty validation customers no bin need hold the twenty it takes."""
+    bins = _ok(served_large.get("/api/overview"))["histogram"]
     drawn = [b for b in bins if b["observed_mean"] is not None]
     assert drawn, "the fixture has no bin to draw"
     for b in bins:
@@ -1438,13 +1439,18 @@ def test_the_histogram_reads_observed_churn_from_validation_customers_only(
     assert sum(h["observed"]["customers"] for h in body["histogram"]) == len(ids["validation"])
 
 
-def test_the_histogram_counts_the_outcomes_the_validation_customers_have(book, shown, ids):
+def test_the_histogram_counts_the_outcomes_the_validation_customers_have(
+    public_book, public_frame, public_parts
+):
+    """On the larger book, for the reason above."""
     from churnsense.config import load_config
 
-    bins = insights.probability_histogram(book, load_config())
-    frame = book.frame[book.frame[schema.ID_COLUMN].isin(ids["validation"])]
+    validation = public_frame.loc[public_parts.X_val.index]
+    bins = insights.probability_histogram(public_book, load_config())
+    scored = public_book.frame
+    frame = scored[scored[schema.ID_COLUMN].isin(validation[schema.ID_COLUMN])]
     positions = insights.histogram_bins(frame["churn_probability"])
-    labels, counted = _labels(shown), 0
+    labels, counted = _labels(validation), 0
     for i, histogram_bin in enumerate(bins):
         if histogram_bin.observed.churned is not None:
             members = frame[positions == i][schema.ID_COLUMN]

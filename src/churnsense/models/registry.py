@@ -78,9 +78,7 @@ def _classifier(key: str, seed: int) -> Any:
             # probability, zero discrimination, exactly the floor we want.
             return DummyClassifier(strategy="prior", random_state=seed)
         case "logistic_regression":
-            return LogisticRegression(
-                max_iter=2000, class_weight="balanced", random_state=seed, n_jobs=None
-            )
+            return LogisticRegression(max_iter=2000, class_weight="balanced", random_state=seed)
         case "random_forest":
             return RandomForestClassifier(
                 n_estimators=300,

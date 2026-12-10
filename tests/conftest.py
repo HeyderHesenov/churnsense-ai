@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.base import BaseEstimator, ClassifierMixin
 
 from churnsense.config import Config, load_config
 from churnsense.data import schema
@@ -348,6 +349,92 @@ def public_book(public_frame: pd.DataFrame, public_predictor):
     from churnsense.book import score_book
 
     return score_book(public_frame, PUBLIC_SHA256, public_predictor)
+
+
+class FixedDisclosureRule(ClassifierMixin, BaseEstimator):
+    """A written-down score, not a model: nothing is fitted, and its accuracy means nothing.
+
+    ``p = base(Contract) - tenure / 90 + (MonthlyCharges - 65) / 250``, clipped to [0.02, 0.95],
+    with ``base`` 0.6 for Month-to-month, 0.2 for One year and 0.1 for Two year.
+
+    The disclosure tests need certain groups to exist: twenty churners and twenty stayers
+    above 0.5, and a Critical band with customers but too few of one outcome to show. A trained
+    model's scores move with scikit-learn's calibration and took those groups away in 1.10. These
+    cannot move. The shape follows how ``make_synthetic_raw`` draws churn (short tenure, monthly
+    contracts), and the constants were picked so that the groups exist for each of the dataset
+    seeds 11 to 22, not only for the one used here.
+    """
+
+    def __init__(self) -> None:
+        self.classes_ = np.array([0, 1])
+
+    def predict_proba(self, X) -> np.ndarray:
+        base = X["Contract"].map({"Month-to-month": 0.6, "One year": 0.2, "Two year": 0.1})
+        p = (
+            base.to_numpy(float)
+            - X["tenure"].to_numpy(float) / 90
+            + (X["MonthlyCharges"].to_numpy(float) - 65) / 250
+        ).clip(0.02, 0.95)
+        return np.column_stack([1 - p, p])
+
+
+@pytest.fixture(scope="session")
+def fixed_disclosure_predictor(public_parts, dashboard_predictor, tmp_path_factory):
+    """``FixedDisclosureRule`` served as any artifact is: saved, hashed, loaded by the real
+    loader, clamped and banded by the production code, on the larger synthetic dataset.
+
+    Only for the tests that need its groups; every other test keeps the trained
+    ``public_predictor``. The sidecar starts as the trained model's, for its shape: the
+    cross-validation and selection entries left in it do not describe this rule.
+
+    Its "validation" metrics are of the training rows, on purpose: they must differ from the
+    published validation cut at 0.5, or a page that served the record in the cut's place would
+    show the same figures and no test could tell. ``public_predictor``'s differ too.
+    """
+    import shutil
+
+    import joblib
+
+    from churnsense.data.download import sha256_of
+    from churnsense.evaluation.metrics import evaluate, expected_calibration_error
+    from churnsense.models.calibration_clamp import ProbabilityClamp, epsilon_for
+    from churnsense.models.predict import load_predictor
+
+    parts = public_parts
+    directory = tmp_path_factory.mktemp("fixed_disclosure") / "artifacts"
+    shutil.copytree(dashboard_predictor.source, directory)
+    epsilon = epsilon_for(len(parts.y_train))
+    model = ProbabilityClamp(FixedDisclosureRule(), epsilon)
+    joblib.dump(model, directory / "model.joblib")
+    p = model.predict_proba(parts.X_train)[:, 1]
+    metrics = evaluate(parts.y_train, p).as_dict()
+    edit_sidecar(
+        directory,
+        model_key="fixed_disclosure_rule",
+        display_name="Fixed disclosure rule (tests only)",
+        best_params={},
+        model_sha256=sha256_of(directory / "model.joblib"),
+        data_sha256=PUBLIC_SHA256,
+        split_digest=parts.digest(),
+        n_train=len(parts.y_train),
+        n_validation=len(parts.y_val),
+        probability_epsilon=epsilon,
+        threshold=0.3,
+        calibrated=False,
+        calibration_method=None,
+        uncalibrated_ece=expected_calibration_error(parts.y_train, p),
+        calibrated_ece=None,
+        validation_metrics=metrics,
+        candidate_validation_metrics=metrics,
+    )
+    return load_predictor(directory)
+
+
+@pytest.fixture(scope="session")
+def fixed_disclosure_book(public_frame: pd.DataFrame, fixed_disclosure_predictor):
+    from churnsense.book import score_book
+
+    return score_book(public_frame, PUBLIC_SHA256, fixed_disclosure_predictor)
 
 
 @pytest.fixture

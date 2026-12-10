@@ -698,6 +698,10 @@ def load_artifact(directory: Path) -> tuple[ProbabilityClamp, dict[str, Any]]:
     describe a different model, or none. The hash proves the two files belong
     together, not where they came from: whoever can replace the pickle can
     rewrite the sidecar too.
+
+    An artifact of another scikit-learn version is refused as well: the pickle
+    holds fitted values and runs the installed library's code, which can read
+    them differently and return wrong scores without an error.
     """
     directory = Path(directory)
     model_path, meta_path = directory / MODEL_FILENAME, directory / META_FILENAME
@@ -739,6 +743,13 @@ def load_artifact(directory: Path) -> tuple[ProbabilityClamp, dict[str, Any]]:
             f"{MODEL_FILENAME} in {directory} does not match the model_sha256 its metadata "
             "records. Retrain with `make train`."
         )
+    if meta["sklearn_version"] != sklearn.__version__:
+        raise ModelNotAvailableError(
+            f"the artifact in {directory} was trained with scikit-learn "
+            f"{meta['sklearn_version']}, but {sklearn.__version__} is installed. Use an "
+            "environment with the version it was trained with, or retrain under the installed "
+            "one with `make train`."
+        )
     try:
         model = joblib.load(model_path)
     except Exception as exc:
@@ -746,14 +757,6 @@ def load_artifact(directory: Path) -> tuple[ProbabilityClamp, dict[str, Any]]:
             f"the artifact in {directory} could not be loaded ({exc.__class__.__name__}). "
             "Retrain with `make train`."
         ) from exc
-
-    if meta["sklearn_version"] != sklearn.__version__:
-        logger.warning(
-            "artifact was trained with scikit-learn %s but %s is installed; "
-            "predictions may differ. Retrain to be sure.",
-            meta["sklearn_version"],
-            sklearn.__version__,
-        )
     return model, meta
 
 

@@ -22,6 +22,7 @@ import json
 import re
 import shutil
 from collections.abc import Iterator
+from contextlib import contextmanager
 from itertools import permutations
 from pathlib import Path
 
@@ -73,25 +74,21 @@ def _ok(response) -> dict:
 # --- the served environment --------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def artifacts(
-    public_predictor, public_parts, public_frame, public_book, cfg: Config, tmp_path_factory
-) -> tuple[Path, Path]:
+def _write_artifacts(root: Path, predictor, book, parts, frame, cfg: Config) -> tuple[Path, Path]:
     """An artifact directory as the image holds it: the model, the published
     evidence and the demo explanations - and a reports directory."""
     from churnsense.explainability.shap_explain import background_sample, explanation_cache
 
-    root = tmp_path_factory.mktemp("public_demo")
     directory, reports = root / "artifacts", root / "reports"
-    shutil.copytree(public_predictor.source, directory)
+    shutil.copytree(predictor.source, directory)
     reports.mkdir()
-    _write_reports(reports, public_frame, public_parts)
-    columns = public_predictor.feature_columns
+    _write_reports(reports, frame, parts)
+    columns = predictor.feature_columns
     cache = explanation_cache(
-        public_predictor.model,
-        public_predictor.meta,
-        public_parts.X_val[columns].head(12),
-        background_sample(public_parts.X_train[columns], cfg.random_seed),
+        predictor.model,
+        predictor.meta,
+        parts.X_val[columns].head(12),
+        background_sample(parts.X_train[columns], cfg.random_seed),
         seed=cfg.random_seed,
         permutations=2,
     )
@@ -99,10 +96,38 @@ def artifacts(
     shap_cache.write_text(json.dumps(cache))
     build.write(
         directory,
-        build.evidence_of(public_predictor, public_book, shap_cache),
-        build.explanations_of(public_predictor, sample=12, permutations=2),
+        build.evidence_of(predictor, book, shap_cache),
+        build.explanations_of(predictor, sample=12, permutations=2),
     )
     return directory, reports
+
+
+@pytest.fixture(scope="module")
+def artifacts(
+    public_predictor, public_parts, public_frame, public_book, cfg: Config, tmp_path_factory
+) -> tuple[Path, Path]:
+    root = tmp_path_factory.mktemp("public_demo")
+    return _write_artifacts(root, public_predictor, public_book, public_parts, public_frame, cfg)
+
+
+@pytest.fixture(scope="module")
+def fixed_artifacts(
+    fixed_disclosure_predictor,
+    fixed_disclosure_book,
+    public_parts,
+    public_frame,
+    cfg: Config,
+    tmp_path_factory,
+) -> tuple[Path, Path]:
+    """The same of the fixed rule, whose evidence has a hidden band and a cut at 0.5."""
+    return _write_artifacts(
+        tmp_path_factory.mktemp("fixed_demo"),
+        fixed_disclosure_predictor,
+        fixed_disclosure_book,
+        public_parts,
+        public_frame,
+        cfg,
+    )
 
 
 #: The built front end's shell, as the image holds it (``frontend/dist``).
@@ -165,6 +190,32 @@ def dataset_answers(service) -> dict[str, dict]:
     return service[1]
 
 
+@pytest.fixture
+def fixed_service(
+    service, fixed_artifacts, public_frame
+) -> Iterator[tuple[TestClient, dict[str, dict]]]:
+    """``service`` on the fixed rule's artifacts for one test, then on the trained model's again."""
+    from churnsense.api import state
+
+    client, _ = service
+    directory, reports = fixed_artifacts
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(state, "ARTIFACTS_DIR", directory)
+        patch.setattr(state, "REPORTS_DIR", reports)
+        with pytest.MonkeyPatch.context() as dataset_backed:
+            dataset_backed.setattr(state, "DEPLOYMENT", DATASET)
+            dataset_backed.setattr(
+                state, "BOOK_LOADER", lambda model: score_book(public_frame, PUBLIC_SHA256, model)
+            )
+            state.reset()
+            answers = {
+                path: _ok(client.get(path)) for path in ("/api/overview", "/api/performance")
+            }
+        state.reset()
+        yield client, answers
+    state.reset()
+
+
 @pytest.fixture(scope="module")
 def demo_book() -> pd.DataFrame:
     return demo.demo_customers()
@@ -204,24 +255,38 @@ def demo_rows(demo_book, features) -> set[tuple]:
     return _fingerprints(demo_book, features)
 
 
-@pytest.fixture
-def rebuilt(public, artifacts, tmp_path, monkeypatch):
+@contextmanager
+def _rebuilding(client: TestClient, source: Path, tmp_path: Path) -> Iterator:
     """Serve from an edited copy of the artifacts for one test, then from the good ones again."""
     from churnsense.api import state
 
     copy = tmp_path / "artifacts"
-    shutil.copytree(artifacts[0], copy)
+    shutil.copytree(source, copy)
+    with pytest.MonkeyPatch.context() as patch:
 
-    def serve() -> TestClient:
-        monkeypatch.setattr(state, "ARTIFACTS_DIR", copy)
-        state.reset()
-        return public
+        def serve() -> TestClient:
+            patch.setattr(state, "ARTIFACTS_DIR", copy)
+            state.reset()
+            return client
 
-    serve.directory = copy
-    serve.client = public
-    yield serve
-    monkeypatch.undo()
+        serve.directory = copy
+        serve.client = client
+        yield serve
     state.reset()
+
+
+@pytest.fixture
+def rebuilt(public, artifacts, tmp_path, monkeypatch):
+    with _rebuilding(public, artifacts[0], tmp_path) as serve:
+        yield serve
+        # What the test itself patched, before the service reads its state again.
+        monkeypatch.undo()
+
+
+@pytest.fixture
+def fixed_rebuilt(fixed_service, fixed_artifacts, tmp_path):
+    with _rebuilding(fixed_service[0], fixed_artifacts[0], tmp_path) as serve:
+        yield serve
 
 
 # --- what a response may hold -----------------------------------------------------------
@@ -554,8 +619,7 @@ def test_the_sweep_is_the_dataset_backed_one_read_at_the_safe_cuts(public, datas
     assert {row["threshold"] for row in found["sensitivity"]} <= set(cuts)
 
 
-def test_performance_is_the_dataset_backed_one_on_the_safe_cuts(public, dataset_answers):
-    found, expected = _ok(public.get("/api/performance")), dataset_answers["/api/performance"]
+def _performance_is_the_dataset_backed_one(found: dict, expected: dict) -> None:
     # The book's own counts differ, and the test release is the ledger's, not evidence.
     same = expected.keys() - {
         "bands",
@@ -593,15 +657,35 @@ def test_performance_is_the_dataset_backed_one_on_the_safe_cuts(public, dataset_
     for key in ("method", "epsilon", "uncalibrated_ece", "calibrated_ece"):
         _same(calibration[key], recorded[key], key)
     assert calibration["uncalibrated"] is None, "the candidate's own cut at 0.5 is not published"
-    assert 0.5 in cuts
-    half = next(p for p in found["validation"]["points"] if p["threshold"] == 0.5)
-    _same(calibration["calibrated"]["precision"], half["precision"], "precision at 0.5")
-    _same(calibration["calibrated"]["recall"], half["recall"], "recall at 0.5")
-    _same(calibration["calibrated"]["brier"], recorded["calibrated"]["brier"], "brier")
     _bands_are_guarded(found["bands"], expected["bands"])
 
 
-def _bands_are_guarded(found: list[dict], expected: list[dict]) -> None:
+def test_the_trained_models_performance_is_the_dataset_backed_one(public, dataset_answers):
+    _performance_is_the_dataset_backed_one(
+        _ok(public.get("/api/performance")), dataset_answers["/api/performance"]
+    )
+
+
+def test_performance_is_the_dataset_backed_one_on_the_safe_cuts(fixed_service):
+    """The fixed rule: 0.5 is one of its cuts, and one of its bands is hidden."""
+    client, answers = fixed_service
+    found, expected = _ok(client.get("/api/performance")), answers["/api/performance"]
+    _performance_is_the_dataset_backed_one(found, expected)
+
+    served, recorded = found["calibration"]["calibrated"], expected["calibration"]["calibrated"]
+    assert 0.5 in _cuts(found["validation"])
+    half = next(p for p in found["validation"]["points"] if p["threshold"] == 0.5)
+    _same(served["precision"], half["precision"], "precision at 0.5")
+    _same(served["recall"], half["recall"], "recall at 0.5")
+    _same(served["brier"], recorded["brier"], "brier")
+    assert served["precision"] != recorded["precision"], "the record and the cut agree anyway"
+    assert _bands_are_guarded(found["bands"], expected["bands"]), (
+        "no band is hidden by the score rule: nothing is checked"
+    )
+
+
+def _bands_are_guarded(found: list[dict], expected: list[dict]) -> int:
+    """Each band is the dataset-backed one or is hidden whole. How many are hidden."""
     hidden = 0
     for band, wanted in zip(found, expected, strict=True):
         if band["observed"]["rate"] is None and wanted["observed"]["rate"] is not None:
@@ -610,13 +694,26 @@ def _bands_are_guarded(found: list[dict], expected: list[dict]) -> None:
             assert band["observed"]["churned"] is None
         else:
             _same(band["observed"], wanted["observed"], band["name"])
-    assert hidden, "no band is hidden by the score rule: nothing is checked"
+    return hidden
 
 
-def test_the_overviews_observed_figures_are_the_dataset_backed_ones_where_safe(
-    public, dataset_answers
-):
-    found, expected = _ok(public.get("/api/overview")), dataset_answers["/api/overview"]
+def test_the_trained_models_overview_figures_are_the_dataset_backed_ones(public, dataset_answers):
+    _overview_is_the_dataset_backed_one(
+        _ok(public.get("/api/overview")), dataset_answers["/api/overview"]
+    )
+
+
+def test_the_overviews_observed_figures_are_the_dataset_backed_ones_where_safe(fixed_service):
+    """The fixed rule: one of its bands is hidden."""
+    client, answers = fixed_service
+    found, expected = _ok(client.get("/api/overview")), answers["/api/overview"]
+    _overview_is_the_dataset_backed_one(found, expected)
+    assert _bands_are_guarded(found["bands"], expected["bands"]), (
+        "no band is hidden by the score rule: nothing is checked"
+    )
+
+
+def _overview_is_the_dataset_backed_one(found: dict, expected: dict) -> None:
     for key in ("observed", "segments", "lifecycle", "association", "threshold"):
         _same(found[key], expected[key], key)
     _same(found["importance"], expected["importance"], "importance")
@@ -725,11 +822,15 @@ _COUNTS_AT_A_CUT = {
 }
 
 
-def test_model_info_states_validation_counts_only_at_a_published_cut(public, public_predictor):
-    """The model's record at 0.5 is a cut of its own: here it is read off the published sweep."""
-    metrics = _ok(public.get("/api/model-info"))["validation_metrics"]
+def test_model_info_states_validation_counts_only_at_a_published_cut(
+    fixed_service, fixed_disclosure_predictor
+):
+    """The model's record at 0.5 is a cut of its own: here it is read off the published sweep.
+    Of the fixed rule, which has a published cut there."""
+    client, _ = fixed_service
+    metrics = _ok(client.get("/api/model-info"))["validation_metrics"]
     point = next(
-        p for p in _ok(public.get("/api/threshold/sweep"))["points"] if p["threshold"] == 0.5
+        p for p in _ok(client.get("/api/threshold/sweep"))["points"] if p["threshold"] == 0.5
     )
     assert (metrics["threshold"], metrics["tp"], metrics["fp"]) == (
         0.5,
@@ -738,16 +839,25 @@ def test_model_info_states_validation_counts_only_at_a_published_cut(public, pub
     )
     assert metrics["precision"] == pytest.approx(point["precision"])
     assert metrics["recall"] == pytest.approx(point["recall"])
-    # The whole-partition scalars are the published evidence's, the ones /api/performance
-    # serves: one ROC-AUC per partition, whichever page shows it.
-    measured = _ok(public.get("/api/performance"))["validation_evaluation"]["metrics"]
-    for scalar in ("roc_auc", "average_precision", "brier"):
-        assert metrics[scalar] == measured[scalar]
-    recorded = public_predictor.meta["validation_metrics"]
+    _scalars_are_the_performance_pages(client, metrics)
+    recorded = fixed_disclosure_predictor.meta["validation_metrics"]
     assert metrics["roc_auc"] == pytest.approx(recorded["roc_auc"], abs=0.02)
 
 
-def test_model_info_states_no_validation_count_where_0_5_is_not_a_cut(rebuilt):
+def _scalars_are_the_performance_pages(client: TestClient, metrics: dict) -> None:
+    """The whole-partition scalars are the published evidence's, the ones /api/performance
+    serves: one ROC-AUC per partition, whichever page shows it."""
+    measured = _ok(client.get("/api/performance"))["validation_evaluation"]["metrics"]
+    for scalar in ("roc_auc", "average_precision", "brier"):
+        assert metrics[scalar] == measured[scalar]
+
+
+def test_the_trained_models_scalars_are_the_performance_pages(public):
+    metrics = _ok(public.get("/api/model-info"))["validation_metrics"]
+    _scalars_are_the_performance_pages(public, metrics)
+
+
+def test_model_info_states_no_validation_count_where_0_5_is_not_a_cut(fixed_rebuilt):
     def without_one_half(body: dict) -> None:
         basis = body["sweep_basis"]
         i = basis["thresholds"].index(0.5)
@@ -761,8 +871,8 @@ def test_model_info_states_no_validation_count_where_0_5_is_not_a_cut(rebuilt):
             basis[name].pop(i)
         body["validation"] = None  # its bins were the intervals 0.5 split
 
-    _edit(rebuilt.directory / evidence_module.EVIDENCE_FILE, without_one_half)
-    client = rebuilt()
+    _edit(fixed_rebuilt.directory / evidence_module.EVIDENCE_FILE, without_one_half)
+    client = fixed_rebuilt()
     assert 0.5 not in _cuts(_ok(client.get("/api/threshold/sweep")))
     metrics = _ok(client.get("/api/model-info"))["validation_metrics"]
     assert not metrics.keys() & _COUNTS_AT_A_CUT

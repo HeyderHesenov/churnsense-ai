@@ -17,6 +17,7 @@ import copy
 import json
 import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from scripts import verify_deploy_bundle as bundle
@@ -33,23 +34,29 @@ from churnsense.exceptions import DemoDataError
 from tests.conftest import SYNTHETIC_SHA256, edit_sidecar
 
 
-@pytest.fixture(scope="module")
-def shap_cache(dashboard_predictor, dashboard_parts, cfg: Config, tmp_path_factory):
-    """``make explain``'s cache for the synthetic model: the ranking the evidence publishes."""
+def _shap_cache(predictor, parts, cfg: Config, directory: Path) -> Path:
+    """``make explain``'s cache for a synthetic model: the ranking the evidence publishes."""
     from churnsense.explainability.shap_explain import background_sample, explanation_cache
 
-    columns = dashboard_predictor.feature_columns
+    columns = predictor.feature_columns
     cache = explanation_cache(
-        dashboard_predictor.model,
-        dashboard_predictor.meta,
-        dashboard_parts.X_val[columns].head(10),
-        background_sample(dashboard_parts.X_train[columns], cfg.random_seed),
+        predictor.model,
+        predictor.meta,
+        parts.X_val[columns].head(10),
+        background_sample(parts.X_train[columns], cfg.random_seed),
         seed=cfg.random_seed,
         permutations=2,
     )
-    path = tmp_path_factory.mktemp("evidence") / "shap_global.json"
+    path = directory / "shap_global.json"
     path.write_text(json.dumps(cache))
     return path
+
+
+@pytest.fixture(scope="module")
+def shap_cache(dashboard_predictor, dashboard_parts, cfg: Config, tmp_path_factory):
+    return _shap_cache(
+        dashboard_predictor, dashboard_parts, cfg, tmp_path_factory.mktemp("evidence")
+    )
 
 
 @pytest.fixture(scope="module")
@@ -67,23 +74,83 @@ def published(body, public_predictor) -> evidence.PublishedEvidence:
     return evidence.parse(json.loads(evidence.dumps(body)), public_predictor)
 
 
+# The same, of the fixed rule: for the tests that need a hidden band or a cut at 0.5.
+
+
+@pytest.fixture(scope="module")
+def fixed_shap_cache(fixed_disclosure_predictor, public_parts, cfg: Config, tmp_path_factory):
+    return _shap_cache(
+        fixed_disclosure_predictor, public_parts, cfg, tmp_path_factory.mktemp("fixed_evidence")
+    )
+
+
+@pytest.fixture(scope="module")
+def fixed_live(fixed_disclosure_book, fixed_disclosure_predictor, fixed_shap_cache):
+    return evidence.LiveEvidence(
+        fixed_disclosure_book, fixed_disclosure_predictor, fixed_shap_cache
+    )
+
+
+@pytest.fixture(scope="module")
+def fixed_body(fixed_disclosure_book, fixed_disclosure_predictor, fixed_shap_cache) -> dict:
+    return build.evidence_of(fixed_disclosure_predictor, fixed_disclosure_book, fixed_shap_cache)
+
+
+@pytest.fixture(scope="module")
+def fixed_published(fixed_body, fixed_disclosure_predictor) -> evidence.PublishedEvidence:
+    return evidence.parse(json.loads(evidence.dumps(fixed_body)), fixed_disclosure_predictor)
+
+
+def test_the_fixed_rule_reads_contract_tenure_and_charge_and_is_banded_as_any_model(
+    fixed_disclosure_predictor, public_parts, cfg: Config
+):
+    """What the tests below rest on: no protected attribute, the served interface, and the
+    configured bands at their own edges."""
+    X = public_parts.X_val
+    scored = fixed_disclosure_predictor.predict_frame(X)
+    p = scored["churn_probability"]
+    assert p.between(0.02, 0.95).all()
+    assert "gender" not in fixed_disclosure_predictor.feature_columns
+
+    others = X.columns.difference(["Contract", "tenure", "MonthlyCharges"])
+    shuffled = X.copy()
+    shuffled[others] = X[others].sample(frac=1, random_state=0).to_numpy()
+    assert (shuffled[others].to_numpy() != X[others].to_numpy()).any()
+    # The model itself: rows mixed like this no longer pass the data contract's checks.
+    assert list(fixed_disclosure_predictor.model.predict_proba(shuffled)[:, 1]) == list(p)
+
+    for band in cfg.risk_bands:
+        inside = (p >= band.min) & (p < band.max)
+        assert inside.any() and set(scored.loc[inside, "risk_band"]) == {band.name}
+
+
 # --- what is read back is what was computed ------------------------------------------------
 
 
-def test_the_published_answers_are_the_computed_ones_with_the_score_rule_applied(
-    live, published, public_book
-):
+def _answers_are_the_computed_ones(live, published, book) -> None:
     assert published.withheld is None is live.withheld
-    assert published.dataset_customers == live.dataset_customers == len(public_book.frame)
+    assert published.dataset_customers == live.dataset_customers == len(book.frame)
     assert published.observed() == live.observed()
     assert published.band_observed() == sd.guard_bands(live.band_observed(), live.observed())
-    assert published.band_observed() != live.band_observed(), "no band is hidden: nothing checked"
     # Validation customers per 0.05 of score would cut the sweep's intervals finer.
     assert published.histogram_observed() == [(None, None)] * insights.HISTOGRAM_BINS
     assert published.lifecycle() == live.lifecycle()
     assert published.collinearity() == live.collinearity()
-    assert published.importance() == live.importance()
+    assert published.importance() == live.importance() is not None
     assert published.sweep_withheld is None
+
+
+def test_the_published_answers_are_the_computed_ones(live, published, public_book):
+    _answers_are_the_computed_ones(live, published, public_book)
+
+
+def test_the_published_answers_are_the_computed_ones_with_the_score_rule_applied(
+    fixed_live, fixed_published, fixed_disclosure_book
+):
+    _answers_are_the_computed_ones(fixed_live, fixed_published, fixed_disclosure_book)
+    assert fixed_published.band_observed() != fixed_live.band_observed(), (
+        "no band is hidden: nothing checked"
+    )
 
 
 def _peak(live, model) -> float:
@@ -99,15 +166,27 @@ def _cuts(live, model):
     )
 
 
-def test_the_published_sweep_is_the_computed_one_read_at_safe_cuts(
-    live, published, public_predictor
-):
-    fine, cuts = live.sweep_basis(), _cuts(live, public_predictor)
-    assert cuts is not None and len(cuts) > 2 and sd.AT_HALF in cuts
-
+def _the_sweep_is_read_at(cuts, live, published) -> None:
+    fine = live.sweep_basis()
+    assert cuts is not None and len(cuts) > 2
     assert published.sweep_basis() == sd.restrict(fine, cuts)
     assert sd.holds(published.sweep_basis())
     assert not sd.holds(fine), "the fine sweep keeps the rule anyway: nothing is checked"
+
+
+def test_the_trained_models_published_sweep_is_the_computed_one_read_at_safe_cuts(
+    live, published, public_predictor
+):
+    _the_sweep_is_read_at(_cuts(live, public_predictor), live, published)
+
+
+def test_the_published_sweep_is_the_computed_one_read_at_safe_cuts(
+    fixed_live, fixed_published, fixed_disclosure_predictor
+):
+    """With 0.5 among them, which the builder prefers where it is safe."""
+    cuts = _cuts(fixed_live, fixed_disclosure_predictor)
+    _the_sweep_is_read_at(cuts, fixed_live, fixed_published)
+    assert sd.AT_HALF in cuts
 
 
 def test_the_builder_asks_for_the_documents_peak_first_and_one_half_second(
@@ -680,7 +759,6 @@ def _an_overall_rate_for_a_small_group(body):
         _a_reliability_bin_has_its_own_edges,
         _the_metrics_are_not_the_sweep_at_the_threshold,
         _a_band_with_too_few_churners_is_shown,
-        _a_hidden_band_is_shown_leaving_one_hidden_alone,
         _the_previous_format,
         _validation_without_a_sweep,
         _the_metrics_are_of_another_cut,
@@ -698,11 +776,22 @@ def _an_overall_rate_for_a_small_group(body):
     ],
 )
 def test_a_damaged_file_is_refused(body, public_predictor, damage):
+    _refused_once_damaged(body, public_predictor, damage)
+
+
+def test_a_band_shown_beside_a_lone_hidden_one_is_refused(fixed_body, fixed_disclosure_predictor):
+    """The fixed rule: the damage needs two bands the guard hid together."""
+    _refused_once_damaged(
+        fixed_body, fixed_disclosure_predictor, _a_hidden_band_is_shown_leaving_one_hidden_alone
+    )
+
+
+def _refused_once_damaged(body, predictor, damage) -> None:
     damaged = json.loads(evidence.dumps(body))
     damage(damaged)
     assert json.dumps(damaged) != json.dumps(json.loads(evidence.dumps(body))), "nothing changed"
     with pytest.raises(DemoDataError):
-        evidence.parse(damaged, public_predictor)
+        evidence.parse(damaged, predictor)
 
 
 def _show_every_segment(segments, cells, minimum=MIN_CELL):
@@ -735,7 +824,6 @@ def _every_grid_cut(basis, required=(), preferred=(), minimum=MIN_CELL, legacy=N
     [
         ("guard_segments", _show_every_segment),
         ("guard_segments", _hide_only_the_failing_segments),
-        ("guard_bands", _show_every_band),
         ("safe_cuts", _every_grid_cut),
     ],
 )
@@ -756,6 +844,17 @@ def test_a_builder_that_skips_a_guard_writes_nothing_the_reader_accepts(
     monkeypatch.setattr(sd, name, bypass)
     with pytest.raises(DemoDataError):
         build.evidence_of(public_predictor, public_book, tmp_path / "absent.json")
+
+
+def test_a_builder_that_skips_the_band_guard_writes_nothing_the_reader_accepts(
+    fixed_disclosure_book, fixed_disclosure_predictor, tmp_path, monkeypatch
+):
+    """The fixed rule: skipping the guard shows something only where it hides a band."""
+    absent = tmp_path / "absent.json"
+    build.evidence_of(fixed_disclosure_predictor, fixed_disclosure_book, absent)
+    monkeypatch.setattr(sd, "guard_bands", _show_every_band)
+    with pytest.raises(DemoDataError):
+        build.evidence_of(fixed_disclosure_predictor, fixed_disclosure_book, absent)
 
 
 @pytest.mark.parametrize("key", ["model_sha256", "data_sha256", "split_digest", "threshold"])

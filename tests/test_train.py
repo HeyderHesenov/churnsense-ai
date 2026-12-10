@@ -15,12 +15,16 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 import pytest
+import sklearn
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.pipeline import Pipeline
 
 from churnsense.config import Config
 from churnsense.data.loader import features_and_target
 from churnsense.data.split import make_splits
+from churnsense.evaluation.metrics import expected_calibration_error
 from churnsense.exceptions import ModelNotAvailableError
+from churnsense.models import train as train_module
 from churnsense.models.calibration_clamp import ProbabilityClamp
 from churnsense.models.registry import MODEL_KEYS
 from churnsense.models.train import (
@@ -136,6 +140,124 @@ def test_calibration_refits_preprocessing_inside_every_fold(splits, cfg: Config)
     full = splits.X_train["tenure"].mean()  # tenure is the first numeric column
     assert len(set(np.round(means, 9))) == len(means), "each fold must fit its own scaler"
     assert all(abs(m - full) > 1e-9 for m in means), "no fold may reuse the full-partition fit"
+
+
+def _with_calibration(cfg: Config, **changes) -> Config:
+    calibration = {**cfg.training.calibration, **changes}
+    return replace(cfg, training=replace(cfg.training, calibration=calibration))
+
+
+@pytest.mark.parametrize(
+    ("configured", "rows", "used"),
+    [
+        ("isotonic", 598, "sigmoid"),  # 299 to a fold
+        ("isotonic", 600, "isotonic"),  # 300 to a fold
+        ("sigmoid", 600, "sigmoid"),
+        ("sigmoid", 598, "sigmoid"),
+    ],
+)
+def test_the_calibration_method_is_the_configured_one_unless_a_fold_is_too_small(
+    public_parts, cfg: Config, configured, rows, used
+):
+    """Isotonic below 300 rows to a fold overfits, so it falls back; no other case changes."""
+    from churnsense.models.registry import build_candidate
+
+    X, y = public_parts.X_train.head(rows), public_parts.y_train.head(rows)
+    pipeline = build_candidate("logistic_regression", list(X.columns), seed=0)
+    two_folds = _with_calibration(cfg, method=configured, cv_folds=2)
+    calibrated, method = train_module._calibrate(pipeline, X, y, two_folds)
+
+    assert method == used
+    # The method is the one fitted, not only the one reported. An isotonic map is a step
+    # function, so it gives many customers one score; a sigmoid is strictly increasing.
+    scores = calibrated.predict_proba(public_parts.X_val)[:, 1]
+    distinct = len(np.unique(scores)) / len(scores)
+    assert (distinct < 0.5) if used == "isotonic" else (distinct > 0.95)
+
+
+@pytest.fixture(scope="module")
+def quick(cfg: Config) -> Config:
+    """The configured training with no grid to search: these tests are not about tuning."""
+    return replace(cfg, training=replace(cfg.training, grids={}))
+
+
+def test_calibration_is_fitted_on_the_training_partition_alone(splits, quick, monkeypatch):
+    """Validation judges the calibration, so it must not shape it: other validation
+    customers leave the calibrated model as it was."""
+    fitted, real = [], train_module._calibrate
+
+    def recording(pipeline, X, y, cfg):
+        calibrated, method = real(pipeline, X, y, cfg)
+        fitted.append((X.index, y.index, calibrated))
+        return calibrated, method
+
+    monkeypatch.setattr(train_module, "_calibrate", recording)
+    half = len(splits.y_val) // 2
+    for rows in (slice(None, half), slice(half, None)):
+        train_all(
+            splits.X_train, splits.y_train, splits.X_val.iloc[rows], splits.y_val.iloc[rows], quick
+        )
+
+    for X_index, y_index, _ in fitted:
+        assert X_index.equals(splits.X_train.index) and y_index.equals(splits.y_train.index)
+    first, second = (model.predict_proba(splits.X_val)[:, 1] for _, _, model in fitted)
+    np.testing.assert_allclose(first, second)
+
+
+class _Scores:
+    """A "calibrated" model whose scores are given, so its calibration error is known."""
+
+    classes_ = np.array([0, 1])
+
+    def __init__(self, scores: pd.Series) -> None:
+        self.scores = scores
+
+    def predict_proba(self, X) -> np.ndarray:
+        p = self.scores.loc[X.index].to_numpy(float)
+        return np.column_stack([1 - p, p])
+
+
+def test_calibration_that_lowers_the_validation_error_is_shipped(splits, quick, monkeypatch):
+    right = _Scores(splits.y_val)  # each outcome itself: no calibration error at all
+    monkeypatch.setattr(train_module, "_calibrate", lambda *_: (right, "sigmoid"))
+    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, quick)
+
+    assert outcome.calibrated_ece == 0 < outcome.uncalibrated_ece
+    assert outcome.calibration_applied and outcome.calibration_method == "sigmoid"
+    assert outcome.model.estimator is right
+
+
+def test_calibration_that_raises_the_validation_error_is_dropped(splits, quick, monkeypatch):
+    wrong = _Scores(1 - splits.y_val)  # each outcome reversed: the largest error there is
+    monkeypatch.setattr(train_module, "_calibrate", lambda *_: (wrong, "sigmoid"))
+    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, quick)
+
+    assert outcome.calibrated_ece == 1 > outcome.uncalibrated_ece
+    _ships_uncalibrated(outcome, splits)
+
+
+def test_calibration_that_changes_nothing_is_dropped(splits, quick, monkeypatch):
+    """Kept only for a lower error: an equal one buys nothing for a second model."""
+    monkeypatch.setattr(
+        train_module, "_calibrate", lambda pipeline, *_: (_Scores(_of(pipeline, splits)), "sigmoid")
+    )
+    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, quick)
+
+    assert outcome.calibrated_ece == outcome.uncalibrated_ece
+    _ships_uncalibrated(outcome, splits)
+
+
+def _of(model, splits) -> pd.Series:
+    return pd.Series(model.predict_proba(splits.X_val)[:, 1], index=splits.X_val.index)
+
+
+def _ships_uncalibrated(outcome: TrainingOutcome, splits) -> None:
+    """The tuned pipeline itself is what ships, and no method is recorded for it."""
+    assert not outcome.calibration_applied and outcome.calibration_method is None
+    assert isinstance(outcome.model.estimator, Pipeline)
+    assert expected_calibration_error(
+        splits.y_val, _of(outcome.model.estimator, splits)
+    ) == pytest.approx(outcome.uncalibrated_ece)
 
 
 def test_the_threshold_is_chosen_on_validation_with_the_shipped_model(
@@ -287,6 +409,49 @@ def test_a_valid_artifact_is_unpickled_exactly_once(outcome, tmp_path, cfg, unpi
 
     load_artifact(tmp_path)
     assert len(unpickled) == 1
+
+
+def test_an_artifact_of_the_installed_scikit_learn_loads(outcome, tmp_path, cfg):
+    """The control for the refusal below, with the real unpickling."""
+    save_artifact(outcome, tmp_path, cfg)
+
+    model, meta = load_artifact(tmp_path)
+    assert meta["sklearn_version"] == sklearn.__version__
+    assert isinstance(model, ProbabilityClamp)
+
+
+@pytest.mark.parametrize("recorded", ["0.0.1", "999.0.0", f"{sklearn.__version__}.post1"])
+def test_an_artifact_of_another_scikit_learn_is_refused_before_it_is_unpickled(
+    outcome, tmp_path, cfg, unpickled, recorded
+):
+    """A pickled estimator runs the installed library's code. An isotonic calibrator fitted
+    under 1.9 loads under 1.10, is fed another scale and scores wrongly without an error,
+    so a warning beside the wrong scores was not enough."""
+    save_artifact(outcome, tmp_path, cfg)
+    edit_sidecar(tmp_path, sklearn_version=recorded)
+
+    with pytest.raises(ModelNotAvailableError) as refused:
+        load_artifact(tmp_path)
+    message = str(refused.value)
+    assert f"scikit-learn {recorded}," in message
+    assert f"{sklearn.__version__} is installed" in message
+    assert "make train" in message
+    assert not unpickled
+
+
+def test_a_replaced_model_is_reported_as_replaced_whatever_its_version(
+    outcome, tmp_path, cfg, unpickled
+):
+    """The version is compared after the hash: the sidecar of a replaced file says nothing
+    about the file, its version included."""
+    model_path = save_artifact(outcome, tmp_path, cfg)
+    edit_sidecar(tmp_path, sklearn_version="0.0.1")
+    with model_path.open("ab") as fh:
+        fh.write(b"\0")
+
+    with pytest.raises(ModelNotAvailableError, match="does not match the model_sha256"):
+        load_artifact(tmp_path)
+    assert not unpickled
 
 
 @pytest.mark.parametrize("recorded", [DROP, None, "", "0" * 63, "A" * 64, 123])
