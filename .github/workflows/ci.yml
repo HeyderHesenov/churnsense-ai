@@ -423,18 +423,19 @@ jobs:
 
   # The pinned Caddy image as a reverse proxy on Linux, in front of a synthetic
   # backend (a second Caddy that answers "backend-ok"): no ChurnSense image,
-  # model, dataset, secret or checkout. It exercises what deploy/compose.yaml
-  # relies on Docker and Caddy for - a port published on 127.0.0.1 only,
-  # internal networks with no route out, a hardened container - in a topology
-  # of its own: both networks internal, Caddy as a non-root user on 8080 and
-  # 8081, no added capability. Untested here: the ChurnSense app and its
-  # middleware, deploy/Caddyfile (ACME and HTTPS, the redirect, body limits,
-  # header rules, timeouts, encoding), compose.yaml itself (fixed addresses,
-  # root Caddy with NET_BIND_SERVICE on 80/443, its external edge network)
+  # model, dataset, secret or checkout. The networks follow deploy/compose.yaml:
+  # the backend sits alone with Caddy on an internal network (compose's
+  # `proxy`) and has no route out; Caddy is dual-homed on that network and on
+  # an ordinary, non-internal bridge (compose's `edge`), which carries its
+  # published port and its default route. The edge is non-internal on purpose:
+  # Docker publishes no host port for a container on internal networks only
+  # (Docker 28.0.4 on this runner, CI run 48953404671). Only Caddy publishes,
+  # on 127.0.0.1; Caddy runs as a non-root user on 8080 (backend 8081) with no
+  # added capability. Untested here: the ChurnSense app and its middleware,
+  # deploy/Caddyfile (ACME and HTTPS, the redirect, body limits, header rules,
+  # timeouts, encoding), compose.yaml itself (fixed addresses, root Caddy with
+  # NET_BIND_SERVICE on 80/443), real internet reachability through the edge,
   # and Docker Desktop's port forwarding on macOS.
-  # Fail-closed: if the runner's Docker will not publish a port for a container
-  # attached to internal networks only, this job fails. No network is made
-  # external and no capability is added to get past it.
   caddy-integration:
     name: caddy integration (synthetic backend)
     runs-on: ubuntu-24.04
@@ -617,16 +618,17 @@ jobs:
             caddy validate --config /etc/caddy-it/edge.Caddyfile --adapter caddyfile
           ok "both Caddyfiles are valid, and Caddy runs under the hardened profile"
 
-      # Edge: Caddy only. Backend: the synthetic backend and Caddy. Both
-      # --internal. Caddy is created on the edge network with its one published
-      # port, joined to the backend network, then started.
-      - name: Start two internal networks, the backend and Caddy
+      # Edge: Caddy only, an ordinary bridge (not --internal). Backend: the
+      # synthetic backend and Caddy, --internal. Caddy is created on the edge
+      # network with its one published port, joined to the backend network,
+      # then started.
+      - name: Start the edge and internal backend networks, the backend and Caddy
         id: start
         timeout-minutes: 2
         run: |
           . "$RUNNER_TEMP/caddy-it/lib.sh"
           claim network "$EDGE_NET"
-          docker network create --driver bridge --internal "$EDGE_NET" >/dev/null
+          docker network create --driver bridge "$EDGE_NET" >/dev/null
           claim network "$BACKEND_NET"
           docker network create --driver bridge --internal "$BACKEND_NET" >/dev/null
 
@@ -655,8 +657,8 @@ jobs:
           [[ $body == backend-ok ]] || fail "Caddy reached the backend but got: $body"
           ok "Caddy reaches the backend over $BACKEND_NET"
 
-      # The point of the job: if Docker gives no host binding to a container on
-      # internal networks only, this step fails and says so.
+      # If Docker gives Caddy no host binding, this step fails and says so; no
+      # other network or binding is tried.
       - name: Assert the published port is 127.0.0.1 only
         id: ports
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
@@ -670,7 +672,7 @@ jobs:
           echo "Caddy bound ports: $edge_ports"
           expected=$(jq -cn --arg p "$IT_PORT" '[{key: "8080/tcp", value: [{HostIp: "127.0.0.1", HostPort: $p}]}]')
           if [[ $edge_ports == "[]" ]]; then
-            fail "LIMITATION: Docker $(docker version --format '{{.Server.Version}}') published no host port for a container attached only to --internal networks; the topology cannot be served this way, and isolation is not weakened to make it work"
+            fail "LIMITATION: Docker $(docker version --format '{{.Server.Version}}') published no host port for Caddy on $EDGE_NET (non-internal) + $BACKEND_NET (internal); nothing else is tried"
           fi
           jq -e --argjson want "$expected" '. == $want' <<<"$edge_ports" >/dev/null \
             || fail "Caddy's bindings are $edge_ports, expected $expected"
@@ -689,6 +691,8 @@ jobs:
           # other addresses refuse it.
           listeners=$(ss -Htln "sport = :$IT_PORT" | awk '{print $4}')
           echo "host listeners on $IT_PORT: ${listeners:-none}"
+          # No listener (NAT without a userland proxy) proves nothing either way:
+          # the loopback request in the next step is the reachability check.
           if [[ -z $listeners ]]; then
             echo "::warning::no socket listens on $IT_PORT (no userland proxy?); the request step is the reachability check"
           fi
@@ -727,19 +731,25 @@ jobs:
             || fail "GET /not-proxied gave $code $(head -c 200 "$body_file"), expected Caddy's own 404"
           ok "GET /not-proxied -> Caddy's own 404, not proxied"
 
-      # Docker's view (Internal, attachments), then the kernel's (routing
-      # tables in each container). No default route is the evidence of no
-      # egress; enable_ip_masquerade alone would prove nothing.
-      - name: Assert network isolation
+      # Docker's view (Internal flags, IPAM, attachments), then the kernel's
+      # (each container's routing tables). Three separate claims:
+      #   backend isolation - the backend has no default route, v4 or v6;
+      #   Caddy's edge route - Caddy has exactly one IPv4 default route, and it
+      #     goes through its edge attachment (matched by MAC address and by the
+      #     edge gateway), never through the internal backend network;
+      #   real internet reachability - not tested: no external request is made.
+      # enable_ip_masquerade alone would prove nothing, and neither would a
+      # timeout or a DNS failure.
+      - name: Assert network isolation and Caddy's edge route
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         timeout-minutes: 2
         run: |
           . "$RUNNER_TEMP/caddy-it/lib.sh"
-          for net in "$EDGE_NET" "$BACKEND_NET"; do
-            [[ $(docker network inspect -f '{{.Internal}}' "$net") == true ]] || fail "$net is not internal"
-            [[ $(docker network inspect -f '{{.Driver}}' "$net") == bridge ]] || fail "$net is not a bridge network"
-            echo "$net: internal bridge, members $(docker network inspect -f '{{json .Containers}}' "$net" | jq -c '[.[].Name] | sort')"
-          done
+          internal() { docker network inspect -f '{{.Internal}}' "$1"; }
+          [[ $(docker network inspect -f '{{.Driver}}' "$EDGE_NET") == bridge ]] || fail "$EDGE_NET is not a bridge network"
+          [[ $(docker network inspect -f '{{.Driver}}' "$BACKEND_NET") == bridge ]] || fail "$BACKEND_NET is not a bridge network"
+          [[ $(internal "$EDGE_NET") == false ]] || fail "$EDGE_NET is internal ($(internal "$EDGE_NET")); the edge must be an ordinary bridge"
+          [[ $(internal "$BACKEND_NET") == true ]] || fail "$BACKEND_NET is not internal ($(internal "$BACKEND_NET"))"
           members() { docker network inspect -f '{{json .Containers}}' "$1" | jq -r '[.[].Name] | sort | join(" ")'; }
           attached() { docker inspect -f '{{json .NetworkSettings.Networks}}' "$1" | jq -r 'keys | sort | join(" ")'; }
           [[ $(members "$EDGE_NET") == "$EDGE" ]] || fail "$EDGE_NET holds: $(members "$EDGE_NET")"
@@ -748,48 +758,149 @@ jobs:
           [[ $(attached "$BACKEND") == "$BACKEND_NET" ]] || fail "the backend is attached to: $(attached "$BACKEND")"
           [[ $(attached "$EDGE") == "$(printf '%s\n' "$EDGE_NET" "$BACKEND_NET" | LC_ALL=C sort | paste -sd ' ')" ]] \
             || fail "Caddy is attached to: $(attached "$EDGE")"
-          ok "both networks internal; backend on the backend network only; Caddy on exactly edge + backend"
+          ok "$EDGE_NET: ordinary bridge holding Caddy only; $BACKEND_NET: internal bridge holding the backend and Caddy"
 
-          for c in "$BACKEND" "$EDGE"; do
-            echo "--- $c /proc/net/route"
-            table=$(docker exec "$c" cat /proc/net/route) || fail "cannot read /proc/net/route in $c"
-            echo "$table"
-            # Columns: Iface Destination Gateway Flags RefCnt Use Metric Mask ...
-            (( $(awk 'NR > 1' <<<"$table" | wc -l) > 0 )) || fail "$c has an empty IPv4 routing table; nothing to judge"
-            if awk 'NR > 1 && $2 == "00000000" && $8 == "00000000" { found = 1 } END { exit !found }' <<<"$table"; then
-              fail "$c has an IPv4 default route"
-            fi
-            ok "$c: no IPv4 default route"
+          # The single IPv4 subnet and gateway Docker gave a network.
+          ipam4() {  # $1 network, $2 Subnet|Gateway
+            docker network inspect -f '{{json .IPAM.Config}}' "$1" \
+              | jq -r --arg k "$2" '[.[]? | select((.Subnet // "") | test("^[0-9.]+/[0-9]+$"))] | if length == 1 then (.[0][$k] // "") else "" end'
+          }
+          ipv4_re='^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
+          # a.b.c.d as /proc/net/route prints it (%08X of the little-endian word).
+          hex_le() { local IFS=.; set -- $1; printf '%02X%02X%02X%02X' "$4" "$3" "$2" "$1"; }
+          edge_gw=$(ipam4 "$EDGE_NET" Gateway)
+          edge_subnet=$(ipam4 "$EDGE_NET" Subnet)
+          backend_subnet=$(ipam4 "$BACKEND_NET" Subnet)
+          [[ $edge_gw =~ $ipv4_re ]] || fail "$EDGE_NET has no single IPv4 gateway (got '${edge_gw}')"
+          [[ -n $edge_subnet && -n $backend_subnet ]] || fail "cannot read the IPv4 subnets (edge '${edge_subnet}', backend '${backend_subnet}')"
+          echo "$EDGE_NET: subnet $edge_subnet gateway $edge_gw; $BACKEND_NET: subnet $backend_subnet"
 
-            if docker exec "$c" test -e /proc/net/ipv6_route; then
-              v6=$(docker exec "$c" cat /proc/net/ipv6_route) || fail "cannot read /proc/net/ipv6_route in $c"
-              # dest plen src splen nexthop metric refcnt use flags dev;
-              # a ::/0 entry flagged RTF_REJECT (0x200) is the kernel's
-              # unreachable placeholder, not a route out.
-              while read -r dest plen _ _ _ _ _ _ flags dev; do
-                [[ -n $dest ]] || continue
-                if [[ $dest == 00000000000000000000000000000000 && $plen == 00 ]] && (( (16#$flags & 0x200) == 0 )); then
-                  fail "$c has an IPv6 default route via $dev"
-                fi
-              done <<<"$v6"
-              ok "$c: no IPv6 default route"
+          # Whether a container has an IPv6 routing table, as V6_STATE: PRESENT or
+          # ABSENT. The check runs inside the container and prints exactly one
+          # word; ABSENT only when /proc/net itself is a readable, searchable
+          # directory, so a permission problem is not taken for absence.
+          # docker exec failing, or any output but one of the two words, fails.
+          v6_state() {
+            local out rc=0
+            out=$(docker exec "$1" sh -c 'if [ -e /proc/net/ipv6_route ]; then echo PRESENT; elif [ -d /proc/net ] && [ -r /proc/net ] && [ -x /proc/net ]; then echo ABSENT; else echo UNDETERMINED; fi') || rc=$?
+            (( rc == 0 )) || fail "cannot inspect $1 for /proc/net/ipv6_route (docker exec exit $rc)"
+            case $out in
+              PRESENT|ABSENT) V6_STATE=$out ;;
+              *) fail "unexpected answer from $1 about /proc/net/ipv6_route: '${out}'" ;;
+            esac
+          }
+          # Devices of usable IPv6 default routes, as V6_DEVS (space-separated):
+          # ::/0 not flagged RTF_REJECT 0x200, the kernel's unreachable
+          # placeholder. Fields: dest plen src splen nexthop metric refcnt use
+          # flags dev. Every entry's flags must be 8 hex digits before any
+          # arithmetic. Runs in this shell, not in $(...), so fail stops the step.
+          hex8_re='^[0-9A-Fa-f]{8}$'
+          v6_defaults() {  # $1 container, $2 table
+            local dest plen flags dev
+            V6_DEVS=""
+            while read -r dest plen _ _ _ _ _ _ flags dev; do
+              [[ -n $dest ]] || continue
+              [[ $flags =~ $hex8_re ]] || fail "$1: malformed IPv6 route entry (flags '${flags}'): $dest $plen ... $flags $dev"
+              if [[ $dest == 00000000000000000000000000000000 && $plen == 00 ]] && (( (16#$flags & 0x200) == 0 )); then
+                V6_DEVS="${V6_DEVS:+$V6_DEVS }${dev:-<no-device>}"
+              fi
+            done <<<"$2"
+          }
+          # Columns: Iface Destination Gateway Flags RefCnt Use Metric Mask ...
+          default_count() { awk 'NR > 1 && $2 == "00000000" && $8 == "00000000" { n++ } END { print n + 0 }' <<<"$1"; }
+
+          # --- Backend isolation
+          echo "--- $BACKEND /proc/net/route"
+          table=$(docker exec "$BACKEND" cat /proc/net/route) || fail "cannot read /proc/net/route in $BACKEND"
+          echo "$table"
+          (( $(awk 'NR > 1' <<<"$table" | wc -l) > 0 )) || fail "$BACKEND has an empty IPv4 routing table; nothing to judge"
+          [[ $(default_count "$table") == 0 ]] || fail "$BACKEND has an IPv4 default route"
+          ok "$BACKEND: no IPv4 default route"
+          v6_state "$BACKEND"
+          if [[ $V6_STATE == PRESENT ]]; then
+            v6=$(docker exec "$BACKEND" cat /proc/net/ipv6_route) || fail "$BACKEND: /proc/net/ipv6_route is present but cannot be read"
+            v6_defaults "$BACKEND" "$v6"
+            [[ -z $V6_DEVS ]] || fail "$BACKEND has an IPv6 default route via: $V6_DEVS"
+            ok "$BACKEND: IPv6 routing table present and checked: no usable IPv6 default route"
+          else
+            echo "NOTE  $BACKEND: /proc/net/ipv6_route is absent (no IPv6 routing table in the container); IPv6 routes not checked"
+          fi
+          # Supplemental only: a TCP connect to a documentation address
+          # (192.0.2.1, RFC 5737). With no default route the kernel answers
+          # "network unreachable" at once; any other failure, a timeout
+          # included, proves nothing and is only reported.
+          if probe=$(docker exec "$BACKEND" wget -q -T 3 -O /dev/null http://192.0.2.1/ 2>&1); then
+            fail "$BACKEND reached 192.0.2.1"
+          fi
+          if grep -qi unreachable <<<"$probe"; then
+            ok "$BACKEND: supplemental probe: $probe"
+          else
+            echo "::warning::$BACKEND: supplemental egress probe inconclusive: ${probe:-no output}"
+          fi
+
+          # --- Caddy's edge route
+          # Interfaces are matched to networks by the MAC address Docker
+          # recorded for each attachment, never by name (eth0/eth1).
+          nets=$(docker inspect -f '{{json .NetworkSettings.Networks}}' "$EDGE")
+          lower() { tr '[:upper:]' '[:lower:]'; }
+          edge_mac=$(jq -r --arg n "$EDGE_NET" '.[$n].MacAddress // ""' <<<"$nets" | lower)
+          backend_mac=$(jq -r --arg n "$BACKEND_NET" '.[$n].MacAddress // ""' <<<"$nets" | lower)
+          edge_ep_gw=$(jq -r --arg n "$EDGE_NET" '.[$n].Gateway // ""' <<<"$nets")
+          [[ -n $edge_mac && -n $backend_mac && $edge_mac != "$backend_mac" ]] \
+            || fail "Caddy's attachment MACs are missing or equal (edge '${edge_mac}', backend '${backend_mac}')"
+          [[ $edge_ep_gw == "$edge_gw" ]] || fail "Caddy's edge attachment gateway '${edge_ep_gw}' is not $EDGE_NET's gateway $edge_gw"
+
+          echo "--- $EDGE /proc/net/route"
+          table=$(docker exec "$EDGE" cat /proc/net/route) || fail "cannot read /proc/net/route in $EDGE"
+          echo "$table"
+          if_re='^[A-Za-z0-9_.-]+$'
+          edge_if=""
+          backend_if=""
+          for dev in $(awk 'NR > 1 { print $1 }' <<<"$table" | LC_ALL=C sort -u); do
+            [[ $dev =~ $if_re ]] || fail "unexpected interface name in $EDGE: $dev"
+            mac=$(docker exec "$EDGE" cat "/sys/class/net/$dev/address" | lower) || fail "cannot read the MAC of $dev in $EDGE"
+            echo "$dev $mac"
+            if [[ $mac == "$edge_mac" ]]; then
+              [[ -z $edge_if ]] || fail "two interfaces in $EDGE carry the edge MAC"
+              edge_if=$dev
+            elif [[ $mac == "$backend_mac" ]]; then
+              [[ -z $backend_if ]] || fail "two interfaces in $EDGE carry the backend MAC"
+              backend_if=$dev
             else
-              ok "$c: no IPv6 routing table (IPv6 off in the container)"
-            fi
-
-            # Supplemental only: a TCP connect to a documentation address
-            # (192.0.2.1, RFC 5737). With no default route the kernel answers
-            # "network unreachable" at once; any other failure, a timeout
-            # included, proves nothing and is only reported.
-            if probe=$(docker exec "$c" wget -q -T 3 -O /dev/null http://192.0.2.1/ 2>&1); then
-              fail "$c reached 192.0.2.1"
-            fi
-            if grep -qi unreachable <<<"$probe"; then
-              ok "$c: supplemental probe: $probe"
-            else
-              echo "::warning::$c: supplemental egress probe inconclusive: ${probe:-no output}"
+              fail "$EDGE has a routed interface $dev ($mac) that belongs to neither attachment"
             fi
           done
+          [[ -n $edge_if && -n $backend_if ]] || fail "cannot map Caddy's interfaces to its networks (edge '${edge_if}', backend '${backend_if}')"
+          ok "$EDGE: $edge_if is the $EDGE_NET attachment, $backend_if the $BACKEND_NET attachment (by MAC)"
+
+          # Each attachment's connected route is its network's subnet.
+          connected() { awk -v i="$1" -v d="$(hex_le "${2%/*}")" 'NR > 1 && $1 == i && $2 == d && $3 == "00000000" { f = 1 } END { exit !f }' <<<"$table"; }
+          connected "$edge_if" "$edge_subnet" || fail "$edge_if has no connected route for $edge_subnet"
+          connected "$backend_if" "$backend_subnet" || fail "$backend_if has no connected route for $backend_subnet"
+
+          [[ $(default_count "$table") == 1 ]] || fail "$EDGE has $(default_count "$table") IPv4 default routes, expected exactly one"
+          read -r d_if _ d_gw d_flags _ <<<"$(awk 'NR > 1 && $2 == "00000000" && $8 == "00000000"' <<<"$table")"
+          [[ $d_if == "$edge_if" ]] || fail "$EDGE's IPv4 default route uses $d_if, not its edge attachment $edge_if"
+          [[ $d_gw == "$(hex_le "$edge_gw")" ]] || fail "$EDGE's IPv4 default route goes via $d_gw, not $EDGE_NET's gateway $edge_gw ($(hex_le "$edge_gw"))"
+          (( (16#$d_flags & 0x3) == 0x3 )) || fail "$EDGE's IPv4 default route is not an up gateway route (flags $d_flags)"
+          ok "$EDGE: exactly one IPv4 default route, via $edge_if to $edge_gw ($EDGE_NET); none through $BACKEND_NET"
+
+          v6_state "$EDGE"
+          if [[ $V6_STATE == PRESENT ]]; then
+            v6=$(docker exec "$EDGE" cat /proc/net/ipv6_route) || fail "$EDGE: /proc/net/ipv6_route is present but cannot be read"
+            v6_defaults "$EDGE" "$v6"
+            for dev in $V6_DEVS; do
+              [[ $dev == "$edge_if" ]] || fail "$EDGE has an IPv6 default route via $dev, not its edge attachment $edge_if"
+            done
+            if [[ -n $V6_DEVS ]]; then
+              ok "$EDGE: IPv6 routing table present and checked: default route(s) only via the edge attachment $edge_if"
+            else
+              ok "$EDGE: IPv6 routing table present and checked: no usable IPv6 default route"
+            fi
+          else
+            echo "NOTE  $EDGE: /proc/net/ipv6_route is absent (no IPv6 routing table in the container); IPv6 routes not checked"
+          fi
+          echo "Not tested: whether the edge route reaches the internet (no external request is made)."
 
       # The profile as Docker recorded it, then as the kernel applies it to
       # PID 1 (Caddy) in each container.
