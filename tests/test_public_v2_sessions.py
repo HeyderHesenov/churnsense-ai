@@ -274,6 +274,113 @@ def test_reopening_a_live_session_keeps_it_and_reports_what_is_left(tmp_path):
     _run(main())
 
 
+#: Monotonic readings where ``created + duration - now`` is not the duration: below it
+#: (14399.999999999998; both 14399.99...985 and 1799.99...854) or above it (both
+#: 14400.00...058 and 1800.00...0582). A runner's uptime is whatever it is, so the
+#: countdown must not depend on the clock's magnitude.
+AWKWARD_CLOCKS = [1_000.0, 10531.264649500112, 130210.882, 523259.942]
+
+
+def _only(sessions: Sessions) -> public_sessions.Session:
+    (session,) = sessions._sessions.values()
+    return session
+
+
+@pytest.mark.parametrize("start", AWKWARD_CLOCKS)
+def test_a_new_session_reports_its_full_lifetimes_whatever_the_clock_reads(tmp_path, start):
+    async def main():
+        clock = Clock(start)
+        async with _registry(tmpfs_root(tmp_path), clock=clock) as sessions:
+            opened = await sessions.open(None, "203.0.113.1")
+            assert (opened.idle_seconds_left, opened.seconds_left) == (1800, 14400)
+            assert _only(sessions).seconds_left(clock(), LIMITS) == (1800, 14400)
+
+    _run(main())
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "left"),
+    [
+        (0.0, (1800, 14400)),
+        (0.25, (1800, 14400)),  # part of a second gone: still the whole second it is in
+        (0.999, (1800, 14400)),  # just below the one-second boundary
+        (1.0, (1799, 14399)),  # at it
+        (1.001, (1799, 14399)),  # just past it
+        (100.5, (1700, 14300)),
+    ],
+)
+def test_the_countdown_rounds_what_is_left_up_to_whole_seconds(tmp_path, elapsed, left):
+    async def main():
+        clock = Clock()
+        async with _registry(tmpfs_root(tmp_path), clock=clock) as sessions:
+            await _new(sessions)
+            clock.advance(elapsed)
+            assert _only(sessions).seconds_left(clock(), LIMITS) == left
+
+    _run(main())
+
+
+def test_the_idle_countdown_reaches_zero_exactly_when_idle_expiry_is_enforced(tmp_path):
+    async def main():
+        clock = Clock()
+        async with _registry(tmpfs_root(tmp_path), _limits(sweep_seconds=10_000), clock) as s:
+            token = await _new(s)
+            session = _only(s)
+            clock.advance(LIMITS.idle_seconds - 0.5)
+            assert session.seconds_left(clock(), LIMITS) == (1, 12601)
+            assert session.usable(clock(), LIMITS)
+            clock.advance(0.5)  # exactly at the idle deadline
+            assert session.seconds_left(clock(), LIMITS) == (0, 12600)
+            assert not session.usable(clock(), LIMITS)
+            with pytest.raises(PublicError) as caught:
+                async with s.lease(token, write=False):
+                    pytest.fail("leased")
+            assert _error(caught) == (401, "session_expired")
+            clock.advance(LIMITS.absolute_seconds * 3)  # far beyond both: never negative
+            assert session.seconds_left(clock(), LIMITS) == (0, 0)
+
+    _run(main())
+
+
+def test_activity_renews_the_idle_countdown_and_never_the_absolute_one(tmp_path):
+    async def main():
+        clock = Clock()
+        async with _registry(tmpfs_root(tmp_path), clock=clock) as sessions:
+            token = await _new(sessions)
+            session = _only(sessions)
+            step = LIMITS.idle_seconds / 2
+            while clock.now + step < 1_000 + LIMITS.absolute_seconds:
+                clock.advance(step)
+                async with sessions.lease(token, write=False):
+                    pass
+                elapsed = clock.now - 1_000
+                idle = min(LIMITS.idle_seconds, LIMITS.absolute_seconds - elapsed)
+                assert session.seconds_left(clock(), LIMITS) == (
+                    idle,
+                    LIMITS.absolute_seconds - elapsed,
+                )
+            clock.now = 1_000 + LIMITS.absolute_seconds - 0.5
+            async with sessions.lease(token, write=False):
+                pass  # renewed half a second before the end: the end does not move
+            assert session.seconds_left(clock(), LIMITS) == (1, 1)
+            reopened = await sessions.open(token, "203.0.113.1")
+            assert (reopened.token, reopened.idle_seconds_left, reopened.seconds_left) == (
+                None,
+                1,
+                1,
+            )
+            clock.now = 1_000 + LIMITS.absolute_seconds  # exactly at the absolute deadline
+            assert session.seconds_left(clock(), LIMITS) == (0, 0)
+            with pytest.raises(PublicError) as caught:
+                async with sessions.lease(token, write=False):
+                    pytest.fail("leased")
+            assert _error(caught) == (401, "session_expired")
+            clock.advance(1)
+            assert session.seconds_left(clock(), LIMITS) == (0, 0)
+
+    _run(main())
+
+
 def test_a_revoked_session_is_refused_and_reclaimed(tmp_path):
     async def main():
         root = tmpfs_root(tmp_path)

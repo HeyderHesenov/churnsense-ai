@@ -236,6 +236,29 @@ def test_a_new_visitor_gets_a_host_only_strict_secure_httponly_cookie_and_nothin
     _run(main())
 
 
+@pytest.mark.parametrize("start", [10531.264649500112, 130210.882, 523259.942])
+def test_a_new_session_reports_its_full_lifetimes_whatever_the_server_clock_reads(
+    tmp_path, cfg, start
+):
+    # Readings where ``created + duration - now`` rounds below or above the duration: the
+    # CI runner whose uptime gave 14399 is reproduced here on purpose, not by chance.
+    app, _ = _app(cfg, tmpfs_root(tmp_path), LIMITS, Clock(start))
+
+    async def main():
+        async with running(app), client(app) as visitor:
+            answer = await visitor.post("/api/v2/session")
+            assert answer.status_code == 201
+            assert _set_cookie(answer)[COOKIE]["max-age"] == "14400"
+            assert answer.json() == {
+                "status": "active",
+                "created": True,
+                "idle_seconds_left": 1800,
+                "seconds_left": 14400,
+            }
+
+    _run(main())
+
+
 def test_ending_a_session_clears_the_cookie_with_the_same_attributes(tmp_path, cfg):
     root = tmpfs_root(tmp_path)
     app, _ = _app(cfg, root)

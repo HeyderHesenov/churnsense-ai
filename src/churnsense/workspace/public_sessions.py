@@ -246,10 +246,18 @@ class Session:
         return not self.revoked and not self.expired(now, limits)
 
     def seconds_left(self, now: float, limits: Limits) -> tuple[int, int]:
-        """Whole seconds to the idle deadline and to the absolute one."""
-        idle = self.last_active + limits.idle_seconds - now
-        absolute = self.created + limits.absolute_seconds - now
-        return max(0, int(min(idle, absolute))), max(0, int(absolute))
+        """Whole seconds to the idle deadline and to the absolute one: a display, not a policy.
+
+        Each is the lifetime less the time elapsed, measured exactly as ``expired`` measures
+        it. ``created + lifetime - now`` would round below the lifetime for some clock
+        readings - a session made this instant reported 14399 of 14400 - and truncating
+        made that a whole second lost. The fraction left is rounded up instead, and never
+        below 0, so the first count reaches 0 exactly when ``expired`` turns true, never
+        before; the second, exactly at the absolute deadline.
+        """
+        idle = limits.idle_seconds - (now - self.last_active)
+        absolute = limits.absolute_seconds - (now - self.created)
+        return max(0, math.ceil(min(idle, absolute))), max(0, math.ceil(absolute))
 
 
 @dataclass(frozen=True, slots=True)
