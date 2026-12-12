@@ -25,6 +25,12 @@ answered 503 ``workflow_storage_unavailable``. Neither response carries a path, 
 SQLite message or anything read from the file; the API's log says which failure
 it was. A failed change is rolled back whole, and the next request tries the file
 again, so the preview recovers by itself once the file can be used.
+
+**The same routes, on a visitor's own workspace.** ``routes`` holds every route with no
+guard and no database of its own: each takes the service its including router binds
+(``bind``). ``router`` is the local preview's - the local-only check and the configured
+file, as above. ``churnsense.workspace.public_api`` includes ``routes`` behind the public
+gate and a visitor's session lease instead; nothing here changes for the local preview.
 """
 
 from __future__ import annotations
@@ -32,7 +38,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Final
@@ -123,7 +129,38 @@ def service() -> WorkflowService:
         return found
 
 
-Service = Annotated[WorkflowService, Depends(service)]
+# --- whose service a request uses ---------------------------------------------------------------
+#
+# The routes below never choose a database themselves. The guard of whichever router
+# includes them binds the request's service first (router dependencies run before a
+# route's own): the local preview's binds ``service`` (the configured file), and a public
+# workspace's binds the service its session lease holds
+# (``churnsense.workspace.public_api``). A request nothing has bound is refused, never
+# given a default.
+
+_BOUND: Final = "v2_workflow_service"
+
+
+def bind(request: Request, provide: Callable[[], WorkflowService]) -> None:
+    """Make ``provide`` the source of this request's workflow service (``Service``)."""
+    setattr(request.state, _BOUND, provide)
+
+
+def bound_service(request: Request) -> WorkflowService:
+    """The service the request's guard bound: a plain ``def``, so opening a file stays off the
+    event loop, as it always was."""
+    provide = getattr(request.state, _BOUND, None)
+    if provide is None:
+        raise RuntimeError("no workflow service is bound to this request")
+    return provide()
+
+
+async def _bind_local(request: Request) -> None:
+    """The local preview's binding: the configured file's service, opened when a route asks."""
+    bind(request, service)
+
+
+Service = Annotated[WorkflowService, Depends(bound_service)]
 
 
 async def _workflow_error(_request: Request, exc: Exception) -> JSONResponse:
@@ -143,15 +180,16 @@ async def _storage_error(_request: Request, exc: Exception) -> JSONResponse:
     return middleware.error_response(503, STORAGE_UNAVAILABLE, error="workflow_storage_unavailable")
 
 
-router = APIRouter(
-    prefix="/workflow", tags=["v2 workflow preview"], dependencies=[Depends(_local_only)]
-)
+#: Every workflow route, with no guard of its own: never included in an application as it
+#: is. ``router`` includes it for the local preview; ``churnsense.workspace.public_api``
+#: includes it behind the public gate and a visitor's session lease.
+routes = APIRouter(prefix="/workflow")
 
 
 # --- status and clock -------------------------------------------------------------------------
 
 
-@router.get(
+@routes.get(
     "/status",
     response_model=wf.WorkflowStatus,
     responses=_ERRORS,
@@ -162,7 +200,7 @@ def status(svc: Service) -> wf.WorkflowStatus:
     return svc.status()
 
 
-@router.post("/clock/advance", response_model=wf.DemoClock, responses=_ERRORS)
+@routes.post("/clock/advance", response_model=wf.DemoClock, responses=_ERRORS)
 def advance_clock(body: wf.AdvanceClockRequest, svc: Service) -> wf.DemoClock:
     """Move the simulated date forward by whole days, so outcome windows can mature.
 
@@ -175,7 +213,7 @@ def advance_clock(body: wf.AdvanceClockRequest, svc: Service) -> wf.DemoClock:
 # --- M3 ---------------------------------------------------------------------------------------
 
 
-@router.get(
+@routes.get(
     "/playbooks",
     response_model=m3.PlaybookCatalog,
     responses=_ERRORS,
@@ -186,7 +224,7 @@ def playbook_catalog() -> m3.PlaybookCatalog:
     return WorkflowService.catalog()
 
 
-@router.get(
+@routes.get(
     "/accounts/{account_id}/playbooks",
     response_model=wf.AccountPlaybooks,
     responses=_ERRORS,
@@ -202,7 +240,7 @@ _TASK_SCALARS: Final = frozenset(
 )
 
 
-@router.get(
+@routes.get(
     "/tasks",
     response_model=m3.TaskPage,
     responses=_ERRORS,
@@ -236,7 +274,7 @@ def tasks(
     return svc.tasks(query)
 
 
-@router.get(
+@routes.get(
     "/tasks/counts",
     response_model=wf.TaskStatusCounts,
     responses=_ERRORS,
@@ -247,7 +285,7 @@ def task_counts(svc: Service) -> wf.TaskStatusCounts:
     return svc.task_counts()
 
 
-@router.post("/tasks", response_model=m3.TaskDetail, status_code=201, responses=_ERRORS)
+@routes.post("/tasks", response_model=m3.TaskDetail, status_code=201, responses=_ERRORS)
 def propose_task(body: m3.CreateTaskRequest, svc: Service) -> m3.TaskDetail:
     """Propose a task from a playbook that applies to the account's current assessment.
 
@@ -259,7 +297,7 @@ def propose_task(body: m3.CreateTaskRequest, svc: Service) -> m3.TaskDetail:
     return svc.propose(body)
 
 
-@router.get(
+@routes.get(
     "/tasks/{task_id}",
     response_model=m3.TaskDetail,
     responses=_ERRORS,
@@ -269,7 +307,7 @@ def task(task_id: UUID, svc: Service) -> m3.TaskDetail:
     return svc.task(task_id)
 
 
-@router.get(
+@routes.get(
     "/tasks/{task_id}/events",
     response_model=m3.TaskEventPage,
     responses=_ERRORS,
@@ -282,19 +320,19 @@ def task_events(
     return svc.task_events(task_id, page, page_size)
 
 
-@router.post("/tasks/{task_id}/assignee", response_model=m3.TaskDetail, responses=_ERRORS)
+@routes.post("/tasks/{task_id}/assignee", response_model=m3.TaskDetail, responses=_ERRORS)
 def assign_task(task_id: UUID, body: m3.AssignTaskRequest, svc: Service) -> m3.TaskDetail:
     """Assign the task to a demo assignee, or unassign it (``null``). A closed task keeps its own."""
     return svc.assign(task_id, body)
 
 
-@router.post("/tasks/{task_id}/transitions", response_model=m3.TaskDetail, responses=_ERRORS)
+@routes.post("/tasks/{task_id}/transitions", response_model=m3.TaskDetail, responses=_ERRORS)
 def transition_task(task_id: UUID, body: m3.TransitionTaskRequest, svc: Service) -> m3.TaskDetail:
     """Move the task as the lifecycle allows; dismissing or cancelling needs a reason."""
     return svc.transition(task_id, body)
 
 
-@router.get(
+@routes.get(
     "/tasks/{task_id}/outcome-candidates",
     response_model=wf.TaskLinkCandidates,
     responses=_ERRORS,
@@ -308,13 +346,13 @@ def outcome_candidates(task_id: UUID, svc: Service) -> wf.TaskLinkCandidates:
 # --- M4: outcomes and metrics -------------------------------------------------------------------
 
 
-@router.post("/outcomes", response_model=wf.OutcomeImportResult, status_code=201, responses=_ERRORS)
+@routes.post("/outcomes", response_model=wf.OutcomeImportResult, status_code=201, responses=_ERRORS)
 def record_outcomes(body: m4.OutcomeImportRequest, svc: Service) -> wf.OutcomeImportResult:
     """Record outcomes of demo accounts as ``manual_import``: all of them, or none."""
     return svc.record_outcomes(body)
 
 
-@router.get(
+@routes.get(
     "/outcomes",
     response_model=wf.OutcomePage,
     responses=_ERRORS,
@@ -358,7 +396,7 @@ def outcomes(
     return svc.outcomes(filters, page, page_size)
 
 
-@router.get(
+@routes.get(
     "/outcome-windows",
     response_model=wf.OutcomeWindows,
     responses=_ERRORS,
@@ -379,7 +417,7 @@ def _metrics_query(window_start: date, window_end: date, as_of: date) -> m4.Rete
     )
 
 
-@router.get(
+@routes.get(
     "/coverage",
     response_model=m4.MeasurementCoverage,
     responses=_ERRORS,
@@ -395,7 +433,7 @@ def coverage(
     return svc.coverage(_metrics_query(window_start, window_end, as_of))
 
 
-@router.get(
+@routes.get(
     "/retention-metrics",
     response_model=m4.RetentionMetrics,
     responses=_ERRORS,
@@ -414,7 +452,7 @@ def retention_metrics(
 # --- M4: experiments ------------------------------------------------------------------------------
 
 
-@router.get(
+@routes.get(
     "/experiments",
     response_model=wf.ExperimentOverview,
     responses=_ERRORS,
@@ -424,13 +462,13 @@ def experiments(svc: Service) -> wf.ExperimentOverview:
     return svc.experiments()
 
 
-@router.post("/experiments", response_model=wf.ExperimentDetail, status_code=201, responses=_ERRORS)
+@routes.post("/experiments", response_model=wf.ExperimentDetail, status_code=201, responses=_ERRORS)
 def create_experiment(body: ex.CreateExperimentRequest, svc: Service) -> wf.ExperimentDetail:
     """Declare an experiment (version 1) before its enrollment starts. It is never edited."""
     return svc.create_experiment(body)
 
 
-@router.get(
+@routes.get(
     "/experiments/{experiment_id}",
     response_model=wf.ExperimentDetail,
     responses=_ERRORS,
@@ -440,7 +478,7 @@ def experiment(experiment_id: UUID, svc: Service) -> wf.ExperimentDetail:
     return svc.experiment(experiment_id)
 
 
-@router.post(
+@routes.post(
     "/experiments/{experiment_id}/versions",
     response_model=wf.ExperimentDetail,
     status_code=201,
@@ -460,7 +498,7 @@ def new_version(
 _VERSION_PATH: Final = "/experiments/{experiment_id}/versions/{version}"
 
 
-@router.get(
+@routes.get(
     f"{_VERSION_PATH}/eligible-accounts",
     response_model=wf.EligibleAccountPage,
     responses=_ERRORS,
@@ -478,7 +516,7 @@ def eligible_accounts(
     return svc.eligible_accounts(experiment_id, version, page, page_size)
 
 
-@router.post(
+@routes.post(
     f"{_VERSION_PATH}/assignments",
     response_model=wf.EnrollmentResult,
     status_code=201,
@@ -497,7 +535,7 @@ def enroll(
     return svc.enroll(experiment_id, version, body)
 
 
-@router.get(
+@routes.get(
     f"{_VERSION_PATH}/assignments",
     response_model=wf.AssignmentPage,
     responses=_ERRORS,
@@ -513,7 +551,7 @@ def assignments(
     return svc.assignments(experiment_id, version, page, page_size)
 
 
-@router.get(
+@routes.get(
     f"{_VERSION_PATH}/outcomes",
     response_model=wf.ExperimentOutcomeLinks,
     responses=_ERRORS,
@@ -526,7 +564,7 @@ def experiment_outcomes(
     return svc.experiment_outcomes(experiment_id, version)
 
 
-@router.post(
+@routes.post(
     f"{_VERSION_PATH}/synthetic-outcomes",
     response_model=wf.SyntheticOutcomeResult,
     responses=_ERRORS,
@@ -539,7 +577,7 @@ def synthetic_outcomes(
     return svc.generate_synthetic_outcomes(experiment_id, version)
 
 
-@router.get(
+@routes.get(
     f"{_VERSION_PATH}/analysis",
     response_model=ex.ExperimentAnalysis,
     responses=_ERRORS,
@@ -559,7 +597,7 @@ def analysis(
 # --- tasks and outcomes, in time ------------------------------------------------------------------
 
 
-@router.get(
+@routes.get(
     "/task-outcome-links",
     response_model=wf.AssociationList,
     responses=_ERRORS,
@@ -569,7 +607,7 @@ def associations(svc: Service) -> wf.AssociationList:
     return svc.associations()
 
 
-@router.post(
+@routes.post(
     "/task-outcome-links",
     response_model=m4.TaskOutcomeAssociation,
     status_code=201,
@@ -578,6 +616,14 @@ def associations(svc: Service) -> wf.AssociationList:
 def link(body: m4.LinkTaskOutcomeRequest, svc: Service) -> m4.TaskOutcomeAssociation:
     """Record that a completed task came before an observed outcome: a link in time, not an effect."""
     return svc.link(body)
+
+
+#: The local preview's workflow routes: a local deployment only (``_local_only``, on every
+#: request), each on the configured file's service.
+router = APIRouter(
+    tags=["v2 workflow preview"], dependencies=[Depends(_local_only), Depends(_bind_local)]
+)
+router.include_router(routes)
 
 
 # --- helpers and installation -----------------------------------------------------------------------
