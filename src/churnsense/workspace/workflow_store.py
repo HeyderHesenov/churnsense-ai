@@ -76,6 +76,50 @@ DB_ENV: Final = "CHURNSENSE_V2_WORKFLOW_DB"
 DEFAULT_DB_PATH: Final = PROJECT_ROOT / ".local" / "v2-workflow" / "workflow.sqlite3"
 #: How long a connection waits for another writer before the request is answered "busy".
 BUSY_TIMEOUT_MS: Final = 2_000
+
+
+@dataclass(frozen=True, slots=True)
+class StoreProfile:
+    """How every connection to a file is set up: the local preview's, or a public visitor's.
+
+    ``max_page_count`` None is the local preview's profile, exactly as it always was:
+    write-ahead logging, ``synchronous = NORMAL`` and SQLite's own size limit.
+
+    A number is a public visitor's workspace (``churnsense.workspace.public_sessions``):
+    a rollback journal (``journal_mode = DELETE``, no -wal or -shm file to bound), at
+    most that many pages, dirty pages never spilled into the journal before the commit
+    (``cache_spill = OFF``), a bounded page cache, temporary tables and indices in
+    memory rather than in a file outside the workspace (``temp_store = MEMORY``) and no
+    memory-mapped I/O. Every connection applies all of it and reads each value back: a
+    setting SQLite did not take refuses the connection, it is never assumed.
+    """
+
+    max_page_count: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.max_page_count is not None and (
+            isinstance(self.max_page_count, bool)
+            or not isinstance(self.max_page_count, int)
+            or self.max_page_count < 1
+        ):
+            raise ValueError("max_page_count must be a whole number of at least 1, or None")
+
+    @property
+    def public(self) -> bool:
+        return self.max_page_count is not None
+
+
+#: The local preview's profile: write-ahead logging, as before public workspaces existed.
+LOCAL_PROFILE: Final = StoreProfile()
+#: A public workspace's page cache, in KiB (``PRAGMA cache_size`` takes a negative KiB count).
+PUBLIC_CACHE_KIB: Final = 512
+
+
+def public_profile(max_pages: int) -> StoreProfile:
+    """The profile of a public visitor's workspace database, capped at ``max_pages`` pages."""
+    return StoreProfile(max_page_count=max_pages)
+
+
 SCHEMA_VERSION: Final = 2
 #: ``PRAGMA application_id`` of a workflow database: "CSWF", ChurnSense workflow.
 APPLICATION_ID: Final = 0x43535746
@@ -252,6 +296,10 @@ class StorageBusy(StoreError):
     """Another connection held the file's lock for longer than ``BUSY_TIMEOUT_MS``."""
 
 
+class StorageFull(StoreError):
+    """The file reached its page cap, or its file system is full: the change was rolled back."""
+
+
 #: SQLite's primary result codes for a lock held elsewhere.
 _BUSY_CODES: Final = frozenset({sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED})
 
@@ -274,6 +322,8 @@ def _reported() -> Iterator[None]:
             raise StorageBusy(
                 f"the workflow database is locked by another connection ({name})"
             ) from None
+        if code is not None and code & 0xFF == sqlite3.SQLITE_FULL:
+            raise StorageFull(f"the workflow database is full ({name})") from None
         raise StoreError(f"the workflow database cannot be used ({name})") from None
 
 
@@ -782,11 +832,15 @@ class Store:
 
     Opening it creates a missing file owner-only, identifies an existing one
     read-only (refusing it, unchanged, unless it is this application's), narrows
-    its permissions and only then migrates it.
+    its permissions and only then migrates it. ``profile`` sets up every connection,
+    the first one included (``StoreProfile``): the local preview's unless stated.
     """
 
-    def __init__(self, path: Path, *, now: Now = _utc_now) -> None:
+    def __init__(
+        self, path: Path, *, now: Now = _utc_now, profile: StoreProfile = LOCAL_PROFILE
+    ) -> None:
         self.path = Path(path)
+        self.profile = profile
         self._settled = False  # until migrated, the file may still be new or version 1
         _private_folder(self.path.parent)
         _no_links(self.path)
@@ -831,8 +885,11 @@ class Store:
                 raise StoreError("the file is not a workflow database; it is not changed")
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA foreign_keys = ON")
-            connection.execute("PRAGMA journal_mode = WAL")
-            connection.execute("PRAGMA synchronous = NORMAL")
+            if self.profile.max_page_count is None:
+                connection.execute("PRAGMA journal_mode = WAL")
+                connection.execute("PRAGMA synchronous = NORMAL")
+            else:
+                _bound(connection, self.profile.max_page_count)
         except BaseException:
             connection.close()
             raise
@@ -920,6 +977,27 @@ class Store:
                 raise
             connection.execute("PRAGMA foreign_keys = ON")
         return kept[0] if kept else None
+
+
+def _bound(connection: sqlite3.Connection, max_pages: int) -> None:
+    """A public workspace's settings (``StoreProfile``), each read back after it is set.
+
+    ``max_page_count`` is the cap only if SQLite reports exactly it: SQLite never sets it
+    below the file's own size, so a file already larger than the cap is refused here.
+    """
+    settings: tuple[tuple[str, str, object], ...] = (
+        ("journal_mode", "DELETE", "delete"),
+        ("max_page_count", str(max_pages), max_pages),
+        ("cache_spill", "OFF", 0),
+        ("cache_size", str(-PUBLIC_CACHE_KIB), -PUBLIC_CACHE_KIB),
+        ("temp_store", "MEMORY", 2),
+        ("mmap_size", "0", 0),
+    )
+    for name, value, expected in settings:
+        connection.execute(f"PRAGMA {name} = {value}").fetchall()
+        actual = connection.execute(f"PRAGMA {name}").fetchone()[0]
+        if (actual.lower() if isinstance(actual, str) else actual) != expected:
+            raise StoreError(f"the workspace database did not take the setting {name}")
 
 
 def _rollback(connection: sqlite3.Connection) -> None:

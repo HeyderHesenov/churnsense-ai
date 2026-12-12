@@ -2,9 +2,11 @@
 
 Only ``deployment.v2: public_synthetic`` beside ``public_demo`` and ``synthetic`` opens
 it (``churnsense.workspace.public_gate``); no environment variable does. At this stage
-the open gate serves the seven V2 page addresses and nothing under ``/api/v2``: no
-upload, no Workbench read, no workflow session or mutation. Shut, every V2 address
-answers as it always has, and V1 and the local preview are exactly as they were.
+the open gate serves the seven V2 page addresses, the anonymous session
+(``POST``/``DELETE /api/v2/session``) and the workflow under ``/api/v2/workflow`` on each
+visitor's own workspace (``churnsense.workspace.public_api``) - and nothing else under
+``/api/v2``: no upload, no Workbench read. Shut, every V2 address answers as it always
+has, and V1 and the local preview are exactly as they were.
 
 The real application decides its routes when it is imported, so the service-level
 tests import it in a process of its own under each configuration (as
@@ -430,7 +432,7 @@ def _v1_view(served: dict[str, Any]) -> dict[str, Any]:
     """Everything V1 consists of: its documented operations, its hidden routes, its answers."""
     v2 = set(spa.V2_PAGES)
     return {
-        "operations": served["operations"],
+        "operations": [op for op in served["operations"] if " /api/v2" not in op],
         "hidden_routes": [r for r in served["hidden_routes"] if r.split(" ", 1)[1] not in v2],
         "pages": {k: v for k, v in served["answers"].items() if k.split(" ")[1] in spa.PAGES},
         "reserved": served["reserved"],
@@ -459,8 +461,17 @@ def test_the_deployed_public_demo_serves_no_v2_even_with_every_local_switch_set(
     assert served["public_v2_pages"] is False
 
 
+def _public_v2_operations(local_v2_operations: list[str]) -> set[str]:
+    """What the open gate serves under /api/v2: the session, and the local preview's workflow
+    operations exactly - never its upload or its Workbench reads."""
+    workflow = {
+        op for op in local_v2_operations if op.split(" ", 1)[1].startswith("/api/v2/workflow")
+    }
+    return {"POST /api/v2/session", "DELETE /api/v2/session"} | workflow
+
+
 @pytest.mark.parametrize("switches", ["none", "every local switch"])
-def test_the_open_gate_serves_the_v2_pages_and_no_v2_api(
+def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
     tmp_path, baseline, local_v2_operations, switches
 ):
     environ = FLAGS if switches == "every local switch" else {}
@@ -470,11 +481,29 @@ def test_the_open_gate_serves_the_v2_pages_and_no_v2_api(
     for path in spa.V2_PAGES:
         for kind in ("nav", "api"):
             assert served["answers"][f"GET {path} {kind}"] == [200, "text/html"], path
-    # No V2 API at all: no upload, no Workbench read, no workflow session or mutation.
-    assert not [op for op in served["operations"] if "/v2" in op]
-    assert served["local_uploads"] == served["local_queries"] == []
+    # The V2 API is the session and the workflow on it: no upload, no Workbench read.
+    public = _public_v2_operations(local_v2_operations)
+    assert {op for op in served["operations"] if "/v2" in op} == public
+    assert not [op for op in served["operations"] if op.startswith("POST /api/v2/imports")]
+    assert not [r for r in served["hidden_routes"] if "/api/v2" in r]
+    # No upload path; the workflow's whole-table reads spend the query budget, as locally.
+    assert served["local_uploads"] == []
+    assert served["local_queries"] == sorted(workflow_api.QUERY_PATHS)
     for method, path, kind in _v2_api_probes(local_v2_operations):
-        assert served["answers"][f"{method} {path} {kind}"][0] == 404, (method, path)
+        status = served["answers"][f"{method} {path} {kind}"][0]
+        if f"{method} {path}" in {
+            f"{m} {_concrete(p)}" for m, p in (op.split(" ", 1) for op in public)
+        }:
+            # Served, but with no running session registry (this probe starts no lifespan)
+            # every one of them fails closed: no workspace exists to be touched.
+            assert served["answers"][f"{method} {path} {kind}"] == [503, "application/json"], (
+                method,
+                path,
+            )
+        elif path == "/api/v2/session":
+            assert status == 405, (method, path)
+        else:
+            assert status == 404, (method, path)
     for path in UNKNOWN:
         assert served["answers"][f"GET {path} api"] == [404, "application/json"], path
         # A browser gets the shell with 404, as for any V1 address the app does not have.
