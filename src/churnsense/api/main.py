@@ -81,7 +81,7 @@ from churnsense.config import load_config
 from churnsense.exceptions import ModelNotAvailableError, SchemaValidationError
 from churnsense.logging_setup import configure_logging
 from churnsense.models.predict import upload_rules
-from churnsense.workspace import public_gate
+from churnsense.workspace import public_api, public_gate
 from churnsense.workspace.api import install as install_workspace_preview
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,9 @@ async def lifespan(app: FastAPI):
         )
         warm_up()
         logger.info("service ready=%s", all(readiness().values()))
-    yield
+    # The public V2 sessions, where the gate installed their routes; nothing otherwise.
+    async with public_api.lifecycle(app):
+        yield
 
 
 app = FastAPI(
@@ -236,7 +238,11 @@ def ready() -> JSONResponse:
     or path: the log says why.
     """
     checks = {**readiness(), "frontend": spa.is_built()}
-    ok = all(checks.values())
+    # Where the public V2 API is installed, its workspace storage must be usable too
+    # (public_api.storage_ready: the dedicated tmpfs, checked and written to). It has no
+    # field of its own - the schema is the front end's - so a failure there is not_ready
+    # with the other checks as they are; the log says why.
+    ok = all(checks.values()) and public_api.storage_ready(app) is not False
     body = ReadinessResponse(status="ready" if ok else "not_ready", **checks)
     return JSONResponse(body.model_dump(), status_code=200 if ok else 503)
 
@@ -379,5 +385,8 @@ install_workspace_preview(app)
 #: Whether the V2 pages are installed: decided once, from the configuration alone, where
 #: it opens the public synthetic V2 gate (churnsense.workspace.public_gate).
 PUBLIC_V2_PAGES = public_gate.enabled()
+#: Whether the public V2 session API is installed: by the same gate, and only by it
+#: (churnsense.workspace.public_api). Its routes check the gate again on every request.
+PUBLIC_V2_API = public_api.install(app)
 # Last, so a page route can never shadow an API path.
 spa.install(app, v2=PUBLIC_V2_PAGES)

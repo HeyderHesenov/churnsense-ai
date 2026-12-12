@@ -368,12 +368,13 @@ BATCH_PATHS = frozenset({"/api/batch/score", "/api/predict/batch", "/predict/bat
 def add_local_paths(
     app: Starlette, *, uploads: Iterable[str] = (), queries: Iterable[str] = ()
 ) -> None:
-    """Register paths of routes served only in a local deployment on ``app`` itself.
+    """Register paths of routes only some deployments serve, on ``app`` itself.
 
     Each route adds its own as it is installed (``churnsense.workspace.api.install``);
     an application with none installed has none, and no other application in the
-    process is touched. No public deployment has one, so deploy/Caddyfile lists
-    ``BATCH_PATHS`` alone.
+    process is touched. Uploads are local only - no public deployment registers one, so
+    deploy/Caddyfile lists ``BATCH_PATHS`` alone. The public V2 workflow registers its
+    whole-table reads as queries (``churnsense.workspace.public_api.install``).
 
     * ``uploads`` - POST paths that take an upload: each gets the upload limit and
       spends the ``batch`` budget, as ``BATCH_PATHS`` do.

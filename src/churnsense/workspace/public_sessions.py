@@ -1,0 +1,639 @@
+"""Anonymous public V2 sessions: whose workspace a request may use, for how long, how many.
+
+**A session is the server's.** ``Sessions.open`` makes a token of 256 random bits
+(``secrets.token_urlsafe(32)``); the visitor holds it in a host-only cookie
+(``COOKIE``, see ``churnsense.workspace.public_api``) and the registry keeps only its
+SHA-256 digest. Nothing a request sends - a header, a query, a body, a path parameter -
+names a workspace: a request's token is looked up, and the session found holds the one
+workspace, store and ``WorkflowService`` it may use. A malformed, unknown, revoked or
+expired token resolves to nothing, and a request never creates a session by itself.
+
+**Each session has its own everything.** Its own folder (``public_storage``), SQLite
+file (``workflow_store`` with the public profile: rollback journal, a page cap) and
+service. The simulated date lives in that file, so one visitor moving it moves nobody
+else's. Nothing mutable is shared between sessions.
+
+**Bounded.** At most ``Limits.max_sessions`` workspaces exist at once - live sessions,
+ones being made, and ones whose folder is still to be removed all count - and at most
+``max_sessions_per_client`` live ones per client address. Making one spends from a
+per-client budget before anything is allocated. A full registry answers 503; a live
+session is never evicted to make room, though expired ones are reclaimed first.
+
+**Expiry on the server, by the monotonic clock.** A session ends ``idle_seconds`` after
+its last authorised request or ``absolute_seconds`` after it was made, whichever comes
+first. Authorised activity renews the idle deadline only; nothing extends the absolute
+one. An expired session is refused at once, before any sweep; the sweeper only reclaims
+its folder, and only once no request holds it.
+
+**Leases.** Every request that uses a workspace holds a lease for the whole of its work,
+taken in one order and given back in reverse, however the request ends:
+
+1. the registry's mutex (a ``threading.Lock`` held for dictionary work only, never across
+   an ``await`` or any I/O): the token is resolved, the write budget spent, and the
+   session's reference count raised;
+2. the session's own ``asyncio.Lock``, waited for until the request's deadline
+   (``lock_wait_seconds``): one request at a time per workspace, else 409;
+3. one of ``db_slots`` global slots (an ``asyncio.Semaphore``), until the same deadline:
+   else 503.
+
+Waiters are bounded too: past ``max_waiters_per_workspace`` waiting on one workspace, or
+``max_db_waiters`` waiting for a slot, the answer is immediate. The routes are plain
+``def`` functions that FastAPI runs in its threadpool; the lease is taken and released on
+the event loop around them (``Depends(scope="function")``), so the asyncio primitives are
+only ever used from the loop that made them, and the thread doing the SQLite work holds
+nothing that belongs to a loop. A workspace's folder is removed only from the registry's
+own bookkeeping, after the session has left the dictionary with no reference held.
+
+**One process.** The registry is in this process's memory, made and stopped with the
+application (``start``, ``stop``). The deployed command runs one worker
+(``Dockerfile``, checked by ``tests/test_deploy.py``); several workers or replicas would
+each have their own registry and are not supported. A restart forgets every session: a
+cookie from before it resolves to nothing, and the folders it left are removed - names of
+the workspace pattern only - before the first new workspace is made.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import hashlib
+import hmac
+import logging
+import math
+import re
+import secrets
+import time
+from collections import OrderedDict
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from threading import Lock
+from typing import Final
+
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from churnsense.config import RateLimit
+from churnsense.workspace.public_storage import StorageUnavailable, WorkspaceRoot
+from churnsense.workspace.workflow import WorkflowService
+from churnsense.workspace.workflow_store import Store, StoreError, public_profile
+
+logger = logging.getLogger(__name__)
+
+#: The session cookie: host-only (``__Host-``: Secure, Path=/, no Domain), HttpOnly, Strict.
+COOKIE: Final = "__Host-churnsense-v2"
+#: What ``secrets.token_urlsafe(32)`` makes: 43 characters of URL-safe base64, 256 bits.
+_TOKEN: Final = re.compile(r"[A-Za-z0-9_-]{43}")
+#: Client addresses whose creation budget is remembered at once (the oldest is forgotten).
+MAX_TRACKED_CLIENTS: Final = 1024
+#: Per client address: a few sessions, then one a minute.
+CREATIONS: Final = RateLimit(burst=3, per_seconds=60.0)
+#: Per session: the changes one visitor makes by hand, then one every two seconds.
+WRITES: Final = RateLimit(burst=30, per_seconds=2.0)
+
+
+@dataclass(frozen=True, slots=True)
+class Limits:
+    """Every bound of the public sessions. The defaults are the deployed demo's.
+
+    ``max_pages`` is the page cap of each workspace database (4,096-byte pages): the
+    seeded scenario is 113 pages, the largest workspace the workflow suites build is 125,
+    and two hundred rounds of the heaviest flow (an experiment declared, enrolled, matured
+    and given synthetic outcomes) reach 251; 384 (1.5 MiB) holds all of that, and past it
+    a change is refused whole (507 ``workspace_full``) rather than the file growing.
+    """
+
+    max_sessions: int = 32
+    max_sessions_per_client: int = 4
+    idle_seconds: float = 30 * 60
+    absolute_seconds: float = 4 * 60 * 60
+    lock_wait_seconds: float = 5.0
+    db_slots: int = 4
+    max_waiters_per_workspace: int = 4
+    max_db_waiters: int = 32
+    max_pages: int = 384
+    creations: RateLimit = CREATIONS
+    writes: RateLimit = WRITES
+    sweep_seconds: float = 60.0
+
+    def __post_init__(self) -> None:
+        counts = (
+            self.max_sessions,
+            self.max_sessions_per_client,
+            self.db_slots,
+            self.max_waiters_per_workspace,
+            self.max_db_waiters,
+            self.max_pages,
+        )
+        if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 1 for n in counts):
+            raise ValueError("session limits must be whole numbers of at least 1")
+        seconds = (
+            self.idle_seconds,
+            self.absolute_seconds,
+            self.lock_wait_seconds,
+            self.sweep_seconds,
+        )
+        if not all(s > 0 for s in seconds):
+            raise ValueError("session durations must be positive")
+        if self.idle_seconds > self.absolute_seconds:
+            raise ValueError("the idle timeout cannot exceed the absolute lifetime")
+
+
+# --- errors: a status, a stable code, and nothing else ----------------------------------------
+
+
+class PublicError(StarletteHTTPException):
+    """A refusal in the ErrorResponse shape: the status, a stable ``error`` code, a plain
+    message. No token, path, address or SQLite text is ever part of one."""
+
+    def __init__(
+        self, status: int, error: str, message: str, retry_after: int | None = None
+    ) -> None:
+        headers = None if retry_after is None else {"Retry-After": str(retry_after)}
+        super().__init__(status_code=status, detail=message, headers=headers)
+        self.error = error
+
+
+def session_required() -> PublicError:
+    return PublicError(401, "session_required", "Start a demo session first.")
+
+
+def session_invalid() -> PublicError:
+    return PublicError(401, "session_invalid", "The demo session is not valid. Start a new one.")
+
+
+def session_expired() -> PublicError:
+    return PublicError(401, "session_expired", "The demo session has expired. Start a new one.")
+
+
+def session_capacity(retry_after: int) -> PublicError:
+    return PublicError(
+        503,
+        "session_capacity_exceeded",
+        "The demo is at capacity. Try again in a few minutes.",
+        retry_after,
+    )
+
+
+def workspace_busy() -> PublicError:
+    return PublicError(
+        409, "workspace_busy", "Your workspace is busy with another request. Try again.", 1
+    )
+
+
+def db_capacity() -> PublicError:
+    return PublicError(503, "db_capacity_exceeded", "The demo is busy. Try again in a moment.", 1)
+
+
+def storage_unavailable() -> PublicError:
+    return PublicError(503, "storage_unavailable", "Demo workspaces are unavailable right now.")
+
+
+def rate_limited(retry_after: float) -> PublicError:
+    return PublicError(
+        429,
+        "rate_limited",
+        "Too many requests. Try again shortly.",
+        max(1, math.ceil(retry_after)),
+    )
+
+
+# --- one session --------------------------------------------------------------------------------
+
+
+class _Bucket:
+    """A token bucket: ``burst`` tokens, one more every ``per_seconds``."""
+
+    __slots__ = ("at", "rule", "tokens")
+
+    def __init__(self, rule: RateLimit, now: float) -> None:
+        self.rule, self.tokens, self.at = rule, float(rule.burst), now
+
+    def take(self, now: float) -> float:
+        """Spend one token: 0 if there was one, else the seconds until there will be."""
+        self.tokens = min(
+            float(self.rule.burst), self.tokens + (now - self.at) / self.rule.per_seconds
+        )
+        self.at = now
+        if self.tokens >= 1:
+            self.tokens -= 1
+            return 0.0
+        return (1 - self.tokens) * self.rule.per_seconds
+
+
+@dataclass(eq=False, slots=True)
+class Session:
+    """A live session: its workspace and the bookkeeping of the requests that hold it."""
+
+    digest: bytes
+    workspace: str
+    service: WorkflowService
+    client: bytes
+    created: float
+    last_active: float
+    writes: _Bucket
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    refs: int = 0
+    waiters: int = 0
+    revoked: bool = False
+
+    def expired(self, now: float, limits: Limits) -> bool:
+        return (
+            now - self.created >= limits.absolute_seconds
+            or now - self.last_active >= limits.idle_seconds
+        )
+
+    def usable(self, now: float, limits: Limits) -> bool:
+        return not self.revoked and not self.expired(now, limits)
+
+    def seconds_left(self, now: float, limits: Limits) -> tuple[int, int]:
+        """Whole seconds to the idle deadline and to the absolute one."""
+        idle = self.last_active + limits.idle_seconds - now
+        absolute = self.created + limits.absolute_seconds - now
+        return max(0, int(min(idle, absolute))), max(0, int(absolute))
+
+
+@dataclass(frozen=True, slots=True)
+class Opened:
+    """What ``Sessions.open`` did: the new token (None when an existing session was kept)."""
+
+    token: str | None
+    idle_seconds_left: int
+    seconds_left: int
+
+
+def _digest(token: str) -> bytes:
+    return hashlib.sha256(token.encode("ascii")).digest()
+
+
+# --- the registry -------------------------------------------------------------------------------
+
+
+class Sessions:
+    """This process's public sessions. Made and stopped with the application."""
+
+    def __init__(
+        self,
+        root: WorkspaceRoot,
+        limits: Limits | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.root = root
+        self.limits = limits or Limits()
+        self._clock = clock
+        self._mutex = Lock()
+        self._sessions: dict[bytes, Session] = {}
+        #: Folders whose session is gone but which are still on disk: they hold capacity.
+        self._pending: set[str] = set()
+        self._removing: set[str] = set()
+        self._reported: set[str] = set()
+        self._reserved = 0
+        self._reserved_by: dict[bytes, int] = {}
+        self._creations: OrderedDict[bytes, _Bucket] = OrderedDict()
+        #: Client addresses are kept only as a keyed hash, with a key that dies with the process.
+        self._client_key = secrets.token_bytes(32)
+        self._slots: asyncio.Semaphore | None = None
+        self._slot_waiters = 0
+        self._reconciled = False
+        self._reconcile_lock: asyncio.Lock | None = None
+        self._sweeper: asyncio.Task[None] | None = None
+        self._root_ok: bool | None = None
+
+    @classmethod
+    def production(cls) -> Sessions:
+        """The deployed demo's registry: ``public_storage.ROOT``, the default limits."""
+        return cls(WorkspaceRoot())
+
+    # --- lifecycle --------------------------------------------------------------------------
+
+    async def start(self) -> None:
+        """Make the loop-bound primitives, clean up after a restart, and start the sweeper."""
+        self._slots = asyncio.Semaphore(self.limits.db_slots)
+        self._reconcile_lock = asyncio.Lock()
+        with contextlib.suppress(PublicError):
+            await self._ensure_root()  # unavailable now: refused per request until it is
+        self._sweeper = asyncio.create_task(self._sweep_forever(), name="public-v2-sweeper")
+
+    async def stop(self) -> None:
+        """Stop the sweeper and remove every workspace no request holds."""
+        if self._sweeper is not None:
+            self._sweeper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._sweeper
+            self._sweeper = None
+        with self._mutex:
+            idle = [s for s in self._sessions.values() if s.refs == 0]
+            for session in idle:
+                session.revoked = True
+                self._retire(session)
+        await self._remove_pending()
+
+    async def _sweep_forever(self) -> None:
+        while True:
+            await asyncio.sleep(self.limits.sweep_seconds)
+            try:
+                await self.sweep()
+            except Exception:  # the sweeper must outlive one failed pass
+                logger.exception("a public workspace sweep failed")
+
+    # --- the root ---------------------------------------------------------------------------
+
+    def ready(self) -> bool:
+        """Whether the root can hold workspaces now (readiness). Logs a change, not every poll."""
+        try:
+            self.root.check()  # I/O: outside the mutex
+        except (StorageUnavailable, OSError) as error:
+            reason = str(error) if isinstance(error, StorageUnavailable) else "an I/O error"
+            ok = False
+        else:
+            ok = True
+        with self._mutex:
+            was, self._root_ok = self._root_ok, ok
+        if not ok and was is not False:
+            logger.error("public V2 workspace storage is unavailable: %s", reason)
+        elif ok and was is False:
+            logger.warning("public V2 workspace storage is available again")
+        return ok
+
+    async def _ensure_root(self) -> None:
+        """The root checked, and - once, before the first workspace - the restart cleaned up."""
+        if not await run_in_threadpool(self.ready):
+            raise storage_unavailable()
+        if self._reconciled:
+            return
+        assert self._reconcile_lock is not None, "start() was not called"
+        async with self._reconcile_lock:
+            if self._reconciled:
+                return
+            try:
+                stale = await run_in_threadpool(self.root.stale)
+            except (StorageUnavailable, OSError):
+                raise storage_unavailable() from None
+            with self._mutex:
+                live = {s.workspace for s in self._sessions.values()}
+                self._pending.update(name for name in stale if name not in live)
+            if stale:
+                logger.warning("removing %d public workspace(s) left from before", len(stale))
+            await self._remove_pending()
+            self._reconciled = True
+
+    # --- opening and closing ----------------------------------------------------------------
+
+    def _client(self, address: str) -> bytes:
+        return hmac.digest(self._client_key, address.encode("utf-8", "surrogateescape"), "sha256")
+
+    def _find(self, token: str | None) -> Session | None:
+        """The session of a well-formed token, if the registry holds one. Call under the mutex."""
+        if token is None or not _TOKEN.fullmatch(token):
+            return None
+        return self._sessions.get(_digest(token))
+
+    def _held(self) -> int:
+        """Workspaces that exist or are being made: what the capacity counts."""
+        return len(self._sessions) + len(self._pending) + self._reserved
+
+    async def open(self, token: str | None, client: str) -> Opened:
+        """Keep the caller's usable session, or make a new one; never someone else's.
+
+        A token that is missing, malformed, unknown, revoked or expired makes a new
+        session: this is the one place that does.
+        """
+        now = self._clock()
+        limits = self.limits
+        with self._mutex:
+            found = self._find(token)
+            if found is not None and found.usable(now, limits):
+                found.last_active = now
+                idle, absolute = found.seconds_left(now, limits)
+                return Opened(None, idle, absolute)
+            who = self._client(client)
+            bucket = self._creations.pop(who, None) or _Bucket(limits.creations, now)
+            self._creations[who] = bucket
+            while len(self._creations) > MAX_TRACKED_CLIENTS:
+                self._creations.popitem(last=False)
+            if wait := bucket.take(now):
+                raise rate_limited(wait)
+        await self._make_room(now)
+        with self._mutex:
+            if self._held() >= limits.max_sessions:
+                raise session_capacity(self._retry_after(now))
+            mine = sum(
+                1 for s in self._sessions.values() if s.client == who and s.usable(now, limits)
+            )
+            if mine + self._reserved_by.get(who, 0) >= limits.max_sessions_per_client:
+                raise session_capacity(self._retry_after(now))
+            self._reserved += 1
+            self._reserved_by[who] = self._reserved_by.get(who, 0) + 1
+        try:
+            await self._ensure_root()
+            async with self._slot(asyncio.get_running_loop().time() + limits.lock_wait_seconds):
+                workspace, service = await run_in_threadpool(self._new_workspace)
+            token = secrets.token_urlsafe(32)
+            now = self._clock()
+            session = Session(
+                digest=_digest(token),
+                workspace=workspace,
+                service=service,
+                client=who,
+                created=now,
+                last_active=now,
+                writes=_Bucket(limits.writes, now),
+            )
+            with self._mutex:
+                self._sessions[session.digest] = session
+            idle, absolute = session.seconds_left(now, limits)
+            return Opened(token, idle, absolute)
+        finally:
+            with self._mutex:
+                self._reserved -= 1
+                left = self._reserved_by[who] - 1
+                if left:
+                    self._reserved_by[who] = left
+                else:
+                    del self._reserved_by[who]
+
+    def _new_workspace(self) -> tuple[str, WorkflowService]:
+        """A folder, its database and the seeded scenario, or nothing at all. In a thread."""
+        try:
+            name = self.root.create()
+        except (StorageUnavailable, OSError):
+            raise storage_unavailable() from None
+        try:
+            store = Store(self.root.database(name), profile=public_profile(self.limits.max_pages))
+            service = WorkflowService(store)
+            service.ensure_scenario()
+        except (StoreError, OSError) as error:
+            logger.error("a public workspace could not be made (%s)", type(error).__name__)
+            with contextlib.suppress(StorageUnavailable, OSError):
+                if not self.root.remove(name):
+                    with self._mutex:
+                        self._pending.add(name)
+            raise storage_unavailable() from None
+        return name, service
+
+    async def revoke(self, token: str | None) -> None:
+        """End the caller's session now. Its folder goes once no request holds it."""
+        with self._mutex:
+            found = self._find(token)
+            if found is None:
+                return
+            found.revoked = True
+            if found.refs == 0:
+                self._retire(found)
+        await self._remove_pending()
+
+    def _retry_after(self, now: float) -> int:
+        """Seconds until the soonest session could expire, at least 1, at most a minute."""
+        deadlines = [
+            min(s.last_active + self.limits.idle_seconds, s.created + self.limits.absolute_seconds)
+            for s in self._sessions.values()
+        ]
+        soonest = min(deadlines, default=now + 60) - now
+        return max(1, min(60, math.ceil(soonest)))
+
+    # --- leases -----------------------------------------------------------------------------
+
+    def _authorised(self, token: str | None, now: float) -> Session:
+        """The token's usable session, or the precise refusal. Call under the mutex."""
+        if token is None:
+            raise session_required()
+        session = self._find(token)
+        if session is None or session.revoked:
+            raise session_invalid()
+        if session.expired(now, self.limits):
+            raise session_expired()
+        return session
+
+    @contextlib.asynccontextmanager
+    async def lease(self, token: str | None, *, write: bool) -> AsyncIterator[WorkflowService]:
+        """The service of the token's workspace, held for the body of the ``async with``."""
+        assert self._slots is not None, "start() was not called"
+        deadline = asyncio.get_running_loop().time() + self.limits.lock_wait_seconds
+        now = self._clock()
+        with self._mutex:
+            session = self._authorised(token, now)
+            if write and (wait := session.writes.take(now)):
+                raise rate_limited(wait)
+            if session.lock.locked() and session.waiters >= self.limits.max_waiters_per_workspace:
+                raise workspace_busy()
+            session.last_active = now
+            session.refs += 1
+            session.waiters += 1
+        try:
+            try:
+                async with asyncio.timeout_at(deadline):
+                    await session.lock.acquire()
+            except TimeoutError:
+                raise workspace_busy() from None
+            finally:
+                with self._mutex:
+                    session.waiters -= 1
+            try:
+                async with self._slot(deadline):
+                    with self._mutex:
+                        # Revoked, or past its absolute lifetime, while this request waited.
+                        if not session.usable(self._clock(), self.limits):
+                            raise session_invalid() if session.revoked else session_expired()
+                    yield session.service
+            finally:
+                session.lock.release()
+        finally:
+            with self._mutex:
+                session.refs -= 1
+                # Revoked or expired while held: out of the registry now; the sweeper (or the
+                # next capacity check) removes its folder.
+                if (
+                    session.refs == 0
+                    and self._sessions.get(session.digest) is session
+                    and not session.usable(self._clock(), self.limits)
+                ):
+                    self._retire(session)
+
+    @contextlib.asynccontextmanager
+    async def _slot(self, deadline: float) -> AsyncIterator[None]:
+        """One of the global database slots, waited for until ``deadline`` at most."""
+        slots = self._slots
+        assert slots is not None, "start() was not called"
+        with self._mutex:
+            if slots.locked() and self._slot_waiters >= self.limits.max_db_waiters:
+                raise db_capacity()
+            self._slot_waiters += 1
+        try:
+            try:
+                async with asyncio.timeout_at(deadline):
+                    await slots.acquire()
+            except TimeoutError:
+                raise db_capacity() from None
+        finally:
+            with self._mutex:
+                self._slot_waiters -= 1
+        try:
+            yield
+        finally:
+            slots.release()
+
+    # --- reclaiming -------------------------------------------------------------------------
+
+    def _retire(self, session: Session) -> None:
+        """Out of the dictionary, its folder pending removal. Call under the mutex, refs 0."""
+        assert session.refs == 0
+        del self._sessions[session.digest]
+        self._pending.add(session.workspace)
+
+    def _reap(self, now: float) -> None:
+        """Retire every ended session no request holds. Call under the mutex."""
+        for session in [s for s in self._sessions.values() if s.refs == 0]:
+            if not session.usable(now, self.limits):
+                self._retire(session)
+
+    async def _make_room(self, now: float) -> None:
+        """Before refusing for capacity: reclaim what has ended. A live session is never touched."""
+        with self._mutex:
+            if self._held() < self.limits.max_sessions:
+                return
+            self._reap(now)
+        await self._remove_pending()
+
+    async def sweep(self) -> int:
+        """Retire ended sessions no request holds and remove their folders; how many went."""
+        with self._mutex:
+            self._reap(self._clock())
+        return await self._remove_pending()
+
+    async def _remove_pending(self) -> int:
+        with self._mutex:
+            names = sorted(self._pending - self._removing)
+            self._removing.update(names)
+        removed = 0
+        try:
+            for name in names:
+                try:
+                    gone = await run_in_threadpool(self.root.remove, name)
+                except (StorageUnavailable, OSError, ValueError) as error:
+                    gone = False
+                    reason = type(error).__name__
+                else:
+                    reason = "unexpected content"
+                with self._mutex:
+                    if gone:
+                        self._pending.discard(name)
+                        self._reported.discard(name)
+                        removed += 1
+                    elif name not in self._reported:
+                        self._reported.add(name)
+                        logger.error("a public workspace could not be removed (%s)", reason)
+        finally:
+            with self._mutex:
+                self._removing.difference_update(names)
+        return removed
+
+    # --- for readiness and tests ------------------------------------------------------------
+
+    def counts(self) -> dict[str, int]:
+        """How many sessions, folders pending removal, reservations and slot waiters there are."""
+        with self._mutex:
+            return {
+                "sessions": len(self._sessions),
+                "pending": len(self._pending),
+                "reserved": self._reserved,
+                "slot_waiters": self._slot_waiters,
+            }
