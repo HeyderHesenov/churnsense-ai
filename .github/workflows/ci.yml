@@ -420,3 +420,471 @@ jobs:
             frontend/test-results
           retention-days: 7
           if-no-files-found: ignore
+
+  # The pinned Caddy image as a reverse proxy on Linux, in front of a synthetic
+  # backend (a second Caddy that answers "backend-ok"): no ChurnSense image,
+  # model, dataset, secret or checkout. It exercises what deploy/compose.yaml
+  # relies on Docker and Caddy for - a port published on 127.0.0.1 only,
+  # internal networks with no route out, a hardened container - in a topology
+  # of its own: both networks internal, Caddy as a non-root user on 8080 and
+  # 8081, no added capability. Untested here: the ChurnSense app and its
+  # middleware, deploy/Caddyfile (ACME and HTTPS, the redirect, body limits,
+  # header rules, timeouts, encoding), compose.yaml itself (fixed addresses,
+  # root Caddy with NET_BIND_SERVICE on 80/443, its external edge network)
+  # and Docker Desktop's port forwarding on macOS.
+  # Fail-closed: if the runner's Docker will not publish a port for a container
+  # attached to internal networks only, this job fails. No network is made
+  # external and no capability is added to get past it.
+  caddy-integration:
+    name: caddy integration (synthetic backend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        # bash -eo pipefail; lib.sh adds -u.
+        shell: bash
+    env:
+      # The digest compose.yaml pins (a multi-platform index); never a bare tag.
+      CADDY_IMAGE: caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0
+      CADDY_DIGEST: sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0
+      # Every container and network this job makes is named under this prefix.
+      IT_PREFIX: cs-caddy-it-${{ github.run_id }}-${{ github.run_attempt }}
+      IT_PORT: "18080"
+    steps:
+      # Everything this job writes lives in $RUNNER_TEMP/caddy-it: the helpers,
+      # the two Caddyfiles and the ledger of names cleanup may remove.
+      - name: Prepare helpers, preflight and the synthetic Caddyfiles
+        timeout-minutes: 2
+        run: |
+          IT_DIR="$RUNNER_TEMP/caddy-it"
+          mkdir -m 0755 "$IT_DIR" "$IT_DIR/config"
+          : > "$IT_DIR/created"
+
+          cat > "$IT_DIR/lib.sh" <<'LIB'
+          set -euo pipefail
+          IT_DIR="$RUNNER_TEMP/caddy-it"
+          LEDGER="$IT_DIR/created"
+          CONF_DIR="$IT_DIR/config"
+          EDGE_NET="$IT_PREFIX-edge-net"
+          BACKEND_NET="$IT_PREFIX-backend-net"
+          BACKEND="$IT_PREFIX-backend"
+          EDGE="$IT_PREFIX-edge"
+          CHECKS=("$IT_PREFIX-check-version" "$IT_PREFIX-check-backend" "$IT_PREFIX-check-edge")
+
+          fail() { echo "::error::$*"; exit 1; }
+          ok() { echo "OK  $*"; }
+          # A name goes into the ledger just before it is created. The preflight
+          # proved every name absent, so whatever bears one afterwards is this
+          # job's, and cleanup removes only ledger names.
+          claim() { echo "$1 $2" >> "$LEDGER"; }
+
+          # One profile for every Caddy container. Caddy's writable paths are
+          # size-limited tmpfs owned by the non-root user; the config is a
+          # read-only bind of $CONF_DIR. No capability is added: both
+          # listeners are above 1024.
+          HARDEN=(
+            --cap-drop ALL
+            --security-opt no-new-privileges
+            --read-only
+            --user 65534:65534
+            --memory 128m --memory-swap 128m
+            --cpus 0.5
+            --pids-limit 64
+            --log-driver json-file --log-opt max-size=1m --log-opt max-file=1
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,uid=65534,gid=65534,mode=0700
+            --tmpfs /data:rw,noexec,nosuid,nodev,size=8m,uid=65534,gid=65534,mode=0700
+            --tmpfs /config:rw,noexec,nosuid,nodev,size=8m,uid=65534,gid=65534,mode=0700
+            --mount "type=bind,source=$CONF_DIR,target=/etc/caddy-it,readonly"
+          )
+
+          # Wait, bounded, until a detached container is running; fail on exit.
+          wait_running() {
+            local state
+            for _ in $(seq 20); do
+              state=$(docker inspect -f '{{.State.Status}}' "$1")
+              [[ $state == running ]] && return 0
+              [[ $state == exited || $state == dead ]] && break
+              sleep 0.5
+            done
+            docker logs "$1" 2>&1 | tail -n 40 || true
+            fail "$1 is not running (state: $state)"
+          }
+          LIB
+          . "$IT_DIR/lib.sh"
+
+          echo "Docker Engine (server): $(docker version --format '{{.Server.Version}}')"
+          echo "Docker client: $(docker version --format '{{.Client.Version}}')"
+          docker info --format 'kernel {{.KernelVersion}}, cgroup v{{.CgroupVersion}} ({{.CgroupDriver}}), security {{json .SecurityOptions}}'
+          # The limit checks read the container's own cgroup v2 files.
+          [[ $(docker info --format '{{.CgroupVersion}}') == 2 ]] || fail "this job expects cgroup v2"
+
+          if [[ -n $(ss -Htln "sport = :$IT_PORT") ]]; then
+            ss -Htlnp "sport = :$IT_PORT" || true
+            fail "port $IT_PORT is already in use on the runner"
+          fi
+          for name in "$BACKEND" "$EDGE" "${CHECKS[@]}"; do
+            if docker container inspect "$name" >/dev/null 2>&1; then
+              fail "a container named $name already exists; it is not this job's"
+            fi
+          done
+          for name in "$EDGE_NET" "$BACKEND_NET"; do
+            if docker network inspect "$name" >/dev/null 2>&1; then
+              fail "a network named $name already exists; it is not this job's"
+            fi
+          done
+          ok "port $IT_PORT is free and no name under $IT_PREFIX exists"
+
+          # Tabs, as caddy fmt writes them, so validate has nothing to warn about.
+          unexpand --first-only -t 4 > "$CONF_DIR/backend.Caddyfile" <<'CADDY'
+          {
+              admin off
+              persist_config off
+              auto_https off
+          }
+
+          :8081 {
+              handle /health {
+                  respond "backend-ok" 200
+              }
+              handle {
+                  respond "synthetic backend: not found" 404
+              }
+          }
+          CADDY
+
+          unexpand --first-only -t 4 > "$CONF_DIR/edge.Caddyfile" <<CADDY
+          {
+              admin off
+              persist_config off
+              auto_https off
+          }
+
+          :8080 {
+              handle /health {
+                  reverse_proxy $BACKEND:8081 {
+                      transport http {
+                          dial_timeout 2s
+                          response_header_timeout 5s
+                      }
+                  }
+              }
+              handle {
+                  respond "synthetic edge: not found" 404
+              }
+          }
+          CADDY
+          chmod 0644 "$CONF_DIR"/*.Caddyfile
+          for f in "$CONF_DIR"/*.Caddyfile; do echo "--- $f"; cat "$f"; done
+
+      # A registry or rate-limit failure fails here: there is no other image.
+      - name: Pull the pinned Caddy image
+        timeout-minutes: 5
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          pulled=0
+          for attempt in 1 2 3; do
+            if docker pull "$CADDY_IMAGE"; then pulled=1; break; fi
+            echo "::warning::pull attempt $attempt of 3 failed"
+            [[ $attempt == 3 ]] || sleep $((attempt * 10))
+          done
+          [[ $pulled == 1 ]] || fail "could not pull $CADDY_IMAGE (registry or rate limit?); no fallback image is used"
+
+          platform=$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$CADDY_IMAGE")
+          echo "image $(docker image inspect -f '{{.Id}}' "$CADDY_IMAGE"), platform $platform"
+          [[ $platform == linux/amd64 ]] || fail "resolved platform is $platform, expected linux/amd64"
+          docker image inspect -f '{{json .RepoDigests}}' "$CADDY_IMAGE" | jq -e --arg d "$CADDY_DIGEST" 'any(.[]; . == "caddy@\($d)" or . == "docker.io/library/caddy@\($d)")' >/dev/null \
+            || fail "the pulled image does not carry $CADDY_DIGEST"
+          ok "pinned image pulled, linux/amd64, digest $CADDY_DIGEST"
+
+      # Each config is checked by the same image under the same profile, with
+      # no network at all, before any container that serves it starts.
+      - name: Validate both Caddyfiles under the hardened profile
+        timeout-minutes: 2
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          claim container "${CHECKS[0]}"
+          version=$(docker run --rm --name "${CHECKS[0]}" --network none "${HARDEN[@]}" "$CADDY_IMAGE" caddy version)
+          echo "Caddy version: $version"
+          [[ $version == v2.11.9\ * || $version == v2.11.9 ]] || fail "expected Caddy v2.11.9, got: $version"
+
+          claim container "${CHECKS[1]}"
+          docker run --rm --name "${CHECKS[1]}" --network none "${HARDEN[@]}" "$CADDY_IMAGE" \
+            caddy validate --config /etc/caddy-it/backend.Caddyfile --adapter caddyfile
+          claim container "${CHECKS[2]}"
+          docker run --rm --name "${CHECKS[2]}" --network none "${HARDEN[@]}" "$CADDY_IMAGE" \
+            caddy validate --config /etc/caddy-it/edge.Caddyfile --adapter caddyfile
+          ok "both Caddyfiles are valid, and Caddy runs under the hardened profile"
+
+      # Edge: Caddy only. Backend: the synthetic backend and Caddy. Both
+      # --internal. Caddy is created on the edge network with its one published
+      # port, joined to the backend network, then started.
+      - name: Start two internal networks, the backend and Caddy
+        id: start
+        timeout-minutes: 2
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          claim network "$EDGE_NET"
+          docker network create --driver bridge --internal "$EDGE_NET" >/dev/null
+          claim network "$BACKEND_NET"
+          docker network create --driver bridge --internal "$BACKEND_NET" >/dev/null
+
+          claim container "$BACKEND"
+          docker run -d --name "$BACKEND" --network "$BACKEND_NET" "${HARDEN[@]}" "$CADDY_IMAGE" \
+            caddy run --config /etc/caddy-it/backend.Caddyfile --adapter caddyfile >/dev/null
+          wait_running "$BACKEND"
+
+          claim container "$EDGE"
+          docker create --name "$EDGE" --network "$EDGE_NET" -p "127.0.0.1:$IT_PORT:8080/tcp" "${HARDEN[@]}" "$CADDY_IMAGE" \
+            caddy run --config /etc/caddy-it/edge.Caddyfile --adapter caddyfile >/dev/null
+          docker network connect "$BACKEND_NET" "$EDGE"
+          docker start "$EDGE" >/dev/null
+          wait_running "$EDGE"
+
+          # The backend answers on its own loopback, and Caddy reaches it by
+          # name over the backend network (busybox wget from the image).
+          ready=0
+          for _ in $(seq 20); do
+            if [[ $(docker exec "$BACKEND" wget -q -T 2 -O - http://127.0.0.1:8081/health 2>/dev/null) == backend-ok ]]; then ready=1; break; fi
+            sleep 0.5
+          done
+          [[ $ready == 1 ]] || fail "the synthetic backend did not answer within 10 s"
+          ok "synthetic backend answers backend-ok"
+          body=$(docker exec "$EDGE" wget -q -T 3 -O - "http://$BACKEND:8081/health") || fail "Caddy cannot reach the backend over $BACKEND_NET"
+          [[ $body == backend-ok ]] || fail "Caddy reached the backend but got: $body"
+          ok "Caddy reaches the backend over $BACKEND_NET"
+
+      # The point of the job: if Docker gives no host binding to a container on
+      # internal networks only, this step fails and says so.
+      - name: Assert the published port is 127.0.0.1 only
+        id: ports
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          # The image EXPOSEs ports of its own; they appear unbound (null) and
+          # are left out. What remains must be the one binding asked for.
+          bound() { docker inspect -f '{{json .NetworkSettings.Ports}}' "$1" | jq -c '(. // {}) | [to_entries[] | select((.value // []) | length > 0)]'; }
+          edge_ports=$(bound "$EDGE")
+          echo "Caddy bound ports: $edge_ports"
+          expected=$(jq -cn --arg p "$IT_PORT" '[{key: "8080/tcp", value: [{HostIp: "127.0.0.1", HostPort: $p}]}]')
+          if [[ $edge_ports == "[]" ]]; then
+            fail "LIMITATION: Docker $(docker version --format '{{.Server.Version}}') published no host port for a container attached only to --internal networks; the topology cannot be served this way, and isolation is not weakened to make it work"
+          fi
+          jq -e --argjson want "$expected" '. == $want' <<<"$edge_ports" >/dev/null \
+            || fail "Caddy's bindings are $edge_ports, expected $expected"
+          jq -e --arg p "$IT_PORT" '. == {"8080/tcp": [{HostIp: "127.0.0.1", HostPort: $p}]}' \
+            <<<"$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$EDGE")" >/dev/null \
+            || fail "Caddy's configured PortBindings differ from 127.0.0.1:$IT_PORT->8080/tcp"
+          ok "Caddy publishes 8080/tcp on 127.0.0.1:$IT_PORT and nothing else"
+
+          [[ $(bound "$BACKEND") == "[]" ]] || fail "the backend has a published port: $(bound "$BACKEND")"
+          jq -e '(. // {}) | length == 0' <<<"$(docker inspect -f '{{json .HostConfig.PortBindings}}' "$BACKEND")" >/dev/null \
+            || fail "the backend has configured port bindings"
+          [[ -z $(docker port "$BACKEND") ]] || fail "docker port lists a mapping for the backend"
+          ok "the backend publishes no port"
+
+          # The host side: what listens on the port, and that the runner's
+          # other addresses refuse it.
+          listeners=$(ss -Htln "sport = :$IT_PORT" | awk '{print $4}')
+          echo "host listeners on $IT_PORT: ${listeners:-none}"
+          if [[ -z $listeners ]]; then
+            echo "::warning::no socket listens on $IT_PORT (no userland proxy?); the request step is the reachability check"
+          fi
+          while read -r addr; do
+            [[ -z $addr || $addr == "127.0.0.1:$IT_PORT" ]] || fail "something listens on $addr, not only 127.0.0.1"
+          done <<<"$listeners"
+          for addr in $(ip -o addr show scope global | awk '{print $4}' | cut -d/ -f1); do
+            [[ $addr == *:* ]] && url="http://[$addr]:$IT_PORT/health" || url="http://$addr:$IT_PORT/health"
+            code=0
+            curl -sS -g --max-time 3 -o /dev/null "$url" 2>/dev/null || code=$?
+            case $code in
+              7) ok "$url refused" ;;
+              28) echo "::warning::$url timed out (not reached, but not refused either)" ;;
+              *) fail "$url answered or failed unexpectedly (curl exit $code)" ;;
+            esac
+          done
+
+      - name: Assert a request through 127.0.0.1 reaches the backend
+        if: ${{ !cancelled() && steps.ports.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          body_file="$IT_DIR/health.body"
+          code=""
+          for _ in $(seq 20); do
+            code=$(curl -sS --max-time 3 -o "$body_file" -w '%{http_code}' "http://127.0.0.1:$IT_PORT/health") && [[ $code == 200 ]] && break
+            sleep 0.5
+          done
+          [[ $code == 200 ]] || fail "GET http://127.0.0.1:$IT_PORT/health gave ${code:-no response} after 20 tries"
+          cmp -s <(printf 'backend-ok') "$body_file" || fail "unexpected body: $(head -c 200 "$body_file")"
+          ok "GET http://127.0.0.1:$IT_PORT/health -> 200 backend-ok, through Caddy"
+
+          # A path Caddy answers itself: the edge config, not the backend's, is serving.
+          code=$(curl -sS --max-time 3 -o "$body_file" -w '%{http_code}' "http://127.0.0.1:$IT_PORT/not-proxied") || true
+          [[ $code == 404 ]] && cmp -s <(printf 'synthetic edge: not found') "$body_file" \
+            || fail "GET /not-proxied gave $code $(head -c 200 "$body_file"), expected Caddy's own 404"
+          ok "GET /not-proxied -> Caddy's own 404, not proxied"
+
+      # Docker's view (Internal, attachments), then the kernel's (routing
+      # tables in each container). No default route is the evidence of no
+      # egress; enable_ip_masquerade alone would prove nothing.
+      - name: Assert network isolation
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          for net in "$EDGE_NET" "$BACKEND_NET"; do
+            [[ $(docker network inspect -f '{{.Internal}}' "$net") == true ]] || fail "$net is not internal"
+            [[ $(docker network inspect -f '{{.Driver}}' "$net") == bridge ]] || fail "$net is not a bridge network"
+            echo "$net: internal bridge, members $(docker network inspect -f '{{json .Containers}}' "$net" | jq -c '[.[].Name] | sort')"
+          done
+          members() { docker network inspect -f '{{json .Containers}}' "$1" | jq -r '[.[].Name] | sort | join(" ")'; }
+          attached() { docker inspect -f '{{json .NetworkSettings.Networks}}' "$1" | jq -r 'keys | sort | join(" ")'; }
+          [[ $(members "$EDGE_NET") == "$EDGE" ]] || fail "$EDGE_NET holds: $(members "$EDGE_NET")"
+          [[ $(members "$BACKEND_NET") == "$(printf '%s\n' "$BACKEND" "$EDGE" | LC_ALL=C sort | paste -sd ' ')" ]] \
+            || fail "$BACKEND_NET holds: $(members "$BACKEND_NET")"
+          [[ $(attached "$BACKEND") == "$BACKEND_NET" ]] || fail "the backend is attached to: $(attached "$BACKEND")"
+          [[ $(attached "$EDGE") == "$(printf '%s\n' "$EDGE_NET" "$BACKEND_NET" | LC_ALL=C sort | paste -sd ' ')" ]] \
+            || fail "Caddy is attached to: $(attached "$EDGE")"
+          ok "both networks internal; backend on the backend network only; Caddy on exactly edge + backend"
+
+          for c in "$BACKEND" "$EDGE"; do
+            echo "--- $c /proc/net/route"
+            table=$(docker exec "$c" cat /proc/net/route) || fail "cannot read /proc/net/route in $c"
+            echo "$table"
+            # Columns: Iface Destination Gateway Flags RefCnt Use Metric Mask ...
+            (( $(awk 'NR > 1' <<<"$table" | wc -l) > 0 )) || fail "$c has an empty IPv4 routing table; nothing to judge"
+            if awk 'NR > 1 && $2 == "00000000" && $8 == "00000000" { found = 1 } END { exit !found }' <<<"$table"; then
+              fail "$c has an IPv4 default route"
+            fi
+            ok "$c: no IPv4 default route"
+
+            if docker exec "$c" test -e /proc/net/ipv6_route; then
+              v6=$(docker exec "$c" cat /proc/net/ipv6_route) || fail "cannot read /proc/net/ipv6_route in $c"
+              # dest plen src splen nexthop metric refcnt use flags dev;
+              # a ::/0 entry flagged RTF_REJECT (0x200) is the kernel's
+              # unreachable placeholder, not a route out.
+              while read -r dest plen _ _ _ _ _ _ flags dev; do
+                [[ -n $dest ]] || continue
+                if [[ $dest == 00000000000000000000000000000000 && $plen == 00 ]] && (( (16#$flags & 0x200) == 0 )); then
+                  fail "$c has an IPv6 default route via $dev"
+                fi
+              done <<<"$v6"
+              ok "$c: no IPv6 default route"
+            else
+              ok "$c: no IPv6 routing table (IPv6 off in the container)"
+            fi
+
+            # Supplemental only: a TCP connect to a documentation address
+            # (192.0.2.1, RFC 5737). With no default route the kernel answers
+            # "network unreachable" at once; any other failure, a timeout
+            # included, proves nothing and is only reported.
+            if probe=$(docker exec "$c" wget -q -T 3 -O /dev/null http://192.0.2.1/ 2>&1); then
+              fail "$c reached 192.0.2.1"
+            fi
+            if grep -qi unreachable <<<"$probe"; then
+              ok "$c: supplemental probe: $probe"
+            else
+              echo "::warning::$c: supplemental egress probe inconclusive: ${probe:-no output}"
+            fi
+          done
+
+      # The profile as Docker recorded it, then as the kernel applies it to
+      # PID 1 (Caddy) in each container.
+      - name: Assert the hardened container profile
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        timeout-minutes: 2
+        run: |
+          . "$RUNNER_TEMP/caddy-it/lib.sh"
+          for c in "$BACKEND" "$EDGE"; do
+            echo "--- $c"
+            failed=$(docker inspect "$c" | jq -r '.[0] as $c | [
+              (if $c.Config.User == "65534:65534" then empty else "user" end),
+              (if $c.HostConfig.Privileged == false then empty else "privileged" end),
+              (if $c.HostConfig.CapDrop == ["ALL"] then empty else "cap-drop" end),
+              (if ($c.HostConfig.CapAdd // []) == [] then empty else "cap-add" end),
+              (if ($c.HostConfig.SecurityOpt // []) | any(. == "no-new-privileges" or . == "no-new-privileges:true") then empty else "no-new-privileges" end),
+              (if $c.HostConfig.ReadonlyRootfs == true then empty else "read-only" end),
+              (if $c.HostConfig.Memory == 134217728 then empty else "memory" end),
+              (if $c.HostConfig.MemorySwap == 134217728 then empty else "memory-swap" end),
+              (if $c.HostConfig.NanoCpus == 500000000 then empty else "cpus" end),
+              (if $c.HostConfig.PidsLimit == 64 then empty else "pids-limit" end),
+              (if $c.HostConfig.LogConfig == {Type: "json-file", Config: {"max-size": "1m", "max-file": "1"}} then empty else "log-config" end),
+              (if ($c.HostConfig.Tmpfs // {} | keys) == ["/config", "/data", "/tmp"] then empty else "tmpfs-paths" end),
+              (if ($c.HostConfig.Tmpfs // {}) | to_entries | all(.value | split(",") as $o | all("noexec", "nosuid", "nodev"; . as $f | $o | any(. == $f))) then empty else "tmpfs-flags" end),
+              (if ($c.Mounts | length) == 1 and $c.Mounts[0].Type == "bind" and $c.Mounts[0].Destination == "/etc/caddy-it" and $c.Mounts[0].RW == false then empty else "mounts" end),
+              (if $c.HostConfig.PublishAllPorts == false then empty else "publish-all" end)
+            ] | join(" ")')
+            [[ -z $failed ]] || { docker inspect "$c" | jq '.[0] | {User: .Config.User, HostConfig: (.HostConfig | {Privileged, CapAdd, CapDrop, SecurityOpt, ReadonlyRootfs, Memory, MemorySwap, NanoCpus, PidsLimit, LogConfig, Tmpfs, PublishAllPorts}), Mounts}'; fail "$c configuration differs in: $failed"; }
+            ok "$c: configuration as requested"
+
+            status=$(docker exec "$c" cat /proc/1/status)
+            grep -E '^(Name|Uid|Gid|Cap(Inh|Prm|Eff|Bnd|Amb)|NoNewPrivs|Seccomp):' <<<"$status"
+            field() { awk -v k="$1:" '$1 == k { $1 = ""; sub(/^ /, ""); print }' <<<"$status"; }
+            [[ $(field Uid) == "65534 65534 65534 65534" ]] || fail "$c PID 1 uid: $(field Uid)"
+            [[ $(field Gid) == "65534 65534 65534 65534" ]] || fail "$c PID 1 gid: $(field Gid)"
+            for cap in CapInh CapPrm CapEff CapBnd CapAmb; do
+              [[ $(field "$cap") == 0000000000000000 ]] || fail "$c PID 1 $cap is $(field "$cap")"
+            done
+            [[ $(field NoNewPrivs) == 1 ]] || fail "$c PID 1 NoNewPrivs is $(field NoNewPrivs)"
+            [[ $(field Seccomp) == 2 ]] || fail "$c PID 1 is not under a seccomp filter"
+            ok "$c: PID 1 runs as 65534 with no capabilities, no_new_privs and seccomp"
+
+            mounts=$(docker exec "$c" cat /proc/mounts)
+            opts() { awk -v p="$1" '$2 == p { print $3 " " $4 }' <<<"$mounts" | tail -n 1; }
+            [[ ",$(opts / | cut -d' ' -f2)," == *,ro,* ]] || fail "$c root filesystem is not read-only: $(opts /)"
+            for p in /tmp /data /config; do
+              read -r fstype flags <<<"$(opts "$p")"
+              [[ $fstype == tmpfs ]] || fail "$c $p is ${fstype:-not mounted}, not tmpfs"
+              for f in rw nosuid nodev noexec; do
+                [[ ",$flags," == *,$f,* ]] || fail "$c $p lacks $f: $flags"
+              done
+            done
+            [[ ",$(opts /etc/caddy-it | cut -d' ' -f2)," == *,ro,* ]] || fail "$c config mount is not read-only"
+            ok "$c: read-only root, noexec/nosuid/nodev tmpfs on /tmp /data /config, read-only config"
+
+            cg() { docker exec "$c" cat "/sys/fs/cgroup/$1"; }
+            [[ $(cg memory.max) == 134217728 ]] || fail "$c memory.max is $(cg memory.max)"
+            [[ $(cg memory.swap.max) == 0 ]] || fail "$c memory.swap.max is $(cg memory.swap.max)"
+            [[ $(cg pids.max) == 64 ]] || fail "$c pids.max is $(cg pids.max)"
+            [[ $(cg cpu.max) == "50000 100000" ]] || fail "$c cpu.max is $(cg cpu.max)"
+            ok "$c: cgroup memory 128 MiB, no swap, 64 pids, half a CPU"
+          done
+
+      # Runs on success, failure and cancellation. Only ledger names under this
+      # job's prefix are removed: no prune, nothing else on the runner.
+      - name: Remove this job's containers and networks
+        if: always()
+        timeout-minutes: 2
+        run: |
+          # Not -e: one failed removal must not stop the others.
+          set +e
+          set -uo pipefail
+          LEDGER="$RUNNER_TEMP/caddy-it/created"
+          if [[ ! -s $LEDGER ]]; then echo "Nothing was created."; exit 0; fi
+          status=0
+          for kind in container network; do
+            while read -r k name; do
+              [[ $k == "$kind" && $name == "$IT_PREFIX"-* ]] || continue
+              if ! docker "$k" inspect "$name" >/dev/null 2>&1; then
+                echo "$k $name: already gone"
+                continue
+              fi
+              if [[ $k == container ]]; then
+                echo "--- last log lines of $name (synthetic only)"
+                docker logs --tail 40 "$name" 2>&1 || true
+                docker rm -f -v "$name" >/dev/null || status=1
+              else
+                docker network rm "$name" >/dev/null || status=1
+              fi
+              if docker "$k" inspect "$name" >/dev/null 2>&1; then
+                echo "::error::$k $name could not be removed"
+                status=1
+              else
+                echo "$k $name: removed"
+              fi
+            done < "$LEDGER"
+          done
+          exit "$status"
