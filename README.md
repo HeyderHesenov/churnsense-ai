@@ -208,7 +208,7 @@ flowchart LR
   SHAP --> R1
   BATCH --> R1
   GEN --> RULES
-  HUB -.-|does not feed| RULES
+  HUB -. does not feed .-> RULES
   HUB --> R2
   RULES --> R2
   RULES -->|evidence copied into a task| WF
