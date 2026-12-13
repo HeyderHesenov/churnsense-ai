@@ -23,7 +23,7 @@ from churnsense.api import middleware
 from churnsense.config import Config, Deployment, load_config
 from churnsense.workspace import public_api, public_gate
 from churnsense.workspace.public_sessions import Limits, Sessions
-from churnsense.workspace.public_storage import WorkspaceRoot
+from churnsense.workspace.public_storage import WorkspaceRoot, new_name
 
 HOST = "testserver"
 ORIGIN = f"https://{HOST}"
@@ -58,6 +58,13 @@ def make_root(tmp_path: Path, name: str = "run-churnsense-v2") -> Path:
     root.mkdir(mode=0o700)
     root.chmod(0o700)
     return root
+
+
+def made(root: WorkspaceRoot) -> str:
+    """A workspace folder made in ``root`` under a new name: the name."""
+    name = new_name()
+    root.create(name)
+    return name
 
 
 def tmpfs_root(tmp_path: Path, name: str = "run-churnsense-v2") -> WorkspaceRoot:

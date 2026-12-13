@@ -86,12 +86,13 @@ class StoreProfile:
     write-ahead logging, ``synchronous = NORMAL`` and SQLite's own size limit.
 
     A number is a public visitor's workspace (``churnsense.workspace.public_sessions``):
-    a rollback journal (``journal_mode = DELETE``, no -wal or -shm file to bound), at
-    most that many pages, dirty pages never spilled into the journal before the commit
-    (``cache_spill = OFF``), a bounded page cache, temporary tables and indices in
-    memory rather than in a file outside the workspace (``temp_store = MEMORY``) and no
-    memory-mapped I/O. Every connection applies all of it and reads each value back: a
-    setting SQLite did not take refuses the connection, it is never assumed.
+    pages of exactly ``PUBLIC_PAGE_SIZE`` bytes, a rollback journal (``journal_mode =
+    DELETE``, no -wal or -shm file to bound), at most that many pages, dirty pages never
+    spilled into the journal before the commit (``cache_spill = OFF``), a bounded page
+    cache, temporary tables and indices in memory rather than in a file outside the
+    workspace (``temp_store = MEMORY``) and no memory-mapped I/O. Every connection
+    applies all of it and reads each value back: a setting SQLite did not take refuses
+    the connection, it is never assumed.
     """
 
     max_page_count: int | None = None
@@ -113,6 +114,8 @@ class StoreProfile:
 LOCAL_PROFILE: Final = StoreProfile()
 #: A public workspace's page cache, in KiB (``PRAGMA cache_size`` takes a negative KiB count).
 PUBLIC_CACHE_KIB: Final = 512
+#: A public workspace database's page size in bytes: with ``max_page_count`` it bounds the file.
+PUBLIC_PAGE_SIZE: Final = 4096
 
 
 def public_profile(max_pages: int) -> StoreProfile:
@@ -428,8 +431,14 @@ def _side_files_owner_only(path: Path) -> None:
             os.close(fd)
 
 
-def _no_links(path: Path) -> None:
-    for candidate in (path, *_side_files(path)):
+def _no_links(path: Path, *, journal: bool = False) -> None:
+    """Refuse a database, -wal or -shm path that is a link; with ``journal``, a -journal too.
+
+    A public workspace (``StoreProfile``) keeps a rollback journal: SQLite would write it
+    through a link, or read one planted there as a hot journal to roll back from.
+    """
+    extra = (path.with_name(path.name + "-journal"),) if journal else ()
+    for candidate in (path, *_side_files(path), *extra):
         if candidate.is_symlink():
             raise StoreError("a workflow database path is a symbolic link; it is not followed")
 
@@ -843,7 +852,7 @@ class Store:
         self.profile = profile
         self._settled = False  # until migrated, the file may still be new or version 1
         _private_folder(self.path.parent)
-        _no_links(self.path)
+        _no_links(self.path, journal=profile.public)
         with contextlib.suppress(FileExistsError):
             os.close(
                 os.open(
@@ -865,7 +874,7 @@ class Store:
         still this application's file, before write-ahead logging or anything else that
         writes: another file put in its place is refused and left as it was.
         """
-        _no_links(self.path)
+        _no_links(self.path, journal=self.profile.public)
         try:
             _side_files_owner_only(self.path)
         except OSError as error:
@@ -982,9 +991,24 @@ class Store:
 def _bound(connection: sqlite3.Connection, max_pages: int) -> None:
     """A public workspace's settings (``StoreProfile``), each read back after it is set.
 
+    The page size comes first, and only a new file takes it: SQLite applies ``page_size``
+    while the file has no page yet - this connection's own, opened before the schema is
+    made - and on a file that has pages it changes nothing (only a ``VACUUM`` would rewrite
+    them, and none is ever run). So the read-back is the file's real page size, and a file
+    made with any other is refused before any setting here can write to it (the journal
+    mode is set after): the cap below bounds the database file's bytes only at
+    ``PUBLIC_PAGE_SIZE``. (A write-ahead log found beside such a file - a public workspace
+    never makes one - is still SQLite's to fold in when its last connection closes.)
+
     ``max_page_count`` is the cap only if SQLite reports exactly it: SQLite never sets it
     below the file's own size, so a file already larger than the cap is refused here.
     """
+    connection.execute(f"PRAGMA page_size = {PUBLIC_PAGE_SIZE}").fetchall()
+    if connection.execute("PRAGMA page_size").fetchone()[0] != PUBLIC_PAGE_SIZE:
+        raise StoreError(
+            f"the workspace database's page size is not {PUBLIC_PAGE_SIZE} bytes "
+            "(the setting page_size); it is not changed"
+        )
     settings: tuple[tuple[str, str, object], ...] = (
         ("journal_mode", "DELETE", "delete"),
         ("max_page_count", str(max_pages), max_pages),

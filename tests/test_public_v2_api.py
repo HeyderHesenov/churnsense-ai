@@ -527,6 +527,7 @@ def _pragmas(connection: sqlite3.Connection) -> dict[str, object]:
     return {
         name: connection.execute(f"PRAGMA {name}").fetchone()[0]
         for name in (
+            "page_size",
             "journal_mode",
             "max_page_count",
             "cache_spill",
@@ -547,6 +548,7 @@ def test_every_connection_to_a_public_database_has_the_public_profile(tmp_path, 
             for _ in range(2):  # each connection is its own: each is set up again
                 with store.connection() as connection:
                     assert _pragmas(connection) == {
+                        "page_size": workflow_store.PUBLIC_PAGE_SIZE,
                         "journal_mode": "delete",
                         "max_page_count": LIMITS.max_pages,
                         "cache_spill": 0,
@@ -595,10 +597,14 @@ class _Ignoring:
         return self._connection.execute(sql)
 
 
-@pytest.mark.parametrize("name", ["journal_mode", "cache_spill", "temp_store", "mmap_size"])
+@pytest.mark.parametrize(
+    "name", ["page_size", "journal_mode", "cache_spill", "temp_store", "mmap_size"]
+)
 def test_a_setting_sqlite_does_not_take_is_refused(tmp_path, name):
     connection = sqlite3.connect(Path(os.path.realpath(tmp_path)) / "w.sqlite3")
     try:
+        if name == "page_size":  # as if this build's default were another size
+            connection.execute("PRAGMA page_size = 8192")
         if name == "journal_mode":
             connection.execute("PRAGMA journal_mode = WAL")
         if name == "mmap_size":
@@ -609,6 +615,130 @@ def test_a_setting_sqlite_does_not_take_is_refused(tmp_path, name):
             workflow_store._bound(_Ignoring(connection, name), 384)
     finally:
         connection.close()
+
+
+def _header_page_size(path: Path) -> int:
+    """The page size written in the file's own header (bytes 16-17, big-endian; 1 = 65536)."""
+    raw = int.from_bytes(path.read_bytes()[16:18], "big")
+    return 65536 if raw == 1 else raw
+
+
+def _files(folder: Path) -> dict[str, str]:
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.iterdir())}
+
+
+def _with_page_size(path: Path, size: int) -> None:
+    """Rewrite a closed workflow database with pages of ``size`` bytes (a rollback-journal
+    file: ``VACUUM`` changes the page size only outside write-ahead logging)."""
+    connection = sqlite3.connect(path, isolation_level=None)
+    try:
+        assert connection.execute("PRAGMA journal_mode = DELETE").fetchone()[0] == "delete"
+        connection.execute(f"PRAGMA page_size = {size}")
+        connection.execute("VACUUM")
+        assert connection.execute("PRAGMA page_size").fetchone()[0] == size
+    finally:
+        connection.close()
+
+
+def test_the_public_page_size_is_4096_bytes_and_bounds_the_workspace():
+    assert workflow_store.PUBLIC_PAGE_SIZE == 4096
+    # The deployed cap: 384 pages of 4096 bytes, 1.5 MiB a workspace database.
+    assert Limits().max_pages * workflow_store.PUBLIC_PAGE_SIZE == 3 * 2**19
+
+
+def test_a_new_public_database_is_made_with_4096_byte_pages(tmp_path):
+    path = Path(os.path.realpath(tmp_path)) / "p" / "w.sqlite3"
+    store = workflow_store.Store(path, profile=workflow_store.public_profile(384))
+    workflow_store_service(store).ensure_scenario()
+    assert _header_page_size(path) == 4096  # what SQLite wrote, not what a pragma reports
+    with store.connection() as connection:
+        assert connection.execute("PRAGMA page_size").fetchone()[0] == 4096
+        pages = connection.execute("PRAGMA page_count").fetchone()[0]
+    assert path.stat().st_size == pages * 4096
+
+
+def test_the_profile_sets_the_page_size_before_the_schema_whatever_was_pending(tmp_path):
+    # As if this SQLite build defaulted to another size: the profile, not the default,
+    # decides the size the schema is written with.
+    path = Path(os.path.realpath(tmp_path)) / "w.sqlite3"
+    connection = sqlite3.connect(path, isolation_level=None)
+    try:
+        connection.execute("PRAGMA page_size = 8192")
+        assert connection.execute("PRAGMA page_size").fetchone()[0] == 8192
+        workflow_store._bound(connection, 384)
+        connection.execute("CREATE TABLE t (x)")
+    finally:
+        connection.close()
+    assert _header_page_size(path) == 4096
+
+
+@pytest.mark.parametrize("size", [1024, 8192, 65536])
+def test_a_database_of_another_page_size_is_refused_and_left_exactly_as_it_was(tmp_path, size):
+    folder = Path(os.path.realpath(tmp_path)) / "p"
+    path = folder / "w.sqlite3"
+    workflow_service = workflow_store_service(
+        workflow_store.Store(path, profile=workflow_store.public_profile(384))
+    )
+    workflow_service.ensure_scenario()
+    _with_page_size(path, size)
+    before = _files(folder)
+    with pytest.raises(workflow_store.StoreError, match="page_size") as caught:
+        workflow_store.Store(path, profile=workflow_store.public_profile(10_000))
+    assert str(path) not in str(caught.value)
+    # Every connection checks again: a store already open refuses the file it now finds.
+    with pytest.raises(workflow_store.StoreError, match="page_size"):
+        workflow_service.store.read(lambda c: c.execute("SELECT 1").fetchone())
+    # Nothing rewritten, nothing left beside it: the same bytes, the same files.
+    assert _files(folder) == before
+    assert _header_page_size(path) == size
+
+
+def test_a_write_ahead_logged_file_of_another_page_size_is_refused_before_any_setting(tmp_path):
+    # A rollback-journal file would look the same whether the journal mode were set before
+    # or after the page-size check; one in write-ahead logging shows it: refused while it
+    # is still in WAL mode (header bytes 18 and 19 are 2), its page size untouched.
+    folder = Path(os.path.realpath(tmp_path)) / "p"
+    path = folder / "w.sqlite3"
+    workflow_store_service(
+        workflow_store.Store(path, profile=workflow_store.public_profile(384))
+    ).ensure_scenario()
+    _with_page_size(path, 8192)
+    connection = sqlite3.connect(path, isolation_level=None)
+    try:
+        assert connection.execute("PRAGMA journal_mode = WAL").fetchone()[0] == "wal"
+    finally:
+        connection.close()
+    assert path.read_bytes()[18:20] == b"\x02\x02"
+    with pytest.raises(workflow_store.StoreError, match="page_size"):
+        workflow_store.Store(path, profile=workflow_store.public_profile(10_000))
+    assert path.read_bytes()[18:20] == b"\x02\x02"
+    assert _header_page_size(path) == 8192
+
+
+def test_the_local_preview_neither_sets_nor_checks_the_page_size(tmp_path):
+    path = Path(os.path.realpath(tmp_path)) / "local" / "w.sqlite3"
+    workflow_store.Store(path)
+    _with_page_size(path, 8192)
+    store = workflow_store.Store(path)  # as it always did: opened, write-ahead logging
+    with store.connection() as connection:
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection.execute("PRAGMA page_size").fetchone()[0] == 8192
+
+
+def test_a_linked_rollback_journal_is_refused_for_a_public_workspace(tmp_path):
+    folder = Path(os.path.realpath(tmp_path)) / "p"
+    path = folder / "w.sqlite3"
+    store = workflow_store.Store(path, profile=workflow_store.public_profile(384))
+    outside = Path(os.path.realpath(tmp_path)) / "outside"
+    outside.write_text("keep me")
+    journal = folder / "w.sqlite3-journal"
+    journal.symlink_to(outside)
+    with pytest.raises(workflow_store.StoreError, match="symbolic link"):
+        store.read(lambda c: c.execute("SELECT 1").fetchone())
+    with pytest.raises(workflow_store.StoreError, match="symbolic link"):
+        workflow_store.Store(path, profile=workflow_store.public_profile(384))
+    assert outside.read_text() == "keep me"
+    assert journal.is_symlink()
 
 
 def test_a_full_workspace_answers_507_and_stays_whole_and_alone(tmp_path, cfg):
@@ -643,6 +773,9 @@ def test_a_full_workspace_answers_507_and_stays_whole_and_alone(tmp_path, cfg):
                 with session.service.store.connection() as connection:
                     assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
                     assert connection.execute("PRAGMA page_count").fetchone()[0] <= 116
+                    assert connection.execute("PRAGMA page_size").fetchone()[0] == 4096
+                # The cap is a cap in bytes: the file never grew past its pages.
+                assert session.service.store.path.stat().st_size <= 116 * 4096
             assert (await b.post(f"{WORKFLOW}/clock/advance", json={"days": 1})).status_code == 200
             # Nothing but workspace folders and SQLite's own files anywhere in the root.
             for path in root.path.rglob("*"):

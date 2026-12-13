@@ -19,6 +19,18 @@ ones being made, and ones whose folder is still to be removed all count - and at
 per-client budget before anything is allocated. A full registry answers 503; a live
 session is never evicted to make room, though expired ones are reclaimed first.
 
+**Made whole, or accounted for.** A new workspace's name is chosen before anything is
+made and tracked from then on (``_making``): it counts against ``max_sessions`` (as a
+reservation) until it is either a registered session or, should anything go wrong, a
+folder pending removal (``_pending``), never neither. The folder, its database and the
+seeded scenario are made in a worker thread, and cancelling the request does not stop
+that thread: Starlette's ``run_in_threadpool`` shields it from anyio's cancellation only,
+and a plain ``Task.cancel`` or ``asyncio.timeout`` ends the await while the thread goes
+on. So the thread is always waited for to its end (``_in_thread``), its global slot held
+until then; whatever it left is then removed, or kept pending - and counted - until it
+can be; and the cancellation is raised only after that, never turned into a session. A
+registry being stopped registers nothing more.
+
 **Expiry on the server, by the monotonic clock.** A session ends ``idle_seconds`` after
 its last authorised request or ``absolute_seconds`` after it was made, whichever comes
 first. Authorised activity renews the idle deadline only; nothing extends the absolute
@@ -55,7 +67,9 @@ the workspace pattern only - before the first new workspace is made.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import contextlib
+import functools
 import hashlib
 import hmac
 import logging
@@ -73,7 +87,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from churnsense.config import RateLimit
-from churnsense.workspace.public_storage import StorageUnavailable, WorkspaceRoot
+from churnsense.workspace.public_storage import StorageUnavailable, WorkspaceRoot, new_name
 from churnsense.workspace.workflow import WorkflowService
 from churnsense.workspace.workflow_store import Store, StoreError, public_profile
 
@@ -95,11 +109,12 @@ WRITES: Final = RateLimit(burst=30, per_seconds=2.0)
 class Limits:
     """Every bound of the public sessions. The defaults are the deployed demo's.
 
-    ``max_pages`` is the page cap of each workspace database (4,096-byte pages): the
-    seeded scenario is 113 pages, the largest workspace the workflow suites build is 125,
-    and two hundred rounds of the heaviest flow (an experiment declared, enrolled, matured
-    and given synthetic outcomes) reach 251; 384 (1.5 MiB) holds all of that, and past it
-    a change is refused whole (507 ``workspace_full``) rather than the file growing.
+    ``max_pages`` is the page cap of each workspace database, whose pages are 4,096 bytes
+    (``workflow_store.PUBLIC_PAGE_SIZE``, set on a new file, checked on every connection):
+    the seeded scenario is 113 pages, the largest workspace the workflow suites build is
+    125, and two hundred rounds of the heaviest flow (an experiment declared, enrolled,
+    matured and given synthetic outcomes) reach 251; 384 (1.5 MiB) holds all of that, and
+    past it a change is refused whole (507 ``workspace_full``) rather than the file growing.
     """
 
     max_sessions: int = 32
@@ -273,6 +288,63 @@ def _digest(token: str) -> bytes:
     return hashlib.sha256(token.encode("ascii")).digest()
 
 
+@dataclass(slots=True)
+class _Making:
+    """A workspace being made: its name, and whether a folder of that name may exist yet."""
+
+    name: str
+    made: bool = False
+
+
+def _retrieved(future: asyncio.Future[object]) -> None:
+    if not future.cancelled():
+        future.exception()  # read, so a dropped error is never reported as lost
+
+
+async def _in_thread[T](work: Callable[[], T]) -> T:
+    """``work`` in the threadpool, waited for to its end however this task is cancelled.
+
+    ``run_in_threadpool`` alone shields the thread from anyio's cancellation only: a plain
+    ``Task.cancel`` or an ``asyncio.timeout`` ends the await at once while the thread goes
+    on with the work, and so does cancelling the task that awaits it - as the event loop's
+    own shutdown does to every task. So what is waited for is the work itself: ``outcome``,
+    which only the thread settles. Its task ending first means either that the thread has
+    the work, and is waited for, or that it never took it, and then never will
+    (``outcome.cancel`` succeeds only before ``set_running_or_notify_cancel``). A
+    cancellation that arrived meanwhile is raised once the work is over, its result or
+    error dropped: the caller accounts for the work from its own records.
+    """
+    outcome: concurrent.futures.Future[T] = concurrent.futures.Future()
+
+    def run() -> None:
+        if not outcome.set_running_or_notify_cancel():
+            return  # given up before it began: it never runs
+        try:
+            result = work()
+        except BaseException as error:  # noqa: BLE001 - handed to the awaiting task, not lost
+            outcome.set_exception(error)
+        else:
+            outcome.set_result(result)
+
+    worker = asyncio.ensure_future(run_in_threadpool(run))
+    finished = asyncio.wrap_future(outcome)
+    finished.add_done_callback(_retrieved)
+    cancelled = False
+    while not outcome.done():
+        if worker.done() and outcome.cancel():
+            break  # its task ended before the thread took the work: it never will
+        try:
+            await asyncio.wait(
+                (finished,) if worker.done() else (finished, worker),
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        except asyncio.CancelledError:
+            cancelled = True
+    if cancelled or outcome.cancelled():
+        raise asyncio.CancelledError
+    return outcome.result()
+
+
 # --- the registry -------------------------------------------------------------------------------
 
 
@@ -292,6 +364,8 @@ class Sessions:
         self._sessions: dict[bytes, Session] = {}
         #: Folders whose session is gone but which are still on disk: they hold capacity.
         self._pending: set[str] = set()
+        #: Folders being made: each is a reservation too, until registered or pending.
+        self._making: set[str] = set()
         self._removing: set[str] = set()
         self._reported: set[str] = set()
         self._reserved = 0
@@ -305,6 +379,7 @@ class Sessions:
         self._reconcile_lock: asyncio.Lock | None = None
         self._sweeper: asyncio.Task[None] | None = None
         self._root_ok: bool | None = None
+        self._closed = False
 
     @classmethod
     def production(cls) -> Sessions:
@@ -322,7 +397,9 @@ class Sessions:
         self._sweeper = asyncio.create_task(self._sweep_forever(), name="public-v2-sweeper")
 
     async def stop(self) -> None:
-        """Stop the sweeper and remove every workspace no request holds."""
+        """Stop the sweeper and remove every workspace no request holds; register no more."""
+        with self._mutex:
+            self._closed = True
         if self._sweeper is not None:
             self._sweeper.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -377,7 +454,7 @@ class Sessions:
             except (StorageUnavailable, OSError):
                 raise storage_unavailable() from None
             with self._mutex:
-                live = {s.workspace for s in self._sessions.values()}
+                live = {s.workspace for s in self._sessions.values()} | self._making
                 self._pending.update(name for name in stale if name not in live)
             if stale:
                 logger.warning("removing %d public workspace(s) left from before", len(stale))
@@ -421,7 +498,10 @@ class Sessions:
             if wait := bucket.take(now):
                 raise rate_limited(wait)
         await self._make_room(now)
+        making = _Making(new_name())
         with self._mutex:
+            if self._closed:
+                raise storage_unavailable()
             if self._held() >= limits.max_sessions:
                 raise session_capacity(self._retry_after(now))
             mine = sum(
@@ -431,25 +511,9 @@ class Sessions:
                 raise session_capacity(self._retry_after(now))
             self._reserved += 1
             self._reserved_by[who] = self._reserved_by.get(who, 0) + 1
+            self._making.add(making.name)
         try:
-            await self._ensure_root()
-            async with self._slot(asyncio.get_running_loop().time() + limits.lock_wait_seconds):
-                workspace, service = await run_in_threadpool(self._new_workspace)
-            token = secrets.token_urlsafe(32)
-            now = self._clock()
-            session = Session(
-                digest=_digest(token),
-                workspace=workspace,
-                service=service,
-                client=who,
-                created=now,
-                last_active=now,
-                writes=_Bucket(limits.writes, now),
-            )
-            with self._mutex:
-                self._sessions[session.digest] = session
-            idle, absolute = session.seconds_left(now, limits)
-            return Opened(token, idle, absolute)
+            return await self._make(making, who)
         finally:
             with self._mutex:
                 self._reserved -= 1
@@ -459,24 +523,68 @@ class Sessions:
                 else:
                     del self._reserved_by[who]
 
-    def _new_workspace(self) -> tuple[str, WorkflowService]:
-        """A folder, its database and the seeded scenario, or nothing at all. In a thread."""
+    async def _make(self, making: _Making, who: bytes) -> Opened:
+        """The new session, registered; or else whatever this attempt made, accounted for.
+
+        On any error or cancellation, from the root check to the registration, a folder
+        that may have been made goes from ``_making`` to ``_pending`` in one step under the
+        mutex - so it is counted throughout - and is then removed, or stays pending (and
+        counted) for the sweeper if it cannot be. Only then is the error raised.
+        """
+        limits = self.limits
         try:
-            name = self.root.create()
-        except (StorageUnavailable, OSError):
-            raise storage_unavailable() from None
+            await self._ensure_root()
+            async with self._slot(asyncio.get_running_loop().time() + limits.lock_wait_seconds):
+                service = await _in_thread(functools.partial(self._new_workspace, making))
+            token = secrets.token_urlsafe(32)
+            now = self._clock()
+            session = Session(
+                digest=_digest(token),
+                workspace=making.name,
+                service=service,
+                client=who,
+                created=now,
+                last_active=now,
+                writes=_Bucket(limits.writes, now),
+            )
+            idle, absolute = session.seconds_left(now, limits)
+            with self._mutex:
+                if self._closed:
+                    raise storage_unavailable()
+                self._making.discard(making.name)
+                self._sessions[session.digest] = session
+            return Opened(token, idle, absolute)
+        except BaseException as error:
+            with self._mutex:
+                self._making.discard(making.name)
+                if making.made:
+                    self._pending.add(making.name)
+            if making.made:
+                await self._remove([making.name])
+            if isinstance(error, (StoreError, OSError)):
+                logger.error("a public workspace could not be made (%s)", type(error).__name__)
+            if isinstance(error, (StorageUnavailable, StoreError, OSError)):
+                raise storage_unavailable() from None
+            raise
+
+    def _new_workspace(self, making: _Making) -> WorkflowService:
+        """The folder, its database and the seeded scenario. In a thread.
+
+        ``making.made`` is set before the folder is asked for, and cleared only when
+        ``create`` says it left nothing: whatever is raised after, a folder may exist.
+        """
+        making.made = True
         try:
-            store = Store(self.root.database(name), profile=public_profile(self.limits.max_pages))
-            service = WorkflowService(store)
-            service.ensure_scenario()
-        except (StoreError, OSError) as error:
-            logger.error("a public workspace could not be made (%s)", type(error).__name__)
-            with contextlib.suppress(StorageUnavailable, OSError):
-                if not self.root.remove(name):
-                    with self._mutex:
-                        self._pending.add(name)
-            raise storage_unavailable() from None
-        return name, service
+            self.root.create(making.name)
+        except StorageUnavailable:
+            making.made = False
+            raise
+        store = Store(
+            self.root.database(making.name), profile=public_profile(self.limits.max_pages)
+        )
+        service = WorkflowService(store)
+        service.ensure_scenario()
+        return service
 
     async def revoke(self, token: str | None) -> None:
         """End the caller's session now. Its folder goes once no request holds it."""
@@ -609,38 +717,58 @@ class Sessions:
 
     async def _remove_pending(self) -> int:
         with self._mutex:
-            names = sorted(self._pending - self._removing)
+            names = sorted(self._pending)
+        return await self._remove(names)
+
+    async def _remove(self, names: list[str]) -> int:
+        """Remove these pending folders, each in a thread waited for to its end; how many went.
+
+        A name no longer pending, or being removed by another pass, is skipped; one that
+        cannot be removed stays pending, counted, and is logged once.
+        """
+        with self._mutex:
+            names = [n for n in names if n in self._pending and n not in self._removing]
             self._removing.update(names)
         removed = 0
         try:
             for name in names:
-                try:
-                    gone = await run_in_threadpool(self.root.remove, name)
-                except (StorageUnavailable, OSError, ValueError) as error:
-                    gone = False
-                    reason = type(error).__name__
-                else:
-                    reason = "unexpected content"
-                with self._mutex:
-                    if gone:
-                        self._pending.discard(name)
-                        self._reported.discard(name)
-                        removed += 1
-                    elif name not in self._reported:
-                        self._reported.add(name)
-                        logger.error("a public workspace could not be removed (%s)", reason)
+                if await _in_thread(functools.partial(self._remove_one, name)):
+                    removed += 1
         finally:
             with self._mutex:
                 self._removing.difference_update(names)
         return removed
 
+    def _remove_one(self, name: str) -> bool:
+        """Remove one pending folder and settle its books, both in the thread: a caller
+        cancelled meanwhile cannot lose the outcome. Whether it is gone."""
+        try:
+            gone = self.root.remove(name)
+        except (StorageUnavailable, OSError, ValueError) as error:
+            gone, reason = False, type(error).__name__
+        else:
+            reason = "unexpected content"
+        with self._mutex:
+            if gone:
+                self._pending.discard(name)
+                self._reported.discard(name)
+                report = False
+            else:
+                report = name not in self._reported
+                self._reported.add(name)
+        if report:
+            logger.error("a public workspace could not be removed (%s)", reason)
+        return gone
+
     # --- for readiness and tests ------------------------------------------------------------
 
     def counts(self) -> dict[str, int]:
-        """How many sessions, folders pending removal, reservations and slot waiters there are."""
+        """How many sessions, folders being made or pending removal, reservations and slot
+        waiters there are."""
         with self._mutex:
             return {
                 "sessions": len(self._sessions),
+                "making": len(self._making),
                 "pending": len(self._pending),
                 "reserved": self._reserved,
                 "slot_waiters": self._slot_waiters,

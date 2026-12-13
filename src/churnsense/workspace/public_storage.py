@@ -12,12 +12,22 @@ there is no second place to try: no ``/tmp``, no ``.local``, no working director
 field, its octal escapes undone, and the mount that covers the root is the one with
 the longest mount point that is the root or its ancestor (the last listed, where one is
 mounted over another). It must be mounted exactly at the root, be ``tmpfs`` with the
-options above, and be the file system the root folder is actually on (its device
-number). Where there is no such table (not Linux) the root is unavailable.
+options above, mount that tmpfs's own top (its mountinfo root is ``/``: not a folder of
+some other tmpfs bound here), and be the file system the root folder is actually on
+(its device number). Where there is no such table (not Linux) the root is unavailable.
 
 **Names are the server's.** A workspace folder is ``ws-`` and 32 random hex digits,
-made with ``secrets``; nothing a request sends ever names one. The folder is 0700, and
-the database inside it is ``DATABASE`` (``churnsense.workspace.workflow_store``).
+made with ``secrets`` (``new_name``); nothing a request sends ever names one. The folder
+is 0700, and the database inside it is ``DATABASE`` (``churnsense.workspace.workflow_store``).
+
+**The folder checked is the folder used.** ``create``, ``stale`` and ``remove`` each open
+the root once, without following a link, check that descriptor (``WorkspaceRoot.check``,
+the write probe included, made through it), confirm the root path still names that very
+folder (device and inode), and then work only relative to it (``dir_fd``): a path
+changed after the check cannot redirect what follows. What a descriptor cannot cover is
+said where it applies: SQLite opens the database by its path (``WorkspaceRoot.database``),
+and a folder is removed by its name, empty, after its contents were checked through its
+own descriptor.
 
 **Removal touches only what this module makes.** ``remove`` works through descriptors
 opened without following links: it takes a name of the workspace pattern only, opens
@@ -73,6 +83,8 @@ class Mount:
 
     major: int
     minor: int
+    #: The folder of the file system mounted here: ``/`` unless a part of it is bound.
+    root: str
     mount_point: str
     options: frozenset[str]
     fstype: str
@@ -106,6 +118,7 @@ def parse_mountinfo(text: str) -> list[Mount]:
             Mount(
                 major=major,
                 minor=minor,
+                root=_unescape(fields[3]),
                 mount_point=_unescape(fields[4]),
                 options=frozenset(fields[5].split(",")),
                 fstype=_unescape(fstype),
@@ -163,6 +176,18 @@ class WorkspaceRoot:
 
     def check(self) -> None:
         """Raise ``StorageUnavailable`` unless the root can hold public workspaces safely."""
+        os.close(self._checked())
+
+    def _checked(self) -> int:
+        """A descriptor of the root that passed every check: the caller uses it, then closes it.
+
+        The root is opened once, without following a link, and each check is of that
+        descriptor: its type, owner and mode, its device against the mount table's entry
+        for the root path, and the write probe, made through it. Last, the root path must
+        still name this very folder (device and inode), so the mount entry read for the
+        path is the descriptor's. Everything the caller does next goes through the
+        descriptor, never the path again.
+        """
         text = str(self.path)
         if not self.path.is_absolute() or os.path.realpath(text) != text:
             raise StorageUnavailable("the workspace root is not a canonical absolute path")
@@ -184,15 +209,25 @@ class WorkspaceRoot:
                 raise StorageUnavailable("the workspace root is not a mount point of its own")
             if mount.fstype != "tmpfs":
                 raise StorageUnavailable("the workspace root is not a tmpfs")
+            if mount.root != "/":
+                raise StorageUnavailable("the workspace root is a part of another tmpfs")
             if (mount.major, mount.minor) != (os.major(info.st_dev), os.minor(info.st_dev)):
                 raise StorageUnavailable("the workspace root is not on its own mount")
             if not mount.options >= REQUIRED_OPTIONS:
                 raise StorageUnavailable(
                     "the workspace root's tmpfs lacks one of rw, nosuid, nodev, noexec"
                 )
+            try:
+                named = self.path.lstat()
+            except OSError:
+                named = None
+            if named is None or (named.st_dev, named.st_ino) != (info.st_dev, info.st_ino):
+                raise StorageUnavailable("the workspace root changed while it was checked")
             self._probe(fd)
-        finally:
+        except BaseException:
             os.close(fd)
+            raise
+        return fd
 
     @staticmethod
     def _probe(fd: int) -> None:
@@ -213,24 +248,32 @@ class WorkspaceRoot:
 
     # --- the workspaces in it ----------------------------------------------------------------
 
-    def create(self) -> str:
-        """A new, empty, owner-only workspace folder in the checked root; its name."""
-        self.check()
-        fd = self._open()
+    def create(self, name: str) -> None:
+        """Make the workspace folder ``name`` (``new_name``): new, empty, owner-only.
+
+        ``StorageUnavailable`` means no folder was left by this call: the root failed its
+        check, the name was taken, or the folder made could not be finished and was
+        removed again. Any other error means a folder of that name may be left, and the
+        caller must account for it.
+        """
+        _require_name(name)
+        root = self._checked()
         try:
-            name = f"ws-{secrets.token_hex(16)}"
             try:
-                os.mkdir(name, 0o700, dir_fd=fd)
-                folder = os.open(name, _DIRECTORY, dir_fd=fd)
+                os.mkdir(name, 0o700, dir_fd=root)
             except OSError:
                 raise StorageUnavailable("a workspace folder could not be made") from None
             try:
-                os.fchmod(folder, 0o700)
-            finally:
-                os.close(folder)
-            return name
+                folder = os.open(name, _DIRECTORY, dir_fd=root)
+                try:
+                    os.fchmod(folder, 0o700)
+                finally:
+                    os.close(folder)
+            except OSError:
+                os.rmdir(name, dir_fd=root)  # made empty just now; if this fails, it is said
+                raise StorageUnavailable("a workspace folder could not be made") from None
         finally:
-            os.close(fd)
+            os.close(root)
 
     def database(self, name: str) -> Path:
         """The database path of the workspace folder ``name`` (one this module made)."""
@@ -238,8 +281,8 @@ class WorkspaceRoot:
         return self.path / name / DATABASE
 
     def stale(self) -> list[str]:
-        """The workspace folders in the root: only names of the workspace pattern."""
-        fd = self._open()
+        """The workspace folders in the checked root: only names of the workspace pattern."""
+        fd = self._checked()
         try:
             # By descriptor (no Path can): the folder listed is the one checked.
             names = os.listdir(fd)  # noqa: PTH208
@@ -250,13 +293,16 @@ class WorkspaceRoot:
     def remove(self, name: str) -> bool:
         """Remove the workspace ``name``: whether it is gone (or never was).
 
-        Unlinks the database and SQLite's side files only, through descriptors opened
-        without following links, then the folder if nothing else is left in it. Anything
-        unexpected - another owner, another file, a folder inside - is left as it is and
-        reported as not removed.
+        Works in the checked root only, through descriptors opened without following
+        links: unlinks the database and SQLite's side files only, then the folder if
+        nothing else is left in it. A folder of another owner or on another file system,
+        an entry swapped while it was looked at, another file or a folder inside is left
+        as it is and reported as not removed (or raised, as ``OSError``). An entry of the
+        workspace pattern that is not a folder - a link or a file, which this module never
+        makes - is unlinked as an entry: a link is never followed.
         """
         _require_name(name)
-        root = self._open()
+        root = self._checked()
         try:
             try:
                 info = os.stat(name, dir_fd=root, follow_symlinks=False)
@@ -264,19 +310,30 @@ class WorkspaceRoot:
                 return True
             if not stat.S_ISDIR(info.st_mode):
                 if stat.S_ISLNK(info.st_mode) or stat.S_ISREG(info.st_mode):
-                    os.unlink(name, dir_fd=root)  # the entry itself: a link is never followed
+                    with contextlib.suppress(FileNotFoundError):
+                        os.unlink(name, dir_fd=root)  # the entry itself: a link is never followed
                     return True
                 return False
-            if info.st_uid != os.geteuid():
-                return False
-            folder = os.open(name, _DIRECTORY, dir_fd=root)
+            folder = os.open(name, _DIRECTORY, dir_fd=root)  # a link swapped in: ELOOP
             try:
+                held = os.fstat(folder)
+                if (
+                    (held.st_dev, held.st_ino) != (info.st_dev, info.st_ino)
+                    or held.st_uid != os.geteuid()
+                    or held.st_dev != os.fstat(root).st_dev
+                ):
+                    # Swapped since it was looked at, another owner's, or another file
+                    # system mounted here: nothing in it is touched.
+                    return False
                 left = False
                 for entry in os.listdir(folder):  # noqa: PTH208 - by descriptor, never by path
                     if entry not in SQLITE_FILES:
                         left = True
                         continue
-                    kind = os.stat(entry, dir_fd=folder, follow_symlinks=False).st_mode
+                    try:
+                        kind = os.stat(entry, dir_fd=folder, follow_symlinks=False).st_mode
+                    except FileNotFoundError:
+                        continue  # SQLite removed its own journal meanwhile
                     if stat.S_ISDIR(kind):
                         left = True
                         continue
@@ -291,6 +348,11 @@ class WorkspaceRoot:
             return True
         finally:
             os.close(root)
+
+
+def new_name() -> str:
+    """A new workspace folder name: ``ws-`` and 128 random bits, from ``secrets``."""
+    return f"ws-{secrets.token_hex(16)}"
 
 
 def _require_name(name: str) -> None:

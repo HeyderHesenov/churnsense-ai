@@ -11,17 +11,20 @@ import asyncio
 import contextlib
 import dataclasses
 import datetime
+import gc
 import logging
+import threading
+import time
 from pathlib import Path
 
 import pytest
 
 from churnsense.config import RateLimit
-from churnsense.workspace import public_sessions
+from churnsense.workspace import public_sessions, public_storage
 from churnsense.workspace.public_sessions import Limits, PublicError, Sessions
 from churnsense.workspace.public_storage import DATABASE, WorkspaceRoot
 from churnsense.workspace.workflow_schemas import AdvanceClockRequest
-from tests.public_v2 import Clock, base_mounts, make_root, mount_line, tmpfs_root
+from tests.public_v2 import Clock, base_mounts, made, make_root, mount_line, tmpfs_root
 
 ROOMY = RateLimit(burst=1000, per_seconds=1.0)
 #: Generous budgets, so a test meets only the limit it is about.
@@ -420,6 +423,7 @@ def test_the_sweeper_never_removes_a_workspace_a_request_holds(tmp_path):
             # Out of the registry the moment the last lease ends; the folder at the next sweep.
             assert sessions.counts() == {
                 "sessions": 0,
+                "making": 0,
                 "pending": 1,
                 "reserved": 0,
                 "slot_waiters": 0,
@@ -713,9 +717,9 @@ def test_creation_is_rate_limited_per_client_before_anything_is_allocated(tmp_pa
     async def main():
         clock = Clock()
         root = tmpfs_root(tmp_path)
-        made = []
+        calls = []
         create = root.create
-        monkeypatch.setattr(root, "create", lambda: made.append(1) or create())
+        monkeypatch.setattr(root, "create", lambda name: calls.append(1) or create(name))
         limits = _limits(creations=RateLimit(burst=2, per_seconds=60.0))
         async with _registry(root, limits, clock) as sessions:
             a = await _new(sessions, "203.0.113.1")
@@ -725,7 +729,7 @@ def test_creation_is_rate_limited_per_client_before_anything_is_allocated(tmp_pa
                 await sessions.open(None, "203.0.113.1")
             assert _error(caught) == (429, "rate_limited")
             assert caught.value.headers == {"Retry-After": "60"}
-            assert len(made) == 2  # the refused one allocated nothing
+            assert len(calls) == 2  # the refused one allocated nothing
             assert sessions.counts()["reserved"] == 0
             await _new(sessions, "203.0.113.2")  # another client has its own budget
             clock.advance(60)
@@ -780,6 +784,7 @@ def test_an_unavailable_root_refuses_creation_and_makes_nothing_anywhere(tmp_pat
             assert caught.value.detail == "Demo workspaces are unavailable right now."
             assert sessions.counts() == {
                 "sessions": 0,
+                "making": 0,
                 "pending": 0,
                 "reserved": 0,
                 "slot_waiters": 0,
@@ -813,7 +818,7 @@ def test_a_database_that_cannot_be_made_leaves_no_folder_and_no_session(tmp_path
 def test_startup_removes_only_stale_workspace_folders(tmp_path):
     async def main():
         root = tmpfs_root(tmp_path)
-        stale = [root.create(), root.create()]
+        stale = [made(root), made(root)]
         (root.path / stale[0] / DATABASE).write_bytes(b"x")
         (root.path / "lost+found").mkdir()
         (root.path / "notes.txt").write_text("keep")
@@ -912,3 +917,506 @@ def test_the_mount_line_helper_is_what_the_check_reads(tmp_path):
     # Guards the fixtures themselves: a mount table without the root is refused.
     root = make_root(tmp_path, "r")
     WorkspaceRoot(root, mountinfo=lambda: base_mounts() + mount_line(root)).check()
+
+
+# --- making a workspace: cancellation, failure, shutdown ----------------------------------------
+
+
+class Gate:
+    """Stops the worker thread making a workspace at one point, until the test opens it.
+
+    Threading events, not sleeps: the test waits until the thread is exactly there, does
+    what it tests, then lets the thread go on.
+    """
+
+    def __init__(self) -> None:
+        self.reached = threading.Event()
+        self.go = threading.Event()
+
+    def __call__(self) -> None:
+        self.reached.set()
+        assert self.go.wait(30), "the test never opened the gate"
+
+    async def wait(self) -> None:
+        assert await asyncio.to_thread(self.reached.wait, 30), "the thread never got there"
+
+
+def _gate_seeding(monkeypatch, gate: Gate, *, after: bool = False) -> None:
+    """Hold the thread as it seeds the scenario: the folder and database already exist; with
+    ``after``, the seeded workspace is complete and only its registration is left."""
+    seed = public_sessions.WorkflowService.ensure_scenario
+
+    def gated(self):
+        if not after:
+            gate()
+        result = seed(self)
+        if after:
+            gate()
+        return result
+
+    monkeypatch.setattr(public_sessions.WorkflowService, "ensure_scenario", gated)
+
+
+async def _until(condition, seconds: float = 30.0) -> None:
+    """Wait until ``condition()`` holds: a bound for a hung test, never a timing assumption."""
+    deadline = asyncio.get_running_loop().time() + seconds
+    while not condition():
+        assert asyncio.get_running_loop().time() < deadline, "the state was never reached"
+        await asyncio.sleep(0.001)
+
+
+def _settled(sessions: Sessions) -> None:
+    """Every count, reservation, slot, waiter and tracking set back at rest."""
+    assert sessions.counts() == {
+        "sessions": 0,
+        "making": 0,
+        "pending": 0,
+        "reserved": 0,
+        "slot_waiters": 0,
+    }
+    assert sessions._reserved_by == {}
+    assert sessions._removing == set()
+    assert not sessions._slots.locked()
+
+
+async def _cancelled_while_held(sessions: Sessions, gate: Gate, root: WorkspaceRoot) -> None:
+    """Cancel a creation held in its thread; it must neither end nor free anything before the
+    thread does, then leave nothing at all."""
+    opening = asyncio.create_task(sessions.open(None, "203.0.113.1"))
+    await gate.wait()
+    assert len(_folders(root)) == 1
+    opening.cancel()
+    for _ in range(5):
+        await asyncio.sleep(0)
+    # The thread is still at work: the request waits for it, holding its slot and capacity.
+    assert not opening.done()
+    assert sessions._slots.locked()
+    assert sessions.counts()["making"] == 1
+    assert sessions.counts()["reserved"] == 1
+    # The sweeper, run now, never touches a folder being made.
+    assert await sessions.sweep() == 0
+    assert len(_folders(root)) == 1
+    gate.go.set()
+    with pytest.raises(asyncio.CancelledError):
+        await opening
+    assert _folders(root) == []
+
+
+@pytest.mark.parametrize("after", [False, True], ids=["while-seeding", "before-registration"])
+def test_a_creation_cancelled_in_its_thread_leaves_no_folder_and_frees_everything(
+    tmp_path, monkeypatch, after
+):
+    async def main():
+        gate = Gate()
+        _gate_seeding(monkeypatch, gate, after=after)
+        root = tmpfs_root(tmp_path)
+        async with _registry(root, _limits(db_slots=1)) as sessions:
+            await _cancelled_while_held(sessions, gate, root)
+            _settled(sessions)
+            await _new(sessions)  # the registry is as usable as before
+            assert len(_folders(root)) == 1
+
+    _run(main())
+
+
+def test_a_creation_that_times_out_in_its_thread_says_timeout_and_leaves_nothing(
+    tmp_path, monkeypatch
+):
+    async def main():
+        gate = Gate()
+        _gate_seeding(monkeypatch, gate)
+        root = tmpfs_root(tmp_path)
+        async with _registry(root) as sessions:
+            loop = asyncio.get_running_loop()
+
+            async def bounded():
+                async with asyncio.timeout(None) as limit:
+                    await gate.wait()
+                    limit.reschedule(loop.time())  # the deadline passes while it works
+                    return await opening
+
+            opening = asyncio.ensure_future(sessions.open(None, "203.0.113.1"))
+            waiting = asyncio.create_task(bounded())
+            await gate.wait()
+            await _until(lambda: waiting.cancelling() > 0)  # the deadline has passed
+            for _ in range(5):
+                await asyncio.sleep(0)
+            assert not opening.done()
+            gate.go.set()
+            with pytest.raises(TimeoutError):
+                await waiting
+            with pytest.raises(asyncio.CancelledError):
+                await opening
+            assert _folders(root) == []
+            _settled(sessions)
+
+    _run(main())
+
+
+def test_cancelling_again_while_the_thread_works_still_waits_for_it(tmp_path, monkeypatch):
+    async def main():
+        gate = Gate()
+        _gate_seeding(monkeypatch, gate)
+        root = tmpfs_root(tmp_path)
+        async with _registry(root) as sessions:
+            opening = asyncio.create_task(sessions.open(None, "203.0.113.1"))
+            await gate.wait()
+            for _ in range(3):
+                opening.cancel()
+                for _ in range(3):
+                    await asyncio.sleep(0)
+                assert not opening.done()
+            gate.go.set()
+            with pytest.raises(asyncio.CancelledError):
+                await opening
+            assert _folders(root) == []
+            _settled(sessions)
+
+    _run(main())
+
+
+def test_a_creation_cancelled_while_waiting_for_a_slot_makes_nothing(tmp_path, monkeypatch):
+    async def main():
+        root = tmpfs_root(tmp_path)
+        async with _registry(root, _limits(db_slots=1)) as sessions:
+            token = await _new(sessions)
+            holder = Holder(sessions, token)  # holds the only slot
+            await holder.entered.wait()
+            opening = asyncio.create_task(sessions.open(None, "203.0.113.2"))
+            # Its root check runs in a thread first: wait for the state, not for a time.
+            await _until(lambda: sessions.counts()["slot_waiters"] == 1)
+            opening.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await opening
+            assert len(_folders(root)) == 1  # the holder's only
+            counts = sessions.counts()
+            assert (counts["making"], counts["pending"], counts["reserved"]) == (0, 0, 0)
+            assert counts["slot_waiters"] == 0
+            await holder.release()
+            await sessions.revoke(token)
+            _settled(sessions)
+
+    _run(main())
+
+
+@pytest.mark.parametrize("where", ["store", "seeding"])
+@pytest.mark.parametrize("error", [RuntimeError, ValueError, MemoryError])
+def test_an_unexpected_error_after_the_folder_is_made_removes_it_and_is_raised(
+    tmp_path, monkeypatch, where, error
+):
+    async def main():
+        root = tmpfs_root(tmp_path)
+
+        def broken(*_args, **_kwargs):
+            raise error("unexpected")
+
+        if where == "store":
+            monkeypatch.setattr(public_sessions, "Store", broken)
+        else:
+            monkeypatch.setattr(public_sessions.WorkflowService, "ensure_scenario", broken)
+        async with _registry(root) as sessions:
+            with pytest.raises(error):  # a bug stays a bug: not answered as storage
+                await sessions.open(None, "203.0.113.1")
+            assert _folders(root) == []
+            _settled(sessions)
+            monkeypatch.undo()
+            await _new(sessions)
+
+    _run(main())
+
+
+def test_a_folder_whose_clean_up_fails_stays_pending_and_holds_its_capacity(
+    tmp_path, monkeypatch, caplog
+):
+    async def main():
+        root = tmpfs_root(tmp_path)
+
+        def broken(self):
+            raise public_sessions.StoreError("disk I/O error")
+
+        monkeypatch.setattr(public_sessions.WorkflowService, "ensure_scenario", broken)
+        remove = root.remove
+
+        def unavailable(name):
+            raise public_sessions.StorageUnavailable("the workspace root cannot be written")
+
+        monkeypatch.setattr(root, "remove", unavailable)
+        limits = _limits(max_sessions=2, max_sessions_per_client=2)
+        async with _registry(root, limits) as sessions:
+            with pytest.raises(PublicError) as caught:
+                await sessions.open(None, "203.0.113.1")
+            assert _error(caught) == (503, "storage_unavailable")
+            # Left on disk, and in the books: pending, counted, never forgotten.
+            assert len(_folders(root)) == 1
+            counts = sessions.counts()
+            assert (counts["pending"], counts["making"], counts["reserved"]) == (1, 0, 0)
+            monkeypatch.setattr(public_sessions.WorkflowService, "ensure_scenario", _seed)
+            await _new(sessions)
+            with pytest.raises(PublicError) as caught:
+                await sessions.open(None, "203.0.113.9")
+            assert _error(caught) == (503, "session_capacity_exceeded")
+            monkeypatch.setattr(root, "remove", remove)
+            assert await sessions.sweep() == 1
+            assert len(_folders(root)) == 1  # the live session's only
+            await _new(sessions)
+
+    with caplog.at_level(logging.ERROR, logger=public_sessions.__name__):
+        _run(main())
+    messages = [r.getMessage() for r in caplog.records if r.name == public_sessions.__name__]
+    assert messages == [
+        "a public workspace could not be removed (StorageUnavailable)",
+        "a public workspace could not be made (StoreError)",
+    ]
+    assert not any(str(tmp_path) in m or "ws-" in m for m in messages)
+
+
+_seed = public_sessions.WorkflowService.ensure_scenario
+
+
+def test_a_folder_left_by_a_failed_create_is_accounted_for(tmp_path, monkeypatch):
+    async def main():
+        root = tmpfs_root(tmp_path)
+
+        def refused(*_args, **_kwargs):
+            raise PermissionError("no")
+
+        monkeypatch.setattr(public_storage.os, "fchmod", refused)
+        monkeypatch.setattr(public_storage.os, "rmdir", refused)
+        async with _registry(root) as sessions:
+            with pytest.raises(PublicError) as caught:
+                await sessions.open(None, "203.0.113.1")
+            assert _error(caught) == (503, "storage_unavailable")
+            assert len(_folders(root)) == 1
+            assert sessions.counts()["pending"] == 1  # neither lost nor counted as made
+            monkeypatch.undo()
+            assert await sessions.sweep() == 1
+            _settled(sessions)
+
+    _run(main())
+
+
+def test_a_root_that_fails_its_check_inside_create_leaves_nothing_pending(tmp_path):
+    async def main():
+        root = tmpfs_root(tmp_path)
+        async with _registry(root) as sessions:
+            table = base_mounts()  # from now on, not a tmpfs
+
+            def ready_once(self=sessions) -> bool:
+                root._mountinfo = lambda: table  # the check inside create fails
+                return True
+
+            sessions.ready = ready_once
+            with pytest.raises(PublicError) as caught:
+                await sessions.open(None, "203.0.113.1")
+            assert _error(caught) == (503, "storage_unavailable")
+            # Nothing was made, so nothing is pending: no phantom holds capacity.
+            assert _folders(root) == []
+            _settled(sessions)
+
+    _run(main())
+
+
+def test_capacity_is_never_exceeded_while_a_creation_or_its_clean_up_is_under_way(
+    tmp_path, monkeypatch
+):
+    async def main():
+        gate = Gate()
+        _gate_seeding(monkeypatch, gate)
+        root = tmpfs_root(tmp_path)
+        limits = _limits(max_sessions=1, max_sessions_per_client=1)
+        async with _registry(root, limits) as sessions:
+            opening = asyncio.create_task(sessions.open(None, "203.0.113.1"))
+            await gate.wait()
+            for client in ("203.0.113.1", "203.0.113.2"):
+                with pytest.raises(PublicError) as caught:
+                    await sessions.open(None, client)
+                assert _error(caught) == (503, "session_capacity_exceeded")
+            opening.cancel()
+            for _ in range(5):
+                await asyncio.sleep(0)
+            with pytest.raises(PublicError) as caught:  # cancelled, its thread still at work
+                await sessions.open(None, "203.0.113.2")
+            assert _error(caught) == (503, "session_capacity_exceeded")
+            gate.go.set()
+            with pytest.raises(asyncio.CancelledError):
+                await opening
+            monkeypatch.undo()
+            await _new(sessions, "203.0.113.2")  # the capacity came back, once and whole
+
+    _run(main())
+
+
+def test_a_restart_clean_up_never_takes_a_folder_being_made(tmp_path, monkeypatch):
+    async def main():
+        gate = Gate()
+        _gate_seeding(monkeypatch, gate)
+        root = tmpfs_root(tmp_path)
+        async with _registry(root) as sessions:
+            opening = asyncio.create_task(sessions.open(None, "203.0.113.1"))
+            await gate.wait()
+            sessions._reconciled = False  # the reconciliation runs again, mid-creation
+            await sessions._ensure_root()
+            assert len(_folders(root)) == 1
+            assert sessions.counts()["pending"] == 0
+            gate.go.set()
+            assert (await opening).token is not None
+            assert len(_folders(root)) == 1
+
+    _run(main())
+
+
+def test_a_creation_under_way_when_the_registry_stops_registers_nothing(tmp_path, monkeypatch):
+    async def main():
+        gate = Gate()
+        _gate_seeding(monkeypatch, gate)
+        root = tmpfs_root(tmp_path)
+        calls = []
+        create = root.create
+        monkeypatch.setattr(root, "create", lambda name: calls.append(name) or create(name))
+        sessions = Sessions(root, LIMITS, Clock())
+        await sessions.start()
+        opening = asyncio.create_task(sessions.open(None, "203.0.113.1"))
+        await gate.wait()
+        await sessions.stop()
+        assert len(_folders(root)) == 1  # still being made: stop leaves it to its maker
+        gate.go.set()
+        with pytest.raises(PublicError) as caught:
+            await opening
+        assert _error(caught) == (503, "storage_unavailable")
+        assert _folders(root) == []
+        assert sessions.counts()["sessions"] == 0
+        # And a request after the stop is refused before anything is allocated.
+        with pytest.raises(PublicError) as caught:
+            await sessions.open(None, "203.0.113.2")
+        assert _error(caught) == (503, "storage_unavailable")
+        assert _folders(root) == []
+        assert sessions.counts()["reserved"] == 0
+        assert len(calls) == 1  # the one under way; nothing was even asked for after
+
+    _run(main())
+
+
+def test_a_removal_cancelled_in_its_thread_is_waited_for(tmp_path, monkeypatch):
+    async def main():
+        gate = Gate()
+        root = tmpfs_root(tmp_path)
+        async with _registry(root) as sessions:
+            token = await _new(sessions)
+            remove = root.remove
+
+            def gated(name):
+                gate()
+                return remove(name)
+
+            monkeypatch.setattr(root, "remove", gated)
+            revoking = asyncio.create_task(sessions.revoke(token))
+            await gate.wait()
+            revoking.cancel()
+            for _ in range(5):
+                await asyncio.sleep(0)
+            assert not revoking.done()
+            # Not removed twice at once: a second pass skips the folder being removed.
+            assert await sessions.sweep() == 0
+            gate.go.set()
+            with pytest.raises(asyncio.CancelledError):
+                await revoking
+            # Removed, and its books settled in the thread: nothing left for a later pass.
+            assert _folders(root) == []
+            assert sessions.counts()["pending"] == 0
+            assert await sessions.sweep() == 0
+            _settled(sessions)
+
+    _run(main())
+
+
+def test_in_thread_returns_the_result_or_raises_the_error_when_not_cancelled():
+    async def main():
+        assert await public_sessions._in_thread(lambda: 42) == 42
+        with pytest.raises(ZeroDivisionError):
+            await public_sessions._in_thread(lambda: 1 / 0)
+
+    _run(main())
+
+
+def test_in_thread_drops_a_cancelled_works_error_without_a_lost_exception_warning():
+    async def main():
+        gate = Gate()
+        lost: list[dict] = []
+        asyncio.get_running_loop().set_exception_handler(lambda _loop, ctx: lost.append(ctx))
+
+        def failing():
+            gate()
+            raise ZeroDivisionError
+
+        task = asyncio.create_task(public_sessions._in_thread(failing))
+        await gate.wait()
+        task.cancel()
+        gate.go.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        gc.collect()
+        assert lost == []
+
+    _run(main())
+
+
+def test_in_thread_waits_for_its_work_even_through_the_event_loops_shutdown():
+    # asyncio.run's shutdown cancels every task - the one awaiting and the threadpool's own -
+    # and waits for them: the work, still running then, must be waited for too.
+    gate = Gate()
+    finished = threading.Event()
+
+    def work() -> None:
+        gate()
+        time.sleep(0.2)  # still running when the shutdown cancels everything
+        finished.set()
+
+    running: list[asyncio.Task[None]] = []
+
+    async def main() -> None:
+        running.append(asyncio.create_task(public_sessions._in_thread(work)))
+        await gate.wait()
+        gate.go.set()  # and return at once: the loop shuts down around the running work
+
+    asyncio.run(main())
+    assert finished.is_set()
+    assert running[0].cancelled()
+
+
+def test_in_thread_gives_up_work_its_thread_never_took(monkeypatch):
+    # Its task cancelled before the threadpool took the work: the work never runs, and the
+    # call ends. Run in a loop of its own, in a thread joined with a bound, so a call that
+    # waited forever fails this test rather than hanging the suite.
+    ran = threading.Event()
+
+    async def never_runs(_func):
+        await asyncio.Event().wait()  # the threadpool never gets to it
+
+    monkeypatch.setattr(public_sessions, "run_in_threadpool", never_runs)
+
+    def threadpool_tasks() -> list[asyncio.Task]:
+        return [t for t in asyncio.all_tasks() if t.get_coro().__name__ == "never_runs"]
+
+    async def main():
+        task = asyncio.create_task(public_sessions._in_thread(ran.set))
+        await _until(lambda: len(threadpool_tasks()) == 1)
+        threadpool_tasks()[0].cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    ended: list[BaseException | None] = []
+
+    def in_its_own_loop() -> None:
+        try:
+            asyncio.run(main())
+        except BaseException as error:  # noqa: BLE001 - reported to the test below
+            ended.append(error)
+        else:
+            ended.append(None)
+
+    runner = threading.Thread(target=in_its_own_loop, daemon=True)
+    runner.start()
+    runner.join(30)
+    assert not runner.is_alive(), "the call waited forever for work no thread would do"
+    assert ended == [None]
+    assert not ran.is_set()
