@@ -56,6 +56,20 @@ only ever used from the loop that made them, and the thread doing the SQLite wor
 nothing that belongs to a loop. A workspace's folder is removed only from the registry's
 own bookkeeping, after the session has left the dictionary with no reference held.
 
+**The thread's work, not the request, decides when a lease ends.** A request's task can
+be cancelled while its route's thread is still at work - uvicorn does exactly that to
+every request left when its graceful shutdown times out, and then stops the application
+at once - and the thread goes on: nothing stops a running thread. So a lease hands out
+the session's service wrapped (``_Held``): every call into it, from whichever thread,
+is counted while it runs, and no call starts once the lease is over. Ending, the lease
+first waits for the calls still running - through any cancellation, which it raises
+after - and only then gives back its slot, its lock and its reference. Every database
+access of a route is a call into that service (``churnsense.workspace.workflow_api``),
+so while a thread can touch a workspace's file, its session is held: it is neither
+retired nor removed, no other request enters it, and the slot it uses stays taken.
+``stop`` refuses new leases and waits for those held to end (``drain_seconds`` at most)
+before it removes anything; a workspace still held then is left in place, never removed.
+
 **One process.** The registry is in this process's memory, made and stopped with the
 application (``start``, ``stop``). The deployed command runs one worker
 (``Dockerfile``, checked by ``tests/test_deploy.py``); several workers or replicas would
@@ -81,7 +95,7 @@ from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Final
+from typing import Final, cast
 
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -115,6 +129,10 @@ class Limits:
     125, and two hundred rounds of the heaviest flow (an experiment declared, enrolled,
     matured and given synthetic outcomes) reach 251; 384 (1.5 MiB) holds all of that, and
     past it a change is refused whole (507 ``workspace_full``) rather than the file growing.
+
+    ``drain_seconds`` bounds how long ``Sessions.stop`` waits for the leases still held:
+    uvicorn's graceful shutdown (20 s) and this (5 s) fit in the container's stop grace
+    period (30 s, ``deploy/compose.yaml``).
     """
 
     max_sessions: int = 32
@@ -129,6 +147,7 @@ class Limits:
     creations: RateLimit = CREATIONS
     writes: RateLimit = WRITES
     sweep_seconds: float = 60.0
+    drain_seconds: float = 5.0
 
     def __post_init__(self) -> None:
         counts = (
@@ -146,6 +165,7 @@ class Limits:
             self.absolute_seconds,
             self.lock_wait_seconds,
             self.sweep_seconds,
+            self.drain_seconds,
         )
         if not all(s > 0 for s in seconds):
             raise ValueError("session durations must be positive")
@@ -301,6 +321,80 @@ def _retrieved(future: asyncio.Future[object]) -> None:
         future.exception()  # read, so a dropped error is never reported as lost
 
 
+class LeaseEnded(RuntimeError):
+    """A call into a workspace's service after its lease was over: refused, never run."""
+
+
+class _Held:
+    """A session's service as one lease hands it out.
+
+    Each call of one of its public methods is counted while it runs, from whatever thread
+    makes it (a ``threading.Lock`` guards the count: it is touched by worker threads and
+    the loop alike, never across the call itself). ``end`` - on the loop - stops any new
+    call from starting and waits for those running; the last of them wakes it through
+    ``call_soon_threadsafe``, so no asyncio primitive is ever touched from a thread.
+    By name it offers the service's public methods only, each wrapped (no attribute, no
+    private method, no ``__wrapped__``); it is a guard for the routes, which use nothing
+    else, not a sandbox: the service itself stays in a slot of its own.
+
+    Not shielded from anyio: ``end`` catches each cancellation and waits again, so a task
+    inside a cancelled anyio scope that is also natively cancelled while the thread works
+    goes round once per turn of the loop until the thread is done - correct, but busy. The
+    public routes run in no such scope (their thread is awaited under Starlette's shield).
+    """
+
+    __slots__ = ("_calls", "_guard", "_idle", "_loop", "_over", "_service")
+
+    def __init__(self, service: WorkflowService, loop: asyncio.AbstractEventLoop) -> None:
+        self._service = service
+        self._loop = loop
+        self._guard = Lock()
+        self._calls = 0
+        self._over = False
+        self._idle = asyncio.Event()
+
+    def __getattr__(self, name: str) -> Callable[..., object]:
+        method = None if name.startswith("_") else getattr(self._service, name, None)
+        if not callable(method):
+            raise AttributeError(f"a leased workspace service offers its methods only: {name}")
+
+        def held(*args: object, **kwargs: object) -> object:
+            with self._guard:
+                if self._over:
+                    raise LeaseEnded("the workspace's lease is over")
+                self._calls += 1
+            try:
+                return method(*args, **kwargs)
+            finally:
+                with self._guard:
+                    self._calls -= 1
+                    last = self._over and self._calls == 0
+                if last:
+                    with contextlib.suppress(RuntimeError):  # the loop is already closed
+                        self._loop.call_soon_threadsafe(self._idle.set)
+
+        return held
+
+    def running(self) -> int:
+        with self._guard:
+            return self._calls
+
+    async def end(self) -> None:
+        """No call starts from now on; return once none is running. A cancellation that
+        arrives meanwhile is raised after that, never before: the thread's work, not the
+        request, decides when the workspace is free."""
+        with self._guard:
+            self._over = True
+        cancelled = False
+        while self.running():
+            try:
+                await self._idle.wait()
+            except asyncio.CancelledError:
+                cancelled = True
+        if cancelled:
+            raise asyncio.CancelledError
+
+
 async def _in_thread[T](work: Callable[[], T]) -> T:
     """``work`` in the threadpool, waited for to its end however this task is cancelled.
 
@@ -380,6 +474,8 @@ class Sessions:
         self._sweeper: asyncio.Task[None] | None = None
         self._root_ok: bool | None = None
         self._closed = False
+        #: Set on the loop whenever a lease ends: what ``stop`` waits on.
+        self._released: asyncio.Event | None = None
 
     @classmethod
     def production(cls) -> Sessions:
@@ -392,12 +488,22 @@ class Sessions:
         """Make the loop-bound primitives, clean up after a restart, and start the sweeper."""
         self._slots = asyncio.Semaphore(self.limits.db_slots)
         self._reconcile_lock = asyncio.Lock()
+        self._released = asyncio.Event()
         with contextlib.suppress(PublicError):
             await self._ensure_root()  # unavailable now: refused per request until it is
         self._sweeper = asyncio.create_task(self._sweep_forever(), name="public-v2-sweeper")
 
     async def stop(self) -> None:
-        """Stop the sweeper and remove every workspace no request holds; register no more."""
+        """Register and lease no more, wait for the leases held to end, then remove every
+        workspace no lease holds.
+
+        A held lease ends once its route's calls into the workspace have (``_Held.end``):
+        however its request was cancelled, the thread is waited for before its folder is
+        touched. A lease waiting for its turn is refused when it gets it. The wait lasts
+        ``drain_seconds`` at most: a workspace still held then is left in place, never
+        removed under a thread - the next start's reconciliation removes it. A ``stop``
+        itself cancelled removes nothing more.
+        """
         with self._mutex:
             self._closed = True
         if self._sweeper is not None:
@@ -405,9 +511,24 @@ class Sessions:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._sweeper
             self._sweeper = None
+        released = self._released
+        if released is not None:
+            try:
+                async with asyncio.timeout(self.limits.drain_seconds):
+                    while True:
+                        released.clear()
+                        with self._mutex:
+                            if not any(s.refs for s in self._sessions.values()):
+                                break
+                        await released.wait()
+            except TimeoutError:
+                with self._mutex:
+                    held = sum(1 for s in self._sessions.values() if s.refs)
+                logger.warning(
+                    "%d public workspace(s) still in use at shutdown were left in place", held
+                )
         with self._mutex:
-            idle = [s for s in self._sessions.values() if s.refs == 0]
-            for session in idle:
+            for session in [s for s in self._sessions.values() if s.refs == 0]:
                 session.revoked = True
                 self._retire(session)
         await self._remove_pending()
@@ -621,11 +742,19 @@ class Sessions:
 
     @contextlib.asynccontextmanager
     async def lease(self, token: str | None, *, write: bool) -> AsyncIterator[WorkflowService]:
-        """The service of the token's workspace, held for the body of the ``async with``."""
+        """The service of the token's workspace, held for the body of the ``async with`` and
+        for as long after as a call into it, from any thread, is still running (``_Held``).
+
+        What it gives is a ``_Held``, typed as the service on purpose (``cast``): the routes
+        (``workflow_api.Service``) call its methods and nothing else; an attribute read
+        through it fails at once, as an ``AttributeError``."""
         assert self._slots is not None, "start() was not called"
-        deadline = asyncio.get_running_loop().time() + self.limits.lock_wait_seconds
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.limits.lock_wait_seconds
         now = self._clock()
         with self._mutex:
+            if self._closed:
+                raise storage_unavailable()
             session = self._authorised(token, now)
             if write and (wait := session.writes.take(now)):
                 raise rate_limited(wait)
@@ -646,10 +775,18 @@ class Sessions:
             try:
                 async with self._slot(deadline):
                     with self._mutex:
+                        if self._closed:  # stopped while this request waited
+                            raise storage_unavailable()
                         # Revoked, or past its absolute lifetime, while this request waited.
                         if not session.usable(self._clock(), self.limits):
                             raise session_invalid() if session.revoked else session_expired()
-                    yield session.service
+                    held = _Held(session.service, loop)
+                    try:
+                        # The service's methods, each call counted: all a route uses.
+                        yield cast(WorkflowService, held)
+                    finally:
+                        # Before the slot, the lock and the reference: the thread's calls.
+                        await held.end()
             finally:
                 session.lock.release()
         finally:
@@ -663,6 +800,8 @@ class Sessions:
                     and not session.usable(self._clock(), self.limits)
                 ):
                     self._retire(session)
+            if self._released is not None:
+                self._released.set()  # for a stop waiting on held leases
 
     @contextlib.asynccontextmanager
     async def _slot(self, deadline: float) -> AsyncIterator[None]:

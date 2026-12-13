@@ -146,6 +146,9 @@ def test_each_session_has_its_own_folder_database_and_service(tmp_path):
             async with sessions.lease(b, write=False) as service_b:
                 pass
             assert service_a is not service_b
+            # A lease hands out the service wrapped (each call counted); behind it, its own.
+            service_a, service_b = service_a._service, service_b._service
+            assert service_a is not service_b
             assert service_a.store is not service_b.store
             assert service_a.store.path != service_b.store.path
             for service in (service_a, service_b):
@@ -908,6 +911,7 @@ def test_limits_are_validated():
         {"idle_seconds": 0},
         {"idle_seconds": 20_000},
         {"lock_wait_seconds": -1},
+        {"drain_seconds": 0},
     ):
         with pytest.raises(ValueError):
             _limits(**bad)

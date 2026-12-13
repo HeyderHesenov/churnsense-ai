@@ -16,8 +16,11 @@ a workspace name or a path. ``DELETE /api/v2/session`` ends it and clears the co
 **The workflow.** Every route of ``churnsense.workspace.workflow_api.routes`` is served
 under ``/api/v2/workflow``, each behind the gate and a session lease
 (``churnsense.workspace.public_sessions.Sessions.lease``): the route runs on the service
-of the caller's own workspace, held for exactly the route's work. A request with no
-usable session gets 401 and touches no workspace; nothing in a request selects one.
+of the caller's own workspace, held for exactly the route's work. The routes are plain
+``def`` functions run in a worker thread, and a thread is not stopped by its request's
+cancellation: the lease lasts until the thread's calls into the workspace are over, never
+only until the request is (``public_sessions._Held``). A request with no usable session
+gets 401 and touches no workspace; nothing in a request selects one.
 
 **Not here yet.** No Data Hub upload and no Workbench read: those are later stages.
 
@@ -140,7 +143,8 @@ async def close_session(request: Request) -> Response:
 
 
 async def _lease(request: Request) -> AsyncIterator[None]:
-    """Hold the caller's workspace for the route's work, and bind its service to the request."""
+    """Hold the caller's workspace for the route's work, and bind its service to the request:
+    the service as the lease hands it out, every call into it counted until the call returns."""
     write = request.method not in middleware.SAFE_METHODS
     async with _sessions(request).lease(request.cookies.get(COOKIE), write=write) as service:
         workflow_api.bind(request, lambda: service)
@@ -149,7 +153,8 @@ async def _lease(request: Request) -> AsyncIterator[None]:
 
 #: The workflow routes on a visitor's workspace: the gate, then the lease, on every request.
 #: ``scope="function"``: the lease ends when the route's work does, before the response is
-#: sent, so a slow reader never holds a workspace.
+#: sent, so a slow reader never holds a workspace; and never before the route's thread is done
+#: with the workspace, even when the request is cancelled first.
 workflow_router = APIRouter(
     tags=["v2 public workflow"],
     dependencies=[Depends(public_gate.require), Depends(_lease, scope="function")],
