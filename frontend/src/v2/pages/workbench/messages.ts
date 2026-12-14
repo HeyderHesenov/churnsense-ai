@@ -10,11 +10,6 @@ import { V2_SHARED } from '../../messages';
 
 export const WORKBENCH: Messages = {
   // --- Preview home --------------------------------------------------------------------
-  'V2 Prototype · local only': ['V2 prototipi · yalnız lokal', 'Прототип V2 · только локально'],
-  'Retention workspace preview': [
-    'Saxlama iş sahəsinin önizləməsi',
-    'Предпросмотр рабочего пространства удержания',
-  ],
   'An early look at ChurnSense for SaaS teams: check an account file against the account contract, and explore how a portfolio’s retention signals are presented.':
     [
       'SaaS komandaları üçün ChurnSense-ə ilk baxış: hesab faylını hesab müqaviləsinə qarşı yoxlayın və portfelin saxlama siqnallarının necə təqdim edildiyini araşdırın.',
@@ -88,11 +83,6 @@ export const WORKBENCH: Messages = {
     ],
   'Portfolio summary': ['Portfel xülasəsi', 'Сводка портфеля'],
   'Loading the portfolio': ['Portfel yüklənir', 'Загрузка портфеля'],
-  'The portfolio summary could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.':
-    [
-      'Portfel xülasəsini yükləmək mümkün olmadı. Lokal server əlçatan olmaya bilər və ya onun V2 önizləmə açarı söndürülüb.',
-      'Не удалось загрузить сводку портфеля. Локальный сервер может быть недоступен, или его переключатель предпросмотра V2 выключен.',
-    ],
   'Accounts by rule level': ['Qayda səviyyəsinə görə hesablar', 'Аккаунты по уровню правил'],
   'Accounts billed in {=0} only. Counts, never amounts.': [
     'Yalnız {=0} ilə ödəniş edən hesablar. Say göstərilir, məbləğ heç vaxt.',
@@ -232,11 +222,6 @@ export const WORKBENCH: Messages = {
     'Server bu filtrləri qəbul etmədi.',
     'Сервер отклонил эти фильтры.',
   ],
-  'The accounts could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.':
-    [
-      'Hesabları yükləmək mümkün olmadı. Lokal server əlçatan olmaya bilər və ya onun V2 önizləmə açarı söndürülüb.',
-      'Не удалось загрузить аккаунты. Локальный сервер может быть недоступен, или его переключатель предпросмотра V2 выключен.',
-    ],
   'No account matches': ['Uyğun hesab yoxdur', 'Подходящих аккаунтов нет'],
   'No synthetic account matches every filter chosen.{0}': [
     'Seçilmiş bütün filtrlərə uyğun sintetik hesab yoxdur.{0}',
@@ -369,11 +354,6 @@ export const WORKBENCH: Messages = {
     'Sintetik məlumat dəstində bu ID ilə hesab yoxdur.',
     'В синтетическом наборе данных нет аккаунта с таким ID.',
   ],
-  'The account could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.':
-    [
-      'Hesabı yükləmək mümkün olmadı. Lokal server əlçatan olmaya bilər və ya onun V2 önizləmə açarı söndürülüb.',
-      'Не удалось загрузить аккаунт. Локальный сервер может быть недоступен, или его переключатель предпросмотра V2 выключен.',
-    ],
   'Back to the accounts': ['Hesablara qayıt', 'Назад к аккаунтам'],
   'Synthetic account · {0}': ['Sintetik hesab · {0}', 'Синтетический аккаунт · {0}'],
   'MRR · {=0}': ['MRR · {=0}', 'MRR · {=0}'],

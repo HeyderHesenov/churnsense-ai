@@ -4,21 +4,18 @@
  * claim of impact, synthetic outcomes always marked as such, and a link between
  * a task and an outcome described as what it is: an order in time.
  */
+import { V2_PUBLIC } from '../flag';
+import { COPY } from '../profile';
 import type { TaskStatus } from './api';
 
 /** The banner every page showing a synthetic outcome carries, word for word. */
 export const SYNTHETIC_FACTS_BANNER =
   'Synthetic demo outcomes — illustrative only, not real customer results.';
 
-export const LOCAL_WORKSPACE = {
-  title: 'Local workflow preview.',
-  body: 'Tasks, outcomes and experiments are kept in a SQLite file on this machine. One fictional reviewer acts, with no sign-in and no organization; the assignees are fictional too. Nothing is sent to a customer, and nothing runs by itself.',
-};
+/** What the workspace is: the local preview's file, or the public session's (``profile``). */
+export const LOCAL_WORKSPACE = COPY.workspace;
 
-export const SIMULATED_DATE = {
-  title: 'A simulated date.',
-  body: 'The demo accounts live on a synthetic timeline, so the workflow keeps its own date in its local file. It starts on October 31, 2026, the date of the newest account snapshot, and moves only forward, only when you move it: never with real time, a reload or a restart.',
-};
+export const SIMULATED_DATE = COPY.simulatedDate;
 
 /** Evidence from the M2 snapshot, judged on the simulated date by the API's own limit. */
 export const STALE_EVIDENCE = {
@@ -33,11 +30,9 @@ export const STALE_EVIDENCE = {
 export const EXPIRED_WORKSPACE = {
   title: 'This workspace’s evidence has expired.',
   body: 'The synthetic snapshot of {0} is {1} {1|day|days} old on the simulated date, past the {2}-day limit, so nothing new can be proposed or enrolled here. Everything already recorded stays readable.',
-  recover:
-    'The date only moves forward and the synthetic snapshot never changes, so recalculating gives the same date: only a reset makes the evidence fresh again. Run {0} and confirm the file path it prints. It first keeps a whole copy of this workspace beside the local file, then erases every record from the file and starts the demo scenario again on {1}.',
-  kept: 'The copy keeps every task with its audit history, every outcome, experiment version and assignment. {0} keeps a copy without resetting; {1} puts a kept copy back, with its own dates.',
-  carried:
-    'This workspace was carried over from an earlier preview version, whose date followed the machine’s clock: its date was kept as it stood, never moved back.',
+  recover: COPY.expiredRecover,
+  kept: COPY.expiredKept,
+  carried: COPY.expiredCarried,
 };
 
 export const MANUAL_ONLY = {
@@ -55,10 +50,7 @@ export const DESCRIPTIVE_ONLY = {
   body: 'Accounts are compared by the arm they were assigned to, every one of them (intention to treat). No statistical test is run, no arm is called better, and the comparison does not establish that the treatment changed retention.',
 };
 
-export const MANUAL_FACTS = {
-  title: 'Recorded as a manual import.',
-  body: 'An outcome you enter is stored with “Manual import” as its source and the local reviewer as its recorder. Enter only demo facts: this preview has no sign-in.',
-};
+export const MANUAL_FACTS = COPY.manualFacts;
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
   proposed: 'Proposed',
@@ -159,11 +151,16 @@ export const REFUSAL: Readonly<Record<string, string>> = {
   version_conflict:
     'A newer version was declared meanwhile. Read the newest version, then revise that one.',
   unchanged_design: 'The design is the same as the newest version’s, so no version was added.',
-  workflow_storage_unavailable: 'The local workflow file cannot be used. See the API’s log.',
-  workflow_storage_busy: 'The local workflow file is busy. Try again in a moment.',
+  // The local preview's own file: the public demo's workspaces answer with codes of their
+  // own (``public/copy``), and a public build holds neither of these.
+  ...(V2_PUBLIC
+    ? {}
+    : {
+        workflow_storage_unavailable: 'The local workflow file cannot be used. See the API’s log.',
+        workflow_storage_busy: 'The local workflow file is busy. Try again in a moment.',
+      }),
   rate_limited: 'Too many requests in a short time. Wait a moment and try again.',
 };
 
 export const REFUSED = 'The change was refused.';
-export const UNREACHABLE =
-  'The workflow could not be reached. The local server may be unreachable, or its workflow switch may be off.';
+export const UNREACHABLE = COPY.unreachableWorkflow;

@@ -17,11 +17,16 @@ import { useLocation } from './router';
 import { routeFor } from './routes';
 
 /**
- * The V2 Preview workspace, in a build made with the preview on; otherwise
- * ``null``, and the workspace's code is left out of the build (``v2/flag``).
+ * The V2 workspace, in a build made with the local preview or the public demo on;
+ * otherwise ``null``, and the workspace's code is left out of the build (``v2/flag``).
+ * Both switches are read here, in this module, so the bundler sees the condition and
+ * drops the import from a default build.
  */
 const V2Workspace =
-  import.meta.env.VITE_CHURNSENSE_V2_PREVIEW === '1' ? lazy(() => import('../v2/Workspace')) : null;
+  import.meta.env.VITE_CHURNSENSE_V2_PREVIEW === '1' ||
+  import.meta.env.VITE_CHURNSENSE_V2_PUBLIC === '1'
+    ? lazy(() => import('../v2/Workspace'))
+    : null;
 
 export function App() {
   const { pathname } = useLocation();

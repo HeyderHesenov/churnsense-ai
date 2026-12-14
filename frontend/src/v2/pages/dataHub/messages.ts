@@ -31,10 +31,6 @@ export const DATAHUB: Messages = {
   // --- a check that could not finish ----------------------------------------
   '422 · file refused': ['422 · fayl rədd edildi', '422 · файл отклонён'],
   '413 · too large': ['413 · çox böyükdür', '413 · слишком большой'],
-  '404 · preview switch off': [
-    '404 · önizləmə açarı söndürülüb',
-    '404 · переключатель предпросмотра выключен',
-  ],
   '429 / 503 · busy': ['429 / 503 · məşğuldur', '429 / 503 · сервер занят'],
   Unreachable: ['Əlçatan deyil', 'Недоступен'],
   'The server could not read this file.': [
@@ -45,31 +41,11 @@ export const DATAHUB: Messages = {
     'Faylı düzəldin və yenidən seçin.',
     'Исправьте файл и выберите его снова.',
   ],
-  'The file is larger than the local server accepts.': [
-    'Fayl lokal serverin qəbul etdiyindən böyükdür.',
-    'Файл больше, чем принимает локальный сервер.',
-  ],
   'Split it, or check a smaller sample first.': [
     'Faylı bölün və ya əvvəlcə daha kiçik nümunəni yoxlayın.',
     'Разделите файл или сначала проверьте выборку поменьше.',
   ],
-  'The local server does not have the Data Hub preview on.': [
-    'Lokal serverdə Məlumat mərkəzinin önizləməsi aktiv deyil.',
-    'На локальном сервере не включён предпросмотр центра данных.',
-  ],
-  'Start the API with {=0} in a local deployment, then try again.': [
-    'Lokal quraşdırmada API-ni {=0} ilə işə salın, sonra yenidən cəhd edin.',
-    'Запустите API с {=0} в локальном развёртывании и повторите попытку.',
-  ],
   'Something went wrong': ['Nəsə alınmadı', 'Что-то пошло не так'],
-  'The local server is busy with other checks. Try again in a moment.': [
-    'Lokal server başqa yoxlamalarla məşğuldur. Bir az sonra yenidən cəhd edin.',
-    'Локальный сервер занят другими проверками. Повторите попытку чуть позже.',
-  ],
-  'The file could not be checked. The local server may be unreachable.': [
-    'Faylı yoxlamaq mümkün olmadı. Lokal server əlçatan olmaya bilər.',
-    'Не удалось проверить файл. Локальный сервер может быть недоступен.',
-  ],
   'The server refused this mapping.': [
     'Server bu uyğunlaşdırmanı rədd etdi.',
     'Сервер отклонил это сопоставление.',
@@ -86,10 +62,6 @@ export const DATAHUB: Messages = {
     'Hesab vəziyyətlərindən ibarət CSV faylı seçin',
     'Выберите CSV-файл со срезами аккаунтов',
   ],
-  'One header row, UTF-8, comma-separated. The local server’s size and row limits apply.': [
-    'Bir başlıq sətri, UTF-8, vergüllə ayrılmış. Lokal serverin ölçü və sətir limitləri tətbiq olunur.',
-    'Одна строка заголовка, UTF-8, разделитель — запятая. Действуют лимиты локального сервера на размер и число строк.',
-  ],
   'Choose a CSV file to check': ['Yoxlamaq üçün CSV faylı seçin', 'Выберите CSV-файл для проверки'],
   'The account contract ({0} {0|field|fields})': [
     'Hesab müqaviləsi ({0} sahə)',
@@ -99,7 +71,6 @@ export const DATAHUB: Messages = {
   required: ['məcburi', 'обязательно'],
   'How a check works': ['Yoxlama necə işləyir', 'Как работает проверка'],
   'What happens to the file': ['Fayla nə olur', 'Что происходит с файлом'],
-  'Sent to the local server': ['Lokal serverə göndərilir', 'Отправляется на локальный сервер'],
   'The file goes to {=0}; the browser never reads its contents.': [
     'Fayl {=0} ünvanına göndərilir; brauzer onun məzmununu heç vaxt oxumur.',
     'Файл уходит в {=0}; браузер никогда не читает его содержимое.',
@@ -122,17 +93,7 @@ export const DATAHUB: Messages = {
 
   // --- v2/copy: the notes this page shows ---------------------------------
   'Checked, not saved.': ['Yoxlanılır, saxlanmır.', 'Проверяется, не сохраняется.'],
-  'The file is sent to the local server, checked in memory and discarded with the response. Nothing is imported, stored or added to the portfolio demo.':
-    [
-      'Fayl lokal serverə göndərilir, yaddaşda yoxlanılır və cavabla birlikdə silinir. Heç nə idxal edilmir, saxlanmır və portfel demosuna əlavə olunmur.',
-      'Файл отправляется на локальный сервер, проверяется в памяти и удаляется вместе с ответом. Ничего не импортируется, не сохраняется и не добавляется в демо-портфель.',
-    ],
   'Two separate tools.': ['İki ayrı alət.', 'Два отдельных инструмента.'],
-  'A file you check in the Data Hub is not added to the portfolio demo, and the portfolio demo never reads it. Nothing is stored between requests, so nothing connects them.':
-    [
-      'Məlumat mərkəzində yoxladığınız fayl portfel demosuna əlavə olunmur və portfel demosu onu heç vaxt oxumur. Sorğular arasında heç nə saxlanmır, ona görə də onları heç nə bağlamır.',
-      'Файл, проверенный в центре данных, не добавляется в демо-портфель, и демо-портфель его никогда не читает. Между запросами ничего не хранится, поэтому их ничто не связывает.',
-    ],
 
   // --- v2/copy: the four verdicts ------------------------------------------
   'Every row passed': ['Bütün sətirlər keçdi', 'Все строки прошли проверку'],

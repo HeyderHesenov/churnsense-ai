@@ -130,7 +130,9 @@ build context. The default build (`make frontend`) writes `frontend/dist`, and t
 never mix: `frontend/vite.config.ts` refuses, before writing anything, a build with the
 V2 switch on into any folder but `build/v2-preview`, and a build with it off into that
 one. So a switch left exported in the shell, or in an `.env` file, makes the default
-build fail instead of putting V2 in it.
+build fail instead of putting V2 in it. The public demo's build (`build/public-v2`) is a
+third, kept apart the same way; it cannot be made with this one's switch on
+([V2_PUBLIC_DEMO_FRONTEND.md](V2_PUBLIC_DEMO_FRONTEND.md)).
 
 Build again after changing the front end: the serve command prints when the build it
 serves was made.

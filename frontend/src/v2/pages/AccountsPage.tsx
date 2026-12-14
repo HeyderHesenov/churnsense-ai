@@ -36,6 +36,7 @@ import {
   type PortfolioSummary,
 } from '../api';
 import { LEVEL_LABEL, SECTION, STATUS_LABEL } from '../copy';
+import { COPY } from '../profile';
 import { STATUSES } from '../fields';
 import { amount, count, shortDate } from '../format';
 import { DatasetBanner, LevelBadge, Notes, Refusal } from '../parts';
@@ -292,9 +293,7 @@ export default function AccountsPage() {
             </div>
           ) : (
             <ErrorState onRetry={() => void listing.refetch()} focusTo={TITLE_ID}>
-              {t(
-                'The accounts could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.',
-              )}
+              {t(COPY.accountsFailed)}
             </ErrorState>
           )
         ) : (

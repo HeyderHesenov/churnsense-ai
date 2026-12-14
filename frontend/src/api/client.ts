@@ -72,8 +72,8 @@ async function refusal(response: Response): Promise<ApiError> {
   );
 }
 
-interface RequestOptions {
-  method?: 'GET' | 'POST';
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'DELETE';
   query?: Query;
   json?: unknown;
   form?: FormData;
@@ -111,6 +111,11 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const response = await send(path, options);
   return (await response.json()) as T;
+}
+
+/** A request answered with no body (204): its success is all it says. */
+export async function requestEmpty(path: string, options: RequestOptions = {}): Promise<void> {
+  await send(path, options);
 }
 
 /** The address of a CSV export, for a plain same-origin download link. */

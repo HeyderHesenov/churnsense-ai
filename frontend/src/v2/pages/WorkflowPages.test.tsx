@@ -15,6 +15,7 @@ import { ACCOUNT, accountDetail, v2Answer, workflowOff } from '../test/v2Api';
 import { fx, refuseChange, workflowApi, type Sent } from '../test/workflowApi';
 import type { TrialVersion } from '../workflow/api';
 import { REFUSAL, SYNTHETIC_FACTS_BANNER } from '../workflow/copy';
+import { V2_SHARED } from '../messages';
 import { WORKFLOW } from '../workflow/messages';
 import Workspace from '../Workspace';
 
@@ -274,7 +275,9 @@ describe('Measure', () => {
 describe('every refusal in the reader’s language', () => {
   it('has Azerbaijani and Russian words for each code the workflow API sends', () => {
     const untranslated = Object.entries(REFUSAL).filter(([, english]) => {
-      const words = WORKFLOW[english];
+      // The workflow's words, then the V2 words its ``t`` reads next (the local preview's
+      // own file refusals are there, with the rest of the profile's sentences).
+      const words = WORKFLOW[english] ?? V2_SHARED[english];
       return words?.length !== 2 || words.some((w) => w.trim() === '' || w === english);
     });
     expect(untranslated).toEqual([]);

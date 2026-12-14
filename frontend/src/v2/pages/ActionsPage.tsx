@@ -19,6 +19,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { ToggleChip } from '../../components/ui/Toggle';
 import { SECTION } from '../copy';
+import { COPY } from '../profile';
 import { amount, count, shortDate } from '../format';
 import { LevelBadge } from '../parts';
 import styles from '../V2.module.css';
@@ -50,6 +51,7 @@ import {
   WithWorkflow,
   WorkflowRefusal,
   WorkspaceBar,
+  personName,
 } from '../workflow/parts';
 import f from '../workflow/Workflow.module.css';
 import { signalTitle } from './workbench/signals';
@@ -77,7 +79,7 @@ export default function ActionsPage() {
     <>
       <Header section={t(SECTION)} page={t('Actions')} />
       <Page>
-        <PageHeader eyebrow={t('Action Center · local workflow')} title={t('Retention tasks')}>
+        <PageHeader eyebrow={t(COPY.actionsEyebrow)} title={t('Retention tasks')}>
           {t(
             'Propose a task from an account’s signals, approve it, do the work by hand and record that it was done. Every move is checked by the server and kept in the task’s history.',
           )}
@@ -91,7 +93,7 @@ export default function ActionsPage() {
 function Body({ status }: { status: WorkflowStatus }) {
   const [state, set] = useParams(ACTIONS_PARAMS);
   const people = new Map<string, string>(
-    [status.principal, ...status.assignees].map((p) => [p.member_id, t(p.display_name)]),
+    [status.principal, ...status.assignees].map((p) => [p.member_id, personName(p)]),
   );
   return (
     <div className={`${styles.stack} ${f.fitControls}`}>
@@ -457,7 +459,7 @@ function AssignForm({
         value={choice}
         options={[
           { value: NOBODY, label: t('Nobody yet') },
-          ...assignees.map((p) => ({ value: p.member_id, label: t(p.display_name) })),
+          ...assignees.map((p) => ({ value: p.member_id, label: personName(p) })),
         ]}
         onChange={setChoice}
       />

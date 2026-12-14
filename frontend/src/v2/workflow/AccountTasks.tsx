@@ -12,6 +12,8 @@ import { Button, ButtonLink } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { count, shortDate } from '../format';
+import { COPY } from '../profile';
+import { PUBLIC_PARTS } from '../public/parts';
 import styles from '../V2.module.css';
 import {
   usePropose,
@@ -26,6 +28,7 @@ import { t } from './messages';
 import {
   DateField,
   EvidenceAge,
+  personName,
   ServerSentence,
   StaleEvidenceNote,
   StatusBadge,
@@ -36,7 +39,31 @@ import f from './Workflow.module.css';
 
 const NOBODY = 'none';
 
+/**
+ * An account's tasks. In the public demo they are in the workspace of the visitor's
+ * session, so the account page - a stateless read - starts none by itself: the visitor
+ * asks to see them, and only then is a session asked for.
+ */
 export function AccountTasks({ accountId }: { accountId: string }) {
+  const [shown, setShown] = useState(false);
+  const offer = PUBLIC_PARTS?.accountTasks;
+  if (!offer || shown) return <Tasks accountId={accountId} />;
+  return (
+    <Card titleId="account-tasks-title">
+      <CardHeader id="account-tasks-title" title={t(offer.title)} subtitle={t(offer.subtitle)} />
+      <div className={styles.stack}>
+        <p className={styles.muted}>{t(offer.body)}</p>
+        <div>
+          <Button size="sm" variant="secondary" onClick={() => setShown(true)}>
+            {t(offer.show)}
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Tasks({ accountId }: { accountId: string }) {
   const status = useWorkflowStatus();
   // The preview without its workflow switch answers 404: the account page is then as M2 left it.
   if (status.error instanceof ApiError && status.error.status === 404) return null;
@@ -45,7 +72,7 @@ export function AccountTasks({ accountId }: { accountId: string }) {
       <CardHeader
         id="account-tasks-title"
         title={t('Retention tasks')}
-        subtitle={t('Local workflow preview · manual, approved by a person')}
+        subtitle={t(COPY.accountTasksSubtitle)}
       />
       <WithWorkflow>{(status) => <Body accountId={accountId} status={status} />}</WithWorkflow>
     </Card>
@@ -200,7 +227,7 @@ function Proposal({
             value={assignee}
             options={[
               { value: NOBODY, label: t('Nobody yet') },
-              ...assignees.map((p) => ({ value: p.member_id, label: t(p.display_name) })),
+              ...assignees.map((p) => ({ value: p.member_id, label: personName(p) })),
             ]}
             onChange={setAssignee}
           />

@@ -19,12 +19,27 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { ApiError, request } from '../../api/client';
+import { ApiError, request as direct } from '../../api/client';
 import type { components, operations } from '../../api/v2.schema';
+import { V2_PUBLIC } from '../flag';
+import { sessionRequest } from '../public/session';
 
 type Schemas = components['schemas'];
 
-export type WorkflowStatus = Schemas['WorkflowStatus'];
+/**
+ * What the workflow says it is: the local preview's file, or - in the public demo - the
+ * workspace of the visitor's own session. The generated schema is the local preview's
+ * (``npm run openapi:v2``); the public answer (the API's ``PublicWorkflowStatus``) differs
+ * only in these fields, and no page reads one without checking ``mode`` first.
+ */
+export type WorkflowStatus =
+  | Schemas['WorkflowStatus']
+  | (Omit<Schemas['WorkflowStatus'], 'mode' | 'authentication' | 'storage'> & {
+      mode: 'public_demo';
+      authentication: 'anonymous_session';
+      workspace_isolation: 'per_session';
+      storage: 'ephemeral_session_sqlite';
+    });
 export type DemoClock = Schemas['DemoClock'];
 export type DemoPerson = Schemas['DemoPerson'];
 export type TaskCounts = Schemas['TaskStatusCounts'];
@@ -66,6 +81,13 @@ export type ArmSummary = Schemas['ArmSummary'];
 export type TaskQuery = NonNullable<
   operations['tasks_api_v2_workflow_tasks_get']['parameters']['query']
 >;
+
+/**
+ * Every workflow request: as it is in the local preview, and on the visitor's anonymous
+ * session in the public demo (``public/session``: the session first, and a request refused
+ * for it sent again once). The other V2 requests (the Data Hub, the Workbench) never are.
+ */
+const request: typeof direct = V2_PUBLIC ? sessionRequest : direct;
 
 export const WORKFLOW_ROOT = '/v2/workflow';
 const P = {

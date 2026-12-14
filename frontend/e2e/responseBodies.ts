@@ -159,6 +159,7 @@ export interface Timing {
 const TIMING: Timing = { graceMs: 250, readTimeoutMs: 10_000, quietMs: 1_000, pollMs: 10 };
 
 const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+const NO_CONTENT = 204;
 
 const pathOf = (url: string): string => (URL.canParse(url) ? new URL(url).pathname : '(no URL)');
 
@@ -272,6 +273,13 @@ export class ResponseBodies {
       status = response.status();
       if (REDIRECTS.has(status)) {
         this.end(request, 'redirect', status, null);
+        return;
+      }
+      // 204 No Content has no body to read (the public V2 session's DELETE): it is
+      // checked as the empty body it is, never read and never counted as unreadable.
+      if (status === NO_CONTENT) {
+        this.bodies.push({ url: response.url(), type: '', text: '', status });
+        this.end(request, 'checked', status, null);
         return;
       }
       const text = await within(response.text(), this.timing.readTimeoutMs, this.clock);

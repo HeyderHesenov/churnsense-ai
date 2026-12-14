@@ -1,0 +1,99 @@
+# V2 public demo: front end
+
+The front end of the anonymous public V2 demo: the same seven V2 pages as the local
+preview ([V2_PREVIEW_WORKSPACE.md](V2_PREVIEW_WORKSPACE.md)), built by a profile of their
+own, with their own words, on the public API's anonymous sessions.
+
+The public V2 gate stays closed: `configs/deploy.yaml` keeps `deployment.v2: off`, and
+nothing here is deployed. Serving this build from the production image and opening the
+gate are later steps.
+
+## Three builds
+
+| Command | Folder | What it holds |
+|---|---|---|
+| `npm run build` | `frontend/dist` | The dashboard only. Every deployment serves this one. |
+| `npm run build:v2-preview` (`make v2-preview-build`) | `build/v2-preview` | The local preview, as before. Nothing of the public demo. |
+| `npm run build:public-v2` | `build/public-v2` | The public demo. Nothing that is true of the local preview only. |
+
+The switches are `VITE_CHURNSENSE_V2_PREVIEW=1` and `VITE_CHURNSENSE_V2_PUBLIC=1`, each set
+by its own script only. `frontend/vite.config.ts` refuses, before writing anything:
+
+- both switches together, for a build or a dev server;
+- a V2 build into any folder but its own;
+- a default build into either V2 folder.
+
+A switch left in the shell therefore makes `npm run build` fail instead of putting V2 in
+`frontend/dist`. Git ignores `build/`, and it is outside the Docker build context.
+
+What differs between the profiles is chosen once, at the top of a module, from the build's
+constant (`src/v2/profile.ts`, `src/v2/profileMessages.ts`, `src/v2/public/parts.ts`): the
+bundler drops the other profile's words and code, and
+`tests/test_public_v2_frontend_build.py` checks each build for the other's markers.
+
+## What the public demo says
+
+The home page lists how the demo works, in English, Azerbaijani and Russian:
+
+- the portfolio and its accounts are generated synthetic data;
+- the Data Hub only validates: a file is checked and discarded, never imported or stored;
+  use synthetic or test CSV files only;
+- the Data Hub and the portfolio demo are separate;
+- Actions and Measure use an anonymous session, with a separate workspace per session;
+- that workspace is a temporary SQLite database on memory-backed storage, removed when
+  the session ends or the service restarts;
+- there is no sign-in, account, organization or tenant.
+
+The API names the workflow's one principal by its local role (`local_demo_principal`,
+"Local demo reviewer"). The public pages show "Demo reviewer", chosen by that structured
+role (`personName` in `src/v2/workflow/parts.tsx`), never by rewriting the name.
+
+## The session
+
+Only the workflow (`/api/v2/workflow/*`: Actions, Measure and an account's tasks) needs a
+session. Home, Data Hub, Portfolio, Accounts and an account's page ask for none; on an
+account's page the tasks are shown, and a session asked for, only when the visitor presses
+"Show retention tasks". All of it is in `src/v2/public/session.ts`:
+
+- **Bootstrap.** Before the first workflow request of a page load, `POST /api/v2/session`
+  once; requests made together share that one request. The server sets the cookie
+  (`__Host-churnsense-v2`, `Secure`, `HttpOnly`, `SameSite=Strict`); the token is never in
+  a response body, and no code here stores, logs or forwards it. The browser sends the
+  cookie by itself (`credentials: 'same-origin'`).
+- **Recovery.** A request refused for its session (401 `session_required`,
+  `session_invalid`, `session_expired`) asks for a session again and is sent again,
+  exactly once. A second refusal is shown; an aborted request is never sent again; a 401
+  of any other code is not taken for a session's.
+- **A new session** only from the visitor's button, after a confirmation: `DELETE`, then
+  `POST`, and every workflow read is dropped and read again from the new workspace.
+- **At most four workflow requests at a time.** The server works one request at a time per
+  workspace and lets four more wait; past that it answers 409 `workspace_busy` at once.
+  The pages read several things together, so the rest wait in the browser instead.
+
+## Refusals
+
+Told in the page's own words, never the server's text (`src/v2/public/copy.ts`,
+`src/v2/public/Problem.tsx`):
+
+| Status | Code | What the page offers |
+|---|---|---|
+| 401 | `session_*` | Recovered once by itself; then "Try again". |
+| 409 | `workspace_busy` | "Try again", enabled once `Retry-After` has passed. |
+| 429 | `rate_limited` | The same. |
+| 503 | `session_capacity_exceeded`, `db_capacity_exceeded`, `storage_unavailable` | Says nothing was created or saved; "Try again" after `Retry-After`. |
+| 507 | `workspace_full` | "Start a new demo session", with a confirmation. Never taken unasked. |
+
+Every other status keeps the local preview's handling.
+
+## Checks
+
+- `src/v2/public/*.test.ts(x)`: the session module and the public profile's pages.
+- `tests/test_public_v2_frontend_build.py`: the three builds, the switches and who sets
+  them.
+- `frontend/e2e/public-v2*.spec.ts` (the Playwright project `public-v2`): the public build
+  behind the real public API, started by `scripts/e2e_server.py --public-v2` with the gate
+  open in that server's temporary configuration only, and each visitor's workspace in a
+  folder of its own temporary folder (never `/run/churnsense-v2`). It covers deep links,
+  the stateless pages without a session, the bootstrap and the cookie's attributes (never
+  its value), two browser contexts with separate workspaces, a new session, and the
+  refusals in three languages. The project keeps no trace, which would hold the cookie.

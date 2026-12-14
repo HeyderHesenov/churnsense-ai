@@ -15,10 +15,23 @@ import { Skeleton } from '../components/ui/States';
 import v2 from './V2.module.css';
 import { SECTION } from './copy';
 import { V2_ROOT } from './flag';
+import { COPY } from './profile';
+import { PUBLIC_PARTS } from './public/parts';
 import { t } from './messages';
 import { v2RouteFor } from './routes';
 
 export default function Workspace() {
+  // The public demo's workflow reads, on the visitor's session (``public/Scope``).
+  return PUBLIC_PARTS ? (
+    <PUBLIC_PARTS.SessionScope>
+      <Pages />
+    </PUBLIC_PARTS.SessionScope>
+  ) : (
+    <Pages />
+  );
+}
+
+function Pages() {
   const { pathname } = useLocation();
   const route = v2RouteFor(pathname);
   return (
@@ -41,11 +54,11 @@ export default function Workspace() {
           <>
             <Header section={t(SECTION)} page={t('Not found')} />
             <Page>
-              <PageHeader eyebrow={t('Not found')} title={t('There is no preview page here')}>
-                {t('The address does not match any page of the V2 Preview.')}
+              <PageHeader eyebrow={t('Not found')} title={t(COPY.notFoundTitle)}>
+                {t(COPY.notFoundBody)}
               </PageHeader>
               <ButtonLink to={V2_ROOT} variant="secondary">
-                {t('Preview home')}
+                {t(COPY.homeLabel)}
               </ButtonLink>
             </Page>
           </>

@@ -5,7 +5,7 @@ import { t } from '../../i18n/shared';
 import { int } from '../../lib/format';
 import { readPreference, writePreference } from '../../lib/preferences';
 import { V2EntryLink, V2SidebarFoot } from '../../v2/EntryLink';
-import { isV2Path, V2_PREVIEW } from '../../v2/flag';
+import { isV2Path, V2_ON } from '../../v2/flag';
 import { icons } from '../icons';
 import { useDataSource } from '../ui/DataSourceNote';
 import styles from './Shell.module.css';
@@ -71,7 +71,7 @@ export function Sidebar({ expanded, collapsed, drawer, open, onClose }: SidebarP
   // The V2 Prototype's pages share this sidebar; their footer is the preview's own,
   // and they ask the dashboard's API for nothing.
   const v2Page = isV2Path(pathname);
-  const onV2 = V2_PREVIEW && v2Page;
+  const onV2 = V2_ON && v2Page;
   const aside = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -166,8 +166,8 @@ export function Sidebar({ expanded, collapsed, drawer, open, onClose }: SidebarP
             )}
           </div>
         ))}
-        {/* Only in a build made with the preview on: otherwise left out of the bundle. */}
-        {V2_PREVIEW && <V2EntryLink expanded={expanded} pathname={pathname} onFollow={onFollow} />}
+        {/* Only in a build made with a V2 profile on: otherwise left out of the bundle. */}
+        {V2_ON && <V2EntryLink expanded={expanded} pathname={pathname} onFollow={onFollow} />}
       </nav>
       {expanded && (
         <div className={styles.foot}>

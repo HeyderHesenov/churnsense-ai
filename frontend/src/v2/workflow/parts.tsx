@@ -9,11 +9,20 @@ import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
 import { InfoNote } from '../../components/ui/InfoNote';
 import { language } from '../../i18n/lang';
+import { V2_PUBLIC } from '../flag';
 import { longDate, shortDate } from '../format';
 import { ApiText } from '../parts';
+import { COPY } from '../profile';
+import { PUBLIC_PARTS } from '../public/parts';
 import field from '../../components/ui/Field.module.css';
 import styles from '../V2.module.css';
-import { useAdvanceClock, useWorkflowStatus, type TaskStatus, type WorkflowStatus } from './api';
+import {
+  useAdvanceClock,
+  useWorkflowStatus,
+  type DemoPerson,
+  type TaskStatus,
+  type WorkflowStatus,
+} from './api';
 import {
   EXPIRED_WORKSPACE,
   LOCAL_WORKSPACE,
@@ -30,6 +39,16 @@ import f from './Workflow.module.css';
 
 const STEPS = ['1', '7', '30'] as const;
 
+/**
+ * A fictional person's name, in the reader's language. In the public demo the one
+ * principal - named by the API for its local role - is the demo reviewer: told by the
+ * structured role, never by matching or rewriting the name.
+ */
+export function personName(person: DemoPerson): string {
+  if (PUBLIC_PARTS && person.role === 'local_demo_principal') return t(PUBLIC_PARTS.reviewer);
+  return t(person.display_name);
+}
+
 /** Who acts and on which date; the date moves forward here, and only here. */
 export function WorkspaceBar({ status }: { status: WorkflowStatus }) {
   const advance = useAdvanceClock();
@@ -37,12 +56,12 @@ export function WorkspaceBar({ status }: { status: WorkflowStatus }) {
   const { clock, principal } = status;
   return (
     <div role="region" aria-label={t('Workflow workspace')} className={f.bar}>
-      <span className={f.barTag}>{t('Local workflow')}</span>
+      <span className={f.barTag}>{t(COPY.workflowTag)}</span>
       <span className={f.barFact}>
         {t.rich('Simulated date {0}', <strong key="d">{longDate(clock.today)}</strong>)}
       </span>
       <span className={f.barFact}>
-        {t.rich('Acting as {0}', <strong key="p">{t(principal.display_name)}</strong>)}
+        {t.rich('Acting as {0}', <strong key="p">{personName(principal)}</strong>)}
       </span>
       <span className={f.barFact}>{t('No sign-in, no organization')}</span>
       <span className={f.barControls}>
@@ -60,6 +79,7 @@ export function WorkspaceBar({ status }: { status: WorkflowStatus }) {
         >
           {t('Move forward')}
         </Button>
+        {PUBLIC_PARTS && <PUBLIC_PARTS.NewSessionButton />}
       </span>
       {advance.isError && (
         <span role="alert" className={f.barError}>
@@ -90,36 +110,71 @@ export function ExpiredWorkspace({ status }: { status: WorkflowStatus }) {
           evidence.max_age_days,
         )}
       </p>
-      {status.clock_origin === 'migrated_from_v1' && <p>{t(EXPIRED_WORKSPACE.carried)}</p>}
+      {PUBLIC_PARTS ? (
+        <>
+          <p>{t(EXPIRED_WORKSPACE.recover, longDate(status.clock.dataset_as_of))}</p>
+          <p>
+            <PUBLIC_PARTS.NewSessionButton />
+          </p>
+        </>
+      ) : (
+        <LocalRecovery status={status} />
+      )}
+    </div>
+  );
+}
+
+/** The local preview's way back: its reset, backup and restore commands. */
+function LocalRecovery({ status }: { status: WorkflowStatus }) {
+  const { carried, kept } = EXPIRED_WORKSPACE;
+  return (
+    <>
+      {status.clock_origin === 'migrated_from_v1' && carried !== null && <p>{t(carried)}</p>}
       <p>
         {t.rich(
           EXPIRED_WORKSPACE.recover,
           <code key="c" translate="no">
-            make v2-preview-reset
+            {LOCAL_COMMANDS.reset}
           </code>,
           longDate(status.clock.dataset_as_of),
         )}
       </p>
-      <p>
-        {t.rich(
-          EXPIRED_WORKSPACE.kept,
-          <code key="b" translate="no">
-            make v2-preview-backup
-          </code>,
-          <code key="r" translate="no">
-            make v2-preview-restore
-          </code>,
-        )}
-      </p>
-    </div>
+      {kept !== null && (
+        <p>
+          {t.rich(
+            kept,
+            <code key="b" translate="no">
+              {LOCAL_COMMANDS.backup}
+            </code>,
+            <code key="r" translate="no">
+              {LOCAL_COMMANDS.restore}
+            </code>,
+          )}
+        </p>
+      )}
+    </>
   );
 }
+
+/** The local preview's commands: named in its build only. */
+const LOCAL_COMMANDS = V2_PUBLIC
+  ? { reset: '', backup: '', restore: '' }
+  : {
+      reset: 'make v2-preview-reset',
+      backup: 'make v2-preview-backup',
+      restore: 'make v2-preview-restore',
+    };
 
 /** The workflow's status, or the page's own message while it cannot be had. */
 export function WithWorkflow({ children }: { children: (status: WorkflowStatus) => ReactNode }) {
   const status = useWorkflowStatus();
   if (status.isPending) return <p className={styles.muted}>{t('Loading the workflow…')}</p>;
   if (status.isError) {
+    // The public demo's session refusals say what happened and offer the visitor's way on.
+    const { error } = status;
+    if (PUBLIC_PARTS && error instanceof ApiError && PUBLIC_PARTS.publicRefusalOf(error)) {
+      return <PUBLIC_PARTS.SessionProblem error={error} onRetry={() => void status.refetch()} />;
+    }
     return (
       <InfoNote title={t('The workflow is not available.')}>
         <WorkflowRefusal error={status.error} />
@@ -201,6 +256,7 @@ export function ServerSentence({ text }: { text: string }) {
  */
 export function WorkflowRefusal({ error }: { error: unknown }) {
   if (!(error instanceof ApiError)) return <>{t(REFUSED)}</>;
+  if (PUBLIC_PARTS?.publicRefusalOf(error)) return <PUBLIC_PARTS.PublicRefusalText error={error} />;
   if (error.status === 0 || (error.status >= 500 && !Object.hasOwn(REFUSAL, error.code))) {
     return <>{t(UNREACHABLE)}</>;
   }

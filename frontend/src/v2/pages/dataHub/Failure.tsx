@@ -8,9 +8,14 @@
 import { ApiError } from '../../../api/client';
 import { Button } from '../../../components/ui/Button';
 import { language } from '../../../i18n/lang';
+import { V2_PUBLIC } from '../../flag';
+import { COPY } from '../../profile';
 import styles from '../../V2.module.css';
 import own from './DataHub.module.css';
 import { t } from './messages';
+
+/** The local preview's API switch for the Data Hub: named in the local preview only. */
+const LOCAL_SWITCH = V2_PUBLIC ? '' : 'CHURNSENSE_V2_DATA_HUB_PREVIEW=1';
 
 type Kind = 'refused' | 'too_large' | 'switched_off' | 'busy' | 'unreachable';
 
@@ -26,7 +31,7 @@ function kindOf(error: unknown): Kind {
 const LABEL: Record<Kind, string> = {
   refused: '422 · file refused',
   too_large: '413 · too large',
-  switched_off: '404 · preview switch off',
+  switched_off: COPY.unavailableLabel,
   busy: '429 / 503 · busy',
   unreachable: 'Unreachable',
 };
@@ -68,33 +73,29 @@ export function FirstFailure({ error, onRetry }: { error: unknown; onRetry: () =
       )}
       {kind === 'too_large' && (
         <>
-          <p className={styles.strong}>{t('The file is larger than the local server accepts.')}</p>
+          <p className={styles.strong}>{t(COPY.tooLarge)}</p>
           <p className={styles.muted}>{t('Split it, or check a smaller sample first.')}</p>
         </>
       )}
       {kind === 'switched_off' && (
         <>
-          <p className={styles.strong}>
-            {t('The local server does not have the Data Hub preview on.')}
-          </p>
-          <p className={styles.muted}>
-            {t.rich(
-              'Start the API with {=0} in a local deployment, then try again.',
-              <code className={styles.mono} translate="no">
-                CHURNSENSE_V2_DATA_HUB_PREVIEW=1
-              </code>,
-            )}
-          </p>
+          <p className={styles.strong}>{t(COPY.unavailable)}</p>
+          {COPY.unavailableHow !== null && (
+            <p className={styles.muted}>
+              {t.rich(
+                COPY.unavailableHow,
+                <code className={styles.mono} translate="no">
+                  {LOCAL_SWITCH}
+                </code>,
+              )}
+            </p>
+          )}
         </>
       )}
       {(kind === 'busy' || kind === 'unreachable') && (
         <>
           <p className={styles.strong}>{t('Something went wrong')}</p>
-          <p className={styles.muted}>
-            {kind === 'busy'
-              ? t('The local server is busy with other checks. Try again in a moment.')
-              : t('The file could not be checked. The local server may be unreachable.')}
-          </p>
+          <p className={styles.muted}>{kind === 'busy' ? t(COPY.busy) : t(COPY.unreachable)}</p>
           <div>
             <Button size="sm" onClick={onRetry}>
               {t('Try again')}
@@ -120,12 +121,12 @@ export function MappingFailure({ error }: { error: unknown }) {
       ) : (
         <p className={styles.strong}>
           {kind === 'too_large'
-            ? t('The file is larger than the local server accepts.')
+            ? t(COPY.tooLarge)
             : kind === 'switched_off'
-              ? t('The local server does not have the Data Hub preview on.')
+              ? t(COPY.unavailable)
               : kind === 'busy'
-                ? t('The local server is busy with other checks. Try again in a moment.')
-                : t('The file could not be checked. The local server may be unreachable.')}
+                ? t(COPY.busy)
+                : t(COPY.unreachable)}
         </p>
       )}
     </div>
