@@ -12,6 +12,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:v2-preview": "VITE_CHURNSENSE_V2_PREVIEW=1 vite build --outDir ../build/v2-preview",
+    "build:public-v2": "VITE_CHURNSENSE_V2_PUBLIC=1 vite build --outDir ../build/public-v2",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --write .",

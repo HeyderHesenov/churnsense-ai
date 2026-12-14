@@ -18,6 +18,7 @@ import { Segmented } from '../../components/ui/Toggle';
 import { cx } from '../../lib/style';
 import { usePortfolioSummary, type CurrencySummary, type PortfolioSummary } from '../api';
 import { EXPOSED_MRR, LEVEL_LABEL, SECTION, STATUS_LABEL } from '../copy';
+import { COPY } from '../profile';
 import { amount, count } from '../format';
 import { ApiText, DatasetBanner, LevelBadge, Notes, SyntheticNote } from '../parts';
 import styles from '../V2.module.css';
@@ -59,9 +60,7 @@ export default function PortfolioPage() {
           <Skeleton label={t('Loading the portfolio')} rows={4} rowHeight={96} />
         ) : summary.isError ? (
           <ErrorState onRetry={() => void summary.refetch()} focusTo={TITLE_ID}>
-            {t(
-              'The portfolio summary could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.',
-            )}
+            {t(COPY.summaryFailed)}
           </ErrorState>
         ) : (
           <Summary data={summary.data} />

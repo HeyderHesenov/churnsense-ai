@@ -392,13 +392,20 @@ jobs:
         working-directory: frontend
         run: npm run build:v2-preview
 
-      # Both builds, then the preview's runtime as a user starts it. A
+      # Into build/public-v2, never dist or build/v2-preview: the same refusal.
+      # The browser tests serve it behind the public API (the public-v2 project).
+      - name: Build the public V2 demo, apart from the builds above
+        working-directory: frontend
+        run: npm run build:public-v2
+
+      # The three builds, then the preview's runtime as a user starts it. A
       # missing build or front end fails here instead of skipping.
-      - name: The default build has no V2, the V2 Preview build has it and runs
+      - name: The default build has no V2, each V2 build only its own, and the preview runs
         env:
           CHURNSENSE_REQUIRE_FRONTEND_BUILD: "1"
         run: >-
           .venv/bin/python -m pytest -rs tests/test_v2_preview_runtime.py
+          tests/test_public_v2_frontend_build.py
           tests/test_workspace_workbench_api.py::test_the_built_front_end_has_no_v2_preview
 
       - name: Install Chromium
@@ -409,7 +416,8 @@ jobs:
         working-directory: frontend
         run: npx --no-install playwright test
 
-      # Traces and screenshots hold synthetic data only (scripts/e2e_server.py).
+      # Traces and screenshots hold synthetic data only (scripts/e2e_server.py). The
+      # public-v2 project keeps no trace: a visitor's session cookie stays out of it.
       - name: Keep the report of a failed run
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -9,6 +9,7 @@ import { Disclosure } from '../../../components/ui/Disclosure';
 import { InfoNote } from '../../../components/ui/InfoNote';
 import { PREVIEW_PATH } from '../../api';
 import { BOUNDARY, NOT_SAVED } from '../../copy';
+import { COPY } from '../../profile';
 import { CANONICAL_FIELDS, FIELD_LABELS, isRequired } from '../../fields';
 import styles from '../../V2.module.css';
 import own from './DataHub.module.css';
@@ -16,7 +17,7 @@ import { t } from './messages';
 
 /** What happens to a file, step by step: the server's own handling, as the API documents it. */
 const STEPS = [
-  ['Sent to the local server', 'The file goes to {=0}; the browser never reads its contents.'],
+  [COPY.uploadSent, 'The file goes to {=0}; the browser never reads its contents.'],
   [
     'Personal columns dropped',
     'Columns named like contact data are removed before mapping and never read.',
@@ -35,11 +36,7 @@ export function Upload({ onChoose, busy }: { onChoose: (file: File) => void; bus
         <label className={own.drop} data-busy={busy}>
           <icons.upload size={28} className={own.dropIcon} />
           <span className={own.dropTitle}>{t('Choose a CSV file of account snapshots')}</span>
-          <span className={styles.muted}>
-            {t(
-              'One header row, UTF-8, comma-separated. The local server’s size and row limits apply.',
-            )}
-          </span>
+          <span className={styles.muted}>{t(COPY.uploadLimits)}</span>
           <input
             type="file"
             accept=".csv,text/csv"

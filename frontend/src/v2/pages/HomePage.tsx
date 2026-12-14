@@ -1,6 +1,6 @@
 /**
- * The preview's front page: what it holds, as two separate tools. It asks the
- * API for nothing.
+ * The V2 workspace's front page: what it holds, as two separate tools, and - in the
+ * public demo - how the demo works, point by point. It asks the API for nothing.
  */
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
@@ -9,23 +9,40 @@ import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { BOUNDARY, PREVIEW_NOTE, SECTION } from '../copy';
+import { COPY } from '../profile';
+import { PUBLIC_PARTS } from '../public/parts';
 import styles from '../V2.module.css';
 import { t } from './workbench/messages';
 
 export default function HomePage() {
   return (
     <>
-      <Header section={t(SECTION)} page={t('Preview home')} />
+      <Header section={t(SECTION)} page={t(COPY.homeLabel)} />
       <Page>
-        <PageHeader
-          eyebrow={t('V2 Prototype · local only')}
-          title={t('Retention workspace preview')}
-        >
+        <PageHeader eyebrow={t(COPY.homeEyebrow)} title={t(COPY.homeTitle)}>
           {t(
             'An early look at ChurnSense for SaaS teams: check an account file against the account contract, and explore how a portfolio’s retention signals are presented.',
           )}
         </PageHeader>
         <InfoNote title={t(BOUNDARY.title)}>{t(BOUNDARY.body)}</InfoNote>
+        {PUBLIC_PARTS && (
+          <Card titleId="home-about">
+            <CardHeader id="home-about" title={t(PUBLIC_PARTS.about.title)} />
+            <ul aria-labelledby="home-about" className={styles.list}>
+              {PUBLIC_PARTS.about.points.map((point) => (
+                <li key={point}>{t(point)}</li>
+              ))}
+            </ul>
+            <div className={styles.row}>
+              <ButtonLink to="/v2/actions" variant="secondary">
+                {t('Open Actions')}
+              </ButtonLink>
+              <ButtonLink to="/v2/measure" variant="secondary">
+                {t('Open Measure')}
+              </ButtonLink>
+            </div>
+          </Card>
+        )}
         <div className={styles.grid2}>
           <Card titleId="home-data-hub">
             <CardHeader

@@ -8,8 +8,9 @@
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { icons } from '../components/icons';
+import { COPY } from './profile';
 
-export const V2_GROUPS = ['Start', 'Your file', 'Synthetic demo', 'Local workflow'] as const;
+export const V2_GROUPS = ['Start', 'Your file', 'Synthetic demo', COPY.workflowGroup] as const;
 
 export interface V2Route {
   path: string;
@@ -25,8 +26,8 @@ export interface V2Route {
 export const V2_ROUTES: readonly V2Route[] = [
   {
     path: '/v2',
-    label: 'Preview home',
-    description: 'What this preview holds',
+    label: COPY.homeLabel,
+    description: COPY.homeDescription,
     group: 'Start',
     icon: 'overview',
     page: lazy(() => import('./pages/HomePage')),
@@ -68,7 +69,7 @@ export const V2_ROUTES: readonly V2Route[] = [
     path: '/v2/actions',
     label: 'Actions',
     description: 'Retention tasks, approved by a person',
-    group: 'Local workflow',
+    group: COPY.workflowGroup,
     icon: 'check',
     page: lazy(() => import('./pages/ActionsPage')),
   },
@@ -76,7 +77,7 @@ export const V2_ROUTES: readonly V2Route[] = [
     path: '/v2/measure',
     label: 'Measure',
     description: 'Outcomes, retention and experiments',
-    group: 'Local workflow',
+    group: COPY.workflowGroup,
     icon: 'performance',
     page: lazy(() => import('./pages/MeasurePage')),
   },

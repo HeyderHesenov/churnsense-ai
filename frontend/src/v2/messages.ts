@@ -6,11 +6,14 @@
  */
 import { SHARED } from '../i18n/shared';
 import { translator, type Messages } from '../i18n/translate';
+import { PROFILE_MESSAGES } from './profileMessages';
 
 export const V2_SHARED: Messages = {
+  // --- this build's own sentences: the local preview's or the public demo's (``profile``) ---
+  ...PROFILE_MESSAGES,
+
   // --- the sidebar's V2 Prototype group, and the workspace ----------------
   'V2 Prototype': ['V2 prototipi', 'Прототип V2'],
-  local: ['lokal', 'локально'],
   'V2 Preview': ['V2 önizləmə', 'Предпросмотр V2'],
   'Data Hub': ['Məlumat mərkəzi', 'Центр данных'],
   'Check an account file': ['Hesab faylını yoxla', 'Проверить файл аккаунтов'],
@@ -20,13 +23,9 @@ export const V2_SHARED: Messages = {
   'Prioritised by the rules': ['Qaydalara görə sıralanıb', 'Приоритет по правилам'],
   Account: ['Hesab', 'Аккаунт'],
   'One account’s evidence': ['Bir hesabın sübutları', 'Данные одного аккаунта'],
-  'Preview home': ['Önizləmənin əsas səhifəsi', 'Главная предпросмотра'],
-  'What this preview holds': ['Bu önizləmədə nə var', 'Что есть в предпросмотре'],
-  'About this preview': ['Bu önizləmə haqqında', 'Об этом предпросмотре'],
   Start: ['Başlanğıc', 'Начало'],
   'Your file': ['Sizin faylınız', 'Ваш файл'],
   'Synthetic demo': ['Sintetik demo', 'Синтетическое демо'],
-  'Local workflow': ['Lokal iş axını', 'Локальный процесс'],
   Actions: ['Tədbirlər', 'Действия'],
   'Retention tasks, approved by a person': [
     'Saxlama tapşırıqları, insan təsdiqi ilə',
@@ -37,23 +36,9 @@ export const V2_SHARED: Messages = {
     'Nəticələr, saxlama və eksperimentlər',
     'Исходы, удержание и эксперименты',
   ],
-  'Local preview': ['Lokal önizləmə', 'Локальный предпросмотр'],
-  'This workspace runs only on this machine, behind three local switches: for the pages, the API and the Actions and Measure workflow. Nothing you upload is saved, and the portfolio is synthetic demo data.':
-    [
-      'Bu iş sahəsi yalnız bu kompüterdə, üç lokal açarın arxasında işləyir: səhifələr üçün, API üçün, bir də Tədbirlər və Ölçmə iş axını üçün. Yüklədiyiniz heç nə saxlanmır, portfel isə sintetik demo məlumatlarıdır.',
-      'Это рабочее пространство работает только на этом компьютере, за тремя локальными переключателями: для страниц, для API и для процесса в «Действиях» и «Измерении». Ничего из загруженного не сохраняется, а портфель — синтетические демо-данные.',
-    ],
   'Rules, not a model: a level says what was observed, not why an account may leave.': [
     'Model deyil, qaydalar: səviyyə nəyin müşahidə edildiyini göstərir, hesabın niyə ayrıla biləcəyini yox.',
     'Правила, а не модель: уровень показывает, что наблюдалось, а не почему аккаунт может уйти.',
-  ],
-  'There is no preview page here': [
-    'Burada önizləmə səhifəsi yoxdur',
-    'Здесь нет страницы предпросмотра',
-  ],
-  'The address does not match any page of the V2 Preview.': [
-    'Bu ünvan V2 önizləmədəki heç bir səhifəyə uyğun gəlmir.',
-    'Этот адрес не соответствует ни одной странице предпросмотра V2.',
   ],
 
   // --- rule levels and subscription statuses (``copy`` LEVEL_LABEL, STATUS_LABEL) ---
@@ -88,18 +73,7 @@ export const V2_SHARED: Messages = {
     'Не ваш загруженный файл и не реальные клиенты',
   ],
   'Synthetic demo data.': ['Sintetik demo məlumatları.', 'Синтетические демо-данные.'],
-  'Generated SaaS accounts for this preview, not your file and not real customers. Levels come from transparent rules, not a model: they say what was observed, not why an account may leave.':
-    [
-      'Bu önizləmə üçün yaradılmış SaaS hesablarıdır: sizin faylınız deyil və real müştərilər deyil. Səviyyələri model deyil, şəffaf qaydalar müəyyən edir: onlar nəyin müşahidə edildiyini göstərir, hesabın niyə ayrıla biləcəyini yox.',
-      'Сгенерированные для предпросмотра SaaS-аккаунты: не ваш файл и не реальные клиенты. Уровни задают прозрачные правила, а не модель: они показывают, что наблюдалось, а не почему аккаунт может уйти.',
-    ],
   'Two separate tools.': ['İki ayrı alət.', 'Два отдельных инструмента.'],
-  'A file you check in the Data Hub is not added to the portfolio demo, and the portfolio demo never reads it. Nothing is stored between requests, so nothing connects them.':
-    [
-      'Məlumat mərkəzində yoxladığınız fayl portfel demosuna əlavə olunmur və portfel demosu onu heç vaxt oxumur. Sorğular arasında heç nə saxlanmır, ona görə də onları heç nə bağlamır.',
-      'Файл, проверенный в центре данных, не добавляется в демо-портфель, и демо-портфель его никогда не читает. Между запросами ничего не хранится, поэтому их ничто не связывает.',
-    ],
-  'Local preview.': ['Lokal önizləmə.', 'Локальный предпросмотр.'],
   'Exposed MRR is the gross monthly recurring revenue of accounts showing attention or watch signals. It is not a forecast of lost revenue, and not revenue saved or recoverable.':
     [
       'Risk altındakı MRR diqqət və ya nəzarət siqnalı olan hesabların ümumi aylıq təkrarlanan gəliridir. Bu, itiriləcək gəlirin proqnozu deyil, qorunan və ya geri qaytarıla bilən gəlir də deyil.',

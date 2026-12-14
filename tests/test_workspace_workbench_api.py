@@ -258,9 +258,11 @@ def test_the_dashboard_enters_the_preview_only_through_its_switch():
     }
     assert {p: found for p, found in importers.items() if found} == V2_ENTRY_IMPORTS
     app = (FRONTEND / "src" / "app" / "App.tsx").read_text()
-    # The lazy import sits behind the build-time switch itself, so a default build drops it.
+    # The lazy import sits behind the build-time switches themselves - the local preview's
+    # and the public demo's, read in App.tsx - so a default build drops it.
     assert (
-        "import.meta.env.VITE_CHURNSENSE_V2_PREVIEW === '1' ? lazy(() => import('../v2/Workspace'))"
+        "import.meta.env.VITE_CHURNSENSE_V2_PREVIEW === '1' || "
+        "import.meta.env.VITE_CHURNSENSE_V2_PUBLIC === '1' ? lazy(() => import('../v2/Workspace'))"
         in (" ".join(app.split()))
     )
 

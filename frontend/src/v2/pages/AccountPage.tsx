@@ -18,6 +18,7 @@ import { cx } from '../../lib/style';
 import { useAccount, type AccountDetail, type Assessment, type Indicator } from '../api';
 import { AccountTasks } from '../workflow/AccountTasks';
 import { CANCELLATION_REASON, SECTION, STATUS_LABEL } from '../copy';
+import { COPY } from '../profile';
 import { amount, count, longDate, shortDate } from '../format';
 import { ApiText, DatasetBanner, LevelBadge, Notes, SyntheticNote } from '../parts';
 import styles from '../V2.module.css';
@@ -88,9 +89,7 @@ function Body({
           </EmptyState>
         ) : (
           <ErrorState onRetry={() => void account.refetch()} focusTo={TITLE_ID}>
-            {t(
-              'The account could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.',
-            )}
+            {t(COPY.accountFailed)}
           </ErrorState>
         )}
         <BackToList />

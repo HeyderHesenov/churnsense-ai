@@ -14,31 +14,70 @@ const proxy: Record<string, ProxyOptions> = {
 
 /** The V2 Preview build's own folder: ignored by Git, and outside the Docker build context. */
 const V2_PREVIEW_OUT = resolve(import.meta.dirname, '../build/v2-preview');
+/** The public V2 demo build's own folder: ignored by Git, and outside the Docker build context. */
+const PUBLIC_V2_OUT = resolve(import.meta.dirname, '../build/public-v2');
+
+/** The three builds, each by the switch it is made with: never two switches at once. */
+type Profile = 'default' | 'v2-preview' | 'public-v2';
 
 /**
- * Refuses a build whose folder and V2 switch disagree, before anything is
- * written: `dist` - what the API serves and every deployment ships - never
- * receives a build with the V2 Preview on, wherever the switch was set (the
- * shell or an .env file), and the preview's folder never one with it off.
+ * The profile ``env`` selects, or an error when it selects two. Each switch is on only
+ * when exactly ``1``; the local preview and the public demo can never both be on.
  */
-const v2PreviewBuildsApart: Plugin = {
-  name: 'v2-preview-builds-apart',
-  apply: 'build',
-  configResolved({ env, root, build }) {
-    const on = env['VITE_CHURNSENSE_V2_PREVIEW'] === '1';
-    if (on !== (resolve(root, build.outDir) === V2_PREVIEW_OUT)) {
+export function profileOf(env: Readonly<Record<string, string | undefined>>): Profile {
+  const preview = env['VITE_CHURNSENSE_V2_PREVIEW'] === '1';
+  const publicV2 = env['VITE_CHURNSENSE_V2_PUBLIC'] === '1';
+  if (preview && publicV2) {
+    throw new Error(
+      'VITE_CHURNSENSE_V2_PREVIEW=1 and VITE_CHURNSENSE_V2_PUBLIC=1 are both set: the local ' +
+        'V2 Preview and the public V2 demo are separate builds. Unset one of them.',
+    );
+  }
+  return preview ? 'v2-preview' : publicV2 ? 'public-v2' : 'default';
+}
+
+/** Where each profile may be written, and the command that writes it there. */
+const OUT: Record<Exclude<Profile, 'default'>, { dir: string; command: string }> = {
+  'v2-preview': { dir: V2_PREVIEW_OUT, command: '`make v2-preview-build`' },
+  'public-v2': { dir: PUBLIC_V2_OUT, command: '`npm run build:public-v2`' },
+};
+
+/**
+ * Refuses a build whose folder and profile disagree, before anything is written:
+ * `dist` - what the API serves and every deployment ships - never receives a build with
+ * a V2 switch on, wherever the switch was set (the shell, CI or an .env file); each V2
+ * folder receives its own profile's build only; and a dev server or build with both
+ * switches on is refused outright.
+ */
+const v2BuildsApart: Plugin = {
+  name: 'v2-builds-apart',
+  configResolved({ env, root, build, command }) {
+    const profile = profileOf(env);
+    if (command !== 'build') return;
+    const out = resolve(root, build.outDir);
+    if (profile === 'default') {
+      for (const { dir, command: make } of Object.values(OUT)) {
+        if (out === dir) {
+          throw new Error(`${dir} holds its own V2 build only: run ${make}.`);
+        }
+      }
+      return;
+    }
+    const { dir, command: make } = OUT[profile];
+    if (out !== dir) {
       throw new Error(
-        on
+        profile === 'v2-preview'
           ? 'VITE_CHURNSENSE_V2_PREVIEW=1 is set: the V2 Preview is built with `make v2-preview-build`, ' +
               'never into another folder. Unset it for the default build.'
-          : 'build/v2-preview holds the V2 Preview build only: run `make v2-preview-build`.',
+          : `VITE_CHURNSENSE_V2_PUBLIC=1 is set: the public V2 demo is built with ${make}, ` +
+              'never into another folder. Unset it for the default build.',
       );
     }
   },
 };
 
 export default defineConfig({
-  plugins: [react(), v2PreviewBuildsApart],
+  plugins: [react(), v2BuildsApart],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

@@ -9,6 +9,7 @@ import { Link } from '../app/router';
 import { icons } from '../components/icons';
 import styles from '../components/shell/Shell.module.css';
 import { V2_ROOT } from './flag';
+import { COPY } from './profile';
 import { t } from './messages';
 import { V2_NAV } from './nav';
 
@@ -33,7 +34,7 @@ export function V2EntryLink({
       {expanded && (
         <span className={styles.v2Head} aria-hidden="true">
           <span className={styles.group}>{t('V2 Prototype')}</span>
-          <span className={styles.pill}>{t('local')}</span>
+          <span className={styles.pill}>{t(COPY.pill)}</span>
         </span>
       )}
       {V2_NAV.map((item) => {
@@ -67,15 +68,11 @@ export function V2EntryLink({
 export function V2SidebarFoot({ onFollow }: { onFollow: (() => void) | undefined }) {
   return (
     <>
-      <section className={styles.previewCard} aria-label={t('Local preview')}>
-        <span className={styles.previewBadge}>{t('Local preview')}</span>
-        <p className={styles.previewText}>
-          {t(
-            'This workspace runs only on this machine, behind three local switches: for the pages, the API and the Actions and Measure workflow. Nothing you upload is saved, and the portfolio is synthetic demo data.',
-          )}
-        </p>
+      <section className={styles.previewCard} aria-label={t(COPY.footTitle)}>
+        <span className={styles.previewBadge}>{t(COPY.footTitle)}</span>
+        <p className={styles.previewText}>{t(COPY.footBody)}</p>
         <Link to={V2_ROOT} className={styles.previewLink} onClick={onFollow}>
-          {t('About this preview')}
+          {t(COPY.footLink)}
           <icons.chevronRight size={13} />
         </Link>
       </section>

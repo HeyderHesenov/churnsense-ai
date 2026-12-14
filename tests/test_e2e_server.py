@@ -532,3 +532,59 @@ def test_the_public_server_holds_enough_customers_for_a_sweep_at_safe_cuts():
     assert e2e_server.rows_for(None, public=False) == e2e_server.DEFAULT_ROWS == 2000
     assert e2e_server.rows_for(None, public=True) == e2e_server.PUBLIC_ROWS >= 8000
     assert e2e_server.rows_for(500, public=True) == 500
+
+
+# --- the public V2 demo's server (--public-v2), for the browser tests only ----------------------
+
+
+def test_the_public_v2_server_states_the_public_demo_with_its_synthetic_v2(base, tmp_path):
+    assert e2e_server.PUBLIC_V2_DEPLOYMENT == {
+        **e2e_server.PUBLIC_DEPLOYMENT,
+        "v2": "public_synthetic",
+    }
+    conf = e2e_server.e2e_config(base, tmp_path, sha256="0" * 64, rows=2000)
+    conf["deployment"] = dict(e2e_server.PUBLIC_V2_DEPLOYMENT)
+    path = tmp_path / e2e_server.PUBLIC_CONFIG
+    path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+    loaded = load_config(path)
+    assert loaded.deployment.public and loaded.deployment.synthetic
+    assert loaded.deployment.v2 == "public_synthetic"
+    e2e_server.confine(loaded, tmp_path)
+
+
+def test_the_repository_s_own_deployment_keeps_the_public_v2_gate_closed(base):
+    assert base["deployment"].get("v2", "off") == "off"
+    deployed = yaml.safe_load((PROJECT_ROOT / "configs" / "deploy.yaml").read_text())
+    assert deployed["deployment"].get("v2", "off") == "off"
+
+
+def test_the_public_v2_workspaces_are_an_owner_only_folder_of_the_server_s_own(tmp_path):
+    from churnsense.workspace.public_storage import ROOT as DEPLOYED_ROOT
+
+    workspaces = e2e_server.public_v2_root(tmp_path)
+    workspaces.check()  # accepted as a tmpfs through the mount table it was handed
+    folder = workspaces.path
+    assert folder.is_relative_to(tmp_path.resolve()) and folder != DEPLOYED_ROOT
+    assert folder.name == e2e_server.PUBLIC_V2_WORKSPACES
+    assert folder.stat().st_mode & 0o777 == 0o700
+
+
+def test_the_public_v2_workspaces_are_never_in_the_repository():
+    with pytest.raises(ValueError):
+        e2e_server.public_v2_root(PROJECT_ROOT / "build")
+
+
+def test_the_public_v2_limits_raise_only_the_per_address_counts_and_budgets():
+    from dataclasses import fields
+
+    from churnsense.workspace.public_sessions import Limits
+
+    deployed, raised = Limits(), e2e_server.public_v2_limits()
+    changed = {
+        f.name for f in fields(Limits) if getattr(deployed, f.name) != getattr(raised, f.name)
+    }
+    assert changed == {"max_sessions", "max_sessions_per_client", "creations", "writes"}
+    # Every bound a visitor's workspace has - its lock, waiters, size and lifetime - is the
+    # deployed one: the browser tests meet the real refusals.
+    assert raised.max_waiters_per_workspace == deployed.max_waiters_per_workspace
+    assert raised.max_pages == deployed.max_pages

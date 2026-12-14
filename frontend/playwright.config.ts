@@ -27,6 +27,13 @@
  * that state - is a project of its own, ``v2-workflow``, which starts only once
  * ``v2-preview`` and ``v2-built`` (whose ``v2-i18n.spec.ts`` reads the workflow's
  * pages) have finished, so nothing reads the state while the journeys change it.
+ *
+ * A sixth, ``public-v2``, runs ``public-v2*.spec.ts`` against the public V2 demo's own build
+ * (``build/public-v2``, ``npm run build:public-v2``), served by a fourth API server started
+ * with ``--public-v2``: the deployed demo's configuration with the public synthetic V2 gate
+ * open, in that server's temporary configuration only, its visitors' workspaces in a folder
+ * of its own temporary folder (scripts/e2e_server.py). Its tests keep no trace: a trace
+ * holds the requests' cookies, and a visitor's session cookie is kept out of every report.
  */
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -68,6 +75,10 @@ if (!process.env['E2E_V2_WORKFLOW_DB']) {
   process.env['E2E_V2_WORKFLOW_DB_MADE'] = String(process.pid);
 }
 const v2WorkflowDb = process.env['E2E_V2_WORKFLOW_DB'];
+const publicV2Port = Number(process.env['E2E_PUBLIC_V2_PORT'] ?? port - 3);
+const publicV2URL = `http://127.0.0.1:${String(publicV2Port)}`;
+/** The specs that run against the public V2 demo, and only against it. */
+const PUBLIC_V2_SPEC = /public-v2(-errors|-isolation)?\.spec\.ts$/;
 const v2BuiltPort = Number(process.env['E2E_V2_BUILT_PORT'] ?? 5177);
 const v2BuiltURL = `http://127.0.0.1:${String(v2BuiltPort)}`;
 /** The spec that runs against the V2 Preview as built, and only against it. */
@@ -114,7 +125,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: [PUBLIC_SPEC, V2_SPEC, V2_BUILT_SPEC, V2_WORKFLOW_SPEC],
+      testIgnore: [PUBLIC_SPEC, V2_SPEC, V2_BUILT_SPEC, V2_WORKFLOW_SPEC, PUBLIC_V2_SPEC],
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -137,6 +148,12 @@ export default defineConfig({
       testMatch: V2_WORKFLOW_SPEC,
       dependencies: ['v2-preview', 'v2-built'],
       use: { ...devices['Desktop Chrome'], baseURL: v2URL },
+    },
+    {
+      name: 'public-v2',
+      testMatch: PUBLIC_V2_SPEC,
+      // No trace, even of a failure: it would hold the session cookie each request sent.
+      use: { ...devices['Desktop Chrome'], baseURL: publicV2URL, trace: 'off' },
     },
   ],
   webServer: [
@@ -174,6 +191,12 @@ export default defineConfig({
       // script refuses to serve without it, and without the V2 Preview build.
       command: `../.venv/bin/python ../scripts/v2_preview.py serve --api-port ${String(v2ApiPort)} --web-port ${String(v2BuiltPort)}`,
       url: v2BuiltURL,
+    },
+    {
+      ...server,
+      // The public V2 demo: build/public-v2 (npm run build:public-v2) behind the public API.
+      command: `../.venv/bin/python ../scripts/e2e_server.py --public-v2 --port ${String(publicV2Port)}`,
+      url: `${publicV2URL}/api/overview`,
     },
   ],
 });

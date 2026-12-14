@@ -8,6 +8,7 @@
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
 import { V2_SHARED } from '../messages';
+import { PROFILE_WORKFLOW_SERVER } from '../profileMessages';
 
 export const WORKFLOW: Messages = {
   // --- the workspace bar and the shared parts -------------------------------------------
@@ -21,22 +22,6 @@ export const WORKFLOW: Messages = {
       '{0} tarixli sintetik vəziyyət simulyasiya tarixində {1} gün köhnədir və {2} günlük həddi keçib, ona görə burada yeni heç nə təklif edilə və ya qeydiyyata alına bilməz. Artıq qeyd olunanların hamısı oxunaqlı qalır.',
       'Синтетическому срезу от {0} на моделируемую дату {1} {1|день|дня|дней}, это больше предела в {2} {2|день|дня|дней}, поэтому здесь ничего нового нельзя предложить или включить. Всё уже записанное остаётся доступным для чтения.',
     ],
-  'The date only moves forward and the synthetic snapshot never changes, so recalculating gives the same date: only a reset makes the evidence fresh again. Run {0} and confirm the file path it prints. It first keeps a whole copy of this workspace beside the local file, then erases every record from the file and starts the demo scenario again on {1}.':
-    [
-      'Tarix yalnız irəli gedir, sintetik vəziyyət isə heç vaxt dəyişmir, ona görə yenidən hesablama eyni tarixi verir: sübutu yalnız sıfırlama yenidən təzə edir. {0} əmrini işə salın və onun göstərdiyi fayl yolunu təsdiqləyin. O, əvvəlcə bu iş sahəsinin tam surətini lokal faylın yanında saxlayır, sonra fayldakı bütün qeydləri silir və demo ssenarisini {1} tarixindən yenidən başladır.',
-      'Дата движется только вперёд, а синтетический срез никогда не меняется, поэтому пересчёт даёт ту же дату: свежими данные снова делает только сброс. Выполните {0} и подтвердите путь к файлу, который она выведет. Сначала она сохраняет полную копию этой рабочей области рядом с локальным файлом, затем стирает из файла все записи и заново запускает демо-сценарий с даты {1}.',
-    ],
-  'The copy keeps every task with its audit history, every outcome, experiment version and assignment. {0} keeps a copy without resetting; {1} puts a kept copy back, with its own dates.':
-    [
-      'Surətdə bütün tapşırıqlar audit tarixçəsi ilə, bütün nəticələr, eksperiment versiyaları və təyinatlar saxlanılır. {0} sıfırlamadan surət saxlayır; {1} saxlanmış surəti öz tarixləri ilə geri qaytarır.',
-      'В копии сохраняются все задачи с историей аудита, все исходы, версии экспериментов и назначения. {0} сохраняет копию без сброса; {1} возвращает сохранённую копию с её собственными датами.',
-    ],
-  'This workspace was carried over from an earlier preview version, whose date followed the machine’s clock: its date was kept as it stood, never moved back.':
-    [
-      'Bu iş sahəsi tarixi kompüterin saatına uyğun gedən əvvəlki önizləmə versiyasından köçürülüb: onun tarixi olduğu kimi saxlanılıb, heç vaxt geri çəkilməyib.',
-      'Эта рабочая область перенесена из прежней версии предпросмотра, где дата следовала за часами компьютера: её дата сохранена как была и никогда не сдвигалась назад.',
-    ],
-  'Local workflow': ['Lokal iş axını', 'Локальный процесс'],
   'Simulated date {0}': ['Simulyasiya tarixi {0}', 'Моделируемая дата {0}'],
   'Acting as {0}': ['İcraçı: {0}', 'Действует: {0}'],
   'No sign-in, no organization': ['Giriş yoxdur, təşkilat yoxdur', 'Без входа и без организации'],
@@ -51,18 +36,7 @@ export const WORKFLOW: Messages = {
     'Sintetik demo nəticələri — yalnız nümunə üçündür, real müştəri nəticələri deyil.',
     'Синтетические демо-исходы — только для иллюстрации, не реальные результаты клиентов.',
   ],
-  'Local workflow preview.': ['Lokal iş axını önizləməsi.', 'Локальный предпросмотр процесса.'],
-  'Tasks, outcomes and experiments are kept in a SQLite file on this machine. One fictional reviewer acts, with no sign-in and no organization; the assignees are fictional too. Nothing is sent to a customer, and nothing runs by itself.':
-    [
-      'Tapşırıqlar, nəticələr və eksperimentlər bu kompüterdəki SQLite faylında saxlanılır. Bir uydurma rəyçi işləyir: giriş və təşkilat yoxdur, icraçılar da uydurmadır. Müştəriyə heç nə göndərilmir və heç nə öz-özünə işə düşmür.',
-      'Задачи, исходы и эксперименты хранятся в файле SQLite на этом компьютере. Действует один вымышленный рецензент, без входа и без организации; исполнители тоже вымышлены. Клиенту ничего не отправляется, и ничего не запускается само.',
-    ],
   'A simulated date.': ['Simulyasiya tarixi.', 'Моделируемая дата.'],
-  'The demo accounts live on a synthetic timeline, so the workflow keeps its own date in its local file. It starts on October 31, 2026, the date of the newest account snapshot, and moves only forward, only when you move it: never with real time, a reload or a restart.':
-    [
-      'Demo hesablar sintetik zaman xəttində yaşayır, ona görə iş axını öz tarixini lokal faylında saxlayır. Tarix ən yeni hesab vəziyyətinin tarixi olan 31 oktyabr 2026-dan başlayır və yalnız irəli, yalnız siz çəkdikdə hərəkət edir: real vaxtla, səhifənin yenilənməsi və ya yenidən işə salınma ilə heç vaxt dəyişmir.',
-      'Демо-аккаунты живут на синтетической шкале времени, поэтому процесс хранит свою дату в локальном файле. Она начинается с 31 октября 2026 года, даты самого нового среза аккаунтов, и движется только вперёд и только когда вы её сдвигаете: никогда — с реальным временем, при перезагрузке страницы или перезапуске.',
-    ],
   'Manual, and approved first.': ['Əl ilə və əvvəlcə təsdiqlə.', 'Вручную и сначала с одобрения.'],
   'A playbook is guidance for a person. Nothing is sent to a customer, no discount or campaign is applied, and no work starts before a person approves the task.':
     [
@@ -85,11 +59,6 @@ export const WORKFLOW: Messages = {
       'Аккаунты сравниваются по группе, в которую их назначили, все без исключения (принцип ITT). Статистический тест не проводится, ни одна группа не называется лучшей, и сравнение не устанавливает, что воздействие изменило удержание.',
     ],
   'Recorded as a manual import.': ['Əl ilə idxal kimi qeyd edildi.', 'Записано как ручной импорт.'],
-  'An outcome you enter is stored with “Manual import” as its source and the local reviewer as its recorder. Enter only demo facts: this preview has no sign-in.':
-    [
-      'Daxil etdiyiniz nəticə mənbəyi «Əl ilə idxal», qeyd edəni isə lokal rəyçi olaraq saxlanılır. Yalnız demo faktları daxil edin: bu önizləmədə giriş yoxdur.',
-      'Введённый исход сохраняется с источником «Ручной импорт», а записавшим считается локальный рецензент. Вводите только демо-факты: в этом предпросмотре нет входа.',
-    ],
 
   // --- statuses, moves and labels -----------------------------------------------------
   Proposed: ['Təklif edilib', 'Предложена'],
@@ -232,27 +201,14 @@ export const WORKFLOW: Messages = {
     'Bu tapşırıq və nəticə artıq əlaqələndirilib.',
     'Эта задача и исход уже связаны.',
   ],
-  'The local workflow file cannot be used. See the API’s log.': [
-    'Lokal iş axını faylından istifadə etmək mümkün deyil. API jurnalına baxın.',
-    'Локальный файл процесса недоступен. Смотрите журнал API.',
-  ],
   'Too many requests in a short time. Wait a moment and try again.': [
     'Qısa müddətdə çox sorğu göndərildi. Bir az gözləyin və yenidən cəhd edin.',
     'Слишком много запросов за короткое время. Подождите и попробуйте снова.',
   ],
   'The change was refused.': ['Dəyişiklik rədd edildi.', 'Изменение отклонено.'],
-  'The workflow could not be reached. The local server may be unreachable, or its workflow switch may be off.':
-    [
-      'İş axınına qoşulmaq mümkün olmadı. Lokal server əlçatan olmaya bilər və ya onun iş axını açarı söndürülüb.',
-      'Не удалось связаться с процессом. Локальный сервер может быть недоступен, или его переключатель процесса выключен.',
-    ],
 
   // --- an account's tasks (Account page) ------------------------------------------------
   'Retention tasks': ['Saxlama tapşırıqları', 'Задачи удержания'],
-  'Local workflow preview · manual, approved by a person': [
-    'Lokal iş axını önizləməsi · əl ilə, insan təsdiqi ilə',
-    'Локальный предпросмотр процесса · вручную, с одобрения человека',
-  ],
   'Loading the playbooks…': ['İş planları yüklənir…', 'Загрузка плейбуков…'],
   'No playbook applies: the rules found no attention or watch signal.': [
     'Heç bir iş planı tətbiq olunmur: qaydalar diqqət və ya nəzarət siqnalı tapmayıb.',
@@ -282,10 +238,6 @@ export const WORKFLOW: Messages = {
 
   // --- Actions ------------------------------------------------------------------------
   Actions: ['Tədbirlər', 'Действия'],
-  'Action Center · local workflow': [
-    'Tədbirlər mərkəzi · lokal iş axını',
-    'Центр действий · локальный процесс',
-  ],
   'Propose a task from an account’s signals, approve it, do the work by hand and record that it was done. Every move is checked by the server and kept in the task’s history.':
     [
       'Hesabın siqnallarından tapşırıq təklif edin, onu təsdiqləyin, işi əl ilə görün və tamamlandığını qeyd edin. Hər addımı server yoxlayır və tapşırığın tarixçəsində saxlayır.',
@@ -382,10 +334,6 @@ export const WORKFLOW: Messages = {
 
   // --- Measure ------------------------------------------------------------------------
   Measure: ['Ölçmə', 'Измерение'],
-  'Outcomes & Experiments · local workflow': [
-    'Nəticələr və eksperimentlər · lokal iş axını',
-    'Исходы и эксперименты · локальный процесс',
-  ],
   'What was observed after the fact: retention by window and currency, experiments described by assigned arm, and outcomes recorded by hand. Nothing here says why an account stayed or left.':
     [
       'Faktdan sonra müşahidə olunanlar: pəncərə və valyuta üzrə saxlama, təyin olunmuş qrupa görə təsvir edilən eksperimentlər və əl ilə qeyd olunan nəticələr. Burada heç nə hesabın niyə qaldığını və ya ayrıldığını demir.',
@@ -695,10 +643,6 @@ export const WORKFLOW: Messages = {
     'Dizayn ən yeni versiyanınkı ilə eynidir, ona görə versiya əlavə olunmadı.',
     'Дизайн совпадает с самой новой версией, поэтому версия не добавлена.',
   ],
-  'The local workflow file is busy. Try again in a moment.': [
-    'Lokal iş axını faylı məşğuldur. Bir azdan yenidən cəhd edin.',
-    'Локальный файл процесса занят. Повторите попытку чуть позже.',
-  ],
   'The measurement date is after the workflow’s simulated date.': [
     'Ölçmə tarixi iş axınının simulyasiya tarixindən sonradır.',
     'Дата измерения позже моделируемой даты процесса.',
@@ -742,7 +686,6 @@ export const WORKFLOW: Messages = {
   '{0}: {1}%': ['{0}: {1}%', '{0}: {1}%'],
 
   // --- the fictional people, as the API names them ------------------------------------
-  'Local demo reviewer': ['Lokal demo rəyçi', 'Локальный демо-рецензент'],
   'Demo CSM 1 (fictional)': ['Demo CSM 1 (uydurma)', 'Демо CSM 1 (вымышленный)'],
   'Demo CSM 2 (fictional)': ['Demo CSM 2 (uydurma)', 'Демо CSM 2 (вымышленный)'],
   'Demo account manager (fictional)': [
@@ -753,6 +696,7 @@ export const WORKFLOW: Messages = {
 
 /** The workflow API's fixed sentences: playbook copy and the notes of its responses. */
 export const WORKFLOW_SERVER: Messages = {
+  ...PROFILE_WORKFLOW_SERVER,
   // --- playbooks (``action_playbooks.CATALOG``) ---------------------------------------------
   'Payment resolution': ['Ödənişin həlli', 'Урегулирование платежа'],
   "Review an overdue payment through the company's authorized billing process and agree on a human follow-up.":
@@ -897,16 +841,6 @@ export const WORKFLOW_SERVER: Messages = {
   ],
 
   // --- notes the workflow's responses carry ----------------------------------------------
-  'Local demonstration workspace: one fictional reviewer acts, with no sign-in, no organization and no tenant isolation. Do not enter real customer data.':
-    [
-      'Lokal nümayiş iş sahəsi: bir uydurma rəyçi işləyir; giriş, təşkilat və icarəçi ayrılığı yoxdur. Real müştəri məlumatlarını daxil etməyin.',
-      'Локальное демонстрационное пространство: действует один вымышленный рецензент, без входа, без организации и без изоляции арендаторов. Не вводите реальные данные клиентов.',
-    ],
-  'The date is simulated on the synthetic timeline of the demo accounts and kept in the local file: it moves forward only when the reviewer moves it, never with real time.':
-    [
-      'Tarix demo hesabların sintetik zaman xəttində simulyasiya olunur və lokal faylda saxlanılır: yalnız rəyçi onu çəkdikdə irəliləyir, real vaxtla heç vaxt.',
-      'Дата моделируется на синтетической шкале времени демо-аккаунтов и хранится в локальном файле: она движется вперёд, только когда рецензент её сдвигает, и никогда — с реальным временем.',
-    ],
   'Rule evidence and baseline snapshots older than 30 days on the simulated date are stale: they stay visible, but no new task is proposed and no account is enrolled on them.':
     [
       'Simulyasiya tarixində 30 gündən köhnə qayda sübutları və baza vəziyyətləri köhnəlmiş sayılır: onlar görünür qalır, lakin onlara əsasən yeni tapşırıq təklif olunmur və heç bir hesab qeydiyyata alınmır.',

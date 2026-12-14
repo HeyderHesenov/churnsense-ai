@@ -11,6 +11,9 @@
  *   Workbench serves the synthetic portfolio.
  * - ``v2-built``: the same, behind the server of the V2 Preview's own build.
  * - ``v2-workflow``: the dev server again, for the workflow's journeys only.
+ * - ``public-v2``: the public demo's server with the public synthetic V2 gate open: its
+ *   customers are the public demo's, its V2 portfolio is synthetic, and its workflow is
+ *   the public one - refused without a session. No session is opened here.
  */
 import { request, type FullConfig } from '@playwright/test';
 import type { components } from '../src/api/schema';
@@ -27,6 +30,8 @@ export const V2_PROJECT = 'v2-preview';
 export const V2_BUILT_PROJECT = 'v2-built';
 /** The workflow's journeys, on the dev server, after the projects above (they change state). */
 export const V2_WORKFLOW_PROJECT = 'v2-workflow';
+/** The public V2 demo, as built (build/public-v2) and served behind the public API. */
+export const PUBLIC_V2_PROJECT = 'public-v2';
 
 /** The V2 Workbench is on, and serves the synthetic portfolio only. */
 async function proveV2(baseURL: string): Promise<void> {
@@ -47,6 +52,34 @@ async function proveV2(baseURL: string): Promise<void> {
     }
     const { mode } = (await workflow.json()) as { mode: string };
     if (mode !== 'local_preview') throw new Error(`${baseURL}: its workflow is ${mode}`);
+  } finally {
+    await api.dispose();
+  }
+}
+
+/**
+ * The public V2 demo: its Workbench serves the synthetic portfolio without a session, and
+ * its workflow is the public one, refused without a session; the local preview's switch
+ * plays no part in it.
+ */
+async function provePublicV2(baseURL: string): Promise<void> {
+  const api = await request.newContext({ baseURL });
+  try {
+    const summary = await api.get('/api/v2/portfolio/summary');
+    if (!summary.ok()) {
+      throw new Error(`${baseURL} has no public V2 Workbench: ${String(summary.status())}`);
+    }
+    const { dataset } = (await summary.json()) as { dataset: { source: string } };
+    if (dataset.source !== 'synthetic') {
+      throw new Error(`${baseURL}: its V2 portfolio is ${dataset.source}, not synthetic`);
+    }
+    const workflow = await api.get('/api/v2/workflow/status');
+    const { error } = (await workflow.json()) as { error?: string };
+    if (workflow.status() !== 401 || error !== 'session_required') {
+      throw new Error(
+        `${baseURL}: its workflow answered ${String(workflow.status())} without a session`,
+      );
+    }
   } finally {
     await api.dispose();
   }
@@ -103,9 +136,10 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   for (const project of config.projects) {
     const baseURL = project.use.baseURL;
     if (!baseURL) throw new Error(`playwright.config.ts sets no baseURL for ${project.name}`);
-    await prove(baseURL, project.name === PUBLIC_PROJECT);
+    await prove(baseURL, [PUBLIC_PROJECT, PUBLIC_V2_PROJECT].includes(project.name));
     if ([V2_PROJECT, V2_BUILT_PROJECT, V2_WORKFLOW_PROJECT].includes(project.name))
       await proveV2(baseURL);
+    else if (project.name === PUBLIC_V2_PROJECT) await provePublicV2(baseURL);
     else await proveNoV2(baseURL);
   }
 }

@@ -19,6 +19,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader, StatTile } from '../../components/ui/Surface';
 import { SECTION } from '../copy';
+import { COPY } from '../profile';
 import { amount, count, shortDate } from '../format';
 import styles from '../V2.module.css';
 import {
@@ -84,7 +85,7 @@ export default function MeasurePage() {
     <>
       <Header section={t(SECTION)} page={t('Measure')} />
       <Page>
-        <PageHeader eyebrow={t('Outcomes & Experiments · local workflow')} title={t('Measure')}>
+        <PageHeader eyebrow={t(COPY.measureEyebrow)} title={t('Measure')}>
           {t(
             'What was observed after the fact: retention by window and currency, experiments described by assigned arm, and outcomes recorded by hand. Nothing here says why an account stayed or left.',
           )}

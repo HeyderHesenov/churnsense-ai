@@ -1,0 +1,211 @@
+/**
+ * The public V2 demo's answers to its session layer's refusals, in the browser: a refused
+ * session is started again once and the request sent again once, never in a loop; a busy
+ * workspace and a spent budget wait for ``Retry-After`` and for the visitor; no capacity
+ * says that nothing was made or saved; a full workspace offers a new session and never
+ * takes one by itself. Another 409 keeps its own words. Each in English, Azerbaijani and
+ * Russian.
+ *
+ * The first test's 401 is the real server's (the cookie is cleared); the others are
+ * answered by the test (``page.route``) for one path, so each refusal is met exactly when
+ * the test needs it.
+ */
+import type { Page, Route } from '@playwright/test';
+import { expect, settled, test, type Guard } from './fixtures';
+import { rememberLanguage, type Lang } from './languages';
+import { count, recordApi, SESSION, STATUS, W } from './publicV2';
+
+const CLOCK = `${W}/clock/advance`;
+
+function refusing(status: number, error: string, retryAfter?: number) {
+  return (route: Route) =>
+    route.fulfill({
+      status,
+      json: { error, detail: 'refused by the test', problems: [] },
+      headers: retryAfter === undefined ? {} : { 'Retry-After': String(retryAfter) },
+    });
+}
+
+const at = (path: string) => (url: URL) => url.pathname === path;
+
+/** The browser logs each refused request; these are the ones this file provokes. */
+function allowRefusals(guard: Guard): void {
+  guard.allowConsole(
+    /status of (401|409|429|503|507)/,
+    /^\/api\/v2\/(session|workflow\/(status|clock\/advance))$/,
+  );
+}
+
+async function openActions(page: Page): Promise<void> {
+  await page.goto('/v2/actions');
+  await settled(page);
+}
+
+const bar = (page: Page) => page.getByRole('region', { name: 'Workflow workspace' });
+
+test('F: a refused session is started again once, and the request is sent again once', async ({
+  page,
+  context,
+  guard,
+}) => {
+  allowRefusals(guard);
+  const sent = recordApi(page);
+  await openActions(page);
+  const date = page.getByText(/^Simulated date/);
+  const shown = await date.innerText();
+  // The session is gone (the cookie is cleared): the next change is refused for it.
+  await context.clearCookies();
+  await page.getByRole('button', { name: 'Move forward' }).click();
+  await expect(date).not.toHaveText(shown);
+  expect(sent.filter((s) => s.path === CLOCK).map((s) => s.status)).toEqual([401, 200]);
+  expect(sent.filter((s) => s.path === SESSION).map((s) => s.status)).toEqual([201, 201]);
+});
+
+test('F: a session refused again is shown, not retried in a loop', async ({ page, guard }) => {
+  allowRefusals(guard);
+  const sent = recordApi(page);
+  await page.route(at(STATUS), refusing(401, 'session_expired'));
+  await page.goto('/v2/actions');
+  const alert = page.getByRole('alert').filter({ hasText: 'Your demo session has expired.' });
+  await expect(alert).toBeVisible();
+  // Nothing more is sent by itself.
+  await page.waitForTimeout(3_000);
+  expect(count(sent, 'GET', STATUS)).toBe(2);
+  expect(count(sent, 'POST', SESSION)).toBe(2);
+  await expect(alert.getByRole('button', { name: 'Try again' })).toBeEnabled();
+});
+
+test('F: a busy workspace waits for Retry-After, then for the visitor', async ({ page, guard }) => {
+  allowRefusals(guard);
+  const sent = recordApi(page);
+  await page.route(at(STATUS), refusing(409, 'workspace_busy', 2), { times: 1 });
+  await page.goto('/v2/actions');
+  const alert = page.getByRole('alert').filter({ hasText: 'Your workspace is busy.' });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('You can try again in');
+  const retry = alert.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeDisabled();
+  await expect(retry).toBeEnabled({ timeout: 5_000 });
+  expect(count(sent, 'GET', STATUS)).toBe(1);
+  await retry.click();
+  await expect(bar(page)).toBeVisible();
+  expect(count(sent, 'GET', STATUS)).toBe(2);
+});
+
+test('F: another conflict keeps its own words', async ({ page, guard }) => {
+  allowRefusals(guard);
+  await openActions(page);
+  await page.route(at(CLOCK), refusing(409, 'conflict'), { times: 1 });
+  await page.getByRole('button', { name: 'Move forward' }).click();
+  await expect(bar(page)).toContainText('It conflicts with a record that already exists.');
+  await expect(page.getByText('Your workspace is busy.')).toHaveCount(0);
+});
+
+test('F: too many requests: told to wait, never hammered', async ({ page, guard }) => {
+  allowRefusals(guard);
+  const sent = recordApi(page);
+  await page.route(at(STATUS), refusing(429, 'rate_limited', 3), { times: 1 });
+  await page.goto('/v2/actions');
+  const alert = page.getByRole('alert').filter({ hasText: 'Too many requests.' });
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('You can try again in');
+  await expect(alert.getByRole('button', { name: 'Try again' })).toBeDisabled();
+  await page.waitForTimeout(2_000);
+  expect(count(sent, 'GET', STATUS)).toBe(1);
+});
+
+test('F: no capacity: no workspace made, nothing saved, nothing retried', async ({
+  page,
+  guard,
+}) => {
+  allowRefusals(guard);
+  const sent = recordApi(page);
+  const session = at(SESSION);
+  await page.route(session, refusing(503, 'session_capacity_exceeded', 30));
+  await page.goto('/v2/actions');
+  const alert = page.getByRole('alert').filter({ hasText: 'The demo is at capacity.' });
+  await expect(alert).toContainText('no workspace was created and nothing was saved');
+  await page.waitForTimeout(2_000);
+  expect(count(sent, 'POST', SESSION)).toBe(1);
+  // No workflow request is sent without a session.
+  expect(count(sent, 'GET', /^\/api\/v2\/workflow\//)).toBe(0);
+  await page.unroute(session);
+
+  // Storage unavailable: said as such.
+  await page.route(at(STATUS), refusing(503, 'storage_unavailable'), { times: 1 });
+  await page.goto('/v2/measure');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Demo workspaces are unavailable.' }),
+  ).toContainText('nothing was saved');
+});
+
+test('F: a full workspace offers a new session, and never takes one by itself', async ({
+  page,
+  guard,
+}) => {
+  allowRefusals(guard);
+  const sent = recordApi(page);
+  await openActions(page);
+  const date = page.getByText(/^Simulated date/);
+  await page.getByRole('button', { name: 'Move forward' }).click();
+  await expect(date).not.toContainText('October 31, 2026');
+  const moved = await date.innerText();
+
+  await page.route(at(CLOCK), refusing(507, 'workspace_full'), { times: 1 });
+  await page.getByRole('button', { name: 'Move forward' }).click();
+  const full = bar(page).getByText('Your demo workspace is full.');
+  await expect(full).toBeVisible();
+  // The workspace is kept as it was: nothing is reset unasked.
+  await page.waitForTimeout(1_000);
+  expect(count(sent, 'DELETE', SESSION)).toBe(0);
+  await expect(date).toHaveText(moved);
+
+  // The visitor asks for a new session, and confirms it.
+  const offer = bar(page).locator('[data-refusal="workspace_full"]');
+  await offer.getByRole('button', { name: 'Start a new demo session' }).click();
+  await offer.getByRole('button', { name: 'Discard and start again' }).click();
+  await expect(date).toContainText('October 31, 2026');
+  expect(
+    sent.filter((s) => s.path === SESSION).map((s) => `${s.method} ${String(s.status)}`),
+  ).toEqual(['POST 201', 'DELETE 204', 'POST 201']);
+});
+
+/** The refusals' titles, as each language says them (src/v2/profileMessages.ts). */
+const TITLES: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
+  az: {
+    workspace_busy: 'İş sahəniz məşğuldur.',
+    rate_limited: 'Çox sayda sorğu.',
+    session_capacity_exceeded: 'Demo tutum həddinə çatıb.',
+    workspace_full: 'Demo iş sahəniz doludur.',
+    newSession: 'Yeni demo sessiyası başlat',
+  },
+  ru: {
+    workspace_busy: 'Ваша рабочая область занята.',
+    rate_limited: 'Слишком много запросов.',
+    session_capacity_exceeded: 'Демо достигло предела нагрузки.',
+    workspace_full: 'Ваша демо-область заполнена.',
+    newSession: 'Начать новую демо-сессию',
+  },
+};
+
+for (const lang of ['az', 'ru'] as const) {
+  test(`F: the refusals in ${lang}`, async ({ page, guard }) => {
+    allowRefusals(guard);
+    await rememberLanguage(page, lang);
+    const words = TITLES[lang];
+    for (const [code, status] of [
+      ['workspace_busy', 409],
+      ['rate_limited', 429],
+      ['session_capacity_exceeded', 503],
+      ['workspace_full', 507],
+    ] as const) {
+      await page.route(at(STATUS), refusing(status, code), { times: 1 });
+      await page.goto('/v2/actions');
+      const alert = page.locator(`[data-refusal="${code}"]`);
+      await expect(alert, code).toContainText(words[code] ?? '');
+      if (code === 'workspace_full') {
+        await expect(alert.getByRole('button', { name: words['newSession'] ?? '' })).toBeVisible();
+      }
+    }
+  });
+}

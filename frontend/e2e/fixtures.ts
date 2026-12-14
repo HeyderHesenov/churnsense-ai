@@ -27,7 +27,13 @@
  */
 import { expect, test as base, type Page, type Request, type Route } from '@playwright/test';
 import type { components } from '../src/api/schema';
-import { DATASET_PREFIX, PUBLIC_PROJECT, V2_PROJECT, V2_WORKFLOW_PROJECT } from './global-setup';
+import {
+  DATASET_PREFIX,
+  PUBLIC_PROJECT,
+  PUBLIC_V2_PROJECT,
+  V2_PROJECT,
+  V2_WORKFLOW_PROJECT,
+} from './global-setup';
 import { AUDIT_ATTACHMENT, ResponseBodies, type Body } from './responseBodies';
 
 export type ErrorResponse = components['schemas']['ErrorResponse'];
@@ -366,7 +372,7 @@ export const test = base.extend<{ guard: Guard }>({
       for (const [counted, { problem, times }] of resent) {
         if (times > (cancelled.get(counted) ?? 0)) problems.push(problem);
       }
-      const publicDemo = testInfo.project.name === PUBLIC_PROJECT;
+      const publicDemo = [PUBLIC_PROJECT, PUBLIC_V2_PROJECT].includes(testInfo.project.name);
       const refused = new Map<string, string>();
       for (const body of responses.bodies) {
         problems.push(...leaks(body));

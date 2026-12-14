@@ -1,0 +1,178 @@
+/**
+ * The public V2 demo as built (``build/public-v2``) and served behind the real public API
+ * (``scripts/e2e_server.py --public-v2``): every V2 address opens directly as the public
+ * demo, the stateless pages work with no session at all, and the workflow pages start one
+ * anonymous session - its cookie set by the server, never readable by the page - and keep
+ * it across a reload and a deep link.
+ */
+import type { components } from '../src/api/v2.schema';
+import { expect, settled, test } from './fixtures';
+import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
+
+type AccountPage = components['schemas']['AccountPage'];
+
+const PAGES = [
+  { path: '/v2', heading: 'Retention workspace demo' },
+  { path: '/v2/data-hub', heading: 'Data Hub' },
+  { path: '/v2/portfolio', heading: 'Portfolio' },
+  { path: '/v2/accounts', heading: 'Accounts' },
+  { path: '/v2/actions', heading: 'Retention tasks' },
+  { path: '/v2/measure', heading: 'Measure' },
+] as const;
+
+async function someAccount(request: import('@playwright/test').APIRequestContext) {
+  const list = (await (await request.get('/api/v2/accounts?page_size=1')).json()) as AccountPage;
+  const id = list.rows[0]?.account_id ?? '';
+  expect(id).not.toBe('');
+  return id;
+}
+
+test('A: every V2 address opens directly as the public demo, with no local-only words', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const account = await someAccount(request);
+  const detail = (await (await request.get(`/api/v2/accounts/${account}`)).json()) as {
+    account_name: string | null;
+  };
+  for (const { path, heading } of [
+    ...PAGES,
+    { path: `/v2/account?id=${account}`, heading: detail.account_name ?? account },
+  ]) {
+    const opened = await page.goto(path);
+    expect(opened?.status(), path).toBe(200);
+    await settled(page);
+    await expect(page.getByRole('heading', { level: 1 }), path).toContainText(heading);
+    // The public demo's own sidebar card, never the local preview's.
+    const card = page.getByRole('region', { name: 'Public demo' });
+    await expect(card, path).toBeVisible();
+    await expect(card.getByRole('link', { name: 'About this demo' })).toHaveAttribute(
+      'href',
+      '/v2',
+    );
+    expect(await localWords(page), path).toEqual([]);
+  }
+  // The home page says what the demo is, point by point.
+  await page.goto('/v2');
+  await settled(page);
+  const about = page.getByRole('list', { name: 'How this demo works' });
+  await expect(about).toContainText('generated synthetic data, not real customer records');
+  await expect(about).toContainText('checked and discarded, never imported or stored');
+  await expect(about).toContainText('separate workspace for each session');
+  await expect(about).toContainText('temporary SQLite database on memory-backed storage');
+  await expect(about).toContainText('no sign-in, account, organization or tenant');
+});
+
+test('A: the dashboard beside it is unchanged, with the demo group in its sidebar', async ({
+  page,
+}) => {
+  for (const path of ['/', '/explorer', '/performance']) {
+    const opened = await page.goto(path);
+    expect(opened?.status(), path).toBe(200);
+    await settled(page);
+  }
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  const group = nav.getByRole('group', { name: 'V2 Prototype' });
+  await expect(group.getByText('demo', { exact: true })).toBeVisible();
+  await expect(group.getByText('local', { exact: true })).toHaveCount(0);
+  // A V1 page keeps its own footer, not the demo's.
+  await expect(page.getByRole('region', { name: 'Public demo' })).toHaveCount(0);
+});
+
+test('B: the stateless pages work without a session, and start none', async ({
+  page,
+  context,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const sent = recordApi(page);
+  const account = await someAccount(request);
+  for (const path of ['/v2', '/v2/portfolio', '/v2/accounts', `/v2/account?id=${account}`]) {
+    await page.goto(path);
+    await settled(page);
+  }
+  // The account page offers its tasks; it asks for none until the visitor does.
+  await expect(page.getByRole('button', { name: 'Show retention tasks' })).toBeVisible();
+
+  // The Data Hub checks a synthetic file in memory and keeps nothing of it.
+  const before = await (await request.get('/api/v2/portfolio/summary')).text();
+  const missing = 'DEMO-ACC-999999';
+  expect((await request.get(`/api/v2/accounts/${missing}`)).status()).toBe(404);
+  await page.goto('/v2/data-hub');
+  await settled(page);
+  await expect(page.getByText('Use synthetic or test files only')).toBeVisible();
+  const csv = `account_external_id,as_of_date,status,mrr,currency\n${missing},2026-10-31,active,10.50,USD\n`;
+  await page.getByLabel('Choose a CSV file to check').setInputFiles({
+    name: 'synthetic-accounts.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csv),
+  });
+  await expect(page.getByText('Every row passed')).toBeVisible();
+  // Not imported: the portfolio and its accounts are exactly as they were.
+  expect(await (await request.get('/api/v2/portfolio/summary')).text()).toBe(before);
+  expect((await request.get(`/api/v2/accounts/${missing}`)).status()).toBe(404);
+
+  // Every request those pages sent worked without a session, and none asked for one.
+  expect(sent.filter((s) => s.path.startsWith('/api/v2/'))).not.toEqual([]);
+  expect(sent.filter((s) => s.path.startsWith('/api/v2/') && s.status !== 200)).toEqual([]);
+  expect(count(sent, 'POST', SESSION)).toBe(0);
+  expect(count(sent, 'GET', /^\/api\/v2\/workflow\//)).toBe(0);
+  expect(await sessionCookie(context)).toBeNull();
+});
+
+test('C: a workflow deep link starts one session, kept across a reload and another deep link', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60_000);
+  const sent = recordApi(page);
+  const status = page.waitForResponse((r) => new URL(r.url()).pathname === STATUS);
+  await page.goto('/v2/actions');
+  await settled(page);
+  const answer = await status;
+  expect(answer.status()).toBe(200);
+  const body = (await answer.json()) as { mode: string; workspace_isolation: string };
+  expect(body.mode).toBe('public_demo');
+  expect(body.workspace_isolation).toBe('per_session');
+  const bar = page.getByRole('region', { name: 'Workflow workspace' });
+  await expect(bar).toContainText('Demo workspace');
+  await expect(bar).toContainText('Acting as Demo reviewer');
+  await expect(page.getByText('Your anonymous demo workspace.')).toBeVisible();
+
+  // One session, made once (201), however many workflow reads the page sent.
+  expect(sent.filter((s) => s.path === SESSION)).toEqual([
+    { method: 'POST', path: SESSION, status: 201 },
+  ]);
+  const cookie = await sessionCookie(context);
+  expect(cookie, `the ${COOKIE} cookie`).not.toBeNull();
+  expect(cookie?.attributes).toMatchObject({
+    name: COOKIE,
+    domain: '127.0.0.1', // host-only: no Domain attribute
+    path: '/',
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Strict',
+  });
+  // The page itself can never read it.
+  expect(await page.evaluate(() => document.cookie)).toBe('');
+
+  // The workspace's own state: the date moved here stays moved.
+  const date = page.getByText(/^Simulated date/);
+  const first = await date.innerText();
+  await page.getByRole('button', { name: 'Move forward' }).click();
+  await expect(date).not.toHaveText(first);
+  const moved = await date.innerText();
+
+  await page.reload();
+  await settled(page);
+  await expect(date).toHaveText(moved);
+  await page.goto('/v2/measure');
+  await settled(page);
+  await expect(page.getByText(/^Simulated date/)).toHaveText(moved);
+
+  // Kept (200), never made again, and the same cookie throughout.
+  expect(sent.filter((s) => s.path === SESSION).map((s) => s.status)).toEqual([201, 200, 200]);
+  expect(cookie?.same(await sessionCookie(context))).toBe(true);
+  expect(await localWords(page)).toEqual([]);
+});

@@ -14,7 +14,7 @@ The API itself is the real one, middleware included; only its configuration
 differs, through ``CHURNSENSE_CONFIG``. No final evaluation is ever recorded, so
 the test partition stays withheld exactly as it does for the real model.
 
-    .venv/bin/python scripts/e2e_server.py [--port 8799] [--public]
+    .venv/bin/python scripts/e2e_server.py [--port 8799] [--public | --public-v2]
 
 With ``--public`` it serves as the deployed demo does: after the model is
 trained, the "dataset"'s aggregates are published (``churnsense.demo.build``),
@@ -23,8 +23,18 @@ service is started as ``deployment: {mode: public_demo, customer_records:
 synthetic}``. What it lists is generated ``DEMO-`` customers; no ``E2E-``
 customer is in its reach, and the browser tests assert none is ever shown.
 
-It serves ``frontend/dist``, so build first (``make frontend``). The temporary
-folder is removed when the server stops (SIGTERM or Ctrl-C).
+With ``--public-v2`` it is that public server with the public synthetic V2 gate open
+as well (``deployment.v2: public_synthetic``, in its temporary configuration only), serving
+the public V2 demo's build (``build/public-v2``, ``npm run build:public-v2``) instead of
+``frontend/dist``. Its visitors' workspaces are made in a folder inside the temporary
+folder, never in the deployed root (``public_storage.ROOT``): the server hands the
+registry that folder and a mount table naming it a tmpfs, as arguments, exactly as the
+session tests do (``tests/public_v2.py``). Nothing the production code reads is changed:
+no environment variable, no production root, no storage check.
+
+It serves ``frontend/dist`` (``build/public-v2`` with ``--public-v2``), so build first
+(``make frontend``). The temporary folder is removed when the server stops (SIGTERM or
+Ctrl-C).
 """
 
 from __future__ import annotations
@@ -73,6 +83,19 @@ DEFAULT_SEED = 11
 #: The deployment a ``--public`` server states: the deployed demo's own.
 PUBLIC_DEPLOYMENT = {"mode": "public_demo", "customer_records": "synthetic"}
 PUBLIC_CONFIG = "public.yaml"
+#: The deployment a ``--public-v2`` server states: the deployed demo's, with the public
+#: synthetic V2 gate open. Written into this server's temporary configuration only.
+PUBLIC_V2_DEPLOYMENT = {**PUBLIC_DEPLOYMENT, "v2": "public_synthetic"}
+#: The public V2 demo's build, which a ``--public-v2`` server serves.
+PUBLIC_V2_BUILD = ROOT / "build" / "public-v2"
+#: The folder of a ``--public-v2`` server's visitor workspaces, inside its temporary folder.
+PUBLIC_V2_WORKSPACES = "public-v2-workspaces"
+#: How many anonymous sessions the browser tests may open. Every browser context of the
+#: suite reaches the server from 127.0.0.1, so to the service they are one visitor: the
+#: deployed limits (four sessions per address, three new ones a minute) would make one
+#: test's sessions decide whether another's are made. These limits are this server's only;
+#: the real ones are tested in pytest (tests/test_public_sessions*.py).
+PUBLIC_V2_SESSIONS = 256
 
 #: One point per model family: the pages need a trained model of each kind to
 #: compare, not a tuned one, and a full grid would make every run slow.
@@ -231,7 +254,50 @@ def prepare(root: Path, *, rows: int, seed: int) -> Config:
     return cfg
 
 
-def publish(root: Path, cfg: Config) -> Config:
+def public_v2_limits():
+    """The deployed session limits, with only the per-address counts and budgets raised."""
+    from churnsense.config import RateLimit
+    from churnsense.workspace.public_sessions import Limits
+
+    budget = RateLimit(**E2E_BUDGET)
+    return Limits(
+        max_sessions=PUBLIC_V2_SESSIONS,
+        max_sessions_per_client=PUBLIC_V2_SESSIONS,
+        creations=budget,
+        writes=budget,
+    )
+
+
+def public_v2_root(root: Path):
+    """A workspace root in ``root``, which ``WorkspaceRoot.check`` accepts as a tmpfs.
+
+    The folder is made owner-only inside this server's temporary folder (never the deployed
+    ``public_storage.ROOT``), and the registry is handed a mount table, as an argument,
+    naming that folder a tmpfs mounted at itself: the session tests' own arrangement
+    (``tests/public_v2.py``). The production root, its mount check and everything an
+    environment variable could reach are left exactly as they are.
+    """
+    from tests.public_v2 import base_mounts, mount_line
+
+    from churnsense.workspace.public_storage import ROOT as DEPLOYED_ROOT
+    from churnsense.workspace.public_storage import WorkspaceRoot
+
+    root = outside_repository(root)
+    folder = within(root, "public_v2_workspaces", PUBLIC_V2_WORKSPACES)
+    folder.mkdir(mode=0o700)
+    folder.chmod(0o700)
+    folder = Path(os.path.realpath(folder))
+    if (
+        folder == DEPLOYED_ROOT
+        or folder.is_relative_to(DEPLOYED_ROOT)
+        or not folder.is_relative_to(root)
+    ):
+        raise ValueError(f"the workspace root {folder} is not this server's own folder")
+    table = base_mounts() + mount_line(folder)
+    return WorkspaceRoot(folder, mountinfo=lambda: table)
+
+
+def publish(root: Path, cfg: Config, *, public_v2: bool = False) -> Config:
     """Turn the prepared folder into a public demo's: aggregates in, the dataset out.
 
     The evidence is built from the folder's dataset exactly as ``make demo-data``
@@ -252,7 +318,7 @@ def publish(root: Path, cfg: Config) -> Config:
     for path in held:
         path.unlink()
     stated = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
-    stated["deployment"] = dict(PUBLIC_DEPLOYMENT)
+    stated["deployment"] = dict(PUBLIC_V2_DEPLOYMENT if public_v2 else PUBLIC_DEPLOYMENT)
     config_file = root / PUBLIC_CONFIG
     config_file.write_text(yaml.safe_dump(stated), encoding="utf-8")
     os.environ["CHURNSENSE_CONFIG"] = str(config_file)
@@ -262,7 +328,7 @@ def publish(root: Path, cfg: Config) -> Config:
     return public
 
 
-def serve(root: Path, port: int, *, public: bool = False) -> None:
+def serve(root: Path, port: int, *, public: bool = False, public_v2: bool = False) -> None:
     """Check the served model and book come from ``root``, then serve until stopped."""
     import uvicorn
 
@@ -283,7 +349,20 @@ def serve(root: Path, port: int, *, public: bool = False) -> None:
         raise RuntimeError("the served book is not the one this server was asked for")
     if public and listed_dataset_customers(dashboard.frame):
         raise RuntimeError("a public server is listing the dataset's customers")
-    from churnsense.api import middleware
+    from churnsense.api import middleware, spa
+    from churnsense.workspace import public_api, public_gate
+
+    if public_gate.enabled() is not public_v2 or main.PUBLIC_V2_API is not public_v2:
+        raise RuntimeError("the public V2 gate is not as this server was asked to state it")
+    if public_v2:
+        # Test-only, before the application starts: the registry is made by this factory,
+        # in this server's own folder, never by ``Sessions.production`` in the deployed root.
+        from churnsense.workspace.public_sessions import Sessions
+
+        workspaces = public_v2_root(root)
+        limits = public_v2_limits()
+        setattr(main.app.state, public_api._FACTORY, lambda: Sessions(workspaces, limits))
+        spa.FRONTEND_DIST = PUBLIC_V2_BUILD
 
     # This process only: the browsers share one address (``E2E_CLIENTS``).
     middleware.MAX_CLIENT_REQUESTS = in_flight_cap()
@@ -331,14 +410,24 @@ def main(argv: list[str] | None = None) -> None:
         help=f"default {DEFAULT_ROWS}; {PUBLIC_ROWS} with --public",
     )
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    parser.add_argument(
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument(
         "--public",
         action="store_true",
         help="serve as the deployed demo does: generated customers, no dataset in reach",
     )
+    kind.add_argument(
+        "--public-v2",
+        action="store_true",
+        help="as --public, with the public synthetic V2 gate open and build/public-v2 served",
+    )
     args = parser.parse_args(argv)
+    public = args.public or args.public_v2
 
-    if not (ROOT / "frontend" / "dist" / "index.html").is_file():
+    if args.public_v2:
+        if not (PUBLIC_V2_BUILD / "index.html").is_file():
+            raise SystemExit("build/public-v2 is missing: run `npm run build:public-v2` first")
+    elif not (ROOT / "frontend" / "dist" / "index.html").is_file():
         raise SystemExit("frontend/dist is missing: run `make frontend` first")
     if load_config.cache_info().currsize:
         raise SystemExit("the configuration was read before the synthetic one was set")
@@ -346,10 +435,10 @@ def main(argv: list[str] | None = None) -> None:
     signal.signal(signal.SIGTERM, _stop)
     with tempfile.TemporaryDirectory(prefix="churnsense-e2e-") as folder:
         root = Path(folder)
-        cfg = prepare(root, rows=rows_for(args.rows, public=args.public), seed=args.seed)
-        if args.public:
-            publish(root, cfg)
-        serve(root, args.port, public=args.public)
+        cfg = prepare(root, rows=rows_for(args.rows, public=public), seed=args.seed)
+        if public:
+            publish(root, cfg, public_v2=args.public_v2)
+        serve(root, args.port, public=public, public_v2=args.public_v2)
 
 
 if __name__ == "__main__":

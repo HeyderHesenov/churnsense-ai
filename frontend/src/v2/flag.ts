@@ -15,6 +15,27 @@
  */
 export const V2_PREVIEW: boolean = import.meta.env.VITE_CHURNSENSE_V2_PREVIEW === '1';
 
+/**
+ * The public V2 demo switch: off unless the build is made with
+ * ``VITE_CHURNSENSE_V2_PUBLIC=1`` (``npm run build:public-v2``, into ``build/public-v2``).
+ *
+ * The same seven pages as the local preview, for an anonymous visitor of the public
+ * synthetic demo: the workflow pages run on a workspace of the visitor's own session
+ * (``public/session``), and every sentence that is true only of a local preview has a
+ * public counterpart (``profile``). Like ``V2_PREVIEW``, it is written into the bundle at
+ * build time, so a build with it off holds none of what only it guards. The build refuses
+ * both switches at once (``vite.config.ts``); so does this module, should a build ever
+ * get past that.
+ */
+export const V2_PUBLIC: boolean = import.meta.env.VITE_CHURNSENSE_V2_PUBLIC === '1';
+
+if (V2_PREVIEW && V2_PUBLIC) {
+  throw new Error('the local V2 Preview and the public V2 demo cannot be on in one build');
+}
+
+/** Whether this build has the V2 workspace at all: the local preview's or the public demo's. */
+export const V2_ON: boolean = V2_PREVIEW || V2_PUBLIC;
+
 /** The address every V2 page lives under. */
 export const V2_ROOT = '/v2';
 
