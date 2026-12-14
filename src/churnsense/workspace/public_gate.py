@@ -18,14 +18,22 @@ environment switch and ``deployment.mode: local``, and is never on in a public d
 this one is never on in a local deployment. One process can have at most one of the
 two open, and neither changes the other's routes.
 
-**What the open gate serves:** the V2 page addresses
-(``churnsense.api.spa.V2_PAGES``) and the public V2 API:
-``POST``/``DELETE /api/v2/session`` plus ``/api/v2/workflow/*``.
-The session endpoints create and revoke the caller's anonymous session.
-Every workflow route requires a usable session and holds a lease on that
-visitor's own workspace for the route's work. No Data Hub upload or
-Workbench read is served yet. The page routes call ``require`` on every
-request, so routes mounted by hand still answer 404 while the gate is shut.
+**What the open gate serves** (``churnsense.workspace.public_api``):
+
+1. The V2 page addresses (``churnsense.api.spa.V2_PAGES``).
+2. ``POST``/``DELETE /api/v2/session``: they create and revoke the caller's anonymous
+   session.
+3. ``/api/v2/workflow/*``: every workflow route requires a usable session and holds a
+   lease on that visitor's own workspace for the route's work.
+4. ``GET /api/v2/portfolio/summary``, ``/api/v2/accounts`` and
+   ``/api/v2/accounts/{account_id}``: stateless reads of the synthetic book, generated
+   per request; no session is needed and no workspace is touched.
+5. ``POST /api/v2/imports/preview``: a validation-only check of a CSV, read in memory and
+   then discarded - nothing is stored or imported; no session is needed and no workspace
+   is made.
+
+Every one of these routes calls ``require`` on every request, so a route mounted by hand
+still answers 404 while the gate is shut.
 """
 
 from __future__ import annotations

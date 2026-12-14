@@ -366,24 +366,35 @@ BATCH_PATHS = frozenset({"/api/batch/score", "/api/predict/batch", "/predict/bat
 
 
 def add_local_paths(
-    app: Starlette, *, uploads: Iterable[str] = (), queries: Iterable[str] = ()
+    app: Starlette,
+    *,
+    uploads: Iterable[str] = (),
+    queries: Iterable[str] = (),
+    query_prefixes: Iterable[str] = (),
 ) -> None:
     """Register paths of routes only some deployments serve, on ``app`` itself.
 
-    Each route adds its own as it is installed (``churnsense.workspace.api.install``);
-    an application with none installed has none, and no other application in the
-    process is touched. Uploads are local only - no public deployment registers one, so
-    deploy/Caddyfile lists ``BATCH_PATHS`` alone. The public V2 workflow registers its
-    whole-table reads as queries (``churnsense.workspace.public_api.install``).
+    Each route adds its own as it is installed (``churnsense.workspace.api.install``,
+    ``churnsense.workspace.public_api.install``); an application with none installed has
+    none, and no other application in the process is touched. The public V2 API registers
+    the Data Hub check as an upload - so a deployment that opens its gate needs that path
+    in deploy/Caddyfile's upload matcher too - and its whole-table reads as queries.
 
     * ``uploads`` - POST paths that take an upload: each gets the upload limit and
-      spends the ``batch`` budget, as ``BATCH_PATHS`` do.
+      spends the ``batch`` budget, as ``BATCH_PATHS`` do. Exact paths only.
     * ``queries`` - GET paths that compute over a whole dataset on every request:
       each spends the ``query`` budget, as the customer list and segment tables do.
+    * ``query_prefixes`` - the same, for every path that starts with one: the reads of a
+      route with a path parameter. Each must end in ``/``, so a prefix never matches a
+      sibling path that merely shares its first letters.
     """
+    prefixes = frozenset(query_prefixes)
+    if any(not prefix.startswith("/") or not prefix.endswith("/") for prefix in prefixes):
+        raise ValueError("a query prefix must start and end with '/'")
     state = app.state
     state.local_upload_paths = local_upload_paths(app) | frozenset(uploads)
     state.local_query_paths = local_query_paths(app) | frozenset(queries)
+    state.local_query_prefixes = local_query_prefixes(app) | prefixes
 
 
 def _registered(app: object | None, name: str) -> frozenset[str]:
@@ -398,6 +409,18 @@ def local_upload_paths(app: object | None) -> frozenset[str]:
 def local_query_paths(app: object | None) -> frozenset[str]:
     """The local query paths registered on ``app`` (``scope["app"]``); none by default."""
     return _registered(app, "local_query_paths")
+
+
+def local_query_prefixes(app: object | None) -> frozenset[str]:
+    """The local query path prefixes registered on ``app``; none by default."""
+    return _registered(app, "local_query_prefixes")
+
+
+def is_local_query(path: str, app: object | None) -> bool:
+    """Whether a GET of ``path`` on ``app`` spends the ``query`` budget as a local path."""
+    return path in local_query_paths(app) or any(
+        path.startswith(prefix) for prefix in local_query_prefixes(app)
+    )
 
 
 #: Which (method, path) spends from which budget. A legacy path shares its
@@ -530,7 +553,7 @@ class RateLimit:
             app = scope.get("app")
             if budget is None and method == "POST" and scope["path"] in local_upload_paths(app):
                 budget = "batch"
-            if budget is None and method == "GET" and scope["path"] in local_query_paths(app):
+            if budget is None and method == "GET" and is_local_query(scope["path"], app):
                 budget = "query"
             rule = self._limits().get(budget) if budget else None
             if rule is not None:

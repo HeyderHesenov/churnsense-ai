@@ -4,10 +4,19 @@
 * ``GET /api/v2/accounts`` - the prioritised account list, filtered, sorted, paged.
 * ``GET /api/v2/accounts/{account_id}`` - one account, its evidence and history.
 
-**The Data Hub preview's gate, and no other.** ``churnsense.workspace.api.install``
-adds these routes with the preview, under the same rule: the environment sets
-``CHURNSENSE_V2_DATA_HUB_PREVIEW=1`` and the deployment is ``local``. A public
-demo never has them, and each request checks the mode again, as the preview does.
+**Two guards, one set of routes.** ``routes`` holds the three reads with no guard of
+their own, and is never included in an application as it is:
+
+* ``router`` - the local preview's: ``churnsense.workspace.api.install`` adds it with the
+  Data Hub preview, under the same rule (the environment sets
+  ``CHURNSENSE_V2_DATA_HUB_PREVIEW=1`` and the deployment is ``local``), and each request
+  checks the mode again (``_local_only``).
+* ``churnsense.workspace.public_api`` includes ``routes`` behind the public synthetic V2
+  gate instead (``public_gate.require``, on every request). There they need no demo
+  session and hold no workspace: nothing they read is a visitor's.
+
+The two never meet in one process: the local preview needs ``deployment.mode: local``,
+the public gate ``public_demo``.
 
 **Synthetic, stateless.** Every request generates the documented dataset
 (``synthetic``) and discards it with the response. Nothing an upload to the
@@ -68,7 +77,10 @@ def _book() -> workbench.Book:
     return workbench.load_book()
 
 
-router = APIRouter(tags=["v2 retention workbench"], dependencies=[Depends(_local_only)])
+#: The three reads, with no guard of their own: never included in an application as they are.
+#: ``router`` includes them for the local preview; ``churnsense.workspace.public_api``
+#: behind the public gate.
+routes = APIRouter()
 
 
 def _trimmed(text: str | None) -> str | None:
@@ -76,7 +88,7 @@ def _trimmed(text: str | None) -> str | None:
     return (text.strip() or None) if text is not None else None
 
 
-@router.get(
+@routes.get(
     SUMMARY_PATH,
     response_model=out.PortfolioSummary,
     responses=_ERRORS,
@@ -93,7 +105,7 @@ def portfolio_summary(
     return workbench.portfolio_summary(book)
 
 
-@router.get(
+@routes.get(
     ACCOUNTS_PATH,
     response_model=out.AccountPage,
     responses=_ERRORS,
@@ -134,7 +146,7 @@ def accounts(
     return workbench.account_page(book, filters, sort, page, page_size)
 
 
-@router.get(
+@routes.get(
     f"{ACCOUNTS_PATH}/{{account_id}}",
     response_model=out.AccountDetail,
     responses=_ERRORS,
@@ -151,3 +163,8 @@ def account(
     if found is None:
         raise HTTPException(status_code=404, detail="No account with that ID.")
     return workbench.account_detail(found, workbench.dataset_info())
+
+
+#: The local preview's reads: a local deployment only (``_local_only``, on every request).
+router = APIRouter(tags=["v2 retention workbench"], dependencies=[Depends(_local_only)])
+router.include_router(routes)

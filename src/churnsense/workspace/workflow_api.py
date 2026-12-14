@@ -26,11 +26,15 @@ SQLite message or anything read from the file; the API's log says which failure
 it was. A failed change is rolled back whole, and the next request tries the file
 again, so the preview recovers by itself once the file can be used.
 
-**The same routes, on a visitor's own workspace.** ``routes`` holds every route with no
-guard and no database of its own: each takes the service its including router binds
-(``bind``). ``router`` is the local preview's - the local-only check and the configured
-file, as above. ``churnsense.workspace.public_api`` includes ``routes`` behind the public
-gate and a visitor's session lease instead; nothing here changes for the local preview.
+**The same routes, on a visitor's own workspace.** ``routes`` holds every route but the
+status with no guard and no database of its own: each takes the service its including
+router binds (``bind``). The status has a route for each kind of workspace, since each
+answers in a shape of its own (``status_routes``: the local preview's ``WorkflowStatus``;
+``public_status_routes``: ``PublicWorkflowStatus``, an anonymous session's workspace).
+``router`` is the local preview's - the local-only check and the configured file, as
+above, with ``status_routes``. ``churnsense.workspace.public_api`` includes ``routes``
+and ``public_status_routes`` behind the public gate and a visitor's session lease
+instead; nothing here changes for the local preview.
 """
 
 from __future__ import annotations
@@ -180,16 +184,22 @@ async def _storage_error(_request: Request, exc: Exception) -> JSONResponse:
     return middleware.error_response(503, STORAGE_UNAVAILABLE, error="workflow_storage_unavailable")
 
 
-#: Every workflow route, with no guard of its own: never included in an application as it
-#: is. ``router`` includes it for the local preview; ``churnsense.workspace.public_api``
-#: includes it behind the public gate and a visitor's session lease.
+#: Every workflow route but the status, with no guard of its own: never included in an
+#: application as it is. ``router`` includes it for the local preview;
+#: ``churnsense.workspace.public_api`` includes it behind the public gate and a visitor's
+#: session lease.
 routes = APIRouter(prefix="/workflow")
+#: The status, one route for each kind of workspace, since each says what it is in a shape
+#: of its own: ``status_routes`` the local preview's, ``public_status_routes`` a public
+#: visitor's. Both are as unguarded as ``routes``, and included beside it.
+status_routes = APIRouter(prefix="/workflow")
+public_status_routes = APIRouter(prefix="/workflow")
 
 
 # --- status and clock -------------------------------------------------------------------------
 
 
-@routes.get(
+@status_routes.get(
     "/status",
     response_model=wf.WorkflowStatus,
     responses=_ERRORS,
@@ -197,7 +207,25 @@ routes = APIRouter(prefix="/workflow")
 )
 def status(svc: Service) -> wf.WorkflowStatus:
     """Who acts in this local preview (a fictional reviewer), its assignees and its simulated date."""
-    return svc.status()
+    found = svc.status()
+    if not isinstance(found, wf.WorkflowStatus):  # a public workspace: never the local route's
+        raise RuntimeError("the local workflow status route was given a public workspace")
+    return found
+
+
+@public_status_routes.get(
+    "/status",
+    response_model=wf.PublicWorkflowStatus,
+    responses=_ERRORS,
+    dependencies=[Depends(_no_parameters)],
+)
+def public_status(svc: Service) -> wf.PublicWorkflowStatus:
+    """What this demo session's own workspace is, who acts in it (a fictional reviewer), its
+    assignees and its simulated date."""
+    found = svc.status()
+    if not isinstance(found, wf.PublicWorkflowStatus):  # the local file: never a visitor's
+        raise RuntimeError("the public workflow status route was given a local workspace")
+    return found
 
 
 @routes.post("/clock/advance", response_model=wf.DemoClock, responses=_ERRORS)
@@ -623,6 +651,7 @@ def link(body: m4.LinkTaskOutcomeRequest, svc: Service) -> m4.TaskOutcomeAssocia
 router = APIRouter(
     tags=["v2 workflow preview"], dependencies=[Depends(_local_only), Depends(_bind_local)]
 )
+router.include_router(status_routes)
 router.include_router(routes)
 
 

@@ -45,6 +45,13 @@ ROOMY = RateLimit(burst=1000, per_seconds=1.0)
 LIMITS = Limits(creations=ROOMY, writes=ROOMY)
 #: An account the synthetic scenario offers a playbook for, found through public routes only.
 ACCOUNT, PLAYBOOK = "DEMO-ACC-000002", "renewal_readiness"
+#: The public routes that need no session: the Workbench's reads and the Data Hub check.
+STATELESS = (
+    ("GET", "/api/v2/portfolio/summary"),
+    ("GET", "/api/v2/accounts"),
+    ("GET", f"/api/v2/accounts/{ACCOUNT}"),
+    ("POST", "/api/v2/imports/preview"),
+)
 
 
 @pytest.fixture
@@ -96,8 +103,8 @@ def _no_secrets(response: httpx.Response, *secrets: str) -> None:
     )
     for secret in secrets:
         assert secret not in text
-    # File names, SQLite's error text and codes, the mount: never. (The status body's fixed
-    # schema value "local_sqlite" is a known wording limit, not a path; PR-C owns the copy.)
+    # File names, SQLite's error text and codes, the mount: never. (The public status names
+    # its storage only as "ephemeral_session_sqlite": a kind, not a path or a file.)
     for marker in (
         "ws-",
         DATABASE,
@@ -127,7 +134,11 @@ def test_with_the_gate_shut_nothing_is_installed_made_or_served(tmp_path, local_
 
     async def main():
         async with running(app), client(app) as visitor:
-            for method, path in (("POST", "/api/v2/session"), ("GET", f"{WORKFLOW}/status")):
+            for method, path in (
+                ("POST", "/api/v2/session"),
+                ("GET", f"{WORKFLOW}/status"),
+                *STATELESS,
+            ):
                 answer = await visitor.request(method, path)
                 assert answer.status_code == 404
                 assert "set-cookie" not in answer.headers
@@ -167,34 +178,37 @@ def test_a_gate_shut_after_start_refuses_every_public_route_and_makes_nothing(
                 ("DELETE", "/api/v2/session"),
                 ("GET", f"{WORKFLOW}/status"),
                 ("POST", f"{WORKFLOW}/clock/advance"),
+                *STATELESS,
             ):
                 answer = await visitor.request(method, path, json={"days": 1})
                 assert answer.status_code == 404, (method, path)
+                assert "set-cookie" not in answer.headers
             assert made[0].counts()["sessions"] == 1  # the shut gate made no second one
 
     _run(main())
     assert not local_db.exists()
 
 
-def test_no_upload_and_no_workbench_read_is_public(tmp_path, cfg):
+def test_the_public_api_is_the_session_the_workflow_the_workbench_reads_and_the_check(
+    tmp_path, cfg
+):
     app, _ = _app(cfg, tmpfs_root(tmp_path))
     paths = set(app.openapi()["paths"])
-    assert "/api/v2/session" in paths
     assert {p for p in paths if p.startswith("/api/v2") and not p.startswith(WORKFLOW)} == {
-        "/api/v2/session"
+        "/api/v2/session",
+        "/api/v2/portfolio/summary",
+        "/api/v2/accounts",
+        "/api/v2/accounts/{account_id}",
+        "/api/v2/imports/preview",
     }
-
-    async def main():
-        async with running(app), client(app) as visitor:
-            await visitor.post("/api/v2/session")
-            for method, path in (
-                ("POST", "/api/v2/imports/preview"),
-                ("GET", "/api/v2/accounts"),
-                ("GET", "/api/v2/accounts/DEMO-ACC-000002"),
-            ):
-                assert (await visitor.request(method, path)).status_code == 404, path
-
-    _run(main())
+    # Each operation once: the local preview's routers are never what serves them here.
+    operations = [
+        (method, path)
+        for path, item in app.openapi()["paths"].items()
+        for method in item
+        if path.startswith("/api/v2")
+    ]
+    assert len(operations) == len(set(operations))
 
 
 # --- 14.2 the session and its cookie -------------------------------------------------------------
@@ -936,3 +950,115 @@ def test_the_lease_ends_with_the_routes_work_whatever_the_route_answers(tmp_path
                 assert not made[0]._slots.locked()
 
     _run(main())
+
+
+# --- the public status: what a visitor's workspace is, said truthfully -------------------------
+
+PUBLIC_STATUS_KEYS = [
+    "mode",
+    "authentication",
+    "tenant_isolation",
+    "workspace_isolation",
+    "principal",
+    "assignees",
+    "clock",
+    "evidence_max_age_days",
+    "evidence",
+    "clock_origin",
+    "storage",
+    "schema_version",
+    "scenario_version",
+    "notes",
+]
+#: The local preview's status, key for key and in order, as it was before public workspaces.
+LOCAL_STATUS_KEYS = [k for k in PUBLIC_STATUS_KEYS if k != "workspace_isolation"]
+
+
+def test_the_public_status_says_anonymous_session_per_session_workspace_and_no_tenant(
+    tmp_path, cfg, local_db
+):
+    from churnsense.workspace import workflow
+
+    root = tmpfs_root(tmp_path)
+    app, made = _app(cfg, root)
+
+    async def main():
+        async with running(app), client(app) as a, client(app) as b:
+            assert (await a.get(f"{WORKFLOW}/status")).json()["error"] == "session_required"
+            await a.post("/api/v2/session")
+            await b.post("/api/v2/session")
+            answer = await a.get(f"{WORKFLOW}/status")
+            assert answer.status_code == 200
+            status = answer.json()
+            assert list(status) == PUBLIC_STATUS_KEYS
+            assert {k: status[k] for k in PUBLIC_STATUS_KEYS[:4]} == {
+                "mode": "public_demo",
+                "authentication": "anonymous_session",
+                "tenant_isolation": "none",
+                "workspace_isolation": "per_session",
+            }
+            assert status["storage"] == "ephemeral_session_sqlite"
+            assert status["clock_origin"] == "scenario"
+            assert status["notes"] == [
+                workflow.NOTE_PUBLIC,
+                workflow.NOTE_PUBLIC_CLOCK,
+                workflow.NOTE_EVIDENCE,
+            ]
+            # Nothing the local preview says of itself, and no tenant claimed anywhere.
+            notes = " ".join(status["notes"]).lower()
+            assert "local" not in notes and "no tenant" in notes
+            token = a.cookies[COOKIE]
+            workspace = made[0]._sessions[hashlib.sha256(token.encode()).digest()].workspace
+            _no_secrets(answer, token, workspace, str(root.path))
+            # Each visitor's status is of its own workspace: A's date moves, B's does not.
+            before_b = await _today(b)
+            moved = await a.post(f"{WORKFLOW}/clock/advance", json={"days": 3})
+            assert moved.status_code == 200
+            assert await _today(a) != await _today(b) == before_b
+            assert (await b.get(f"{WORKFLOW}/status")).json()["workspace_isolation"] == (
+                "per_session"
+            )
+
+    _run(main())
+    assert not local_db.exists()
+
+
+def test_the_local_status_is_as_it_always_was(tmp_path):
+    from churnsense.workspace import workflow
+
+    store = workflow_store.Store(Path(os.path.realpath(tmp_path)) / "local" / "w.sqlite3")
+    service = workflow_store_service(store)
+    service.ensure_scenario()
+    status = service.status()
+    assert type(status).__name__ == "WorkflowStatus"
+    dumped = status.model_dump(mode="json")
+    assert list(dumped) == LOCAL_STATUS_KEYS
+    assert (dumped["mode"], dumped["authentication"], dumped["tenant_isolation"]) == (
+        "local_preview",
+        "none",
+        "none",
+    )
+    assert dumped["storage"] == "local_sqlite"
+    assert dumped["notes"] == [workflow.NOTE_LOCAL, workflow.NOTE_CLOCK, workflow.NOTE_EVIDENCE]
+
+
+def test_each_status_route_answers_for_its_own_kind_of_workspace_only(tmp_path):
+    from churnsense.workspace import workflow_api
+    from churnsense.workspace import workflow_schemas as wf
+
+    base = Path(os.path.realpath(tmp_path))
+    local = workflow_store_service(workflow_store.Store(base / "local" / "w.sqlite3"))
+    public = workflow_store_service(
+        workflow_store.Store(
+            base / "public" / "w.sqlite3", profile=workflow_store.public_profile(384)
+        )
+    )
+    for service in (local, public):
+        service.ensure_scenario()
+    assert isinstance(workflow_api.status(local), wf.WorkflowStatus)
+    assert isinstance(workflow_api.public_status(public), wf.PublicWorkflowStatus)
+    # The kind is the store's profile, never guessed: the wrong pairing fails closed.
+    with pytest.raises(RuntimeError, match="public workspace"):
+        workflow_api.status(public)
+    with pytest.raises(RuntimeError, match="local workspace"):
+        workflow_api.public_status(local)

@@ -1,13 +1,21 @@
-"""``POST /api/v2/imports/preview`` - served only where it was asked for, and never in public.
+"""``POST /api/v2/imports/preview`` - a validation-only preview of a CSV, kept nowhere.
 
-The same gate serves the Retention Workbench's reads (``workbench_api``): ``install``
+**Two guards, one route.** ``routes`` holds the preview with no guard of its own, and is
+never included in an application as it is. ``router`` is the local preview's (below);
+``churnsense.workspace.public_api`` includes ``routes`` behind the public synthetic V2
+gate instead (``public_gate.require``, on every request), where it needs no demo session
+and makes no workspace. Either way the route is the same: it reads, checks and answers,
+and stores, imports or remembers nothing. It is meant for synthetic or test files; it
+cannot tell whether a file holds real customer data, and does not try.
+
+**The local preview.** The same gate serves the Retention Workbench's reads (``workbench_api``): ``install``
 adds them with the preview, or adds neither. The M3/M4 workflow preview
 (``workflow_api``) needs this gate **and** its own switch,
 ``CHURNSENSE_V2_WORKFLOW_PREVIEW=1``; without it nothing under ``/api/v2/workflow``
 exists.
 
-**Off unless switched on, and never in a public demo.** ``install`` adds the
-route only when both hold:
+**Locally: off unless switched on, and never in a public demo.** ``install`` adds the
+local route only when both hold:
 
 * the environment sets ``CHURNSENSE_V2_DATA_HUB_PREVIEW=1`` (exactly ``1``), and
 * the configuration's ``deployment.mode`` is ``local``.
@@ -16,12 +24,14 @@ Anything else - the variable unset, any other value, or ``public_demo`` with
 the variable set - leaves the route out of the application altogether: it is
 not routed, not in the OpenAPI schema and not in ``/docs``. The variable set
 in a public demo is logged as an error and changes nothing else; the service
-starts as it always has. The route checks the mode again on every request, so
-mounting the router by hand cannot serve it in a public demo either.
+starts as it always has. The local router checks the mode again on every request, so
+mounting it by hand cannot serve it in a public demo either.
 
 Every request still passes the service's own layers first
-(``churnsense.api.middleware``): loopback peers only, the allowed hosts and
-origins, the upload body limit and the batch budget.
+(``churnsense.api.middleware``): the peer check (loopback, or the trusted proxy of a
+deployment), the allowed hosts and origins, the upload body limit and the batch budget -
+both of which the installing application registers for this path, locally or in public -
+and then one of the service's shared batch slots (``churnsense.api.state.batch_slot``).
 
 **Nothing is written.** Starlette spools an uploaded file over 1 MB to a
 temporary file on disk, so the form is parsed here by a parser whose spool
@@ -160,7 +170,10 @@ def _preview_in_slot(
         )
 
 
-router = APIRouter(tags=["v2 data hub preview"], dependencies=[Depends(_local_only)])
+#: The preview, with no guard of its own: never included in an application as it is.
+#: ``router`` includes it for the local preview; ``churnsense.workspace.public_api`` behind
+#: the public gate.
+routes = APIRouter()
 
 _FORM_SCHEMA = {
     "requestBody": {
@@ -194,7 +207,7 @@ _FORM_SCHEMA = {
 }
 
 
-@router.post(
+@routes.post(
     "/imports/preview",
     response_model=out.ImportPreviewResponse,
     responses={status: {"model": ErrorResponse} for status in (400, 403, 404, 413, 422, 429, 500)},
@@ -211,6 +224,11 @@ async def import_preview(request: Request) -> out.ImportPreviewResponse:
     payload, mapping, statuses = await _form(request, cfg)
     # The slot is taken after the body has arrived, as V1's batch scoring takes it.
     return await run_in_threadpool(_preview_in_slot, payload, cfg, mapping, statuses)
+
+
+#: The local preview's route: a local deployment only (``_local_only``, on every request).
+router = APIRouter(tags=["v2 data hub preview"], dependencies=[Depends(_local_only)])
+router.include_router(routes)
 
 
 def install(

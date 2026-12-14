@@ -56,6 +56,15 @@ local configuration sets no `query` budget, so locally they are not throttled.
 One account is generated on its own, so the detail route is not budgeted, like
 V1's single customer.
 
+**The public synthetic V2 gate is separate.** Only where that gate is open
+(`deployment.v2: public_synthetic` with `mode: public_demo` and
+`customer_records: synthetic`, `src/churnsense/workspace/public_gate.py`;
+`configs/deploy.yaml` leaves it shut) does `churnsense.workspace.public_api` serve
+the same three reads, behind the gate on every request instead of the local check,
+with the same answers. They need no session and keep nothing: each request
+generates the synthetic book and discards it. In public, all three spend the
+per-client `query` budget, the account detail included.
+
 ## The synthetic dataset
 
 `synthetic.generate(accounts=500, seed=20261122, as_of=2026-10-31)` is the

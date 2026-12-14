@@ -1,4 +1,5 @@
-"""The public V2 API: a visitor's anonymous session, and the workflow on that visitor's workspace.
+"""The public V2 API: a visitor's anonymous session, the workflow on that visitor's workspace,
+and the stateless reads and checks that need neither.
 
 **Behind the public gate only.** ``install`` adds these routes only where the public
 synthetic V2 gate is open (``churnsense.workspace.public_gate``: ``deployment.v2:
@@ -14,7 +15,9 @@ body says only that a session is active and how long it has; it never carries th
 a workspace name or a path. ``DELETE /api/v2/session`` ends it and clears the cookie.
 
 **The workflow.** Every route of ``churnsense.workspace.workflow_api.routes`` is served
-under ``/api/v2/workflow``, each behind the gate and a session lease
+under ``/api/v2/workflow``, with the public status
+(``workflow_api.public_status_routes``: anonymous session, a workspace per session, no
+tenant model), each behind the gate and a session lease
 (``churnsense.workspace.public_sessions.Sessions.lease``): the route runs on the service
 of the caller's own workspace, held for exactly the route's work. The routes are plain
 ``def`` functions run in a worker thread, and a thread is not stopped by its request's
@@ -22,7 +25,20 @@ cancellation: the lease lasts until the thread's calls into the workspace are ov
 only until the request is (``public_sessions._Held``). A request with no usable session
 gets 401 and touches no workspace; nothing in a request selects one.
 
-**Not here yet.** No Data Hub upload and no Workbench read: those are later stages.
+**The Workbench reads.** ``GET /api/v2/portfolio/summary``, ``/api/v2/accounts`` and
+``/api/v2/accounts/{account_id}`` (``churnsense.workspace.workbench_api.routes``), behind
+the gate on every request and nothing else: each generates the documented synthetic book
+for itself and discards it with the response, so there is no visitor state to keep apart
+and no session or lease is asked for, made or held. Each spends the caller's ``query``
+budget, the account path included (``middleware.add_local_paths``, ``query_prefixes``).
+
+**The Data Hub check.** ``POST /api/v2/imports/preview``
+(``churnsense.workspace.api.routes``), behind the gate on every request: a CSV is read
+in memory, checked and answered, and then gone - not stored, not imported, not written
+to any database, not given to the Workbench; only counts are logged, never a value. It
+needs no session and makes no workspace. The path takes the upload body limit and spends the ``batch`` budget, and
+the check holds one of the service's shared batch slots, as V1's batch scoring does.
+It is for synthetic or test files; it cannot tell whether a file holds real customer data.
 
 **Lifecycle.** ``lifecycle`` makes the registry when the application starts and stops it
 when it stops (``churnsense.api.main``); ``storage_ready`` is the readiness check's part.
@@ -48,7 +64,8 @@ from pydantic import BaseModel, ConfigDict
 from churnsense.api import middleware
 from churnsense.api.schemas import ErrorResponse
 from churnsense.config import Config
-from churnsense.workspace import public_gate, workflow_api
+from churnsense.workspace import api as data_hub_api
+from churnsense.workspace import public_gate, workbench_api, workflow_api
 from churnsense.workspace.public_sessions import (
     COOKIE,
     PublicError,
@@ -159,7 +176,30 @@ workflow_router = APIRouter(
     tags=["v2 public workflow"],
     dependencies=[Depends(public_gate.require), Depends(_lease, scope="function")],
 )
+workflow_router.include_router(workflow_api.public_status_routes)
 workflow_router.include_router(workflow_api.routes)
+
+
+# --- the stateless reads and checks: the gate on every request, no session, no lease ------------
+
+#: Paths whose whole-dataset reads spend the ``query`` budget: the summary and the list
+#: exactly, and every account under the list's path (``QUERY_PREFIXES``).
+QUERY_PATHS: Final = frozenset(
+    {PREFIX + workbench_api.SUMMARY_PATH, PREFIX + workbench_api.ACCOUNTS_PATH}
+)
+QUERY_PREFIXES: Final = frozenset({PREFIX + workbench_api.ACCOUNTS_PATH + "/"})
+
+#: The Workbench's three reads of the synthetic book.
+workbench_router = APIRouter(
+    tags=["v2 public workbench"], dependencies=[Depends(public_gate.require)]
+)
+workbench_router.include_router(workbench_api.routes)
+
+#: The Data Hub's validation-only check of a CSV.
+data_hub_router = APIRouter(
+    tags=["v2 public data hub"], dependencies=[Depends(public_gate.require)]
+)
+data_hub_router.include_router(data_hub_api.routes)
 
 
 async def _storage_error(_request: Request, exc: Exception) -> JSONResponse:
@@ -202,8 +242,16 @@ def install(
         return False
     app.include_router(session_router)
     app.include_router(workflow_router, prefix=PREFIX)
-    # Its whole-table reads spend the per-client ``query`` budget, as they do locally.
-    middleware.add_local_paths(app, queries=workflow_api.QUERY_PATHS)
+    app.include_router(workbench_router, prefix=PREFIX)
+    app.include_router(data_hub_router, prefix=PREFIX)
+    # The workflow's whole-table reads and the Workbench's reads spend the per-client
+    # ``query`` budget; the Data Hub check takes the upload limit and the ``batch`` budget.
+    middleware.add_local_paths(
+        app,
+        uploads={data_hub_api.PREVIEW_PATH},
+        queries=workflow_api.QUERY_PATHS | QUERY_PATHS,
+        query_prefixes=QUERY_PREFIXES,
+    )
     # The workflow's own refusals, answered as the local preview answers them.
     app.add_exception_handler(WorkflowError, workflow_api._workflow_error)
     app.add_exception_handler(StoreError, _storage_error)
@@ -244,6 +292,8 @@ def storage_ready(app: FastAPI) -> bool | None:
 __all__ = [
     "COOKIE",
     "PREFIX",
+    "QUERY_PATHS",
+    "QUERY_PREFIXES",
     "SESSION_PATH",
     "PublicError",
     "PublicSession",
