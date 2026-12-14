@@ -18,11 +18,14 @@ environment switch and ``deployment.mode: local``, and is never on in a public d
 this one is never on in a local deployment. One process can have at most one of the
 two open, and neither changes the other's routes.
 
-**What the open gate serves, at this stage: the V2 page addresses only**
-(``churnsense.api.spa.V2_PAGES``), each the app shell. No ``/api/v2`` route is added:
-no Data Hub upload, no Workbench read, no workflow session and no mutation. Each of
-those is added later behind this gate and safeguards of its own. The page routes call
-``require`` on every request, so routes mounted by hand stay 404 where the gate is shut.
+**What the open gate serves:** the V2 page addresses
+(``churnsense.api.spa.V2_PAGES``) and the public V2 API:
+``POST``/``DELETE /api/v2/session`` plus ``/api/v2/workflow/*``.
+The session endpoints create and revoke the caller's anonymous session.
+Every workflow route requires a usable session and holds a lease on that
+visitor's own workspace for the route's work. No Data Hub upload or
+Workbench read is served yet. The page routes call ``require`` on every
+request, so routes mounted by hand still answer 404 while the gate is shut.
 """
 
 from __future__ import annotations
