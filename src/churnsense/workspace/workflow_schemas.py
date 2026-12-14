@@ -119,6 +119,53 @@ class WorkflowStatus(_Model):
     notes: tuple[str, ...]
 
 
+class PublicWorkflowStatus(_Model):
+    """What a public visitor's demo workspace is, who acts in it and what day it is there.
+
+    The public counterpart of ``WorkflowStatus``, for a workspace made for one anonymous
+    session (``churnsense.workspace.public_sessions``). Kept apart on purpose: the local
+    preview's answer stays exactly as it was, and neither can be mistaken for the other.
+    There is still no tenant or organization of any kind - ``tenant_isolation`` says so -
+    and what keeps one visitor's workspace from another's is the session alone
+    (``workspace_isolation``).
+    """
+
+    mode: Literal["public_demo"]
+    authentication: Literal["anonymous_session"] = Field(
+        description="No sign-in: an anonymous demo session, held in a cookie the server set."
+    )
+    tenant_isolation: Literal["none"] = Field(
+        description="There is no tenant or organization model: nothing here is a tenant."
+    )
+    workspace_isolation: Literal["per_session"] = Field(
+        description="Each demo session has a workspace of its own, which no other session "
+        "can read or change; it is not a tenant, an account or an organization."
+    )
+    principal: DemoPerson
+    assignees: tuple[DemoPerson, ...]
+    clock: DemoClock
+    evidence_max_age_days: int = Field(
+        ge=0,
+        description="M2 evidence older than this on the simulated date is stale: shown, but no "
+        "new task is proposed and no account is enrolled on it.",
+    )
+    evidence: EvidenceFreshness = Field(
+        description="The Workbench's synthetic snapshot (``clock.dataset_as_of``) on the simulated "
+        "date. When stale, nothing new can be proposed or enrolled in this workspace, and since "
+        "the date never moves back, only a new demo session makes it fresh again."
+    )
+    clock_origin: Literal["scenario", "migrated_from_v1"] = Field(
+        description="Where the simulated date came from: the scenario, for every new workspace."
+    )
+    storage: Literal["ephemeral_session_sqlite"] = Field(
+        description="A database of this session's own, in memory-backed storage: removed when "
+        "the session ends or the service restarts, and never kept anywhere else."
+    )
+    schema_version: int
+    scenario_version: str
+    notes: tuple[str, ...]
+
+
 class AdvanceClockRequest(_Model):
     """Move the simulated date forward. It never moves back."""
 

@@ -129,6 +129,17 @@ NOTE_CLOCK: Final = (
     "The date is simulated on the synthetic timeline of the demo accounts and kept in the local "
     "file: it moves forward only when the reviewer moves it, never with real time."
 )
+NOTE_PUBLIC: Final = (
+    "Anonymous demo session: one fictional reviewer acts in a workspace of this session's own, "
+    "held only in the service's memory and removed when the session ends or the service "
+    "restarts. There is no sign-in, no account, no organization and no tenant model. Enter "
+    "only synthetic or test data."
+)
+NOTE_PUBLIC_CLOCK: Final = (
+    "The date is simulated on the synthetic timeline of the demo accounts and kept in this "
+    "session's workspace: it moves forward only when the reviewer moves it, never with real "
+    "time, and no other session's date moves with it."
+)
 NOTE_EVIDENCE: Final = (
     "Rule evidence and baseline snapshots older than 30 days on the simulated date are stale: "
     "they stay visible, but no new task is proposed and no account is enrolled on them."
@@ -408,28 +419,47 @@ class WorkflowService:
         with ``keep``: its copy of the file, made under the reset's write lock first."""
         return self.store.reset(self._seed, keep=keep)
 
-    def status(self) -> wf.WorkflowStatus:
-        def work(connection: sqlite3.Connection) -> wf.WorkflowStatus:
+    def status(self) -> wf.WorkflowStatus | wf.PublicWorkflowStatus:
+        """What this workspace is, said by its store's own profile, never guessed: the local
+        preview's file (``WorkflowStatus``, as it always was), or a public visitor's session
+        workspace (``PublicWorkflowStatus``: the store opened with the public profile, which
+        only ``churnsense.workspace.public_sessions`` uses)."""
+        public = self.store.profile.public
+
+        def work(connection: sqlite3.Connection) -> wf.WorkflowStatus | wf.PublicWorkflowStatus:
             clock = _clock(connection)
             origin = _meta(connection, CLOCK_ORIGIN_KEY)
             if origin not in (None, CLOCK_FROM_V1):
                 raise StoreError(
                     "the simulated date's origin kept in the workflow database is not valid"
                 )
+            common = {
+                "principal": PRINCIPAL,
+                "assignees": ASSIGNEES,
+                "clock": self._clock_out(clock),
+                "evidence_max_age_days": MAX_EVIDENCE_AGE_DAYS,
+                "evidence": evidence_freshness(synthetic.DEFAULT_AS_OF, clock.today),
+                "clock_origin": "scenario" if origin is None else "migrated_from_v1",
+                "schema_version": SCHEMA_VERSION,
+                "scenario_version": _meta(connection, _SCENARIO_KEY) or "none",
+            }
+            if public:
+                return wf.PublicWorkflowStatus(
+                    mode="public_demo",
+                    authentication="anonymous_session",
+                    tenant_isolation="none",
+                    workspace_isolation="per_session",
+                    storage="ephemeral_session_sqlite",
+                    notes=(NOTE_PUBLIC, NOTE_PUBLIC_CLOCK, NOTE_EVIDENCE),
+                    **common,
+                )
             return wf.WorkflowStatus(
                 mode="local_preview",
                 authentication="none",
                 tenant_isolation="none",
-                principal=PRINCIPAL,
-                assignees=ASSIGNEES,
-                clock=self._clock_out(clock),
-                evidence_max_age_days=MAX_EVIDENCE_AGE_DAYS,
-                evidence=evidence_freshness(synthetic.DEFAULT_AS_OF, clock.today),
-                clock_origin="scenario" if origin is None else "migrated_from_v1",
                 storage="local_sqlite",
-                schema_version=SCHEMA_VERSION,
-                scenario_version=_meta(connection, _SCENARIO_KEY) or "none",
                 notes=(NOTE_LOCAL, NOTE_CLOCK, NOTE_EVIDENCE),
+                **common,
             )
 
         return self.store.read(work)

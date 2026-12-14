@@ -36,6 +36,16 @@ The service logs an error and starts as usual. The route also checks the mode
 again on every request. Any value other than `1` (`true`, `yes`, `0`) leaves the
 preview off.
 
+**The public synthetic V2 gate is separate.** Only where that gate is open
+(`deployment.v2: public_synthetic` with `mode: public_demo` and
+`customer_records: synthetic`, `src/churnsense/workspace/public_gate.py`;
+`configs/deploy.yaml` leaves it shut) does `churnsense.workspace.public_api` serve
+the same route, behind the gate on every request instead of the local check. It is
+the same validation-only check: the file is read in memory and answered, never
+stored, imported, written or handed to the Workbench, and it needs no session and
+makes no workspace. It takes the same upload limit, `batch` budget and batch slots.
+It cannot tell whether a file holds real customer data: synthetic or test files only.
+
 Where it is served, every V1 layer still stands in front of it:
 
 - loopback peers only (`LoopbackOnly`);
