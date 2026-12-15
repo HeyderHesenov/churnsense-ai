@@ -52,7 +52,7 @@ from typing import Final
 
 logger = logging.getLogger(__name__)
 
-#: The public workspaces' root: a dedicated tmpfs (deploy/compose.yaml mounts it in PR-D).
+#: The public workspaces' root: a dedicated tmpfs (deploy/compose.yaml mounts it here).
 ROOT: Final = Path("/run/churnsense-v2")
 #: The mount table of this process's mount namespace.
 MOUNTINFO: Final = Path("/proc/self/mountinfo")

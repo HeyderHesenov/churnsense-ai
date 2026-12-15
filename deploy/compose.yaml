@@ -7,7 +7,8 @@
 # address - the one address configs/deploy.yaml trusts (api.trusted_proxies).
 # No dataset is in the image and none is mounted: the app lists generated
 # customers and serves the dataset's published aggregates (docs/DEPLOYMENT.md,
-# section 6). The app container reaches no host path at all.
+# section 6). The app container reaches no host path at all: its only writable
+# places are two tmpfs mounts, in memory.
 # Run from this directory:
 #   CHURNSENSE_IMAGE=churnsense-ai:<tag> docker compose up -d
 
@@ -27,11 +28,21 @@ services:
     # generated customers and holds no dataset; scripts/verify_deploy_bundle.py
     # refuses any volume here.
     read_only: true
-    # Uploads over 1 MB are spooled here while they arrive: --limit-concurrency
-    # (64) x the 5 MiB upload limit, plus the numba/matplotlib caches. Memory-backed,
-    # so it counts against the memory limit below only while it is in use.
+    # Two memory-backed mounts, and no host path. Each counts against the memory
+    # limit below only while it holds something.
+    # /tmp: uploads over 1 MB are spooled here while they arrive: --limit-concurrency
+    # (64) x the 5 MiB upload limit, plus the numba/matplotlib caches.
+    # /run/churnsense-v2: the public V2 demo's session workspaces, one folder and one
+    # SQLite file per anonymous session (src/churnsense/workspace/public_storage.py
+    # checks this mount and nothing else: no fallback to /tmp or the disk). Its own
+    # tmpfs, owned by the image's user (uid/gid 10001), 0700, and nosuid, nodev,
+    # noexec. 128m holds the worst case 2.3 times over: 32 sessions x 384 pages x
+    # 4,096 bytes (48 MiB) plus a rollback journal for each of the 4 database slots
+    # (about 1.5 MiB each), about 54 MiB (docs/DEPLOYMENT.md, section 9). Mounted with
+    # the public V2 gate shut too: nothing is written to it until the gate opens.
     tmpfs:
       - /tmp:size=384m,mode=1777
+      - /run/churnsense-v2:size=128m,uid=10001,gid=10001,mode=0700,nosuid,nodev,noexec
     init: true
     security_opt:
       - no-new-privileges:true

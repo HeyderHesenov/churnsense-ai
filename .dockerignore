@@ -38,8 +38,11 @@
 **/.DS_Store
 **/.env
 **/.env.*
+# Front-end builds made on the host: the image builds its own, inside the build.
+build
 frontend/node_modules
 frontend/dist
+frontend/public-v2
 frontend/e2e
 frontend/playwright-report
 frontend/test-results

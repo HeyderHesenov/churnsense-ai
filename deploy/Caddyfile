@@ -26,12 +26,17 @@
 }
 
 churnsense.brimbyway.com {
-	# Body limits by path, as in the app (BodySizeLimit): only the three upload
+	# Body limits by path, as in the app (BodySizeLimit): only the four upload
 	# paths take a file - a little above the app's 5 MiB plus multipart
 	# overhead; everything else 64 KiB. Paths match exactly, so an alias or a
 	# trailing slash gets the small limit. The app enforces its own regardless.
-	@upload path /api/batch/score /api/predict/batch /predict/batch
-	@other not path /api/batch/score /api/predict/batch /predict/batch
+	# The first three are V1's batch scoring. The fourth is the public V2 Data
+	# Hub's validation-only check (the file is read in memory, answered and
+	# discarded; nothing is stored or imported): the app registers it as an upload
+	# only where the public V2 gate is open, and while the gate is shut the app
+	# answers it 404 and holds it to 64 KiB itself. No other V2 path takes a file.
+	@upload path /api/batch/score /api/predict/batch /predict/batch /api/v2/imports/preview
+	@other not path /api/batch/score /api/predict/batch /predict/batch /api/v2/imports/preview
 	request_body @upload {
 		max_size 6MB
 	}

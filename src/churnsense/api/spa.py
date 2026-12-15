@@ -14,12 +14,23 @@ path - keeps the JSON 404 (``not_found_page``).
 The V2 workspace's pages (``V2_PAGES``) are routed only where the public synthetic
 V2 gate is open (``churnsense.workspace.public_gate``); everywhere else each is an
 address no route has, answered exactly as before.
+
+**One bundle per application, chosen with its routes.** The image holds two builds:
+``frontend/dist`` (``npm run build``, the dashboard alone) and ``frontend/public-v2``
+(``npm run build:public-v2``, the public V2 demo). ``install`` records which one the
+application serves - the public V2 build exactly where it is given ``v2=True``, which
+``churnsense.api.main`` passes only from the public gate, and the default build
+everywhere else - and every page, asset, the icon, the not-found shell and readiness
+(``is_built``) read that one. Nothing falls back from one to the other: a missing chosen
+build is a missing build. The local V2 Preview's build (``build/v2-preview``) is no
+choice here at all, and its switches select nothing.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Final
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -28,9 +39,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from churnsense.config import PROJECT_ROOT
 from churnsense.workspace import public_gate
 
-#: The Vite build output. Module-level and read per request, so tests can
-#: point it elsewhere and a rebuild needs no restart; never taken from a request.
+#: The default Vite build: the dashboard alone, served wherever the public V2 gate is
+#: shut. Module-level and read per request, so tests can point it elsewhere and a
+#: rebuild needs no restart; never taken from a request.
 FRONTEND_DIST: Path = PROJECT_ROOT / "frontend" / "dist"
+#: The public V2 demo's build (``npm run build:public-v2``; the image copies it here),
+#: served only by an application installed with the public V2 pages. Read like
+#: ``FRONTEND_DIST``; never taken from a request.
+PUBLIC_V2_DIST: Path = PROJECT_ROOT / "frontend" / "public-v2"
+
+#: The two bundles an application can serve, by the name ``install`` records.
+DEFAULT_BUNDLE: Final = "default"
+PUBLIC_V2_BUNDLE: Final = "public-v2"
+#: Where ``install`` records the application's bundle (``app.state``).
+_BUNDLE_STATE: Final = "frontend_bundle"
 
 #: The front end's pages, one route each.
 PAGES: tuple[str, ...] = (
@@ -80,22 +102,44 @@ class FrontendNotBuiltError(HTTPException):
         self.error = "frontend_not_built"
 
 
-def is_built() -> bool:
-    """Whether the built front end's shell is there to serve."""
-    return (FRONTEND_DIST / "index.html").is_file()
+def served(app: object) -> Path | None:
+    """The build ``app`` serves, as ``install`` recorded it; None where it was not installed.
+
+    Looked up on every call, so a test's or a rebuild's folder is the one read. There is no
+    default: an application that was never installed serves no build at all, and one
+    installed with the public V2 pages serves none while the public gate reads shut.
+    """
+    chosen = getattr(getattr(app, "state", None), _BUNDLE_STATE, None)
+    if chosen == PUBLIC_V2_BUNDLE:
+        # The public build, while the same gate that routed the V2 pages is open: should it
+        # ever read shut, nothing is served - never the default build in its place.
+        return PUBLIC_V2_DIST if public_gate.enabled() else None
+    if chosen == DEFAULT_BUNDLE:
+        return FRONTEND_DIST
+    return None
 
 
-def page() -> FileResponse:
+def is_built(app: object) -> bool:
+    """Whether the shell of the build ``app`` serves is there: never another build's."""
+    bundle = served(app)
+    return bundle is not None and (bundle / "index.html").is_file()
+
+
+def page(request: Request) -> FileResponse:
     """The app shell; the page itself is chosen in the browser from the path."""
-    index = FRONTEND_DIST / "index.html"
-    if not index.is_file():
+    bundle = served(request.app)
+    index = None if bundle is None else bundle / "index.html"
+    if index is None or not index.is_file():
         raise FrontendNotBuiltError
     return FileResponse(index, media_type="text/html; charset=utf-8")
 
 
-def asset(name: str) -> FileResponse:
-    """One file of the bundle, by name only."""
-    directory = (FRONTEND_DIST / "assets").resolve()
+def asset(request: Request, name: str) -> FileResponse:
+    """One file of the served bundle, by name only."""
+    bundle = served(request.app)
+    if bundle is None:
+        raise HTTPException(status_code=404, detail="Not Found")
+    directory = (bundle / "assets").resolve()
     path = (directory / name).resolve() if _ASSET_NAME.fullmatch(name) else None
     if (
         path is None
@@ -109,9 +153,10 @@ def asset(name: str) -> FileResponse:
     )
 
 
-def favicon() -> FileResponse:
-    path = FRONTEND_DIST / "favicon.svg"
-    if not path.is_file():
+def favicon(request: Request) -> FileResponse:
+    bundle = served(request.app)
+    path = None if bundle is None else bundle / "favicon.svg"
+    if path is None or not path.is_file():
         raise HTTPException(status_code=404, detail="Not Found")
     return FileResponse(
         path, media_type=MEDIA_TYPES[".svg"], headers={"Cache-Control": "public, max-age=86400"}
@@ -141,11 +186,13 @@ def not_found_page(request: Request, exc: StarletteHTTPException) -> FileRespons
     Only a browser navigation qualifies: a GET or HEAD that accepts ``text/html``,
     to a path outside every route's first segment, answered by the router's own
     404 (one that names its ``error``, ``frontend_not_built`` say, keeps it).
-    The address is never used to read a file.
+    The address is never used to read a file; the shell is the served build's.
     """
-    index = FRONTEND_DIST / "index.html"
+    bundle = served(request.app)
+    index = None if bundle is None else bundle / "index.html"
     if (
-        exc.status_code != 404
+        index is None
+        or exc.status_code != 404
         or getattr(exc, "error", None) is not None
         or request.method not in {"GET", "HEAD"}
         or "text/html" not in request.headers.get("accept", "").lower()
@@ -160,8 +207,11 @@ def install(app: FastAPI, *, v2: bool = False) -> None:
     """Add the front end's routes to ``app``; call it after every API route.
 
     ``v2`` adds the V2 pages too: pass ``public_gate.enabled()``, nothing else. Each V2
-    page checks the gate again on every request (``public_gate.require``).
+    page checks the gate again on every request (``public_gate.require``). It also chooses
+    the build every route here serves (``served``): ``PUBLIC_V2_DIST`` with the V2 pages,
+    ``FRONTEND_DIST`` without them.
     """
+    setattr(app.state, _BUNDLE_STATE, PUBLIC_V2_BUNDLE if v2 else DEFAULT_BUNDLE)
     for path in PAGES:
         app.add_api_route(path, page, methods=["GET"], include_in_schema=False, name=f"page:{path}")
     if v2:

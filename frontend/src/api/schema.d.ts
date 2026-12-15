@@ -310,7 +310,7 @@ export interface paths {
     };
     /**
      * Ready
-     * @description Readiness: 200 only when the model, the book and the built front end are all in place.
+     * @description Readiness: 200 only when the model, the book and the served front end are all in place.
      *
      *     ``/health`` is liveness and stays 200 while the process runs; this is what a
      *     container health check or a proxy should poll. It reads only what is
@@ -470,7 +470,7 @@ export interface paths {
     };
     /**
      * Ready
-     * @description Readiness: 200 only when the model, the book and the built front end are all in place.
+     * @description Readiness: 200 only when the model, the book and the served front end are all in place.
      *
      *     ``/health`` is liveness and stays 200 while the process runs; this is what a
      *     container health check or a proxy should poll. It reads only what is

@@ -51,7 +51,9 @@ def app(monkeypatch, tmp_path) -> Iterator:
     routes = list(application.router.routes)
     handlers = dict(application.exception_handlers)
     # The paths install registers live on the application: put its state back afterwards.
-    monkeypatch.setattr(application, "state", State(dict(application.state)))
+    # A copy of what it holds (``State`` keeps it in ``_state``; iterating it gives names
+    # only): the front end's chosen build (``spa.install``) is there already.
+    monkeypatch.setattr(application, "state", State(dict(application.state._state)))
     monkeypatch.setattr(middleware, "RATE_LIMITS", {})
     application.openapi_schema = None
     assert preview_api.install(application, BOTH)

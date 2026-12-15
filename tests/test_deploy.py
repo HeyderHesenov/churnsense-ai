@@ -218,6 +218,8 @@ def image(tmp_path) -> Path:
         _write(root, module, "")
     _write(root, "frontend/dist/index.html", "<!doctype html>")
     _write(root, "frontend/dist/assets/index-abc123.js", "")
+    _write(root, "frontend/public-v2/index.html", "<!doctype html>")
+    _write(root, "frontend/public-v2/assets/index-def456.js", 'fetch("/api/v2/session")')
     _write(root, "scripts/verify_deploy_bundle.py", "")
     return root
 
@@ -622,6 +624,19 @@ def test_a_lock_that_does_not_pin_the_training_sklearn_is_refused(image):
         "src/churnsense/__pycache__/x.pyc",
         "frontend/node_modules/x/index.js",
         "frontend/src/main.tsx",
+        "frontend/public-v2/node_modules/x/index.js",
+        "frontend/public-v2/src/main.tsx",
+        "frontend/v2-preview/index.html",
+        "frontend/v2-preview/assets/index-abc123.js",
+        "frontend/build/public-v2/index.html",
+        "frontend/index.html",
+        "frontend/package.json",
+        "frontend/dist/assets/index-abc123.js.map",
+        "frontend/public-v2/assets/index-def456.js.map",
+        "frontend/public-v2/assets/nested/x.js",
+        "frontend/public-v2/robots.txt",
+        "frontend/dist/assets/.hidden.js",
+        "frontend/public-v2/openapi.v2.json",
         "notebooks/x.ipynb",
         "server.pem",
         "configs/tls.key",
@@ -646,6 +661,91 @@ def test_the_pinned_dataset_under_any_name_is_refused(image, name):
 def test_an_image_without_the_built_front_end_is_refused(image):
     shutil.rmtree(image / "frontend")
     assert any("built front end" in p for p in _problems(image))
+
+
+# --- the two front-end builds in the image -------------------------------------------------
+
+
+@pytest.mark.parametrize("bundle", bundle.FRONTEND_BUNDLES)
+@pytest.mark.parametrize("part", ["", "index.html", "assets"])
+def test_each_build_is_required_whole(image, bundle, part):
+    target = image / "frontend" / bundle / part
+    if target.is_dir():
+        shutil.rmtree(target)
+    else:
+        target.unlink()
+    assert _problems(image) == [
+        f"missing: the built front end frontend/{bundle} (its index.html and assets)"
+    ]
+
+
+def test_a_build_without_a_script_is_refused(image):
+    (image / "frontend/public-v2/assets/index-def456.js").unlink()
+    _write(image, "frontend/public-v2/assets/index-def456.css", "")
+    assert "missing: the built front end frontend/public-v2 (its index.html and assets)" in (
+        _problems(image)
+    )
+
+
+def test_a_linked_shell_is_refused(image):
+    shell = image / "frontend/public-v2/index.html"
+    shell.unlink()
+    shell.symlink_to(image / "frontend/dist/index.html")
+    assert "missing: the built front end frontend/public-v2 (its index.html and assets)" in (
+        _problems(image)
+    )
+
+
+def test_a_default_build_with_v2_code_is_refused(image):
+    _write(image, "frontend/dist/assets/chunk-1.js", 'fetch("/api/v2/workflow/status")')
+    assert _problems(image) == ["frontend/dist makes V2 requests: it is not the default build"]
+
+
+def test_the_public_build_in_the_default_place_is_refused(image):
+    """The two builds swapped: the default folder makes the session request, the public none."""
+    dist, public = image / "frontend/dist", image / "frontend/public-v2"
+    dist.rename(image / "frontend/swap")
+    public.rename(dist)
+    (image / "frontend/swap").rename(public)
+    assert sorted(_problems(image)) == [
+        "frontend/dist makes V2 requests: it is not the default build",
+        "frontend/public-v2 is not the public V2 build: it has no session",
+    ]
+
+
+@pytest.mark.parametrize("marker", bundle.LOCAL_PREVIEW_MARKERS)
+def test_the_local_preview_build_in_the_public_place_is_refused(image, marker):
+    _write(image, "frontend/public-v2/assets/About-1.js", f"const about = {marker!r};")
+    assert _problems(image) == [
+        "frontend/public-v2 holds the local V2 Preview's words: it is not the public V2 build"
+    ]
+
+
+def test_every_file_a_build_holds_passes_as_a_served_file(image):
+    for name in ("favicon.svg", "assets/geist-1.woff2", "assets/geist-1.woff", "assets/a-1.css"):
+        for folder in bundle.FRONTEND_BUNDLES:
+            _write(image, f"frontend/{folder}/{name}", "x")
+    _write(image, "frontend/public-v2/assets/logo-1.png", "x")
+    _write(image, "frontend/dist/assets/icon-1.svg", "x")
+    assert _problems(image) == []
+
+
+def test_the_build_rules_are_the_services():
+    from churnsense.api import spa
+
+    assert bundle.BUNDLE_ASSET.pattern == spa._ASSET_NAME.pattern
+    assert set(spa.MEDIA_TYPES) == bundle.BUNDLE_ASSET_SUFFIXES
+    assert spa.FRONTEND_DIST.relative_to(REPO).as_posix() == f"frontend/{bundle.DEFAULT_BUNDLE}"
+    assert spa.PUBLIC_V2_DIST.relative_to(REPO).as_posix() == f"frontend/{bundle.PUBLIC_V2_BUNDLE}"
+
+
+def test_the_profile_markers_are_the_build_tests():
+    from tests import test_public_v2_frontend_build as builds
+
+    assert set(bundle.V2_REQUESTS) <= {f"{m}" for m in (*builds.V2_REQUESTS, *builds.PUBLIC_ONLY)}
+    assert all(marker.startswith("/v2/") for marker in bundle.V2_REQUESTS)
+    assert set(bundle.PUBLIC_V2_MARKERS) <= set(builds.PUBLIC_ONLY)
+    assert set(bundle.LOCAL_PREVIEW_MARKERS) <= set(builds.LOCAL_ONLY)
 
 
 def test_a_deploy_config_that_drifts_from_the_development_one_is_refused(image):
@@ -1019,6 +1119,22 @@ def test_the_deploy_config_is_a_public_demo_of_synthetic_records():
         "deployment:\n  mode: public_demo\n  customer_records: dataset\n",
         "deployment:\n  mode: public_demo\n",
         "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  extra: 1\n",
+        # The V2 setting: its two values as text, and nothing else.
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: off\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: false\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: on\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: local\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: ''\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: null\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: Public_Synthetic\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: [public_synthetic]\n",
+        "deployment:\n  mode: local\n  customer_records: synthetic\n  v2: public_synthetic\n",
+        "deployment:\n  mode: public_demo\n  customer_records: dataset\n  v2: public_synthetic\n",
+        "deployment:\n  mode: public_demo\n  v2: public_synthetic\n",
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+        "  v2: public_synthetic\n  extra: 1\n",
+        "deployment:\n  v2: public_synthetic\n",
+        "deployment: public_demo\n",
     ],
 )
 def test_a_deploy_config_that_could_list_dataset_customers_is_refused(image, section):
@@ -1028,6 +1144,42 @@ def test_a_deploy_config_that_could_list_dataset_customers_is_refused(image, sec
     assert text.count(stated) == 1
     _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, section or ""))
     assert any("must set deployment to mode public_demo" in p for p in _problems(image))
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n",
+        'deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: "off"\n',
+        "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: public_synthetic\n",
+    ],
+)
+def test_the_two_supported_profiles_pass_the_image_check(image, section):
+    """The public demo with V2 absent or off, and the public V2 demo: with both builds."""
+    text = (image / bundle.DEPLOY_CONFIG).read_text()
+    stated = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+    _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, section))
+    assert _problems(image) == []
+    assert load_config(image / bundle.DEPLOY_CONFIG) is not None
+
+
+@pytest.mark.parametrize(
+    "remove",
+    ["frontend/public-v2/index.html", "frontend/public-v2/assets/index-def456.js"],
+)
+def test_the_public_v2_profile_needs_the_public_build(image, remove):
+    text = (image / bundle.DEPLOY_CONFIG).read_text()
+    stated = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+    _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, stated + "  v2: public_synthetic\n"))
+    (image / remove).unlink()
+    assert any("frontend/public-v2" in p for p in _problems(image))
+
+
+def test_the_committed_deploy_config_keeps_the_v2_gate_shut():
+    deploy = yaml.safe_load((REPO / bundle.DEPLOY_CONFIG).read_text())
+    assert deploy["deployment"] == bundle.PUBLIC_DEPLOYMENT  # v2 absent: off
+    assert load_config(REPO / bundle.DEPLOY_CONFIG).deployment.v2 == "off"
+    assert "public_synthetic" not in (REPO / bundle.DEPLOY_CONFIG).read_text()
 
 
 def test_the_policy_is_not_read_from_the_proxies_or_the_hosts(image):
@@ -1173,7 +1325,9 @@ def test_compose_keeps_the_app_private_and_bounded():
     assert set(compose["volumes"]) == {"caddy_data", "caddy_config"}, "no application data volume"
 
 
-def _wiring(tmp_path, *, deploy_edit=None, compose_edit=None, caddy_extra="") -> list[str]:
+def _wiring(
+    tmp_path, *, deploy_edit=None, compose_edit=None, caddy_extra="", caddy_edit=None
+) -> list[str]:
     for name in ("deploy/compose.yaml", "deploy/Caddyfile"):
         _write(tmp_path, name, (REPO / name).read_text())
     deploy = yaml.safe_load((REPO / bundle.DEPLOY_CONFIG).read_text())
@@ -1183,6 +1337,10 @@ def _wiring(tmp_path, *, deploy_edit=None, compose_edit=None, caddy_extra="") ->
         compose = yaml.safe_load((tmp_path / "deploy/compose.yaml").read_text())
         compose_edit(compose)
         _write(tmp_path, "deploy/compose.yaml", yaml.safe_dump(compose))
+    if caddy_edit:
+        _write(
+            tmp_path, "deploy/Caddyfile", caddy_edit((tmp_path / "deploy/Caddyfile").read_text())
+        )
     if caddy_extra:
         text = (tmp_path / "deploy/Caddyfile").read_text()
         _write(
@@ -1318,7 +1476,11 @@ def test_the_app_mounts_nothing_and_names_no_dataset():
         assert key not in app, key
     assert set(app["environment"]) == {"CHURNSENSE_CONFIG", "CHURNSENSE_LOG_LEVEL"}
     assert "CHURNSENSE_DATASET" not in text and "Telco" not in text
-    assert app["read_only"] is True and all(str(t).startswith("/tmp") for t in app["tmpfs"])
+    assert app["read_only"] is True
+    assert app["tmpfs"] == [
+        "/tmp:size=384m,mode=1777",
+        "/run/churnsense-v2:size=128m,uid=10001,gid=10001,mode=0700,nosuid,nodev,noexec",
+    ]
 
 
 DATASET_MOUNT = {
@@ -1552,16 +1714,370 @@ def test_uvicorn_keeps_idle_connections_longer_than_caddy():
     assert caddy < uvicorn, "Caddy must close an idle upstream connection before uvicorn does"
 
 
+def _public_upload_paths() -> frozenset[str]:
+    """What the public V2 API registers as an upload on an application whose gate is open."""
+    from dataclasses import replace
+
+    from fastapi import FastAPI
+
+    from churnsense.api import middleware
+    from churnsense.config import Deployment
+    from churnsense.workspace import public_api
+
+    cfg = load_config(REPO / bundle.DEPLOY_CONFIG)
+    opened = replace(
+        cfg,
+        deployment=Deployment(
+            mode="public_demo", customer_records="synthetic", v2="public_synthetic"
+        ),
+    )
+    app = FastAPI()
+    assert public_api.install(app, opened) is True
+    return middleware.local_upload_paths(app)
+
+
 def test_caddy_limits_bodies_by_path_as_the_app_does():
+    """Caddy's upload paths are exactly the app's: V1's batch paths and what the open public
+    gate registers - so neither can change without the other."""
     from churnsense.api.middleware import BATCH_PATHS
 
     caddyfile = (REPO / "deploy/Caddyfile").read_text()
     upload = caddyfile.split("@upload path ")[1].split("\n")[0].split()
     other = caddyfile.split("@other not path ")[1].split("\n")[0].split()
-    assert set(upload) == set(other) == set(BATCH_PATHS)
+    public = _public_upload_paths()
+    assert public == {"/api/v2/imports/preview"}
+    assert set(upload) == set(other) == set(BATCH_PATHS) | public == bundle.UPLOAD_PATHS
+    assert len(upload) == len(set(upload)) and len(other) == len(set(other))
     assert "request_body @upload {\n\t\tmax_size 6MB" in caddyfile
     assert "request_body @other {\n\t\tmax_size 64KiB" in caddyfile
     assert "read_body 30s" in caddyfile
+
+
+def test_caddys_upload_limit_admits_the_apps_upload_envelope_and_no_more_than_needed():
+    from churnsense.api import middleware
+
+    cfg = load_config(REPO / bundle.DEPLOY_CONFIG)
+    envelope = cfg.api.max_upload_bytes + middleware.MULTIPART_OVERHEAD_BYTES
+    assert cfg.api.max_upload_bytes == 5 * 1024 * 1024, "the app's upload limit is unchanged"
+    assert envelope <= 6_000_000 < 2 * cfg.api.max_upload_bytes  # Caddy's 6MB is decimal
+    assert middleware.SMALL_BODY_BYTES == 64 * 1024
+
+
+def test_no_other_v2_path_takes_an_upload_body():
+    """The open gate's every other V2 operation keeps the small limit, in the app and in Caddy."""
+    from churnsense.api import middleware
+
+    public = _public_upload_paths()
+    limit = middleware.BodySizeLimit(lambda *_: None)
+    for path in ("/api/v2/session", "/api/v2/workflow/actions", "/api/v2/accounts", "/api/v2"):
+        assert path not in bundle.UPLOAD_PATHS
+        assert path not in public
+        assert limit.limit_for(path, None) == middleware.SMALL_BODY_BYTES
+
+
+def test_with_the_gate_shut_the_app_registers_no_v2_upload():
+    """Caddy admits up to 6 MB on the check's path either way; the app, gate shut, answers it
+    404 and holds its body to the small limit."""
+    from churnsense.api import main, middleware
+
+    assert main.PUBLIC_V2_API is False
+    assert middleware.local_upload_paths(main.app) == frozenset()
+    limit = middleware.BodySizeLimit(lambda *_: None)
+    assert limit.limit_for("/api/v2/imports/preview", main.app) == middleware.SMALL_BODY_BYTES
+
+
+def test_the_one_v2_upload_is_the_validation_only_check():
+    """The path Caddy admits a file on is the Data Hub check, which keeps nothing it reads
+    (tests/test_public_v2_stateless.py: no write, no workspace, no session)."""
+    from churnsense.workspace import api as data_hub_api
+
+    (path,) = bundle.UPLOAD_PATHS - {"/api/batch/score", "/api/predict/batch", "/predict/batch"}
+    assert path == data_hub_api.PREVIEW_PATH
+    source = (REPO / "src/churnsense/workspace/api.py").read_text()
+    assert "validation-only" in source.splitlines()[0]
+    for forbidden in ("workflow_store", "sqlite3", ".write_bytes(", ".write_text(", "open("):
+        assert forbidden not in source, forbidden
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (
+            lambda t: t.replace(" /api/v2/imports/preview\n\t@other", "\n\t@other", 1),
+            "@upload and @other must both name exactly",
+        ),
+        (
+            lambda t: t.replace(
+                "/predict/batch /api/v2/imports/preview\n\trequest", "/predict/batch\n\trequest"
+            ),
+            "@upload and @other must both name exactly",
+        ),
+        (
+            lambda t: t.replace(
+                "/api/v2/imports/preview\n", "/api/v2/imports/preview /api/v2/session\n"
+            ),
+            "@upload and @other must both name exactly",
+        ),
+        (lambda t: t.replace("max_size 6MB", "max_size 10MB"), "request_body @upload 6MB"),
+        (lambda t: t.replace("max_size 64KiB", "max_size 1MB"), "request_body @other 64KiB"),
+        (
+            lambda t: t.replace(
+                "\tencode zstd", "\trequest_body {\n\t\tmax_size 6MB\n\t}\n\tencode zstd"
+            ),
+            "request_body @upload 6MB",
+        ),
+        (lambda t: t.replace("read_body 30s", "read_body 5m"), "read_body 30s"),
+        (
+            lambda t: t.replace("\t@other not path", "\t@upload path /x\n\t@other not path"),
+            "@upload and @other once each",
+        ),
+    ],
+)
+def test_a_caddyfile_with_other_body_limits_is_refused(tmp_path, edit, expected):
+    problems = _wiring(tmp_path, caddy_edit=edit)
+    assert any(expected in p for p in problems), problems
+
+
+# --- the public V2 workspaces' tmpfs --------------------------------------------------------
+
+WORKSPACE_TMPFS = "/run/churnsense-v2:size=128m,uid=10001,gid=10001,mode=0700,nosuid,nodev,noexec"
+
+
+def _tmpfs(tmp_path, entries) -> list[str]:
+    def edit(compose):
+        compose["services"]["app"]["tmpfs"] = entries
+
+    return _wiring(tmp_path, compose_edit=edit)
+
+
+def test_the_committed_workspace_tmpfs_passes_and_holds_the_worst_case():
+    compose = yaml.safe_load((REPO / "deploy/compose.yaml").read_text())
+    problems, notes = bundle.Problems(), []
+    bundle.check_tmpfs(compose["services"]["app"], problems, notes)
+    assert list(problems) == []
+    assert bundle._tmpfs_bytes("128m") >= 2 * bundle.WORKSPACE_WORST_BYTES
+    # 32 x 384 x 4,096 bytes and four journals: about 54 MiB, as compose.yaml and the docs say.
+    assert 53 << 20 < bundle.WORKSPACE_WORST_BYTES < 55 << 20
+
+
+def test_the_workspace_bounds_are_the_services():
+    from churnsense.workspace import public_storage, workflow_store
+    from churnsense.workspace.public_sessions import Limits
+
+    limits = Limits()
+    assert (
+        limits.max_sessions,
+        limits.max_pages,
+        limits.db_slots,
+    ) == (bundle.MAX_SESSIONS, bundle.MAX_PAGES, bundle.DB_SLOTS)
+    assert bundle.PAGE_SIZE == workflow_store.PUBLIC_PAGE_SIZE
+    assert str(public_storage.ROOT) == bundle.WORKSPACE_ROOT
+    assert {"rw"} | bundle.WORKSPACE_FLAGS == public_storage.REQUIRED_OPTIONS
+    dockerfile = (REPO / "Dockerfile").read_text()
+    assert f"useradd --system --uid {bundle.APP_UID} " in dockerfile
+    # The workspaces' gid is the user's own group, made with that number: not the next free
+    # system gid useradd would otherwise give it.
+    assert f"groupadd --system --gid {bundle.APP_UID} churnsense" in dockerfile
+    assert f"--uid {bundle.APP_UID} --gid {bundle.APP_UID} " in dockerfile
+    assert dockerfile.index("groupadd --system") < dockerfile.index("useradd --system")
+    assert "\nUSER churnsense\n" in dockerfile
+
+
+@pytest.mark.parametrize(
+    ("entries", "expected"),
+    [
+        (["/tmp:size=384m,mode=1777"], "must be exactly /tmp and /run/churnsense-v2"),
+        ([WORKSPACE_TMPFS], "must be exactly /tmp and /run/churnsense-v2"),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("/run/churnsense-v2", "/run")],
+            "must be exactly /tmp and /run/churnsense-v2",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS, "/run:size=1m"],
+            "must be exactly /tmp and /run/churnsense-v2",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS, WORKSPACE_TMPFS],
+            "mounts two tmpfs at /run/churnsense-v2",
+        ),
+        ("/tmp:size=384m,mode=1777", "must be a list"),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("size=128m", "size=32m")],
+            "smaller than the public workspaces can fill",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("size=128m,", "")],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("size=128m", "size=128MB")],
+            "must state its size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("size=128m", "size=0")],
+            "must state its size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("mode=0700", "mode=0755")],
+            "must have mode=0700",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("mode=0700", "mode=1777")],
+            "must have mode=0700",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("uid=10001", "uid=0")],
+            "must have uid=10001",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("gid=10001", "gid=0")],
+            "must have gid=10001",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("gid=10001,", "")],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("noexec", "exec")],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("nosuid,", "")],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS.replace("nodev,", "")],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS + ",suid"],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS + ",nr_inodes=0"],
+            "must state exactly size",
+        ),
+        (
+            ["/tmp:size=384m,mode=1777", WORKSPACE_TMPFS + ",mode=0777"],
+            "states an option twice",
+        ),
+        (["/tmp:size=384m,mode=1777", "/run/churnsense-v2"], "must state exactly size"),
+    ],
+)
+def test_a_workspace_tmpfs_that_is_not_exactly_the_stated_one_is_refused(
+    tmp_path, entries, expected
+):
+    problems = _tmpfs(tmp_path, entries)
+    assert any(expected in p for p in problems), problems
+
+
+def test_the_workspaces_as_a_volume_are_refused(tmp_path):
+    """Not a Docker volume, not a host path: only a tmpfs entry is a workspace mount."""
+
+    def edit(compose):
+        app = compose["services"]["app"]
+        app["tmpfs"] = ["/tmp:size=384m,mode=1777"]
+        app["volumes"] = [
+            {"type": "tmpfs", "target": "/run/churnsense-v2", "tmpfs": {"size": 134217728}}
+        ]
+
+    problems = _wiring(tmp_path, compose_edit=edit)
+    assert any("must not declare volumes" in p for p in problems)
+    assert any("must be exactly /tmp and /run/churnsense-v2" in p for p in problems)
+
+
+# --- the image builds and copies both front ends -------------------------------------------
+
+
+def _stage(dockerfile: str, name: str) -> list[str]:
+    """The instructions of one build stage, continuation lines joined."""
+    lines = dockerfile.replace("\\\n", " ").splitlines()
+    start = next(
+        n for n, line in enumerate(lines) if line.startswith("FROM ") and f" AS {name}" in line
+    )
+    stage = []
+    for line in lines[start + 1 :]:
+        if line.startswith("FROM "):
+            break
+        if line.strip() and not line.lstrip().startswith("#"):
+            stage.append(line.strip())
+    return stage
+
+
+def test_the_front_end_stage_makes_the_default_and_the_public_build_only():
+    stage = _stage((REPO / "Dockerfile").read_text(), "frontend")
+    runs = [line for line in stage if line.startswith("RUN ")]
+    assert runs == [
+        "RUN npm ci --no-audit --no-fund",
+        "RUN npm run build",
+        "RUN npm run build:public-v2",
+    ]
+    text = (REPO / "Dockerfile").read_text()
+    assert "v2-preview" not in text and "VITE_CHURNSENSE" not in text
+
+
+def test_the_image_copies_each_build_from_where_vite_writes_it():
+    """The public build's folder is Vite's ``PUBLIC_V2_OUT`` resolved from the stage's
+    working directory, as Node resolves it: never a guess."""
+    import posixpath
+
+    dockerfile = (REPO / "Dockerfile").read_text()
+    (workdir,) = [
+        line.split()[1] for line in _stage(dockerfile, "frontend") if line.startswith("WORKDIR ")
+    ]
+    vite = (REPO / "frontend/vite.config.ts").read_text()
+    (relative,) = re.findall(
+        r"const PUBLIC_V2_OUT = resolve\(import\.meta\.dirname, '([^']+)'\)", vite
+    )
+    out = posixpath.normpath(posixpath.join(workdir, relative))
+    assert out == "/build/build/public-v2"
+    package = json.loads((REPO / "frontend/package.json").read_text())
+    assert package["scripts"]["build:public-v2"].endswith(f"--outDir {relative}")
+    copies = sorted(
+        line.split()[1:]
+        for line in dockerfile.splitlines()
+        if line.startswith("COPY --from=frontend ")
+    )
+    assert copies == [
+        ["--from=frontend", "/build/build/public-v2", "frontend/public-v2"],
+        ["--from=frontend", f"{workdir}/dist", "frontend/dist"],
+    ]
+
+
+def test_the_dockerignore_keeps_host_builds_out_after_letting_the_front_end_in():
+    rules = [
+        line.strip()
+        for line in (REPO / ".dockerignore").read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    after = rules[rules.index("!frontend/") + 1 :]
+    for excluded in ("build", "frontend/dist", "frontend/public-v2", "frontend/node_modules"):
+        assert excluded in after, excluded
+    assert set(bundle.DOCKER_EXCLUDED) <= set(after)
+
+
+@pytest.mark.parametrize(
+    "excluded", ["build", "frontend/dist", "frontend/public-v2", "frontend/node_modules"]
+)
+def test_a_dockerignore_that_lets_a_host_build_in_is_refused(tmp_path, excluded):
+    rules = (REPO / ".dockerignore").read_text().splitlines()
+    _write(tmp_path, ".dockerignore", "\n".join(r for r in rules if r.strip() != excluded) + "\n")
+    problems = bundle.Problems()
+    bundle.check_dockerignore(tmp_path, problems)
+    assert list(problems) == [
+        f".dockerignore must exclude {excluded} after its re-includes: a build made on the "
+        "host must never enter the image"
+    ]
+
+
+def test_an_exclusion_before_the_re_includes_does_not_count(tmp_path):
+    rules = (REPO / ".dockerignore").read_text().splitlines()
+    kept = [r for r in rules if r.strip() != "frontend/public-v2"]
+    kept.insert(kept.index("*") + 1, "frontend/public-v2")
+    _write(tmp_path, ".dockerignore", "\n".join(kept) + "\n")
+    problems = bundle.Problems()
+    bundle.check_dockerignore(tmp_path, problems)
+    assert len(problems) == 1 and "frontend/public-v2" in problems[0]
 
 
 # --- P2-2: the measurement helper's synthetic load ------------------------------------------

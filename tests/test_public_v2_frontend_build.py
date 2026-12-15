@@ -229,3 +229,52 @@ def test_any_other_value_of_the_public_switch_builds_the_dashboard_only(tmp_path
     assert built.returncode == 0, built.stderr
     assert _chunks(out), "the build wrote no chunk"
     assert _holding(out, V2_REQUESTS + PUBLIC_ONLY + LOCAL_ONLY) == set()
+
+
+# --- the image's bundle check, on the real builds --------------------------------------------
+
+
+def _image_of(tmp_path: Path, dist: Path, public: Path) -> Path:
+    """An image's ``frontend`` folder made of two builds, as the Dockerfile copies them."""
+    root = tmp_path / "app"
+    shutil.copytree(dist, root / "frontend" / "dist")
+    shutil.copytree(public, root / "frontend" / "public-v2")
+    return root
+
+
+def _bundle_problems(root: Path) -> list[str]:
+    from scripts import verify_deploy_bundle as bundle
+
+    problems = bundle.Problems()
+    bundle.check_bundles(root, problems, [])
+    for path in sorted((root / "frontend").rglob("*")):
+        if path.is_file() and not bundle._bundle_file(path.relative_to(root / "frontend").parts):
+            problems.add(f"not a served file: {path.relative_to(root)}")
+    return list(problems)
+
+
+@_built(DIST, "npm run build")
+@_built(PUBLIC, "npm run build:public-v2")
+def test_the_image_check_passes_the_real_default_and_public_builds(tmp_path):
+    assert _bundle_problems(_image_of(tmp_path, DIST, PUBLIC)) == []
+
+
+@_built(DIST, "npm run build")
+@_built(PREVIEW, "npm run build:v2-preview")
+def test_the_image_check_refuses_the_local_preview_build_as_the_public_one(tmp_path):
+    assert sorted(_bundle_problems(_image_of(tmp_path, DIST, PREVIEW))) == [
+        "frontend/public-v2 holds the local V2 Preview's words: it is not the public V2 build",
+        "frontend/public-v2 is not the public V2 build: it has no session",
+    ]
+
+
+@_built(DIST, "npm run build")
+@_built(PUBLIC, "npm run build:public-v2")
+def test_the_image_check_refuses_the_builds_swapped_or_doubled(tmp_path):
+    assert sorted(_bundle_problems(_image_of(tmp_path / "swapped", PUBLIC, DIST))) == [
+        "frontend/dist makes V2 requests: it is not the default build",
+        "frontend/public-v2 is not the public V2 build: it has no session",
+    ]
+    assert _bundle_problems(_image_of(tmp_path / "default-twice", DIST, DIST)) == [
+        "frontend/public-v2 is not the public V2 build: it has no session"
+    ]

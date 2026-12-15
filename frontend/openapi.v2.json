@@ -11178,7 +11178,7 @@
     },
     "/api/ready": {
       "get": {
-        "description": "Readiness: 200 only when the model, the book and the built front end are all in place.\n\n``/health`` is liveness and stays 200 while the process runs; this is what a\ncontainer health check or a proxy should poll. It reads only what is\nalready in memory - nothing is loaded, read or scored - and names no reason\nor path: the log says why.",
+        "description": "Readiness: 200 only when the model, the book and the served front end are all in place.\n\n``/health`` is liveness and stays 200 while the process runs; this is what a\ncontainer health check or a proxy should poll. It reads only what is\nalready in memory - nothing is loaded, read or scored - and names no reason\nor path: the log says why.",
         "operationId": "ready_api_ready_get",
         "responses": {
           "200": {
@@ -15878,7 +15878,7 @@
     },
     "/ready": {
       "get": {
-        "description": "Readiness: 200 only when the model, the book and the built front end are all in place.\n\n``/health`` is liveness and stays 200 while the process runs; this is what a\ncontainer health check or a proxy should poll. It reads only what is\nalready in memory - nothing is loaded, read or scored - and names no reason\nor path: the log says why.",
+        "description": "Readiness: 200 only when the model, the book and the served front end are all in place.\n\n``/health`` is liveness and stays 200 while the process runs; this is what a\ncontainer health check or a proxy should poll. It reads only what is\nalready in memory - nothing is loaded, read or scored - and names no reason\nor path: the log says why.",
         "operationId": "ready_ready_get",
         "responses": {
           "200": {

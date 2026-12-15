@@ -230,14 +230,17 @@ def health() -> HealthResponse:
     responses={503: {"model": ReadinessResponse}},
 )
 def ready() -> JSONResponse:
-    """Readiness: 200 only when the model, the book and the built front end are all in place.
+    """Readiness: 200 only when the model, the book and the served front end are all in place.
 
     ``/health`` is liveness and stays 200 while the process runs; this is what a
     container health check or a proxy should poll. It reads only what is
     already in memory - nothing is loaded, read or scored - and names no reason
     or path: the log says why.
     """
-    checks = {**readiness(), "frontend": spa.is_built()}
+    # The front end is the build this application serves (spa.served): the public V2 build
+    # where the gate installed the V2 pages, the default build everywhere else - never the
+    # other one in its place.
+    checks = {**readiness(), "frontend": spa.is_built(app)}
     # Where the public V2 API is installed, its workspace storage must be usable too
     # (public_api.storage_ready: the dedicated tmpfs, checked and written to). It has no
     # field of its own - the schema is the front end's - so a failure there is not_ready
