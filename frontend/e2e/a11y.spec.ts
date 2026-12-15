@@ -32,6 +32,19 @@ async function findings(page: Page): Promise<string[]> {
   );
 }
 
+/**
+ * Waits until the page is as a reader is left with it: settled, and the retention
+ * queue's attributions in place. They arrive after its rows, from one explanation of
+ * the rows shown, and their placeholders are no Skeleton: ``settled`` alone would have
+ * axe check them still loading, and leave that request in flight as the test ends.
+ * A first explanation takes seconds on a slow runner: the queue's own tests' bound.
+ */
+async function shown(page: Page): Promise<void> {
+  await settled(page);
+  await expect(page.getByText('Loading attributions')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByText('Attributions are unavailable right now.')).toHaveCount(0);
+}
+
 for (const { path, label } of [
   ...PAGES,
   ...OVERVIEW_TABS,
@@ -42,14 +55,14 @@ for (const { path, label } of [
   test(`${label} passes axe at 1440 px`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    await settled(page);
+    await shown(page);
     expect(await findings(page)).toEqual([]);
   });
 
   test(`${label} passes axe at 375 px with the navigation open`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(path);
-    await settled(page);
+    await shown(page);
     expect(await findings(page), 'closed').toEqual([]);
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
