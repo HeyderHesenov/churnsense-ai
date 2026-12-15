@@ -15,7 +15,7 @@
 # section 6): the public demo lists generated customers, and shows the dataset's
 # training and validation partitions only as published aggregates.
 
-# --- 1. the front end: the committed lockfile, the existing build ---------------------------
+# --- 1. the front end: the committed lockfile, the two builds the image serves --------------
 FROM node:22.23.4-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d AS frontend
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
@@ -24,7 +24,14 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 # The batch page bundles the demo file from the test fixtures (BatchPage.tsx).
 COPY tests/fixtures/demo_customers.csv /build/tests/fixtures/demo_customers.csv
+# The default build (dist): the dashboard alone, what the service serves while the
+# public V2 gate is shut. Then the public V2 demo's own build, by its own script: Vite
+# writes it to ../build/public-v2 from this folder (PUBLIC_V2_OUT in vite.config.ts),
+# so /build/build/public-v2, and refuses any other folder. The service serves it only
+# where the gate is open (src/churnsense/api/spa.py). The local V2 Preview is never
+# built here.
 RUN npm run build
+RUN npm run build:public-v2
 
 # --- 2. the runtime: locked runtime dependencies, the source, the approved assets ----------
 FROM python:3.12.16-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
@@ -77,12 +84,14 @@ COPY reports/association_ranking.csv reports/model_comparison.csv reports/
 COPY artifacts/model.joblib artifacts/model_meta.json artifacts/
 COPY artifacts/public_evidence.json artifacts/demo_explanations.json artifacts/
 COPY --from=frontend /build/frontend/dist frontend/dist
+COPY --from=frontend /build/build/public-v2 frontend/public-v2
 COPY scripts/verify_deploy_bundle.py scripts/
 
 # Hashes and layout of what was copied: no model is loaded, nothing is scored.
 # It refuses the example domain; only a local test build may waive that, with
 # --build-arg ALLOW_EXAMPLE_DOMAIN=1. Then compile the source, so a read-only
-# container never needs to write it.
+# container never needs to write it. The user and its group are both 10001: the owner
+# deploy/compose.yaml states for the public V2 workspaces' tmpfs (uid and gid).
 # The published evidence must be the file scripts/image_provenance.py hashed
 # (EVIDENCE_SHA256, labelled below), and one the publication pipeline leaves as it is:
 # the strict reader, the joint disclosure guard and the audit, without the dataset
@@ -94,7 +103,8 @@ RUN python scripts/verify_deploy_bundle.py --in-image --root /app \
         --evidence-sha256 "${EVIDENCE_SHA256}" \
     && python -m churnsense.demo.migrate --check \
     && python -m compileall -q src \
-    && useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin churnsense
+    && groupadd --system --gid 10001 churnsense \
+    && useradd --system --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin churnsense
 
 # Provenance: what this image was built from. scripts/image_provenance.py passes
 # both; without them the image says "unknown", never that it is a clean commit.

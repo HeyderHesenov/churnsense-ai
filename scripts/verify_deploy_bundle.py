@@ -5,15 +5,21 @@ Two modes (docs/DEPLOYMENT.md):
 ``python scripts/verify_deploy_bundle.py``
     In the checkout, before ``docker build``. Checks the approved assets, the
     deploy configuration, the proxy wiring of ``deploy/compose.yaml`` and
-    ``deploy/Caddyfile`` against it, that the app mounts nothing, the
-    ``.dockerignore`` allowlist, that every base image is pinned by digest,
-    and that the site address is a real domain.
+    ``deploy/Caddyfile`` against it, that the app mounts nothing of the host and
+    has exactly its two tmpfs mounts (``/tmp`` and the public V2 workspaces'
+    ``/run/churnsense-v2``, owned, closed and sized as stated), Caddy's upload
+    paths and body limits, the ``.dockerignore`` allowlist and its exclusions,
+    that every base image is pinned by digest, and that the site address is a
+    real domain.
 
 ``python scripts/verify_deploy_bundle.py --in-image --root /app``
     Inside the image build, on what was copied. Checks the assets, the
-    configuration, the built front end, the source modules, and that the image
-    holds nothing it must not (a ``.env``, a ``.git``, ``audit-reports/``,
-    tests, the held-out report...). It also checks the Python interpreter it
+    configuration, both built front ends (``frontend/dist``, the default build,
+    and ``frontend/public-v2``, the public V2 demo's: each complete, each its own
+    profile's, and nothing in either but what the service serves), the source
+    modules, and that the image holds nothing it must not (a ``.env``, a ``.git``,
+    ``audit-reports/``, tests, the held-out report, another front-end folder...).
+    It also checks the Python interpreter it
     runs on, the image's own: no package installer is left in it - pip is not
     importable, has no metadata, no package or ``dist-info`` in a site
     directory, no command on ``PATH`` and no wheel bundled with ``ensurepip``.
@@ -22,9 +28,21 @@ Both refuse a documentation domain (``demo.example.com``) in the deploy config;
 ``--allow-example-domain`` waives that one check, for a local test build only
 (the Dockerfile passes it only when built with ``--build-arg ALLOW_EXAMPLE_DOMAIN=1``).
 
+**Two deployment profiles, and no other.** The deploy configuration's
+``deployment`` section must be exactly one of:
+
+* ``{mode: public_demo, customer_records: synthetic}``, or the same with
+  ``v2: "off"`` - the public demo as deployed, the V2 gate shut;
+* ``{mode: public_demo, customer_records: synthetic, v2: public_synthetic}`` - the
+  public V2 demo, its gate open.
+
+Any other key or value is refused. Nothing checked here depends on which one is stated:
+both front ends, the workspaces' tmpfs and Caddy's upload path are required either way,
+so the public V2 profile passes only where everything it needs has passed too.
+
 **No customer record of the dataset may be in reach of a public demo.** The
-deploy configuration must say ``deployment: {mode: public_demo,
-customer_records: synthetic}``; the app container must mount no volume at all;
+deploy configuration must state one of those profiles; the app container must
+mount no volume at all;
 neither the dataset (by name or by content) nor ``make explain``'s cache (which
 holds validation rows) may be in the build context or the image; the published
 evidence must be the current format, with its top-level keys and no customer
@@ -116,6 +134,31 @@ MODULES = (
     "src/churnsense/api/dashboard.py",
 )
 
+#: The two front-end builds the image serves, by their folder under ``frontend/``:
+#: the default build (``npm run build``) and the public V2 demo's
+#: (``npm run build:public-v2``). ``churnsense.api.spa`` serves exactly one of them.
+DEFAULT_BUNDLE = "dist"
+PUBLIC_V2_BUNDLE = "public-v2"
+FRONTEND_BUNDLES = (DEFAULT_BUNDLE, PUBLIC_V2_BUNDLE)
+#: What a build may hold, and nothing else: its shell, its icon, and its hashed files by
+#: the name pattern and types ``churnsense.api.spa`` serves (tests/test_deploy.py holds
+#: these equal to the service's own).
+BUNDLE_FILES = frozenset({"index.html", "favicon.svg"})
+BUNDLE_ASSET = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+BUNDLE_ASSET_SUFFIXES = frozenset({".js", ".css", ".woff2", ".woff", ".svg", ".png"})
+#: Requests only a V2 build makes: never in the default build.
+V2_REQUESTS = ("/v2/session", "/v2/workflow", "/v2/imports/preview", "/v2/portfolio/summary")
+#: The public demo's own request: its anonymous session. In the public V2 build.
+PUBLIC_V2_MARKERS = ("/v2/session",)
+#: Words true of the local V2 Preview only: never in the public V2 build
+#: (tests/test_public_v2_frontend_build.py's LOCAL_ONLY holds each of them).
+LOCAL_PREVIEW_MARKERS = (
+    "Local preview",
+    "runs only on this machine",
+    "make v2-preview",
+    "CHURNSENSE_V2_DATA_HUB_PREVIEW",
+)
+
 #: What .dockerignore lets back in after excluding everything: exactly this.
 DOCKER_CONTEXT = frozenset(
     {
@@ -134,6 +177,11 @@ DOCKER_CONTEXT = frozenset(
         "tests/fixtures/demo_customers.csv",
     }
 )
+
+#: What .dockerignore must exclude again after letting ``frontend/`` back in: front-end
+#: builds and installs made on the host (the image makes its own), and the repository's
+#: build folder.
+DOCKER_EXCLUDED = ("build", "frontend/node_modules", "frontend/dist", "frontend/public-v2")
 
 #: Top-level entries an image may hold under its root, and only these.
 IMAGE_TOP_LEVEL = frozenset(
@@ -174,8 +222,56 @@ EXACT_FOLDERS = {
 #: The deploy config may differ from the development one in these ``api`` keys,
 #: and in its ``deployment`` section, only.
 DEPLOY_ONLY_KEYS = frozenset({"allowed_hosts", "trusted_proxies"})
-#: The one deployment a public bundle may state.
+#: The public demo as deployed: synthetic customers, the V2 gate shut.
 PUBLIC_DEPLOYMENT = {"mode": "public_demo", "customer_records": "synthetic"}
+#: The public V2 demo: the same policy, its gate open (``churnsense.workspace.public_gate``).
+PUBLIC_V2_DEPLOYMENT = {**PUBLIC_DEPLOYMENT, "v2": "public_synthetic"}
+#: Every deployment section a public bundle may state, exactly (``v2`` absent is ``off``).
+SUPPORTED_DEPLOYMENTS = (
+    PUBLIC_DEPLOYMENT,
+    {**PUBLIC_DEPLOYMENT, "v2": "off"},
+    PUBLIC_V2_DEPLOYMENT,
+)
+
+#: The image's user (the Dockerfile's ``useradd --uid``): the one that owns the workspaces.
+APP_UID = 10001
+#: The public V2 workspaces' root (``churnsense.workspace.public_storage.ROOT``).
+WORKSPACE_ROOT = "/run/churnsense-v2"
+#: The upload spool and runtime caches: kept as they are, beside the workspaces.
+SPOOL = "/tmp"
+#: The public sessions' bounds, as ``churnsense.workspace.public_sessions.Limits`` and
+#: ``workflow_store.PUBLIC_PAGE_SIZE`` state them (tests/test_deploy.py holds them equal).
+MAX_SESSIONS = 32
+MAX_PAGES = 384
+PAGE_SIZE = 4096
+DB_SLOTS = 4
+#: The most the workspaces can hold at once. Every workspace counts until its folder is
+#: removed (``Limits.max_sessions``), each database is at most ``MAX_PAGES`` pages, and a
+#: rollback journal (``cache_spill`` off) holds at most one header sector and each original
+#: page with its 8 bytes of number and checksum - one journal per database slot, since only
+#: a call holding a slot writes. A page per folder covers the directories and the probe.
+WORKSPACE_WORST_BYTES = (
+    MAX_SESSIONS * MAX_PAGES * PAGE_SIZE
+    + DB_SLOTS * (PAGE_SIZE + MAX_PAGES * (PAGE_SIZE + 8))
+    + (MAX_SESSIONS + 1) * PAGE_SIZE
+)
+#: The options the workspaces' tmpfs states, exactly: a size, the image user's ownership,
+#: 0700, and no set-uid file, device or program.
+WORKSPACE_FLAGS = frozenset({"nosuid", "nodev", "noexec"})
+WORKSPACE_VALUES = {"uid": str(APP_UID), "gid": str(APP_UID), "mode": "0700"}
+_TMPFS_SIZE = re.compile(r"([1-9][0-9]*)([kmg]?)")
+
+#: Caddy's exact upload paths: V1's batch scoring and the public V2 Data Hub's
+#: validation-only check (``churnsense.api.middleware.BATCH_PATHS`` and what
+#: ``churnsense.workspace.public_api.install`` registers; tests/test_deploy.py holds them
+#: equal). Each takes ``UPLOAD_BODY``; every other path ``SMALL_BODY``.
+UPLOAD_PATHS = frozenset(
+    {"/api/batch/score", "/api/predict/batch", "/predict/batch", "/api/v2/imports/preview"}
+)
+UPLOAD_BODY = "6MB"
+SMALL_BODY = "64KiB"
+#: How long Caddy waits for a whole body: bounds a slow upload.
+READ_BODY = "30s"
 #: The published evidence's format and top-level keys: a closed format
 #: (``churnsense.evidence``; tests/test_deploy.py holds both equal). The first format held
 #: the validation sweep at every 0.01, which differences into single customers; the second
@@ -497,6 +593,15 @@ def _without_deploy_keys(config: dict[str, Any]) -> dict[str, Any]:
     return {**rest, "api": api}
 
 
+def _same(stated: object, profile: dict[str, str]) -> bool:
+    """Whether ``stated`` is exactly ``profile``: the same keys, each the same text."""
+    return (
+        isinstance(stated, dict)
+        and set(stated) == set(profile)
+        and all(type(stated[key]) is str and stated[key] == profile[key] for key in profile)
+    )
+
+
 def public_hosts(deploy: dict[str, Any]) -> list[str]:
     hosts = (deploy.get("api") or {}).get("allowed_hosts") or []
     return [str(h).strip().lower() for h in hosts if not _is_loopback(str(h).strip().lower())]
@@ -514,12 +619,18 @@ def check_config(root: Path, problems: Problems, notes: list[str]) -> dict[str, 
             f"{DEPLOY_CONFIG} differs from {CONFIG} outside deployment, api.allowed_hosts "
             "and api.trusted_proxies"
         )
-    # Stated, never inferred: the one deployment that cannot list a dataset's rows.
-    if deploy.get("deployment") != PUBLIC_DEPLOYMENT:
+    # Stated, never inferred: a deployment that cannot list a dataset's rows, with the V2
+    # gate shut or opened by its one value - compared exactly, as text, so a YAML ``off``
+    # (the boolean False), another value or another key is refused.
+    stated = deploy.get("deployment")
+    if not any(_same(stated, profile) for profile in SUPPORTED_DEPLOYMENTS):
         problems.add(
             f"{DEPLOY_CONFIG} must set deployment to mode public_demo with customer_records "
-            "synthetic: a public demo lists generated customers only"
+            "synthetic: a public demo lists generated customers only - with v2 absent, "
+            '"off" or public_synthetic, and nothing else'
         )
+    elif _same(stated, PUBLIC_V2_DEPLOYMENT):
+        notes.append("deployment profile: the public V2 demo, its gate open")
     # The service's own validation, from this script's checkout (in the image: /app/src).
     sys.path.insert(0, str(ROOT / "src"))
     try:
@@ -589,6 +700,7 @@ def check_wiring(root: Path, deploy: dict[str, Any], problems: Problems, notes: 
     if set(app.get("networks") or {}) != {"proxy"}:
         problems.add("the app must join the internal proxy network and nothing else")
     check_nothing_mounted(root, app, problems)
+    check_tmpfs(app, problems, notes)
     members = {name for name, s in services.items() if "proxy" in ((s or {}).get("networks") or {})}
     if members != {"app", "caddy"}:
         problems.add(f"only the app and Caddy may join the proxy network, not {sorted(members)}")
@@ -627,6 +739,7 @@ def check_wiring(root: Path, deploy: dict[str, Any], problems: Problems, notes: 
         problems.add(
             f"deploy/Caddyfile serves {sites} but {DEPLOY_CONFIG} allows {public_hosts(deploy)}"
         )
+    check_body_limits(caddy_text, problems, notes)
     if not problems:
         notes.append(
             f"proxy wiring: Caddy {caddy_ip} trusted, app {app_ip} unexposed, site {sites}"
@@ -655,6 +768,101 @@ def check_nothing_mounted(root: Path, app: dict[str, Any], problems: Problems) -
     compose = root / "deploy" / "compose.yaml"
     if compose.is_file() and "CHURNSENSE_DATASET" in compose.read_text(encoding="utf-8"):
         problems.add("deploy/compose.yaml names CHURNSENSE_DATASET: no dataset is mounted")
+
+
+def _tmpfs_bytes(size: str) -> int | None:
+    """A tmpfs ``size`` in bytes: a whole number with ``k``, ``m``, ``g`` or no unit."""
+    match = _TMPFS_SIZE.fullmatch(size)
+    if match is None:
+        return None
+    return int(match.group(1)) * {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30}[match.group(2)]
+
+
+def check_tmpfs(app: dict[str, Any], problems: Problems, notes: list[str]) -> None:
+    """The app's memory, and no other writable place: ``/tmp`` and the workspaces' tmpfs.
+
+    Written as Compose's short form, ``<path>:<options>``, one list entry each. The
+    workspaces' mount is exactly ``WORKSPACE_ROOT`` (``public_storage`` refuses any other
+    place, and a tmpfs over a parent would hide it), states exactly a size of at least
+    ``WORKSPACE_WORST_BYTES``, the image user's uid and gid, mode 0700, ``nosuid``,
+    ``nodev`` and ``noexec`` - and nothing else, so no ``exec``, ``suid`` or ``dev``.
+    """
+    entries = app.get("tmpfs")
+    if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
+        problems.add("the app's tmpfs must be a list of '<path>:<options>' entries")
+        return
+    mounts: dict[str, list[str]] = {}
+    for entry in entries:
+        target, _, options = entry.partition(":")
+        if target in mounts:
+            problems.add(f"the app mounts two tmpfs at {target}")
+        mounts[target] = options.split(",") if options else []
+    if set(mounts) != {SPOOL, WORKSPACE_ROOT}:
+        problems.add(
+            f"the app's tmpfs mounts must be exactly {SPOOL} and {WORKSPACE_ROOT}, "
+            f"not {sorted(mounts)}"
+        )
+    options = mounts.get(WORKSPACE_ROOT)
+    if options is None:
+        return
+    flags = {option for option in options if "=" not in option}
+    values = dict(option.split("=", 1) for option in options if "=" in option)
+    if len(values) + len(flags) != len(options):
+        problems.add(f"the {WORKSPACE_ROOT} tmpfs states an option twice")
+    if flags != WORKSPACE_FLAGS or set(values) != {"size", *WORKSPACE_VALUES}:
+        problems.add(
+            f"the {WORKSPACE_ROOT} tmpfs must state exactly size, uid, gid, mode, "
+            "nosuid, nodev and noexec"
+        )
+    for key, expected in WORKSPACE_VALUES.items():
+        if key in values and values[key] != expected:
+            problems.add(f"the {WORKSPACE_ROOT} tmpfs must have {key}={expected}")
+    size = _tmpfs_bytes(values.get("size", ""))
+    if size is None:
+        problems.add(f"the {WORKSPACE_ROOT} tmpfs must state its size (k, m or g)")
+    elif size < WORKSPACE_WORST_BYTES:
+        problems.add(
+            f"the {WORKSPACE_ROOT} tmpfs is smaller than the public workspaces can fill "
+            f"({WORKSPACE_WORST_BYTES} bytes)"
+        )
+    elif not problems:
+        notes.append(f"workspace tmpfs: {size >> 20} MiB for at most {WORKSPACE_WORST_BYTES >> 20}")
+
+
+def _matcher_paths(text: str, head: str) -> list[list[str]]:
+    """The paths of every Caddyfile line that starts with ``head``, comments dropped."""
+    found = []
+    for raw in text.splitlines():
+        words = raw.split("#", 1)[0].split()
+        if words[: len(head.split())] == head.split():
+            found.append(words[len(head.split()) :])
+    return found
+
+
+def check_body_limits(caddy: str, problems: Problems, notes: list[str]) -> None:
+    """Caddy's body limits by path, as the app's: the upload paths ``UPLOAD_BODY``, every
+    other path ``SMALL_BODY``; the two matchers name the same paths, exactly
+    ``UPLOAD_PATHS``; and a whole body must arrive within ``READ_BODY``."""
+    upload, other = _matcher_paths(caddy, "@upload path"), _matcher_paths(caddy, "@other not path")
+    if len(upload) != 1 or len(other) != 1:
+        problems.add("deploy/Caddyfile must define @upload and @other once each")
+    elif set(upload[0]) != UPLOAD_PATHS or set(other[0]) != UPLOAD_PATHS:
+        problems.add(
+            f"deploy/Caddyfile's @upload and @other must both name exactly {sorted(UPLOAD_PATHS)}"
+        )
+    directives = re.findall(r"^\s*request_body\b", caddy, re.M)
+    limits = re.findall(r"^\s*request_body\s+(\S+)\s*\{\s*max_size\s+(\S+)\s*\}", caddy, re.M)
+    if len(directives) != 2 or sorted(limits) != sorted(
+        [("@upload", UPLOAD_BODY), ("@other", SMALL_BODY)]
+    ):
+        problems.add(
+            f"deploy/Caddyfile must limit bodies with exactly request_body @upload "
+            f"{UPLOAD_BODY} and request_body @other {SMALL_BODY}"
+        )
+    if not re.search(rf"^\s*read_body\s+{READ_BODY}\s*$", caddy, re.M):
+        problems.add(f"deploy/Caddyfile must allow a whole body read_body {READ_BODY}")
+    if not problems:
+        notes.append(f"Caddy body limits: {len(UPLOAD_PATHS)} upload paths")
 
 
 def _from_images(dockerfile: str) -> list[str]:
@@ -717,6 +925,23 @@ def check_dockerignore(root: Path, problems: Problems) -> None:
         problems.add(
             f".dockerignore re-includes {extra or 'nothing extra'}, lacks {absent or 'nothing'}"
         )
+    # A later rule wins: each exclusion must come after every rule that lets it back in
+    # (``!frontend/`` lets ``frontend/dist`` in), and after the ``*`` it refines.
+    for excluded in DOCKER_EXCLUDED:
+        reopened = [
+            n
+            for n, rule in enumerate(rules)
+            if rule.startswith("!")
+            and (
+                excluded == rule[1:].rstrip("/") or excluded.startswith(rule[1:].rstrip("/") + "/")
+            )
+        ]
+        after = max(reopened, default=0)
+        if not any(rule == excluded and n > after for n, rule in enumerate(rules)):
+            problems.add(
+                f".dockerignore must exclude {excluded} after its re-includes: a build made "
+                "on the host must never enter the image"
+            )
 
 
 # --- the image ---------------------------------------------------------------------------
@@ -741,9 +966,7 @@ def check_image(root: Path, problems: Problems, notes: list[str]) -> None:
     for module in MODULES:
         if not (root / module).is_file():
             problems.add(f"missing: {module}")
-    dist = root / "frontend" / "dist"
-    if not (dist / "index.html").is_file() or not any((dist / "assets").glob("*.js")):
-        problems.add("missing: the built front end (frontend/dist/index.html and assets)")
+    check_bundles(root, problems, notes)
     # The dataset's own file name, wherever a copy of it might be put - and its
     # own bytes, whatever a copy of it might be called.
     dataset = (_yaml(root / CONFIG) or {}).get("dataset") or {}
@@ -767,9 +990,74 @@ def check_image(root: Path, problems: Problems, notes: list[str]) -> None:
             problems.add(f"forbidden in the image: {name}")
         elif parts[0] in EXACT_FOLDERS and name not in EXACT_FOLDERS[parts[0]]:
             problems.add(f"not needed at runtime, so not allowed in the image: {name}")
-        elif parts[0] == "frontend" and parts[:2] != ("frontend", "dist"):
-            problems.add(f"only the built front end belongs in the image: {name}")
+        elif parts[0] == "frontend" and not _bundle_file(parts[1:]):
+            problems.add(
+                f"only the two built front ends belong in the image, and only what the "
+                f"service serves of them: {name}"
+            )
     notes.append(f"image layout: {count} files checked")
+
+
+def _bundle_file(parts: tuple[str, ...]) -> bool:
+    """Whether ``frontend/<parts>`` is a file of a build the service serves, by its place."""
+    if len(parts) < 2 or parts[0] not in FRONTEND_BUNDLES:
+        return False
+    inside = parts[1:]
+    if len(inside) == 1:
+        return inside[0] in BUNDLE_FILES
+    return (
+        len(inside) == 2
+        and inside[0] == "assets"
+        and BUNDLE_ASSET.fullmatch(inside[1]) is not None
+        and Path(inside[1]).suffix in BUNDLE_ASSET_SUFFIXES
+    )
+
+
+def _code(bundle: Path) -> list[str]:
+    """The text of every script of a build."""
+    folder = bundle / "assets"
+    if not folder.is_dir():
+        return []
+    texts = []
+    for chunk in sorted(folder.glob("*.js")):
+        try:
+            texts.append(chunk.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            texts.append("")
+    return texts
+
+
+def check_bundles(root: Path, problems: Problems, notes: list[str]) -> None:
+    """Both builds are there, whole, and each is its own profile's.
+
+    The default build makes no V2 request; the public V2 build makes the public demo's
+    session request and holds no word that is true of the local V2 Preview only - so the
+    local Preview's build, or the default build, copied into the public folder is refused,
+    and so is either build in the other's place. What else each may hold is checked with
+    the image's layout (``_bundle_file``).
+    """
+    for name in FRONTEND_BUNDLES:
+        bundle = root / "frontend" / name
+        if (
+            not (bundle / "index.html").is_file()
+            or (bundle / "index.html").is_symlink()
+            or not _code(bundle)
+        ):
+            problems.add(
+                f"missing: the built front end frontend/{name} (its index.html and assets)"
+            )
+    default, public = (_code(root / "frontend" / name) for name in FRONTEND_BUNDLES)
+    if default and any(marker in text for text in default for marker in V2_REQUESTS):
+        problems.add(f"frontend/{DEFAULT_BUNDLE} makes V2 requests: it is not the default build")
+    if public and not all(any(marker in text for text in public) for marker in PUBLIC_V2_MARKERS):
+        problems.add(f"frontend/{PUBLIC_V2_BUNDLE} is not the public V2 build: it has no session")
+    if public and any(marker in text for text in public for marker in LOCAL_PREVIEW_MARKERS):
+        problems.add(
+            f"frontend/{PUBLIC_V2_BUNDLE} holds the local V2 Preview's words: it is not the "
+            "public V2 build"
+        )
+    if not problems:
+        notes.append("front ends: the default build and the public V2 build, each its own")
 
 
 # --- the interpreter: no package installer -------------------------------------------------

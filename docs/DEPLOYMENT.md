@@ -29,6 +29,15 @@ no persistent workspaces and no database, and it must never hold real customer d
 > remains local only ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)): no deployed file sets
 > either of its switches, and the default build holds no V2 code.
 
+> **The public V2 demo: packaged, not activated, not deployed.** Since the production
+> integration pull request (PR-D, 2026-12-15) the image is built to carry the public V2
+> demo's front end beside the default one, `deploy/compose.yaml` gives the app the
+> dedicated session workspace tmpfs, and Caddy admits the Data Hub check's upload
+> (§5, §7, §9). That is the capability only. `configs/deploy.yaml` still leaves
+> `deployment.v2` absent, so the public V2 gate is shut and the service serves exactly
+> the default build and no V2 page or API. Opening the gate is a separate, later change,
+> and neither change has been deployed: nothing in this note describes the host.
+
 ### Latest observation: 2026-12-05, from a browser
 
 Read-only, in a desktop browser (Chromium, 1440 × 1000) outside the host, without signing in;
@@ -176,6 +185,22 @@ internet ──HTTPS 443 / HTTP 80──▶ caddy ──(proxy network: internal
   the scoring endpoints, and the built front end on the same origin, so the front end's
   relative `/api` calls, its Content-Security-Policy and the same-origin checks work
   unchanged.
+- **Two front-end builds in the image, one served.** The image holds the default build
+  (`npm run build`, at `frontend/dist`: the dashboard alone) and the public V2 demo's
+  build (`npm run build:public-v2`, at `frontend/public-v2`). Which one the service
+  serves is decided once, when it starts, by the public V2 gate
+  (`churnsense.workspace.public_gate`, read from `configs/deploy.yaml` alone):
+
+  | Gate | Served build | V2 pages and `/api/v2` |
+  |---|---|---|
+  | Shut: `deployment.v2` absent or `"off"` (as committed) | `frontend/dist` | Not routed: 404 |
+  | Open: `deployment.v2: public_synthetic` | `frontend/public-v2` | Routed, each request checked again by `public_gate.require` |
+
+  The chosen build is used for every page (the V1 pages too), `/assets/*`, the icon, the
+  not-found shell and `/ready` (`src/churnsense/api/spa.py`). Nothing falls back: if the
+  chosen build is missing, `/ready` is 503 and the pages say the front end is not built;
+  the other build is never served in its place. The local V2 Preview's switches choose
+  nothing here, and its build (`build/v2-preview`) is never in the image.
 - **The `proxy` network is `internal`.** Only the two services join it, it has no route
   in or out, and Caddy has a fixed address on it. That address is the only entry in
   `api.trusted_proxies` (`configs/deploy.yaml`).
@@ -321,10 +346,19 @@ that decides whose customers are listed:
 deployment:
   mode: public_demo            # local | public_demo
   customer_records: synthetic  # dataset | synthetic
+  # v2: public_synthetic       # absent or "off": the public V2 gate shut (as committed)
 ```
 
-- `configs/deploy.yaml` states exactly this. The bundle check (§7) refuses any other
-  value, and a missing section.
+- `configs/deploy.yaml` states exactly the first two lines, with `v2` absent: the public
+  V2 gate is shut. The bundle check (§7) accepts exactly two profiles and refuses
+  every other value, key or combination, and a missing section:
+  - `{mode: public_demo, customer_records: synthetic}`, or the same with `v2: "off"`
+    (quoted: YAML reads a bare `off` as `false`, which is refused);
+  - the same with `v2: public_synthetic`: the public V2 demo. It passes only because
+    everything it needs is checked whichever profile is stated: both front-end builds
+    in the image, the workspace tmpfs in compose and the Data Hub upload path in Caddy.
+- Opening the gate is not part of the packaging change (PR-D): it is its own reviewed
+  change, and then a deployment.
 - `public_demo` with `customer_records: dataset` does not load at all
   (`ConfigError`): the combination that would list the dataset's rows to anonymous
   visitors cannot be configured.
@@ -411,8 +445,10 @@ and is therefore **not** in the image; the bundle check refuses it anywhere.
 
 **What the image is not:**
 
-- **Not a public file server.** The front end route serves only `frontend/dist/assets`
-  files, by a strict name pattern. The model is never reachable as a file over HTTP.
+- **Not a public file server.** The front end route serves only the served build's
+  `assets` files (`frontend/dist/assets` while the V2 gate is shut, `frontend/public-v2/assets`
+  where it is open), by a strict name pattern. The model is never reachable as a file
+  over HTTP.
 - **Not for a public registry.** Whoever can pull the image has the bundled model (a
   pickle). The image holds no dataset row, so that is the only reason left.
 
@@ -451,15 +487,27 @@ It checks the following without loading the model:
     customer_records: synthetic}`, and otherwise differs from the development config
     only in its two `api` keys.
   - The compose network gives Caddy the trusted address.
-  - The app publishes no port and **mounts nothing**: any volume, another container's
-    volumes, a config, a secret, a device or an environment file on the app is refused,
-    and so is any mention of `CHURNSENSE_DATASET`.
+  - The app publishes no port and **mounts nothing of the host**: any volume, another
+    container's volumes, a config, a secret, a device or an environment file on the app
+    is refused, and so is any mention of `CHURNSENSE_DATASET`.
+  - The app's tmpfs mounts are exactly `/tmp` and `/run/churnsense-v2`. The workspace
+    mount states exactly `size` (at least the workspaces' worst case, §9), `uid=10001`,
+    `gid=10001`, `mode=0700`, `nosuid`, `nodev` and `noexec`, and nothing else; a
+    tmpfs over `/run`, a volume in its place or a missing size is refused.
   - Nothing unchecked is merged in: the app may not `extends` another file's service,
     `compose.yaml` may not `include` another file, and no override file
     (`compose.override.yaml` and its three other spellings) may sit beside it, since
     `docker compose up` would merge one unasked.
   - The Caddyfile site equals the allowed host.
-  - `.dockerignore` re-includes exactly the expected paths.
+  - Caddy's body limits: `@upload` and `@other` name exactly the same four paths (V1's
+    three batch paths and `/api/v2/imports/preview`); `request_body @upload` is `6MB`,
+    `request_body @other` is `64KiB`, there is no other `request_body`, and
+    `read_body` is `30s`. A test holds the four paths equal to the app's own upload
+    paths (`BATCH_PATHS` and what the open public gate registers).
+  - `.dockerignore` re-includes exactly the expected paths, and excludes again, after
+    them, every front-end build or install made on the host: `build`,
+    `frontend/node_modules`, `frontend/dist` and `frontend/public-v2`. The image builds
+    both front ends itself.
   - The domain is not a documentation domain.
 
 It only reads. When every check passes it prints one fixed line to stdout,
@@ -471,13 +519,19 @@ the exit status is 2. Its release reader imports pandas and numpy, never scikit-
 joblib or the model.
 
 The image build runs it again with `--in-image` on the copied files. That run also
-refuses:
+requires both front-end builds, each whole (`index.html` and its scripts) and each its
+own profile's: `frontend/dist` makes no V2 request; `frontend/public-v2` makes the public
+demo's session request and holds none of the local V2 Preview's words. A build holds
+only its `index.html`, `favicon.svg` and `assets/<name>` files of the types the service
+serves (no source map, no nested folder, no other file). And it refuses:
 
 - the example domain;
 - any file under `data/`, the dataset's own file name anywhere, and
   `shap_global.json` anywhere (it holds validation rows);
 - `.egg-info`, `.env*`, `.git`, `audit-reports/`, tests, the held-out report, other
   reports, and keys;
+- any other front-end folder or file: the local V2 Preview's build, the front end's
+  sources, `node_modules`, a `package.json`;
 - a package installer in the image's own Python, the interpreter the check runs on:
   pip importable, pip's distribution metadata, the `pip` package or a `pip-*.dist-info`
   or `pip-*.egg-info` in any site directory or `sys.path` entry, a `pip`, `pip3` or
@@ -540,8 +594,9 @@ The tag depends on the build context (every path `.dockerignore` re-includes, pl
   `shap_global.json`) and runs the bundle check, with the evidence's hash.
 - Runs `python -m churnsense.demo.migrate --check` on the copied evidence (below): no
   image exists unless the file passes.
-- Compiles the source, and drops to the non-root user `churnsense` (uid 10001). No
-  `data/` folder is created: there is nothing to mount.
+- Compiles the source, and drops to the non-root user `churnsense` (uid 10001, in its own
+  group `churnsense`, gid 10001: the owner the workspace tmpfs states, §9). No `data/`
+  folder is created: there is nothing to mount.
 
 To get the image to the host, either build it there from the same checkout, or
 `docker save … | ssh host docker load`. Do not push it to a public registry.
@@ -696,7 +751,8 @@ checks, in order. Each one refuses rather than passes along.
    the bytes that passed.
 5. **Not replaceable while running.**
    - The file lives in an image layer owned by root, and the service runs as uid 10001.
-   - The container is `read_only: true`, with only `/tmp` as tmpfs.
+   - The container is `read_only: true`; its only writable places are its two tmpfs
+     mounts, `/tmp` and the public V2 workspaces' `/run/churnsense-v2` (§9).
    - The compose file mounts nothing; the bundle check refuses volumes, configs, secrets,
      `env_file`, `extends` and override files (`check_nothing_mounted`).
    - Changing the file means building a new image, which runs step 3 again.
@@ -765,6 +821,20 @@ How the two containers start:
   - mounts nothing of the host (§6);
   - runs with a read-only root filesystem and a 384 MB memory-backed `/tmp`, which
     holds uploads over 1 MB while they arrive and the numba and matplotlib caches;
+  - has a second, dedicated tmpfs at `/run/churnsense-v2` for the public V2 demo's
+    session workspaces (one folder and one SQLite file per anonymous session,
+    `src/churnsense/workspace/public_storage.py`): memory only, `size=128m`, owned by
+    the image's user (`uid=10001`, `gid=10001`), `mode=0700`, `nosuid`, `nodev`,
+    `noexec`. The service checks it through `/proc/self/mountinfo` before using it and
+    has no fallback: not `/tmp`, not the disk, not a host path. While the V2 gate is shut
+    (as committed) nothing is written to it.
+    - **Why 128m.** At most 32 workspaces exist at once, each database at most 384 pages
+      of 4,096 bytes (1.5 MiB): 48 MiB. A rollback journal holds at most a header and each
+      original page with 8 bytes beside it, and only the 4 database slots write at once:
+      about 6 MiB. With a page per folder, the worst case is about 54 MiB
+      (`WORKSPACE_WORST_BYTES` in the bundle check, which refuses a smaller mount);
+      128 MiB holds it 2.3 times over. A tmpfs takes memory only for what it holds, and
+      it counts against the container's 1.5 GB limit while it does.
   - has no capabilities, `no-new-privileges`, and `init: true`;
   - is limited to 1 CPU and 1.5 GB RAM; measured locally in the earlier layout, its
     peak was about 47% of that limit (§16).
@@ -785,7 +855,7 @@ How the two containers start:
 | Endpoint | Meaning | Status codes |
 |---|---|---|
 | `GET /health` | Liveness: the process answers. Says whether a model is loaded. | Always 200 (`ok` or `degraded`) |
-| `GET /ready` (also `/api/ready`) | Readiness: the model is loaded, the customer book is built, the front end is built. | 200 `ready`, else 503 `not_ready` with which part is missing |
+| `GET /ready` (also `/api/ready`) | Readiness: the model is loaded, the customer book is built, the served front end is built (§1: the public V2 build where the gate is open, the default one otherwise), and, where the gate is open, the workspace tmpfs passes its check. | 200 `ready`, else 503 `not_ready` with which part is missing |
 
 **How readiness works:**
 
@@ -984,7 +1054,8 @@ are enough for this demo.
 | 400 `invalid_host` | Domain differs between Caddyfile and `api.allowed_hosts` | Set both; rebuild |
 | Explanations or batch uploads 403 `cross_origin` | The app is not seeing `X-Forwarded-Proto: https` | Caddy must be the peer, and HTTPS must work |
 | 400 `invalid_forwarded_header` | A proxy in front of Caddy, or a misconfiguration, sends unreadable headers | Remove the extra proxy, or configure it explicitly |
-| 413 with a 64 KB limit | A non-upload request with a large body | Expected; only the three upload paths take files |
+| 413 with a 64 KB limit | A non-upload request with a large body | Expected; only the upload paths take files: V1's three, and the V2 Data Hub check where the gate is open |
+| App `unhealthy` with the V2 gate open; `/ready` 503 | The public V2 build is missing from the image, or `/run/churnsense-v2` is not the dedicated tmpfs (missing, not uid 10001, not 0700, without `nosuid`/`nodev`/`noexec`) | Run §7 in the checkout and rebuild; never mount another folder there. The default build is never served instead |
 | 429 `rate_limited` | The client spent an endpoint's budget (§20) | Expected; wait for `Retry-After` |
 | 429 `too_many_in_flight` | One client has 12 requests open at once | Expected; wait for `Retry-After` |
 | Batch upload 429 `batch_busy` | Two batches already being scored (`BATCH_SLOTS`) | Expected under load; the page asks the visitor to retry |
@@ -1147,7 +1218,7 @@ the development log no longer quotes hidden cells.
 |---|---|
 | Who may connect | Only loopback and the configured proxy (`LoopbackOnly`), whose forwarded headers are read from the trusted end |
 | Host and Origin | Allowed host only; same-origin state changes; cross-site `/api` reads refused |
-| Request size | By path, in the app and in Caddy: the three upload paths take 5 MiB (Caddy: 6 MB), every other path 64 KiB, whatever the content type; 10,000 rows; 1,000 columns |
+| Request size | By path, in the app and in Caddy: the upload paths take 5 MiB (Caddy: 6 MB), every other path 64 KiB, whatever the content type; 10,000 rows; 1,000 columns. The upload paths are V1's three batch paths and the public V2 Data Hub's validation-only check (`POST /api/v2/imports/preview`: read in memory, answered and discarded, nothing stored or imported), which the app treats as an upload only where the V2 gate is open; shut, it answers 404 and holds the body to 64 KiB |
 | Load | Per-visitor budgets (below); at most 12 requests in flight per visitor; at most 2 batches and 3 explanations at once in the process; uvicorn `--limit-concurrency 64` |
 | Slow clients | Caddy allows 10 s for headers and 30 s for a whole body; the in-flight cap keeps one visitor to 12 of the 64 server slots |
 | Browser | Strict CSP, `nosniff`, `no-store`, `frame-ancestors 'none'`, HSTS over HTTPS |

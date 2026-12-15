@@ -53,7 +53,9 @@ def app(monkeypatch) -> Iterator:
     application = api_main.app
     routes = list(application.router.routes)
     # The paths install registers live on the application: put its state back afterwards.
-    monkeypatch.setattr(application, "state", State(dict(application.state)))
+    # A copy of what it holds (``State`` keeps it in ``_state``; iterating it gives names
+    # only): the front end's chosen build (``spa.install``) is there already.
+    monkeypatch.setattr(application, "state", State(dict(application.state._state)))
     application.openapi_schema = None
     assert preview_api.install(application, ON)
     yield application

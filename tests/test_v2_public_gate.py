@@ -46,6 +46,10 @@ FLAGS = {preview_api.FLAG: "1", workflow_api.FLAG: "1", "VITE_CHURNSENSE_V2_PREV
 NAVIGATION = {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
 PROGRAM = {"Accept": "application/json"}
 SHELL = b"<!doctype html><title>ChurnSense AI</title>"
+#: The public V2 build's shell: told apart from the default build's by its bytes alone.
+PUBLIC_SHELL = b"<!doctype html><title>ChurnSense AI - public V2 demo</title>"
+#: One asset of each build, by a name the other build does not have.
+DEFAULT_ASSET, PUBLIC_ASSET = "index-default1.js", "index-public1.js"
 #: Addresses no configuration routes: a 404 whether the gate is open or shut.
 UNKNOWN = ("/v2/nope", "/v2/data-hub/x", "/v2/account/DEMO-ACC-000001", "/v3", "/V2")
 #: Each V2 page with a trailing slash: redirected (307) to the page where the gate is open,
@@ -57,13 +61,22 @@ def _with(cfg: Config, **deployment: str) -> Config:
     return dataclasses.replace(cfg, deployment=Deployment(**deployment))
 
 
+def _build(folder: Path, shell: bytes, asset: str) -> Path:
+    """A build of one shell page, one asset and an icon, each saying which build it is."""
+    (folder / "assets").mkdir(parents=True)
+    (folder / "index.html").write_bytes(shell)
+    (folder / "assets" / asset).write_text(f"// {asset}")
+    (folder / "favicon.svg").write_bytes(b"<svg>" + shell + b"</svg>")
+    return folder
+
+
 @pytest.fixture
 def built(tmp_path: Path, monkeypatch) -> Path:
-    """A built front end of one shell page, in place of ``frontend/dist``."""
-    dist = tmp_path / "dist"
-    (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_bytes(SHELL)
+    """Both builds, in place of ``frontend/dist`` and ``frontend/public-v2``; the first."""
+    dist = _build(tmp_path / "dist", SHELL, DEFAULT_ASSET)
+    public = _build(tmp_path / "public-v2", PUBLIC_SHELL, PUBLIC_ASSET)
     monkeypatch.setattr(spa, "FRONTEND_DIST", dist)
+    monkeypatch.setattr(spa, "PUBLIC_V2_DIST", public)
     return dist
 
 
@@ -242,7 +255,8 @@ def test_with_the_gate_open_every_v2_page_serves_the_shell(cfg, built, monkeypat
     _gate(monkeypatch, cfg, open_=True)
     client = TestClient(_pages(v2=True))
     answer = client.get(path, headers=NAVIGATION)
-    assert (answer.status_code, answer.content) == (200, SHELL)
+    # The public V2 build's shell: an application with the V2 pages serves that build.
+    assert (answer.status_code, answer.content) == (200, PUBLIC_SHELL)
     assert answer.headers["content-type"] == "text/html; charset=utf-8"
     assert client.post(path).status_code == 405
 
@@ -304,6 +318,163 @@ def test_the_v2_pages_reserve_no_first_segment():
     assert spa.reserved_segments(_pages(v2=True)) == spa.reserved_segments(_pages(v2=False))
 
 
+# --- the served build: one per application, chosen with the V2 pages, never a fallback ---------
+
+
+def _navigation(application: FastAPI, path: str) -> Any:
+    """What the service's own 404 handler hands a browser at ``path``: the served shell."""
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from starlette.requests import Request
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": path,
+        "query_string": b"",
+        "headers": [(b"accept", NAVIGATION["Accept"].encode())],
+        "app": application,
+    }
+    return spa.not_found_page(Request(scope), StarletteHTTPException(status_code=404))
+
+
+def _served(application: FastAPI) -> dict[str, Any]:
+    client = TestClient(application)
+    missing = _navigation(application, "/no-such-page")
+    return {
+        "page": (client.get("/", headers=NAVIGATION).status_code, client.get("/").content),
+        "assets": {name: client.get(f"/assets/{name}").status_code for name in ASSETS},
+        "icon": client.get("/favicon.svg").content,
+        "missing_page": None if missing is None else Path(missing.path).read_bytes(),
+        "built": spa.is_built(application),
+    }
+
+
+ASSETS = (DEFAULT_ASSET, PUBLIC_ASSET)
+
+
+def _not_built(answer: Any) -> bool:
+    """A page's own 404 for a missing build (the bare application has no ErrorResponse)."""
+    return (answer.status_code, answer.json()) == (
+        404,
+        {"detail": spa.FrontendNotBuiltError().detail},
+    )
+
+
+#: What an application serves from each build, page to readiness.
+SERVES_DEFAULT = {
+    "page": (200, SHELL),
+    "assets": {DEFAULT_ASSET: 200, PUBLIC_ASSET: 404},
+    "icon": b"<svg>" + SHELL + b"</svg>",
+    "missing_page": SHELL,
+    "built": True,
+}
+SERVES_PUBLIC = {
+    "page": (200, PUBLIC_SHELL),
+    "assets": {DEFAULT_ASSET: 404, PUBLIC_ASSET: 200},
+    "icon": b"<svg>" + PUBLIC_SHELL + b"</svg>",
+    "missing_page": PUBLIC_SHELL,
+    "built": True,
+}
+
+
+def test_with_the_gate_shut_the_default_build_is_served_and_no_v2_page(cfg, built, monkeypatch):
+    _gate(monkeypatch, cfg, open_=False)
+    application = _pages(v2=False)
+    assert _served(application) == SERVES_DEFAULT
+    for path in spa.V2_PAGES:
+        assert TestClient(application).get(path, headers=PROGRAM).status_code == 404
+
+
+def test_with_the_gate_open_the_public_build_is_served_everywhere(cfg, built, monkeypatch):
+    """Pages, every V1 page included, assets, the icon, the not-found shell and readiness."""
+    _gate(monkeypatch, cfg, open_=True)
+    application = _pages(v2=True)
+    assert _served(application) == SERVES_PUBLIC
+    client = TestClient(application)
+    for path in (*spa.PAGES, *spa.V2_PAGES):
+        assert client.get(path, headers=NAVIGATION).content == PUBLIC_SHELL, path
+    asset = client.get(f"/assets/{PUBLIC_ASSET}")
+    assert asset.headers["cache-control"] == spa.IMMUTABLE
+    assert asset.headers["content-type"] == spa.MEDIA_TYPES[".js"]
+    for name in ("..%2Findex.html", ".hidden.js", "../dist/assets/" + DEFAULT_ASSET):
+        assert client.get(f"/assets/{name}").status_code == 404, name
+
+
+def test_the_local_preview_switches_select_no_build(cfg, built, monkeypatch):
+    """The preview's switches neither open the gate nor choose the public build."""
+    for name, value in FLAGS.items():
+        monkeypatch.setenv(name, value)
+    for deployment in (
+        {"mode": "local", "customer_records": "dataset"},
+        {"mode": "public_demo", "customer_records": "synthetic"},
+    ):
+        state = _with(cfg, **deployment)
+        monkeypatch.setattr(public_gate, "load_config", lambda state=state: state)
+        assert public_gate.enabled() is False
+        assert _served(_pages(v2=public_gate.enabled())) == SERVES_DEFAULT
+
+
+def test_a_missing_public_build_is_not_ready_and_never_the_default_one(cfg, built, monkeypatch):
+    _gate(monkeypatch, cfg, open_=True)
+    application = _pages(v2=True)
+    for kept in ("index.html", "assets", "favicon.svg"):
+        target = spa.PUBLIC_V2_DIST / kept
+        target.rename(target.with_name(f"gone-{kept}"))
+    assert spa.FRONTEND_DIST.joinpath("index.html").read_bytes() == SHELL  # still there
+    client = TestClient(application)
+    assert spa.is_built(application) is False
+    assert _not_built(client.get("/", headers=NAVIGATION))
+    assert _not_built(client.get("/v2", headers=NAVIGATION))
+    assert client.get(f"/assets/{DEFAULT_ASSET}").status_code == 404
+    assert client.get("/favicon.svg").status_code == 404
+    assert _navigation(application, "/no-such-page") is None
+
+
+def test_a_missing_default_build_is_not_ready_and_never_the_public_one(cfg, built, monkeypatch):
+    _gate(monkeypatch, cfg, open_=False)
+    application = _pages(v2=False)
+    (spa.FRONTEND_DIST / "index.html").unlink()
+    client = TestClient(application)
+    assert spa.is_built(application) is False
+    assert _not_built(client.get("/", headers=NAVIGATION))
+    assert client.get(f"/assets/{PUBLIC_ASSET}").status_code == 404
+    assert _navigation(application, "/no-such-page") is None
+
+
+def test_the_public_build_is_served_only_while_the_gate_reads_open(cfg, built, monkeypatch):
+    """Installed with the V2 pages and then read shut: nothing at all, not the default build."""
+    _gate(monkeypatch, cfg, open_=True)
+    application = _pages(v2=True)
+    _gate(monkeypatch, cfg, open_=False)
+    client = TestClient(application)
+    assert spa.served(application) is None and spa.is_built(application) is False
+    assert _not_built(client.get("/", headers=NAVIGATION))
+    for name in ASSETS:
+        assert client.get(f"/assets/{name}").status_code == 404
+    assert client.get("/favicon.svg").status_code == 404
+
+
+def test_an_application_never_installed_serves_no_build(built):
+    assert spa.served(FastAPI()) is None and spa.is_built(FastAPI()) is False
+
+
+def test_the_real_service_serves_and_readies_the_default_build_with_the_committed_config(built):
+    from churnsense.api import main
+
+    assert main.PUBLIC_V2_PAGES is False
+    assert spa.served(main.app) == spa.FRONTEND_DIST
+    assert spa.is_built(main.app) is True
+    (spa.FRONTEND_DIST / "index.html").unlink()
+    assert spa.is_built(main.app) is False  # the public build beside it changes nothing
+
+
+def test_the_image_paths_of_the_two_builds_are_apart():
+    assert spa.FRONTEND_DIST == PROJECT_ROOT / "frontend" / "dist"
+    assert spa.PUBLIC_V2_DIST == PROJECT_ROOT / "frontend" / "public-v2"
+    preview = PROJECT_ROOT / "build" / "v2-preview"
+    assert preview not in {spa.FRONTEND_DIST, spa.PUBLIC_V2_DIST}
+
+
 # --- the real service, imported under each configuration ------------------------------------
 
 _PROBE = textwrap.dedent(
@@ -314,7 +485,8 @@ _PROBE = textwrap.dedent(
     from churnsense.api import main, middleware, spa
 
     middleware.RATE_LIMITS = {}
-    spa.FRONTEND_DIST = Path(sys.argv[1])
+    spa.FRONTEND_DIST = Path(sys.argv[1]) / "dist"
+    spa.PUBLIC_V2_DIST = Path(sys.argv[1]) / "public-v2"
     probes = json.loads(sys.argv[2])
     client = TestClient(main.app, base_url="http://127.0.0.1", client=("127.0.0.1", 5))
     main.app.openapi_schema = None
@@ -345,6 +517,15 @@ _PROBE = textwrap.dedent(
         "local_query_prefixes": sorted(middleware.local_query_prefixes(main.app)),
         "reserved": sorted(spa.reserved_segments(main.app)),
         "answers": {f"{m} {p} {k}": answer(m, p, k) for m, p, k in probes},
+        "bundle": {
+            "shell": client.get("/", headers=headers["nav"]).text,
+            "missing_page": client.get("/no-such-page", headers=headers["nav"]).text,
+            "assets": {
+                name: client.get(f"/assets/{name}").status_code for name in sys.argv[3:]
+            },
+            "icon": client.get("/favicon.svg").text,
+            "built": spa.is_built(main.app),
+        },
     }))
     """
 )
@@ -353,11 +534,12 @@ _PROBE = textwrap.dedent(
 def _service(
     tmp_path: Path, config: Path, environ: dict[str, str], probes: list[tuple[str, str, str]]
 ) -> dict[str, Any]:
-    """The real application, imported in its own process under ``config`` and ``environ``."""
-    dist = tmp_path / "dist"
-    if not dist.exists():
-        (dist / "assets").mkdir(parents=True)
-        (dist / "index.html").write_bytes(SHELL)
+    """The real application, imported in its own process under ``config`` and ``environ``,
+    with both builds beside it: which one it serves is in ``bundle``."""
+    builds = tmp_path / "builds"
+    if not builds.exists():
+        _build(builds / "dist", SHELL, DEFAULT_ASSET)
+        _build(builds / "public-v2", PUBLIC_SHELL, PUBLIC_ASSET)
     env = {k: v for k, v in os.environ.items() if not k.startswith("CHURNSENSE_")}
     env.update(
         {
@@ -368,7 +550,15 @@ def _service(
         }
     )
     done = subprocess.run(
-        [sys.executable, "-c", _PROBE, str(dist), json.dumps(probes)],
+        [
+            sys.executable,
+            "-c",
+            _PROBE,
+            str(builds),
+            json.dumps(probes),
+            DEFAULT_ASSET,
+            PUBLIC_ASSET,
+        ],
         capture_output=True,
         text=True,
         env=env,
@@ -461,6 +651,31 @@ def test_the_deployed_public_demo_serves_no_v2_even_with_every_local_switch_set(
         assert served["answers"][f"GET {path} api"] == [404, "application/json"], path
         assert served["answers"][f"GET {path} nav"] == [404, "text/html"], path
     assert served["public_v2_pages"] is False
+    assert served["bundle"] == SERVICE_DEFAULT
+
+
+#: What the real service serves of the two builds beside it (``_service``).
+SERVICE_DEFAULT = {
+    "shell": SHELL.decode(),
+    "missing_page": SHELL.decode(),
+    "assets": {DEFAULT_ASSET: 200, PUBLIC_ASSET: 404},
+    "icon": "<svg>" + SHELL.decode() + "</svg>",
+    "built": True,
+}
+SERVICE_PUBLIC = {
+    "shell": PUBLIC_SHELL.decode(),
+    "missing_page": PUBLIC_SHELL.decode(),
+    "assets": {DEFAULT_ASSET: 404, PUBLIC_ASSET: 200},
+    "icon": "<svg>" + PUBLIC_SHELL.decode() + "</svg>",
+    "built": True,
+}
+
+
+def test_the_local_preview_serves_the_default_build_with_every_switch_set(tmp_path):
+    served = _service(tmp_path, LOCAL_CONFIG, FLAGS, [])
+    assert served["deployment"] == ["local", "dataset", "off"]
+    assert served["public_v2_pages"] is False
+    assert served["bundle"] == SERVICE_DEFAULT
 
 
 def _public_v2_operations(local_v2_operations: list[str]) -> set[str]:
@@ -491,6 +706,8 @@ def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
     for path in spa.V2_PAGES:
         for kind in ("nav", "api"):
             assert served["answers"][f"GET {path} {kind}"] == [200, "text/html"], path
+    # The public V2 build, for every page, asset, the icon, the not-found shell and readiness.
+    assert served["bundle"] == SERVICE_PUBLIC
     # The V2 API is the session, the workflow on it, the Workbench reads and the Data Hub
     # check: the local preview's operations, each once, and nothing else.
     public = _public_v2_operations(local_v2_operations)

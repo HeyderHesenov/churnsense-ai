@@ -846,7 +846,7 @@ def test_the_ready_route_adds_the_storage_check_only_where_installed(monkeypatch
     # The real application, gate shut: not installed, so readiness is exactly as before.
     assert public_api.storage_ready(api_main.app) is None
     monkeypatch.setattr(api_main, "readiness", lambda: {"model": True, "dataset": True})
-    monkeypatch.setattr(api_main.spa, "is_built", lambda: True)
+    monkeypatch.setattr(api_main.spa, "is_built", lambda _app: True)
     for storage, status in ((None, 200), (True, 200), (False, 503)):
         monkeypatch.setattr(api_main.public_api, "storage_ready", lambda _app, s=storage: s)
         answer = api_main.ready()

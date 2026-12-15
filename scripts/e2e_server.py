@@ -362,7 +362,7 @@ def serve(root: Path, port: int, *, public: bool = False, public_v2: bool = Fals
         workspaces = public_v2_root(root)
         limits = public_v2_limits()
         setattr(main.app.state, public_api._FACTORY, lambda: Sessions(workspaces, limits))
-        spa.FRONTEND_DIST = PUBLIC_V2_BUILD
+        spa.PUBLIC_V2_DIST = PUBLIC_V2_BUILD
 
     # This process only: the browsers share one address (``E2E_CLIENTS``).
     middleware.MAX_CLIENT_REQUESTS = in_flight_cap()

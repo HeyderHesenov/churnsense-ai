@@ -453,6 +453,31 @@ def test_the_check_writes_nothing_and_makes_no_workspace(public, local_db, no_le
     assert not local_db.exists()
 
 
+def test_the_largest_file_caddy_admits_is_checked_in_memory_and_kept_nowhere(
+    public, local_db, no_lease
+):
+    """deploy/Caddyfile lets up to 6 MB through on this path; the app reads a file of its
+    whole 5 MiB limit, answers, and writes nothing - no workspace, no database, no file."""
+    app, made, root = public
+    limit = load_config().api.max_upload_bytes
+    header = payload([row()]).split(b"\n", 1)[0] + b"\n"
+    body = header + b"x" * (limit - len(header))
+    assert len(body) == limit
+
+    async def main():
+        async with running(app), client(app) as visitor:
+            with _Opened() as events:
+                answer = await visitor.post(PREVIEW, files=_file(body))
+            assert answer.status_code in (200, 422), answer.text[:200]
+            assert "set-cookie" not in answer.headers
+            assert _writes(events) == []
+            assert made[0].counts()["sessions"] == 0
+
+    _run(main())
+    assert list(root.iterdir()) == []
+    assert not local_db.exists()
+
+
 def test_the_check_closes_its_form_however_it_ends(public, monkeypatch):
     closed: list[int] = []
     close = FormData.close
