@@ -29,14 +29,15 @@ no persistent workspaces and no database, and it must never hold real customer d
 > remains local only ([V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)): no deployed file sets
 > either of its switches, and the default build holds no V2 code.
 
-> **The public V2 demo: packaged, not activated, not deployed.** Since the production
-> integration pull request (PR-D, 2026-12-15) the image is built to carry the public V2
+> **The public V2 demo: activated in the repository, not yet deployed.** Since the
+> production integration pull request (PR-D, 2026-12-15) the image carries the public V2
 > demo's front end beside the default one, `deploy/compose.yaml` gives the app the
 > dedicated session workspace tmpfs, and Caddy admits the Data Hub check's upload
-> (§5, §7, §9). That is the capability only. `configs/deploy.yaml` still leaves
-> `deployment.v2` absent, so the public V2 gate is shut and the service serves exactly
-> the default build and no V2 page or API. Opening the gate is a separate, later change,
-> and neither change has been deployed: nothing in this note describes the host.
+> (§5, §7, §9). Since the activation change (2026-12-17) `configs/deploy.yaml` states
+> `deployment.v2: public_synthetic`: an image built from it serves the public V2 build,
+> and its home is the V2 workspace - `/` opens `/v2`, and the other dashboard pages stay
+> at their addresses, secondary. A host that runs an older image serves V1 alone until it
+> is activated as §19 says; nothing in this note describes the host.
 
 ### Latest observation: 2026-12-05, from a browser
 
@@ -193,8 +194,8 @@ internet ──HTTPS 443 / HTTP 80──▶ caddy ──(proxy network: internal
 
   | Gate | Served build | V2 pages and `/api/v2` |
   |---|---|---|
-  | Shut: `deployment.v2` absent or `"off"` (as committed) | `frontend/dist` | Not routed: 404 |
-  | Open: `deployment.v2: public_synthetic` | `frontend/public-v2` | Routed, each request checked again by `public_gate.require` |
+  | Shut: `deployment.v2` absent or `"off"` | `frontend/dist` | Not routed: 404 |
+  | Open: `deployment.v2: public_synthetic` (as committed) | `frontend/public-v2` | Routed, each request checked again by `public_gate.require` |
 
   The chosen build is used for every page (the V1 pages too), `/assets/*`, the icon, the
   not-found shell and `/ready` (`src/churnsense/api/spa.py`). Nothing falls back: if the
@@ -346,19 +347,22 @@ that decides whose customers are listed:
 deployment:
   mode: public_demo            # local | public_demo
   customer_records: synthetic  # dataset | synthetic
-  # v2: public_synthetic       # absent or "off": the public V2 gate shut (as committed)
+  v2: public_synthetic         # absent or "off": the public V2 gate shut
 ```
 
-- `configs/deploy.yaml` states exactly the first two lines, with `v2` absent: the public
-  V2 gate is shut. The bundle check (§7) accepts exactly two profiles and refuses
+- `configs/deploy.yaml` states exactly these three lines: the public V2 gate is open, and
+  the service's home is the V2 workspace (`/` opens `/v2`). The bundle check (§7) accepts
+  exactly two profiles and refuses
   every other value, key or combination, and a missing section:
   - `{mode: public_demo, customer_records: synthetic}`, or the same with `v2: "off"`
     (quoted: YAML reads a bare `off` as `false`, which is refused);
   - the same with `v2: public_synthetic`: the public V2 demo. It passes only because
     everything it needs is checked whichever profile is stated: both front-end builds
     in the image, the workspace tmpfs in compose and the Data Hub upload path in Caddy.
-- Opening the gate is not part of the packaging change (PR-D): it is its own reviewed
-  change, and then a deployment.
+- The gate was opened by its own reviewed change (2026-12-17), after the packaging change
+  (PR-D); putting it on a host is a deployment (§19). Only this file opens it: no
+  environment variable does, and the local preview's switches neither open it nor are
+  opened by it.
 - `public_demo` with `customer_records: dataset` does not load at all
   (`ConfigError`): the combination that would list the dataset's rows to anonymous
   visitors cannot be configured.
@@ -826,8 +830,9 @@ How the two containers start:
     `src/churnsense/workspace/public_storage.py`): memory only, `size=128m`, owned by
     the image's user (`uid=10001`, `gid=10001`), `mode=0700`, `nosuid`, `nodev`,
     `noexec`. The service checks it through `/proc/self/mountinfo` before using it and
-    has no fallback: not `/tmp`, not the disk, not a host path. While the V2 gate is shut
-    (as committed) nothing is written to it.
+    has no fallback: not `/tmp`, not the disk, not a host path. With the gate open (as
+    committed) `/ready` answers 503 unless it passes that check and takes a write; while
+    the gate is shut nothing is written to it.
     - **Why 128m.** At most 32 workspaces exist at once, each database at most 384 pages
       of 4,096 bytes (1.5 MiB): 48 MiB. A rollback journal holds at most a header and each
       original page with 8 bytes beside it, and only the 4 database slots write at once:
@@ -906,6 +911,12 @@ CHURNSENSE_IMAGE=churnsense-ai:<previous-tag> docker compose up -d app
 - The published evidence is inside the image too, bound to that model: a rollback
   brings the matching aggregates back with it.
 - Keep the last two or three tags on the host (`docker image ls churnsense-ai`).
+- **Back from the public V2 demo to V1.** An image built before the gate opened states it
+  shut, so it serves the dashboard alone; the activation's compose and Caddyfile serve it
+  unchanged (§19), but the activation's own rollback restores the previous ones as well.
+  The V2 image stays on the host, so activating it again is the same step with its tag.
+  Each visitor's V2 workspace lives in the app's tmpfs and ends with the container, by
+  design: a rollback keeps no session.
 
 ## 15. Backups
 
@@ -1078,6 +1089,34 @@ to.
 3. Build a new tag.
 4. `CHURNSENSE_IMAGE=churnsense-ai:<new-tag> docker compose up -d`.
 5. Check `/ready` and the pages.
+
+### Activating the public V2 demo on a host that runs V1
+
+A host that runs an image from before the activation change has the older
+`deploy/compose.yaml` (no `/run/churnsense-v2` tmpfs) and `deploy/Caddyfile` (three upload
+paths). The new image needs both: without the tmpfs `/ready` answers 503 and the app is
+never healthy; without the fourth upload path Caddy holds the Data Hub check to 64 KiB.
+In this order, from `deploy/`:
+
+1. **Back up** both files (`cp -p`), and keep the previous image tag.
+2. **Caddyfile first, in place.** It is bind-mounted as a single file, and a bind mount
+   holds the file it was given, not its name: a file renamed over it (`mv`, or an editor
+   that saves by renaming) leaves the running container reading the old one. Write the new
+   content into the same file (`cat Caddyfile.new > Caddyfile`; the inode does not change),
+   then `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter
+   caddyfile`. Caddy is not recreated; a reload that fails leaves its running
+   configuration as it was. The fourth path is harmless to V1: an image with the gate shut
+   answers it 404 and holds it to 64 KiB itself.
+3. **Then compose and the app:** put the new `compose.yaml` in place and recreate the app
+   alone: `CHURNSENSE_IMAGE=churnsense-ai:<new-tag> docker compose up -d --no-deps
+   --force-recreate --wait app`. Caddy's configuration hash is the same in both files, so
+   it is left running.
+4. **Check:** `/ready` 200; `/` opens `/v2`; the V2 pages and `/api/v2/portfolio/summary`
+   answer 200; `POST /api/v2/session` sets `__Host-churnsense-v2` (`Secure`, `HttpOnly`,
+   `SameSite=Strict`, `Path=/`); a Data Hub check over 64 KiB passes Caddy; the dashboard's
+   API still answers.
+5. **Roll back** (§14) by putting the two backed-up files back the same way (the
+   Caddyfile in place, then a reload) and recreating the app with the previous tag.
 
 A new model or dataset is a new release under SECURITY.md's process. It is never a
 deployment step.

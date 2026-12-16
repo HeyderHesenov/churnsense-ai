@@ -320,13 +320,19 @@ def _fresh(tmp_path: Path, name: str, section: str | None) -> Path:
 
 
 def test_v2_is_off_by_default(cfg: Config, tmp_path: Path):
-    """Off in the committed configurations, in a section without it, and with no section."""
+    """Off by default: in the development configuration, in a section without it, and with no
+    section. The deploy configuration states it (public_synthetic), beside a public demo of
+    synthetic records."""
     from churnsense.config import DEFAULT_CONFIG_PATH, Deployment
 
     assert Deployment().v2 == "off"
     assert cfg.deployment.v2 == "off"
     deploy = load_config(DEFAULT_CONFIG_PATH.parent / "deploy.yaml").deployment
-    assert (deploy.mode, deploy.customer_records, deploy.v2) == ("public_demo", "synthetic", "off")
+    assert (deploy.mode, deploy.customer_records, deploy.v2) == (
+        "public_demo",
+        "synthetic",
+        "public_synthetic",
+    )
     assert load_config(_fresh(tmp_path, "none", None)).deployment.v2 == "off"
     assert load_config(_fresh(tmp_path, "public", PUBLIC_SYNTHETIC)).deployment.v2 == "off"
 

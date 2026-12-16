@@ -1,6 +1,6 @@
 /**
- * The app as the deployed demo serves it (the ``public-demo`` project: a
- * server started with ``--public``, its "dataset" deleted before it served).
+ * The app as the public demo with the V2 gate shut serves it (the ``public-demo``
+ * project: a server started with ``--public``, its "dataset" deleted before it served).
  *
  * Every page loads, says its customers are synthetic, and marks each one; the
  * observed figures are still there, as aggregates; and nothing a visitor can

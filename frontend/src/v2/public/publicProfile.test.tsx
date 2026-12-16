@@ -97,6 +97,51 @@ describe('the public demo', () => {
     expect(within(group).getAllByRole('link')).toHaveLength(5);
   });
 
+  it('/ is replaced by /v2, the demo’s home, keeping the query and the fragment', async () => {
+    const seen = recordRequests();
+    const { App } = await publicBuild();
+    const entries = window.history.length;
+    renderAt(<App />, '/?lang=az#top');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Retention workspace demo' }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/v2');
+    expect(window.location.search).toBe('?lang=az');
+    expect(window.location.hash).toBe('#top');
+    // The same entry, replaced: Back never returns to / to be sent on again.
+    expect(window.history.length).toBe(entries);
+    // The dashboard's overview is never loaded on the way: nothing is asked of its API.
+    expect(seen.filter((url) => !url.pathname.startsWith('/api/v2/'))).toEqual([]);
+    expect(seen.filter((url) => url.pathname.startsWith('/api/v2/'))).toEqual([]);
+  });
+
+  it('lists no overview and no guide, and keeps the other dashboard pages', async () => {
+    server.use(...overviewApi());
+    const { App } = await publicBuild();
+    renderAt(<App />, '/explorer');
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    expect(nav.querySelector('a[href="/"]')).toBeNull();
+    expect(within(nav).queryByRole('link', { name: /^Executive overview:/ })).toBeNull();
+    for (const page of ['/explorer', '/patterns', '/performance', '/simulator', '/batch']) {
+      expect(nav.querySelector(`a[href="${page}"]`), page).not.toBeNull();
+    }
+    expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
+    expect(document.querySelector('a[href="/"]')).toBeNull();
+  });
+
+  it('an address no page has is the demo’s Not found, whose way back is /v2', async () => {
+    const seen = recordRequests();
+    const { App } = await publicBuild();
+    renderAt(<App />, '/no-such-page');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'There is no demo page here' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Demo home' })).toHaveAttribute('href', '/v2');
+    expect(document.querySelector('a[href="/"]')).toBeNull();
+    expect(window.location.pathname).toBe('/no-such-page');
+    expect(seen.filter((url) => url.pathname.startsWith('/api/v2/'))).toEqual([]);
+  });
+
   it('/v2 says what the demo is, and asks for no session', async () => {
     const seen = recordRequests();
     const { App } = await publicBuild();

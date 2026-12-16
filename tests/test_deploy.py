@@ -1095,7 +1095,7 @@ def test_the_deploy_config_differs_from_the_development_one_in_its_stated_keys_o
     assert bundle._without_deploy_keys(config) == bundle._without_deploy_keys(deploy)
     assert config["api"].get("trusted_proxies") is None, "the local default trusts no proxy"
     assert config["deployment"] == {"mode": "local", "customer_records": "dataset"}
-    assert deploy["deployment"] == bundle.PUBLIC_DEPLOYMENT
+    assert deploy["deployment"] == bundle.PUBLIC_V2_DEPLOYMENT
 
 
 def test_the_deploy_config_loads_and_answers_only_its_host_and_proxy():
@@ -1108,6 +1108,12 @@ def test_the_deploy_config_loads_and_answers_only_its_host_and_proxy():
 def test_the_deploy_config_is_a_public_demo_of_synthetic_records():
     cfg = load_config(REPO / bundle.DEPLOY_CONFIG)
     assert cfg.deployment.public and cfg.deployment.synthetic
+
+
+#: The deployment section configs/deploy.yaml states, whole: the public V2 demo.
+DEPLOYED_SECTION = (
+    "deployment:\n  mode: public_demo\n  customer_records: synthetic\n  v2: public_synthetic\n"
+)
 
 
 @pytest.mark.parametrize(
@@ -1140,7 +1146,7 @@ def test_the_deploy_config_is_a_public_demo_of_synthetic_records():
 def test_a_deploy_config_that_could_list_dataset_customers_is_refused(image, section):
     """Whatever is not exactly a public demo of synthetic records does not pass."""
     text = (image / bundle.DEPLOY_CONFIG).read_text()
-    stated = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+    stated = DEPLOYED_SECTION
     assert text.count(stated) == 1
     _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, section or ""))
     assert any("must set deployment to mode public_demo" in p for p in _problems(image))
@@ -1157,7 +1163,7 @@ def test_a_deploy_config_that_could_list_dataset_customers_is_refused(image, sec
 def test_the_two_supported_profiles_pass_the_image_check(image, section):
     """The public demo with V2 absent or off, and the public V2 demo: with both builds."""
     text = (image / bundle.DEPLOY_CONFIG).read_text()
-    stated = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+    stated = DEPLOYED_SECTION
     _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, section))
     assert _problems(image) == []
     assert load_config(image / bundle.DEPLOY_CONFIG) is not None
@@ -1169,23 +1175,29 @@ def test_the_two_supported_profiles_pass_the_image_check(image, section):
 )
 def test_the_public_v2_profile_needs_the_public_build(image, remove):
     text = (image / bundle.DEPLOY_CONFIG).read_text()
-    stated = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
-    _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, stated + "  v2: public_synthetic\n"))
+    stated = DEPLOYED_SECTION
+    assert text.count(stated) == 1  # the committed section opens the gate as it is
     (image / remove).unlink()
     assert any("frontend/public-v2" in p for p in _problems(image))
 
 
-def test_the_committed_deploy_config_keeps_the_v2_gate_shut():
+def test_the_committed_deploy_config_opens_the_public_v2_gate_and_nothing_else():
+    from churnsense.workspace import public_gate
+
     deploy = yaml.safe_load((REPO / bundle.DEPLOY_CONFIG).read_text())
-    assert deploy["deployment"] == bundle.PUBLIC_DEPLOYMENT  # v2 absent: off
-    assert load_config(REPO / bundle.DEPLOY_CONFIG).deployment.v2 == "off"
-    assert "public_synthetic" not in (REPO / bundle.DEPLOY_CONFIG).read_text()
+    assert deploy["deployment"] == bundle.PUBLIC_V2_DEPLOYMENT
+    cfg = load_config(REPO / bundle.DEPLOY_CONFIG)
+    assert cfg.deployment.v2 == "public_synthetic"
+    assert cfg.deployment.public and cfg.deployment.synthetic
+    assert public_gate.enabled(cfg)
+    # The same section with v2 off is still a supported bundle: what a rollback serves.
+    assert {**bundle.PUBLIC_V2_DEPLOYMENT, "v2": "off"} in bundle.SUPPORTED_DEPLOYMENTS
 
 
 def test_the_policy_is_not_read_from_the_proxies_or_the_hosts(image):
     """A bundle that trusts a proxy and names a public host is still refused without the policy."""
     text = (image / bundle.DEPLOY_CONFIG).read_text()
-    stated = "deployment:\n  mode: public_demo\n  customer_records: synthetic\n"
+    stated = DEPLOYED_SECTION
     _write(image, bundle.DEPLOY_CONFIG, text.replace(stated, ""))
     deploy = yaml.safe_load((image / bundle.DEPLOY_CONFIG).read_text())
     assert deploy["api"]["trusted_proxies"] and deploy["api"]["allowed_hosts"]

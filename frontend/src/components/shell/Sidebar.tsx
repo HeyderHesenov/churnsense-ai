@@ -5,7 +5,7 @@ import { t } from '../../i18n/shared';
 import { int } from '../../lib/format';
 import { readPreference, writePreference } from '../../lib/preferences';
 import { V2EntryLink, V2SidebarFoot } from '../../v2/EntryLink';
-import { isV2Path, V2_ON } from '../../v2/flag';
+import { isV2Path, V2_ON, V2_PUBLIC } from '../../v2/flag';
 import { icons } from '../icons';
 import { useDataSource } from '../ui/DataSourceNote';
 import styles from './Shell.module.css';
@@ -23,7 +23,17 @@ export interface SidebarProps {
 
 const FOCUSABLE = 'a[href], button:not([disabled])';
 
-/** The getting-started guide: three pages, in the order a newcomer needs them. */
+/**
+ * The dashboard's pages the sidebar lists. In the public V2 demo's build ``/`` opens the
+ * demo (``app/App``), so the overview is no destination there and is not listed; the other
+ * pages stay, secondary to the demo.
+ */
+const LISTED = V2_PUBLIC ? ROUTES.filter((route) => route.path !== '/') : ROUTES;
+
+/**
+ * The getting-started guide: three pages, in the order a newcomer needs them. Its first is
+ * the overview, so the public V2 demo's build, which lists no overview, shows no guide.
+ */
 const GUIDE = [
   { path: '/', title: 'See where risk sits', note: 'Overview, 1 minute' },
   { path: '/performance', title: 'Check you can trust it', note: 'Performance and explanations' },
@@ -143,7 +153,7 @@ export function Sidebar({ expanded, collapsed, drawer, open, onClose }: SidebarP
                 {t(group)}
               </span>
             )}
-            {ROUTES.filter((route) => route.navGroup === group).map((route) =>
+            {LISTED.filter((route) => route.navGroup === group).map((route) =>
               // A V2 page asks the dashboard's API for nothing, the book's size included.
               route.path === '/explorer' && !v2Page ? (
                 <ExplorerItem
@@ -175,7 +185,9 @@ export function Sidebar({ expanded, collapsed, drawer, open, onClose }: SidebarP
             <V2SidebarFoot onFollow={onFollow} />
           ) : (
             <>
-              {guide && <Guide pathname={pathname} onHide={hideGuide} onFollow={onFollow} />}
+              {guide && !V2_PUBLIC && (
+                <Guide pathname={pathname} onHide={hideGuide} onFollow={onFollow} />
+              )}
               <p className={styles.disclaimer}>
                 {t(
                   'Decision support, not a decision system. A probability is similarity to past churners, not a causal claim.',

@@ -89,6 +89,13 @@ describe('with the preview switch on', () => {
     // A V1 page keeps its own footer: the model's disclaimer, not the preview's.
     expect(screen.getByText(/^Decision support, not a decision system\./)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Local preview' })).toBeNull();
+    // Only the public demo's build makes /v2 the home: here / stays the overview, listed.
+    expect(window.location.pathname).toBe('/');
+    expect(within(nav).getByRole('link', { name: /^Executive overview:/ })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.getByRole('region', { name: 'Getting started' })).toBeInTheDocument();
   });
 
   it('/v2 is the preview, in the same sidebar, with its own footer', async () => {

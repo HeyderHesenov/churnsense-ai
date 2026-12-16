@@ -3,7 +3,7 @@
  * the explainer's first-call cost once, so no test's timing depends on it.
  *
  * - ``chromium``: the synthetic "dataset" server, whose customers are all ``E2E-``.
- * - ``public-demo``: the server started as the deployed demo is. It says its
+ * - ``public-demo``: the server started as the public demo with the V2 gate shut. It says its
  *   customers are synthetic, lists only generated ``DEMO-`` customers, and
  *   knows no ``E2E-`` customer at all.
  * - ``v2-preview``: the Vite dev server, forwarding to a synthetic "dataset"

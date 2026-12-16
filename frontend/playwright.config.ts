@@ -6,9 +6,9 @@
  *
  * Two servers, two projects. ``chromium`` runs every spec but one against the
  * server that lists its synthetic "dataset". ``public-demo`` runs
- * ``public-demo.spec.ts`` against a second server started as the deployed demo
- * is (``--public``): generated customers listed, its "dataset" deleted before
- * it serves.
+ * ``public-demo.spec.ts`` against a second server started as the public demo with
+ * the V2 gate shut (``--public``): generated customers listed, its "dataset" deleted
+ * before it serves.
  *
  * A third, ``v2-preview``, runs ``v2-preview.spec.ts`` against the Vite dev
  * server built with the V2 Preview on (VITE_CHURNSENSE_V2_PREVIEW=1), which
@@ -30,7 +30,7 @@
  *
  * A sixth, ``public-v2``, runs ``public-v2*.spec.ts`` against the public V2 demo's own build
  * (``build/public-v2``, ``npm run build:public-v2``), served by a fourth API server started
- * with ``--public-v2``: the deployed demo's configuration with the public synthetic V2 gate
+ * with ``--public-v2``: the deployed demo's configuration, the public synthetic V2 gate
  * open, in that server's temporary configuration only, its visitors' workspaces in a folder
  * of its own temporary folder (scripts/e2e_server.py). Its tests keep no trace: a trace
  * holds the requests' cookies, and a visitor's session cookie is kept out of every report.
