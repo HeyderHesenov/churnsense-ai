@@ -50,12 +50,13 @@
   top: calc(var(--y) * 100%);
   z-index: 10;
   width: max-content;
-  max-width: 260px;
+  /* DESIGN_PROMPT §6.1 .ctip: at most 250px, and never wider than the phone's screen. */
+  max-width: min(250px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px;
-  border-radius: var(--radius-8);
+  padding: 8px 11px;
+  border-radius: 9px;
   background: var(--ink);
   box-shadow: var(--shadow-tip);
   transform: translateX(14px);

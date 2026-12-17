@@ -174,10 +174,81 @@ figure {
 [data-tip-at='end']:focus-visible::after {
   transform: none;
 }
+/* Shown from elsewhere: a level row in focus shows its bar segment's bubble. */
+[data-tip][data-tip-show='true']::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+[data-tip-at='start'][data-tip-show='true']::after,
+[data-tip-at='end'][data-tip-show='true']::after {
+  transform: none;
+}
 @media (hover: none) {
   [data-tip]::after {
     display: none;
   }
+}
+
+/*
+ * Entrance motion (DESIGN_PROMPT §6), once for every page: a card or tile marked
+ * data-rise rises into place, each sibling 50 ms after the one before, up to the eighth;
+ * a bar marked data-grow grows from its base. Only while the main column allows it
+ * (lib/motion): afterwards nothing replays, and reduced motion stops it all (below).
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes growx {
+  from {
+    transform: scaleX(0);
+  }
+}
+[data-rise] {
+  animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+[data-rise]:nth-child(2) {
+  animation-delay: 50ms;
+}
+[data-rise]:nth-child(3) {
+  animation-delay: 100ms;
+}
+[data-rise]:nth-child(4) {
+  animation-delay: 150ms;
+}
+[data-rise]:nth-child(5) {
+  animation-delay: 200ms;
+}
+[data-rise]:nth-child(6) {
+  animation-delay: 250ms;
+}
+[data-rise]:nth-child(7) {
+  animation-delay: 300ms;
+}
+[data-rise]:nth-child(n + 8) {
+  animation-delay: 350ms;
+}
+[data-grow='y'] {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: grow 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+[data-grow='x'] {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: growx 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+main[data-anim='off'] [data-rise],
+main[data-anim='off'] [data-grow] {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
