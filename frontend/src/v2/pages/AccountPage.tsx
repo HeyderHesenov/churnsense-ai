@@ -112,7 +112,7 @@ function Frame({
   return (
     <>
       <Header section={t(SECTION)} page={page} pageAsWritten={asWritten}>
-        <ButtonLink to="/v2/accounts" variant="secondary" size="sm">
+        <ButtonLink to="/v2/accounts" variant="secondary" size="sm" className={styles.headerAction}>
           <icons.arrowLeft size={14} />
           {t('Back to the accounts')}
         </ButtonLink>

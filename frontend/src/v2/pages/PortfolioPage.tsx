@@ -52,7 +52,12 @@ export default function PortfolioPage() {
   return (
     <>
       <Header section={t(SECTION)} page={t('Portfolio')}>
-        <ButtonLink to="/v2/accounts?sort=renewal_asc" variant="secondary" size="sm">
+        <ButtonLink
+          to="/v2/accounts?sort=renewal_asc"
+          variant="secondary"
+          size="sm"
+          className={styles.headerAction}
+        >
           {t('Accounts by nearest renewal')}
           <icons.arrowRight size={14} />
         </ButtonLink>

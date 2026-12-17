@@ -45,6 +45,14 @@
   color: var(--ink);
 }
 
+/* A top-bar copy of a link the page shows again lower down: left out on phones, where the
+   top bar has room for the breadcrumb and the language only. */
+@media (max-width: 600px) {
+  .headerAction {
+    display: none;
+  }
+}
+
 /* --- badges ----------------------------------------------------------------------- */
 .level {
   display: inline-flex;
