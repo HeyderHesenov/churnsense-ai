@@ -157,9 +157,16 @@ def test_only_a_public_synthetic_deployment_opens_the_gate(cfg: Config, deployme
     assert public_gate.enabled(_with(cfg, **deployment)) is open_
 
 
-def test_the_committed_configurations_keep_the_gate_shut():
+def test_the_local_configuration_keeps_the_gate_shut_and_the_deployed_one_opens_it():
     assert not public_gate.enabled(load_config(LOCAL_CONFIG))
-    assert not public_gate.enabled(load_config(DEPLOY_CONFIG))
+    deployed = load_config(DEPLOY_CONFIG)
+    assert public_gate.enabled(deployed)
+    # Opened by the one stated setting, beside the public demo of synthetic records only.
+    assert (deployed.deployment.mode, deployed.deployment.customer_records) == (
+        "public_demo",
+        "synthetic",
+    )
+    assert deployed.deployment.v2 == public_gate.PUBLIC_SYNTHETIC
 
 
 def test_a_deployment_that_skipped_its_checks_still_fails_closed(cfg: Config):
@@ -570,11 +577,13 @@ def _service(
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def _public_synthetic(tmp_path: Path) -> Path:
-    """The deploy configuration with only ``deployment.v2`` changed: never the file itself."""
+def _gate_shut(tmp_path: Path) -> Path:
+    """The deploy configuration with only ``deployment.v2`` set to ``"off"``: the public demo
+    of V1 alone, as an image built before the gate opened serves it. Never the file itself."""
     raw = yaml.safe_load(DEPLOY_CONFIG.read_text(encoding="utf-8"))
-    raw["deployment"] = {**raw["deployment"], "v2": "public_synthetic"}
-    path = tmp_path / "public_synthetic.yaml"
+    assert raw["deployment"]["v2"] == "public_synthetic"
+    raw["deployment"] = {**raw["deployment"], "v2": "off"}
+    path = tmp_path / "gate_shut.yaml"
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return path
 
@@ -614,9 +623,9 @@ def _v2_api_probes(operations: list[str]) -> list[tuple[str, str, str]]:
 
 @pytest.fixture(scope="module")
 def baseline(tmp_path_factory, local_v2_operations) -> dict[str, Any]:
-    """The public demo as deployed today: v2 off, no switch set."""
+    """The public demo with the gate shut (V1 alone, what a rollback serves), no switch set."""
     tmp = tmp_path_factory.mktemp("baseline")
-    return _service(tmp, DEPLOY_CONFIG, {}, _page_probes() + _v2_api_probes(local_v2_operations))
+    return _service(tmp, _gate_shut(tmp), {}, _page_probes() + _v2_api_probes(local_v2_operations))
 
 
 def _v1_view(served: dict[str, Any]) -> dict[str, Any]:
@@ -630,11 +639,11 @@ def _v1_view(served: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def test_the_deployed_public_demo_serves_no_v2_even_with_every_local_switch_set(
+def test_the_public_demo_with_the_gate_shut_serves_no_v2_even_with_every_local_switch_set(
     tmp_path, baseline, local_v2_operations
 ):
     probes = _page_probes() + _v2_api_probes(local_v2_operations)
-    served = _service(tmp_path, DEPLOY_CONFIG, FLAGS, probes)
+    served = _service(tmp_path, _gate_shut(tmp_path), FLAGS, probes)
     assert served["deployment"] == ["public_demo", "synthetic", "off"]
     assert served == baseline
     assert not [op for op in served["operations"] if "/v2" in op]
@@ -701,7 +710,8 @@ def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
 ):
     environ = FLAGS if switches == "every local switch" else {}
     probes = _page_probes() + _v2_api_probes(local_v2_operations)
-    served = _service(tmp_path, _public_synthetic(tmp_path), environ, probes)
+    # The committed deploy configuration itself: what the image serves.
+    served = _service(tmp_path, DEPLOY_CONFIG, environ, probes)
     assert served["deployment"] == ["public_demo", "synthetic", "public_synthetic"]
     for path in spa.V2_PAGES:
         for kind in ("nav", "api"):
@@ -750,7 +760,7 @@ def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
                 f"http://127.0.0.1{page}",
             ], slashed
     assert served["public_v2_pages"] is True
-    # V1 is exactly the deployed demo's: the same operations, routes, pages and answers.
+    # V1 is exactly the gate-shut demo's: the same operations, routes, pages and answers.
     assert _v1_view(served) == _v1_view(baseline)
     hidden_v2 = {r for r in served["hidden_routes"] if r.split(" ", 1)[1] in spa.V2_PAGES}
     assert hidden_v2 == {f"['GET'] {path}" for path in spa.V2_PAGES}

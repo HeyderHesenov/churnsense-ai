@@ -16,7 +16,8 @@ the test partition stays withheld exactly as it does for the real model.
 
     .venv/bin/python scripts/e2e_server.py [--port 8799] [--public | --public-v2]
 
-With ``--public`` it serves as the deployed demo does: after the model is
+With ``--public`` it serves as the public demo with the V2 gate shut does (V1 alone,
+what an image from before the gate opened serves): after the model is
 trained, the "dataset"'s aggregates are published (``churnsense.demo.build``),
 then the dataset file and ``make explain``'s cache are **deleted** and the
 service is started as ``deployment: {mode: public_demo, customer_records:
@@ -24,7 +25,8 @@ synthetic}``. What it lists is generated ``DEMO-`` customers; no ``E2E-``
 customer is in its reach, and the browser tests assert none is ever shown.
 
 With ``--public-v2`` it is that public server with the public synthetic V2 gate open
-as well (``deployment.v2: public_synthetic``, in its temporary configuration only), serving
+as well - the deployed demo's own deployment section (``configs/deploy.yaml``), written into
+its temporary configuration only - serving
 the public V2 demo's build (``build/public-v2``, ``npm run build:public-v2``) instead of
 ``frontend/dist``. Its visitors' workspaces are made in a folder inside the temporary
 folder, never in the deployed root (``public_storage.ROOT``): the server hands the
@@ -80,11 +82,11 @@ DEFAULT_ROWS = 2000
 #: and give 7 cuts, prepared in about 15 s.
 PUBLIC_ROWS = 8000
 DEFAULT_SEED = 11
-#: The deployment a ``--public`` server states: the deployed demo's own.
+#: The deployment a ``--public`` server states: the public demo with the V2 gate shut.
 PUBLIC_DEPLOYMENT = {"mode": "public_demo", "customer_records": "synthetic"}
 PUBLIC_CONFIG = "public.yaml"
-#: The deployment a ``--public-v2`` server states: the deployed demo's, with the public
-#: synthetic V2 gate open. Written into this server's temporary configuration only.
+#: The deployment a ``--public-v2`` server states: the deployed demo's own (configs/
+#: deploy.yaml), the public synthetic V2 gate open. Written into its temporary configuration.
 PUBLIC_V2_DEPLOYMENT = {**PUBLIC_DEPLOYMENT, "v2": "public_synthetic"}
 #: The public V2 demo's build, which a ``--public-v2`` server serves.
 PUBLIC_V2_BUILD = ROOT / "build" / "public-v2"

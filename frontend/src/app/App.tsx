@@ -12,9 +12,17 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { ErrorState, Skeleton } from '../components/ui/States';
 import { useLanguage } from '../i18n/lang';
 import { t } from '../i18n/shared';
-import { isV2Path } from '../v2/flag';
-import { useLocation } from './router';
+import { isV2Path, V2_ROOT } from '../v2/flag';
+import { navigate, useLocation } from './router';
 import { routeFor } from './routes';
+
+/**
+ * The public V2 demo's build (``npm run build:public-v2``): there the V2 workspace is the
+ * home. ``/`` is replaced by ``/v2``, and an address no page has gets the workspace's own
+ * Not found page, whose way back is ``/v2`` - never the dashboard's overview. The other
+ * dashboard pages stay at their addresses, secondary. Read here, like the switches below.
+ */
+const PUBLIC_V2 = import.meta.env.VITE_CHURNSENSE_V2_PUBLIC === '1';
 
 /**
  * The V2 workspace, in a build made with the local preview or the public demo on;
@@ -36,14 +44,15 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
-  if (V2Workspace && isV2Path(pathname)) {
+  if (PUBLIC_V2 && pathname === '/') return <ToV2Home />;
+  const route = routeFor(pathname);
+  if (V2Workspace && (isV2Path(pathname) || (PUBLIC_V2 && !route))) {
     return (
       <Suspense fallback={<PageLoading />}>
         <V2Workspace />
       </Suspense>
     );
   }
-  const route = routeFor(pathname);
   return (
     <Shell>
       {route ? (
@@ -58,6 +67,19 @@ export function App() {
       )}
     </Shell>
   );
+}
+
+/**
+ * ``/`` in the public V2 demo's build: the same entry of the history becomes ``/v2``, the
+ * demo's home, keeping the query (a language, say) and the fragment. Back does not return
+ * to ``/``, so it never bounces.
+ */
+function ToV2Home() {
+  useEffect(() => {
+    const { search, hash } = window.location;
+    navigate(`${V2_ROOT}${search}${hash}`, { replace: true });
+  }, []);
+  return <PageLoading />;
 }
 
 function PageLoading() {

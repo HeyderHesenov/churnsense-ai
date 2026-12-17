@@ -197,7 +197,9 @@ def _service(env: dict[str, str]) -> dict:
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def test_the_service_started_with_every_switch_serves_it_and_v1_as_before(tmp_path):
+def test_the_service_started_with_every_switch_serves_it_and_v1_as_before(
+    tmp_path, deploy_config_gate_shut
+):
     on = _service({**BOTH, workflow_store.DB_ENV: str(tmp_path / "w.sqlite3")})
     assert on["workflow"] and on["v1"] and on["status"] == 200
     preview_only = _service(
@@ -207,7 +209,8 @@ def test_the_service_started_with_every_switch_serves_it_and_v1_as_before(tmp_pa
     public = _service(
         {
             **BOTH,
-            "CHURNSENSE_CONFIG": str(DEPLOY_CONFIG),
+            # the deployed demo with its V2 gate shut: what the switches alone would add
+            "CHURNSENSE_CONFIG": str(deploy_config_gate_shut),
             workflow_store.DB_ENV: str(tmp_path / "y.sqlite3"),
         }
     )

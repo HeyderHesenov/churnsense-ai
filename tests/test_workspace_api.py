@@ -149,8 +149,10 @@ def _service(config: Path, environ: dict[str, str]) -> tuple[dict, str]:
     return json.loads(done.stdout.strip().splitlines()[-1]), done.stderr
 
 
-def test_the_public_demo_service_has_no_preview_even_with_the_flag_set():
-    result, stderr = _service(DEPLOY_CONFIG, ON)
+def test_the_public_demo_service_has_no_preview_even_with_the_flag_set(deploy_config_gate_shut):
+    # The deployed demo with its V2 gate shut: what the flag alone would add (the open gate
+    # serves the check itself, tests/test_v2_public_gate.py).
+    result, stderr = _service(deploy_config_gate_shut, ON)
     assert result == {
         "documented": False,
         "v1_documented": True,

@@ -147,6 +147,24 @@ def make_synthetic_raw(n: int = 400, seed: int = 0) -> pd.DataFrame:
     return frame.astype(str)
 
 
+@pytest.fixture
+def deploy_config_gate_shut(tmp_path: Path) -> Path:
+    """configs/deploy.yaml with only ``deployment.v2`` set to ``"off"``: the public demo of V1
+    alone, as an image built before the gate opened (the rollback image) serves it. A test that
+    proves the local switches open nothing on a public demo reads this copy, so the V2 routes
+    the opened gate adds are not mistaken for something a switch opened. Never the file itself.
+    """
+    import yaml
+
+    deploy = Path(__file__).resolve().parents[1] / "configs" / "deploy.yaml"
+    raw = yaml.safe_load(deploy.read_text(encoding="utf-8"))
+    assert raw["deployment"]["v2"] == "public_synthetic"
+    raw["deployment"] = {**raw["deployment"], "v2": "off"}
+    path = tmp_path / "deploy_gate_shut.yaml"
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    return path
+
+
 def pinned_copy(demo_csv: Path, tmp_path: Path, cfg: Config, sha256: str | None) -> Config:
     """A config whose dataset is a copy of the demo file in ``tmp_path/raw``, pinned to ``sha256``."""
     from dataclasses import replace

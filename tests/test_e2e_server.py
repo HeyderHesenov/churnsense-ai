@@ -552,10 +552,13 @@ def test_the_public_v2_server_states_the_public_demo_with_its_synthetic_v2(base,
     e2e_server.confine(loaded, tmp_path)
 
 
-def test_the_repository_s_own_deployment_keeps_the_public_v2_gate_closed(base):
+def test_the_public_v2_server_states_exactly_the_repository_s_own_deployment(base):
+    # The development configuration keeps the gate shut; the deployed one opens it, and the
+    # --public-v2 server the public V2 e2e specs run against states exactly that deployment.
     assert base["deployment"].get("v2", "off") == "off"
     deployed = yaml.safe_load((PROJECT_ROOT / "configs" / "deploy.yaml").read_text())
-    assert deployed["deployment"].get("v2", "off") == "off"
+    assert deployed["deployment"] == e2e_server.PUBLIC_V2_DEPLOYMENT
+    assert deployed["deployment"]["v2"] == "public_synthetic"
 
 
 def test_the_public_v2_workspaces_are_an_owner_only_folder_of_the_server_s_own(tmp_path):

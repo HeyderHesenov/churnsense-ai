@@ -64,20 +64,62 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
   await expect(about).toContainText('no sign-in, account, organization or tenant');
 });
 
-test('A: the dashboard beside it is unchanged, with the demo group in its sidebar', async ({
+test('A: / opens the demo’s home at /v2, asking nothing of the dashboard and starting no session', async ({
   page,
+  context,
 }) => {
-  for (const path of ['/', '/explorer', '/performance']) {
+  const sent = recordApi(page);
+  const opened = await page.goto('/');
+  // The server answers / with the public build's shell; the build replaces it with /v2.
+  expect(opened?.status()).toBe(200);
+  await page.waitForURL('**/v2');
+  await settled(page);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Retention workspace demo');
+  await expect(page.getByRole('region', { name: 'Public demo' })).toBeVisible();
+  // The overview's own requests are never sent: / is no dashboard page here.
+  expect(sent.filter((s) => !s.path.startsWith('/api/v2/'))).toEqual([]);
+  expect(count(sent, 'POST', SESSION)).toBe(0);
+  expect(await sessionCookie(context)).toBeNull();
+  // The entry was replaced, not added: Back leaves the app, never returning to / to be sent on.
+  await page.goBack();
+  expect(page.url()).toBe('about:blank');
+});
+
+test('A: the other dashboard pages stay, secondary, with no overview and their API working', async ({
+  page,
+  request,
+}) => {
+  for (const path of ['/explorer', '/performance']) {
     const opened = await page.goto(path);
     expect(opened?.status(), path).toBe(200);
     await settled(page);
   }
   const nav = page.getByRole('navigation', { name: 'Sections' });
+  await expect(nav.locator('a[href="/"]')).toHaveCount(0);
+  await expect(nav.locator('a[href="/explorer"]')).toHaveCount(1);
+  await expect(page.locator('a[href="/"]')).toHaveCount(0);
   const group = nav.getByRole('group', { name: 'V2 Prototype' });
   await expect(group.getByText('demo', { exact: true })).toBeVisible();
   await expect(group.getByText('local', { exact: true })).toHaveCount(0);
   // A V1 page keeps its own footer, not the demo's.
   await expect(page.getByRole('region', { name: 'Public demo' })).toHaveCount(0);
+  // The dashboard's API is served beside the demo's.
+  for (const path of ['/api/ready', '/api/model-info']) {
+    expect((await request.get(path)).status(), path).toBe(200);
+  }
+});
+
+test('A: an address no page has is the demo’s Not found, its way back /v2', async ({
+  page,
+  guard,
+}) => {
+  guard.allowConsole(/status of 404/, /^\/no-such-page$/);
+  const opened = await page.goto('/no-such-page');
+  expect(opened?.status()).toBe(404);
+  await settled(page);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('There is no demo page here');
+  await expect(page.getByRole('link', { name: 'Demo home' })).toHaveAttribute('href', '/v2');
+  await expect(page.locator('a[href="/"]')).toHaveCount(0);
 });
 
 test('B: the stateless pages work without a session, and start none', async ({
