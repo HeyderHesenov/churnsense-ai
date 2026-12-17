@@ -64,31 +64,28 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
   await expect(about).toContainText('no sign-in, account, organization or tenant');
 });
 
-test('A: / and /v2 open the Portfolio, asking nothing of the dashboard and starting no session', async ({
-  page,
-  context,
-}) => {
-  for (const entry of ['/', '/v2']) {
+for (const entry of ['/', '/v2']) {
+  test(`A: ${entry} opens the Portfolio, asking nothing of the dashboard and starting no session`, async ({
+    page,
+    context,
+  }) => {
     const sent = recordApi(page);
     const opened = await page.goto(entry);
     // The server answers with the public build's shell; the build replaces it with the Portfolio.
-    expect(opened?.status(), entry).toBe(200);
+    expect(opened?.status()).toBe(200);
     await page.waitForURL('**/v2/portfolio');
     await settled(page);
-    await expect(page.getByRole('heading', { level: 1 }), entry).toHaveText('Portfolio');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Portfolio');
     await expect(page.getByRole('region', { name: 'Public demo' })).toBeVisible();
     // The overview's own requests are never sent: / is no dashboard page here.
-    expect(
-      sent.filter((s) => !s.path.startsWith('/api/v2/')),
-      entry,
-    ).toEqual([]);
-    expect(count(sent, 'POST', SESSION), entry).toBe(0);
-  }
-  expect(await sessionCookie(context)).toBeNull();
-  // Each entry was replaced, not added: Back leaves the app, never returning to be sent on.
-  await page.goBack();
-  expect(page.url()).toBe('about:blank');
-});
+    expect(sent.filter((s) => !s.path.startsWith('/api/v2/'))).toEqual([]);
+    expect(count(sent, 'POST', SESSION)).toBe(0);
+    expect(await sessionCookie(context)).toBeNull();
+    // The entry was replaced, not added: Back leaves the app, never returning to be sent on.
+    await page.goBack();
+    expect(page.url()).toBe('about:blank');
+  });
+}
 
 test('A: the dashboard pages stay, secondary, the overview at /overview, their API working', async ({
   page,
