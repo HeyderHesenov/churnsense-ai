@@ -2,7 +2,8 @@
 
 Only ``deployment.v2: public_synthetic`` beside ``public_demo`` and ``synthetic`` opens
 it (``churnsense.workspace.public_gate``); no environment variable does. At this stage
-the open gate serves the seven V2 page addresses, the anonymous session
+the open gate serves the eight V2 page addresses and the public build's ``/overview``, the
+anonymous session
 (``POST``/``DELETE /api/v2/session``) and the workflow under ``/api/v2/workflow`` on each
 visitor's own workspace (``churnsense.workspace.public_api``) - and nothing else under
 ``/api/v2``: no upload, no Workbench read. Shut, every V2 address answers as it always
@@ -50,11 +51,14 @@ SHELL = b"<!doctype html><title>ChurnSense AI</title>"
 PUBLIC_SHELL = b"<!doctype html><title>ChurnSense AI - public V2 demo</title>"
 #: One asset of each build, by a name the other build does not have.
 DEFAULT_ASSET, PUBLIC_ASSET = "index-default1.js", "index-public1.js"
+#: Every page address the open gate adds: the V2 pages, and the public build's own address of
+#: the dashboard's overview (``/`` opens the demo there).
+GATED_PAGES = (*spa.V2_PAGES, *spa.PUBLIC_V2_DASHBOARD_PAGES)
 #: Addresses no configuration routes: a 404 whether the gate is open or shut.
 UNKNOWN = ("/v2/nope", "/v2/data-hub/x", "/v2/account/DEMO-ACC-000001", "/v3", "/V2")
 #: Each V2 page with a trailing slash: redirected (307) to the page where the gate is open,
 #: as every V1 page's is, and a 404 where it is shut.
-REDIRECTS = {f"{path}/": path for path in spa.V2_PAGES}
+REDIRECTS = {f"{path}/": path for path in GATED_PAGES}
 
 
 def _with(cfg: Config, **deployment: str) -> Config:
@@ -96,9 +100,10 @@ def _script_v2_pages() -> tuple[str, ...]:
     return ast.literal_eval(value)
 
 
-#: The seven V2 pages, written out: a route added or dropped anywhere fails the test below.
+#: The eight V2 pages, written out: a route added or dropped anywhere fails the test below.
 EXPECTED_V2_PAGES = (
     "/v2",
+    "/v2/about",
     "/v2/data-hub",
     "/v2/portfolio",
     "/v2/accounts",
@@ -135,12 +140,13 @@ def test_the_route_reader_takes_either_quote_any_spacing_and_an_optional_comma(t
     assert [m.group(2) for m in _ROUTE_PATH.finditer(text)] == ["/v2"]
 
 
-def test_the_seven_v2_pages_are_the_front_ends_and_the_local_previews():
+def test_the_eight_v2_pages_are_the_front_ends_and_the_local_previews():
     declared = _front_end_v2_pages()
-    assert len(declared) == len(set(declared)) == 7
+    assert len(declared) == len(set(declared)) == 8
     assert declared == EXPECTED_V2_PAGES
     assert spa.V2_PAGES == EXPECTED_V2_PAGES == _script_v2_pages()
     assert not set(spa.V2_PAGES) & set(spa.PAGES)
+    assert not set(spa.PUBLIC_V2_DASHBOARD_PAGES) & {*spa.PAGES, *spa.V2_PAGES}
 
 
 @pytest.mark.parametrize(
@@ -257,7 +263,7 @@ def _gate(monkeypatch, cfg: Config, *, open_: bool) -> None:
     monkeypatch.setattr(public_gate, "load_config", lambda: state)
 
 
-@pytest.mark.parametrize("path", spa.V2_PAGES)
+@pytest.mark.parametrize("path", GATED_PAGES)
 def test_with_the_gate_open_every_v2_page_serves_the_shell(cfg, built, monkeypatch, path):
     _gate(monkeypatch, cfg, open_=True)
     client = TestClient(_pages(v2=True))
@@ -268,7 +274,7 @@ def test_with_the_gate_open_every_v2_page_serves_the_shell(cfg, built, monkeypat
     assert client.post(path).status_code == 405
 
 
-@pytest.mark.parametrize("path", spa.V2_PAGES)
+@pytest.mark.parametrize("path", GATED_PAGES)
 def test_mounted_by_hand_with_the_gate_shut_a_v2_page_is_still_404(cfg, built, monkeypatch, path):
     _gate(monkeypatch, cfg, open_=False)
     client = TestClient(_pages(v2=True))
@@ -276,7 +282,7 @@ def test_mounted_by_hand_with_the_gate_shut_a_v2_page_is_still_404(cfg, built, m
     assert client.get(path, headers=NAVIGATION).status_code == 404
 
 
-@pytest.mark.parametrize("path", spa.V2_PAGES)
+@pytest.mark.parametrize("path", GATED_PAGES)
 def test_without_the_v2_pages_each_address_is_unknown_as_before(built, path):
     client = TestClient(_pages(v2=False))
     program = client.get(path, headers=PROGRAM)
@@ -288,7 +294,7 @@ def test_without_the_v2_pages_each_address_is_unknown_as_before(built, path):
     assert path not in {getattr(route, "path", None) for route in _pages(v2=False).routes}
 
 
-def test_the_v2_pages_add_exactly_seven_routes_and_change_no_v1_route():
+def test_the_gated_pages_add_exactly_their_routes_and_change_no_v1_route():
     def routes(application: FastAPI) -> set[tuple[str, frozenset[str]]]:
         return {
             (route.path, frozenset(route.methods))
@@ -298,7 +304,7 @@ def test_the_v2_pages_add_exactly_seven_routes_and_change_no_v1_route():
 
     shut, opened = routes(_pages(v2=False)), routes(_pages(v2=True))
     assert shut < opened
-    assert opened - shut == {(path, frozenset({"GET"})) for path in spa.V2_PAGES}
+    assert opened - shut == {(path, frozenset({"GET"})) for path in GATED_PAGES}
     assert {path for path, _ in shut} >= set(spa.PAGES)
 
 
@@ -388,7 +394,7 @@ def test_with_the_gate_shut_the_default_build_is_served_and_no_v2_page(cfg, buil
     _gate(monkeypatch, cfg, open_=False)
     application = _pages(v2=False)
     assert _served(application) == SERVES_DEFAULT
-    for path in spa.V2_PAGES:
+    for path in GATED_PAGES:
         assert TestClient(application).get(path, headers=PROGRAM).status_code == 404
 
 
@@ -398,7 +404,7 @@ def test_with_the_gate_open_the_public_build_is_served_everywhere(cfg, built, mo
     application = _pages(v2=True)
     assert _served(application) == SERVES_PUBLIC
     client = TestClient(application)
-    for path in (*spa.PAGES, *spa.V2_PAGES):
+    for path in (*spa.PAGES, *GATED_PAGES):
         assert client.get(path, headers=NAVIGATION).content == PUBLIC_SHELL, path
     asset = client.get(f"/assets/{PUBLIC_ASSET}")
     assert asset.headers["cache-control"] == spa.IMMUTABLE
@@ -595,7 +601,7 @@ def _concrete(path: str) -> str:
 def _page_probes() -> list[tuple[str, str, str]]:
     return [
         ("GET", path, kind)
-        for path in (*spa.PAGES, *spa.V2_PAGES, *UNKNOWN, *REDIRECTS)
+        for path in (*spa.PAGES, *GATED_PAGES, *UNKNOWN, *REDIRECTS)
         for kind in ("nav", "api")
     ]
 
@@ -630,7 +636,7 @@ def baseline(tmp_path_factory, local_v2_operations) -> dict[str, Any]:
 
 def _v1_view(served: dict[str, Any]) -> dict[str, Any]:
     """Everything V1 consists of: its documented operations, its hidden routes, its answers."""
-    v2 = set(spa.V2_PAGES)
+    v2 = set(GATED_PAGES)
     return {
         "operations": [op for op in served["operations"] if " /api/v2" not in op],
         "hidden_routes": [r for r in served["hidden_routes"] if r.split(" ", 1)[1] not in v2],
@@ -650,7 +656,7 @@ def test_the_public_demo_with_the_gate_shut_serves_no_v2_even_with_every_local_s
     assert not [r for r in served["hidden_routes"] if "/v2" in r]
     assert served["local_uploads"] == served["local_queries"] == []
     assert served["local_query_prefixes"] == []
-    for path in spa.V2_PAGES:
+    for path in GATED_PAGES:
         assert served["answers"][f"GET {path} api"] == [404, "application/json"]
         # A browser gets the shell with 404, as for any address the app does not have.
         assert served["answers"][f"GET {path} nav"] == [404, "text/html"]
@@ -713,7 +719,7 @@ def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
     # The committed deploy configuration itself: what the image serves.
     served = _service(tmp_path, DEPLOY_CONFIG, environ, probes)
     assert served["deployment"] == ["public_demo", "synthetic", "public_synthetic"]
-    for path in spa.V2_PAGES:
+    for path in GATED_PAGES:
         for kind in ("nav", "api"):
             assert served["answers"][f"GET {path} {kind}"] == [200, "text/html"], path
     # The public V2 build, for every page, asset, the icon, the not-found shell and readiness.
@@ -762,8 +768,8 @@ def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
     assert served["public_v2_pages"] is True
     # V1 is exactly the gate-shut demo's: the same operations, routes, pages and answers.
     assert _v1_view(served) == _v1_view(baseline)
-    hidden_v2 = {r for r in served["hidden_routes"] if r.split(" ", 1)[1] in spa.V2_PAGES}
-    assert hidden_v2 == {f"['GET'] {path}" for path in spa.V2_PAGES}
+    hidden_v2 = {r for r in served["hidden_routes"] if r.split(" ", 1)[1] in GATED_PAGES}
+    assert hidden_v2 == {f"['GET'] {path}" for path in GATED_PAGES}
 
 
 def test_the_local_preview_is_served_as_before_and_gets_no_v2_page_route(
@@ -781,7 +787,7 @@ def test_the_local_preview_is_served_as_before_and_gets_no_v2_page_route(
     assert served["local_query_prefixes"] == []
     # Its pages come from its own front end server (scripts/v2_preview.py), never from here.
     assert not [r for r in served["hidden_routes"] if "/v2" in r]
-    for path in spa.V2_PAGES:
+    for path in GATED_PAGES:
         assert served["answers"][f"GET {path} api"] == [404, "application/json"]
     for path in spa.PAGES:
         assert served["answers"][f"GET {path} nav"] == [200, "text/html"]

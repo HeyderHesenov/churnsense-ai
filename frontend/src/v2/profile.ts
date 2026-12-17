@@ -136,7 +136,8 @@ export const LOCAL_COPY: ProfileCopy = {
 };
 
 export const PUBLIC_COPY: ProfileCopy = {
-  homeLabel: 'Demo home',
+  // The About page's name: the public demo opens on its Portfolio, not on this page.
+  homeLabel: 'About this demo',
   homeDescription: 'What this demo holds',
   workflowGroup: 'Demo workflow',
   pill: 'demo',

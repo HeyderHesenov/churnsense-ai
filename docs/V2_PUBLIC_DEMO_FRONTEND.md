@@ -1,8 +1,15 @@
 # V2 public demo: front end
 
-The front end of the anonymous public V2 demo: the same seven V2 pages as the local
+The front end of the anonymous public V2 demo: the same eight V2 pages as the local
 preview ([V2_PREVIEW_WORKSPACE.md](V2_PREVIEW_WORKSPACE.md)), built by a profile of their
 own, with their own words, on the public API's anonymous sessions.
+
+**Entry (design v85, `docs/frontend/V85_GAPS.md`).** In this build `/` and `/v2` open the
+Portfolio (`/v2/portfolio`), replacing their history entry. What the demo is and how it
+works is "About this demo" at `/v2/about`, the sidebar footer's link. The dashboard's
+executive overview, whose `/` the demo takes, is at `/overview` and listed in the sidebar;
+the server routes `/overview` and `/v2/about` only where the public gate is open
+(`churnsense.api.spa`). The local preview keeps its Preview home at `/v2`.
 
 The public V2 gate stays closed: `configs/deploy.yaml` keeps `deployment.v2: off`, and
 nothing here is deployed. Serving this build from the production image and opening the

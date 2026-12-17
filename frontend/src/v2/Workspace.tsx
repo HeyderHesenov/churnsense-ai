@@ -4,7 +4,7 @@
  * on (``flag``); a page that fails to render is contained, as in the dashboard.
  */
 import { Suspense } from 'react';
-import { PageBoundary } from '../app/App';
+import { PageBoundary, Redirect } from '../app/App';
 import { useLocation } from '../app/router';
 import { Header } from '../components/shell/Header';
 import { Shell } from '../components/shell/Shell';
@@ -14,7 +14,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/States';
 import v2 from './V2.module.css';
 import { SECTION } from './copy';
-import { V2_ROOT } from './flag';
+import { V2_HOME, V2_PUBLIC, V2_ROOT } from './flag';
 import { COPY } from './profile';
 import { PUBLIC_PARTS } from './public/parts';
 import { t } from './messages';
@@ -33,6 +33,8 @@ export default function Workspace() {
 
 function Pages() {
   const { pathname } = useLocation();
+  // The public demo opens on its Portfolio: /v2 leads there (its About page is /v2/about).
+  if (V2_PUBLIC && pathname === V2_ROOT) return <Redirect to={V2_HOME} />;
   const route = v2RouteFor(pathname);
   return (
     <Shell>
@@ -57,8 +59,8 @@ function Pages() {
               <PageHeader eyebrow={t('Not found')} title={t(COPY.notFoundTitle)}>
                 {t(COPY.notFoundBody)}
               </PageHeader>
-              <ButtonLink to={V2_ROOT} variant="secondary">
-                {t(COPY.homeLabel)}
+              <ButtonLink to={V2_HOME} variant="secondary">
+                {V2_PUBLIC ? t('Portfolio') : t(COPY.homeLabel)}
               </ButtonLink>
             </Page>
           </>

@@ -8,7 +8,7 @@
 import { Link } from '../app/router';
 import { icons } from '../components/icons';
 import styles from '../components/shell/Shell.module.css';
-import { V2_ROOT } from './flag';
+import { V2_ABOUT } from './flag';
 import { COPY } from './profile';
 import { t } from './messages';
 import { V2_NAV } from './nav';
@@ -71,7 +71,7 @@ export function V2SidebarFoot({ onFollow }: { onFollow: (() => void) | undefined
       <section className={styles.previewCard} aria-label={t(COPY.footTitle)}>
         <span className={styles.previewBadge}>{t(COPY.footTitle)}</span>
         <p className={styles.previewText}>{t(COPY.footBody)}</p>
-        <Link to={V2_ROOT} className={styles.previewLink} onClick={onFollow}>
+        <Link to={V2_ABOUT} className={styles.previewLink} onClick={onFollow}>
           {t(COPY.footLink)}
           <icons.chevronRight size={13} />
         </Link>

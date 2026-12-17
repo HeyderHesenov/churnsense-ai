@@ -10,6 +10,15 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { icons } from '../components/icons';
 
+/**
+ * The executive overview's address: ``/``, except in the public V2 demo's build, where ``/``
+ * opens the demo and the overview is a page of its own, listed in the sidebar like the others
+ * (the server routes ``/overview`` there only: ``churnsense.api.spa``). The build switch is
+ * read here, as ``App`` reads it: the dashboard imports nothing of V2 for it.
+ */
+export const OVERVIEW_PATH: string =
+  import.meta.env.VITE_CHURNSENSE_V2_PUBLIC === '1' ? '/overview' : '/';
+
 export const NAV_GROUPS = ['Understand', 'Trust the model', 'Take action'] as const;
 
 export interface Route {
@@ -27,7 +36,7 @@ export interface Route {
 
 export const ROUTES: readonly Route[] = [
   {
-    path: '/',
+    path: OVERVIEW_PATH,
     label: 'Executive overview',
     description: 'Where risk sits today',
     group: 'Book',

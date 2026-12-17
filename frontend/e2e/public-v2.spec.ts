@@ -12,7 +12,7 @@ import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } 
 type AccountPage = components['schemas']['AccountPage'];
 
 const PAGES = [
-  { path: '/v2', heading: 'Retention workspace demo' },
+  { path: '/v2/about', heading: 'Retention workspace demo' },
   { path: '/v2/data-hub', heading: 'Data Hub' },
   { path: '/v2/portfolio', heading: 'Portfolio' },
   { path: '/v2/accounts', heading: 'Accounts' },
@@ -49,12 +49,12 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
     await expect(card, path).toBeVisible();
     await expect(card.getByRole('link', { name: 'About this demo' })).toHaveAttribute(
       'href',
-      '/v2',
+      '/v2/about',
     );
     expect(await localWords(page), path).toEqual([]);
   }
-  // The home page says what the demo is, point by point.
-  await page.goto('/v2');
+  // The About page says what the demo is, point by point.
+  await page.goto('/v2/about');
   await settled(page);
   const about = page.getByRole('list', { name: 'How this demo works' });
   await expect(about).toContainText('generated synthetic data, not real customer records');
@@ -64,38 +64,45 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
   await expect(about).toContainText('no sign-in, account, organization or tenant');
 });
 
-test('A: / opens the demo’s home at /v2, asking nothing of the dashboard and starting no session', async ({
+test('A: / and /v2 open the Portfolio, asking nothing of the dashboard and starting no session', async ({
   page,
   context,
 }) => {
-  const sent = recordApi(page);
-  const opened = await page.goto('/');
-  // The server answers / with the public build's shell; the build replaces it with /v2.
-  expect(opened?.status()).toBe(200);
-  await page.waitForURL('**/v2');
-  await settled(page);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Retention workspace demo');
-  await expect(page.getByRole('region', { name: 'Public demo' })).toBeVisible();
-  // The overview's own requests are never sent: / is no dashboard page here.
-  expect(sent.filter((s) => !s.path.startsWith('/api/v2/'))).toEqual([]);
-  expect(count(sent, 'POST', SESSION)).toBe(0);
+  for (const entry of ['/', '/v2']) {
+    const sent = recordApi(page);
+    const opened = await page.goto(entry);
+    // The server answers with the public build's shell; the build replaces it with the Portfolio.
+    expect(opened?.status(), entry).toBe(200);
+    await page.waitForURL('**/v2/portfolio');
+    await settled(page);
+    await expect(page.getByRole('heading', { level: 1 }), entry).toHaveText('Portfolio');
+    await expect(page.getByRole('region', { name: 'Public demo' })).toBeVisible();
+    // The overview's own requests are never sent: / is no dashboard page here.
+    expect(
+      sent.filter((s) => !s.path.startsWith('/api/v2/')),
+      entry,
+    ).toEqual([]);
+    expect(count(sent, 'POST', SESSION), entry).toBe(0);
+  }
   expect(await sessionCookie(context)).toBeNull();
-  // The entry was replaced, not added: Back leaves the app, never returning to / to be sent on.
+  // Each entry was replaced, not added: Back leaves the app, never returning to be sent on.
   await page.goBack();
   expect(page.url()).toBe('about:blank');
 });
 
-test('A: the other dashboard pages stay, secondary, with no overview and their API working', async ({
+test('A: the dashboard pages stay, secondary, the overview at /overview, their API working', async ({
   page,
   request,
 }) => {
-  for (const path of ['/explorer', '/performance']) {
+  for (const path of ['/explorer', '/performance', '/overview']) {
     const opened = await page.goto(path);
     expect(opened?.status(), path).toBe(200);
     await settled(page);
   }
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Where retention risk');
   const nav = page.getByRole('navigation', { name: 'Sections' });
   await expect(nav.locator('a[href="/"]')).toHaveCount(0);
+  await expect(nav.locator('a[href="/overview"][aria-current="page"]')).toHaveCount(1);
   await expect(nav.locator('a[href="/explorer"]')).toHaveCount(1);
   await expect(page.locator('a[href="/"]')).toHaveCount(0);
   const group = nav.getByRole('group', { name: 'V2 Prototype' });
@@ -109,7 +116,7 @@ test('A: the other dashboard pages stay, secondary, with no overview and their A
   }
 });
 
-test('A: an address no page has is the demo’s Not found, its way back /v2', async ({
+test('A: an address no page has is the demo’s Not found, its way back the Portfolio', async ({
   page,
   guard,
 }) => {
@@ -118,7 +125,10 @@ test('A: an address no page has is the demo’s Not found, its way back /v2', as
   expect(opened?.status()).toBe(404);
   await settled(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('There is no demo page here');
-  await expect(page.getByRole('link', { name: 'Demo home' })).toHaveAttribute('href', '/v2');
+  await expect(page.getByRole('link', { name: 'Portfolio', exact: true })).toHaveAttribute(
+    'href',
+    '/v2/portfolio',
+  );
   await expect(page.locator('a[href="/"]')).toHaveCount(0);
 });
 
@@ -130,7 +140,7 @@ test('B: the stateless pages work without a session, and start none', async ({
   test.setTimeout(60_000);
   const sent = recordApi(page);
   const account = await someAccount(request);
-  for (const path of ['/v2', '/v2/portfolio', '/v2/accounts', `/v2/account?id=${account}`]) {
+  for (const path of ['/v2/about', '/v2/portfolio', '/v2/accounts', `/v2/account?id=${account}`]) {
     await page.goto(path);
     await settled(page);
   }

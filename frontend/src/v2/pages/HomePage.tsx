@@ -2,6 +2,7 @@
  * The V2 workspace's front page: what it holds, as two separate tools, and - in the
  * public demo - how the demo works, point by point. It asks the API for nothing.
  */
+import { useLocation } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
 import { InfoNote } from '../../components/ui/InfoNote';
@@ -9,15 +10,24 @@ import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { BOUNDARY, PREVIEW_NOTE, SECTION } from '../copy';
+import { V2_ABOUT_PAGE } from '../flag';
 import { COPY } from '../profile';
 import { PUBLIC_PARTS } from '../public/parts';
 import styles from '../V2.module.css';
 import { t } from './workbench/messages';
 
+/**
+ * Reached at ``/v2/about`` from the sidebar's footer, as "About this demo" (or preview); the
+ * local preview also opens on it at ``/v2``, its home.
+ */
 export default function HomePage() {
+  const { pathname } = useLocation();
   return (
     <>
-      <Header section={t(SECTION)} page={t(COPY.homeLabel)} />
+      <Header
+        section={t(SECTION)}
+        page={pathname === V2_ABOUT_PAGE ? t(COPY.footLink) : t(COPY.homeLabel)}
+      />
       <Page>
         <PageHeader eyebrow={t(COPY.homeEyebrow)} title={t(COPY.homeTitle)}>
           {t(
