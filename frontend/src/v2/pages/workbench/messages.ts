@@ -232,6 +232,12 @@ export const WORKBENCH: Messages = {
     'Нет аккаунтов с «{0}» в ID или названии.',
   ],
   'The dataset is empty.': ['Məlumat dəsti boşdur.', 'Набор данных пуст.'],
+  '{0} {0|account|accounts} match': [
+    'Uyğun hesab: {0}',
+    'Найдено: {0} {0|аккаунт|аккаунта|аккаунтов}',
+  ],
+  Priority: ['Prioritet', 'Приоритет'],
+  'Highest MRR': ['Ən yüksək MRR', 'Наибольший MRR'],
   '{0} {0|account|accounts} match.': [
     'Uyğun hesab: {0}.',
     'Найдено: {0} {0|аккаунт|аккаунта|аккаунтов}.',

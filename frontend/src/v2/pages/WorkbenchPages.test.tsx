@@ -152,24 +152,36 @@ describe('the account list', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Past due' }));
     await waitFor(() => expect(queries.at(-1)?.getAll('status')).toEqual(['past_due']));
 
-    const order = screen.getByRole('combobox', { name: 'Order' });
-    const byMrr = within(order).getByRole('option', { name: /Highest MRR/ });
+    // Order, currency and renewal window are segmented controls (v85), one button each.
+    const order = screen.getByRole('group', { name: 'Order' });
+    const currency = screen.getByRole('group', { name: 'Currency' });
+    const byMrr = within(order).getByRole('button', { name: 'Highest MRR' });
     expect(byMrr).toBeDisabled();
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Currency' }), 'USD');
+    await userEvent.click(within(currency).getByRole('button', { name: 'USD' }));
     await waitFor(() => expect(queries.at(-1)?.get('currency')).toBe('USD'));
+    expect(within(currency).getByRole('button', { name: 'USD' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(byMrr).toBeEnabled();
-    await userEvent.selectOptions(order, 'mrr_desc');
+    await userEvent.click(byMrr);
     await waitFor(() => expect(queries.at(-1)?.get('sort')).toBe('mrr_desc'));
     // A currency cleared takes the one-currency order with it.
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Currency' }),
-      'All currencies',
-    );
+    await userEvent.click(within(currency).getByRole('button', { name: 'All' }));
     // That view was loaded before, so it is shown from the cache rather than asked again.
-    await waitFor(() => expect(order).toHaveValue('priority'));
+    await waitFor(() =>
+      expect(within(order).getByRole('button', { name: 'Priority' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    );
     expect(window.location.search).not.toMatch(/currency|sort/);
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Renewing within' }), '90');
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Renewing within' })).getByRole('button', {
+        name: '90 days',
+      }),
+    );
     await waitFor(() => expect(queries.at(-1)?.get('renewal_within_days')).toBe('90'));
 
     await userEvent.type(screen.getByRole('searchbox', { name: /Search account/ }), 'Copper');

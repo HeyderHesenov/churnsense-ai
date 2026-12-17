@@ -453,8 +453,18 @@
 }
 
 /* --- account list ------------------------------------------------------------------------ */
+/* The filters sit on one card, as in the artboard. */
 .filterBar {
   min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+@media (max-width: 600px) {
+  .filterBar {
+    padding: 14px;
+  }
 }
 .chipRows {
   display: flex;
@@ -465,6 +475,19 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+/* The account table's head line: how many match, and the order the API applied. */
+.tableHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 14px 18px 10px;
+  font-size: 12.5px;
+}
+.tableHead > :first-child {
+  font-size: 14px;
 }
 /* "Clear the filters" ends the chip row, as in the artboard. */
 .clearFilters {
@@ -878,6 +901,12 @@
  */
 .accountsFrame {
   container: accounts / inline-size;
+  /* The list fits its card at every width (a table above 1100px, cards below), so it needs no
+     scroll box: none, so a signal chip's bubble is never cut off (DESIGN_PROMPT §6.1).
+     div. outweighs the shared .tableWrap's overflow-x. */
+}
+div.accountsFrame {
+  overflow: visible;
 }
 @container accounts (max-width: 1100px) {
   table.accounts.accounts,

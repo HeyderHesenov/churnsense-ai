@@ -4,7 +4,9 @@
  * to go. A button with nowhere to go is marked so and does nothing, but stays
  * focusable: the button that reached the end keeps the focus.
  */
+import { int } from '../../lib/format';
 import { icons } from '../icons';
+import { Segmented } from './Toggle';
 import styles from './Table.module.css';
 import { t } from '../../i18n/shared';
 
@@ -14,7 +16,13 @@ interface PaginationProps {
   onPage: (page: number) => void;
   /** "Showing 1–8 of 2,306 flagged". */
   note: string;
-  pageSize?: { value: number; options: readonly number[]; onChange: (size: number) => void };
+  pageSize?: {
+    value: number;
+    options: readonly number[];
+    onChange: (size: number) => void;
+    /** A segmented control under "Rows per page" (the V2 Accounts design), not a select. */
+    segmented?: boolean;
+  };
 }
 
 export function Pagination({ page, pages, onPage, note, pageSize }: PaginationProps) {
@@ -28,20 +36,33 @@ export function Pagination({ page, pages, onPage, note, pageSize }: PaginationPr
         {pageSize && (
           <>
             <span className={styles.rowsLabel} aria-hidden="true">
-              {t('Rows')}
+              {pageSize.segmented ? t('Rows per page') : t('Rows')}
             </span>
-            <select
-              aria-label={t('Rows per page')}
-              className={styles.pageSize}
-              value={pageSize.value}
-              onChange={(event) => pageSize.onChange(Number(event.target.value))}
-            >
-              {pageSize.options.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
+            {pageSize.segmented ? (
+              <Segmented
+                label={t('Rows per page')}
+                small
+                value={String(pageSize.value)}
+                onChange={(size) => pageSize.onChange(Number(size))}
+                options={pageSize.options.map((size) => ({
+                  value: String(size),
+                  label: int(size),
+                }))}
+              />
+            ) : (
+              <select
+                aria-label={t('Rows per page')}
+                className={styles.pageSize}
+                value={pageSize.value}
+                onChange={(event) => pageSize.onChange(Number(event.target.value))}
+              >
+                {pageSize.options.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            )}
           </>
         )}
         <button

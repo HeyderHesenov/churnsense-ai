@@ -232,7 +232,11 @@ describe('the account list', () => {
       'true',
     );
     expect(screen.getByRole('button', { name: 'Пробный период 22' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Порядок' })).toHaveValue('renewal_asc');
+    expect(
+      within(screen.getByRole('group', { name: 'Порядок' })).getByRole('button', {
+        name: 'Ближайшее продление',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     // AC-4: the caption's count, in a Russian plural.
     expect(screen.getByText(/^Найдено: 22 аккаунта\./)).toBeInTheDocument();
     expect(screen.getByText('Страница 1 из 1 · 22 аккаунта')).toBeInTheDocument();
