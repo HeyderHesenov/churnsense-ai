@@ -1,17 +1,20 @@
 /* The Data Hub: the upload panel, the result's status and the mapping form. */
 
 /* --- the header's note ------------------------------------------------------------ */
+/* "Checked, never saved": the design's green pill, as the overview's provenance pill. */
 .headerChip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ok-line);
   border-radius: 999px;
-  font-size: 12px;
+  background: var(--ok-soft);
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
-  color: var(--muted);
+  color: var(--ok-text);
 }
 
 /* --- the upload --------------------------------------------------------------------- */
@@ -64,7 +67,15 @@
   cursor: progress;
   opacity: 0.6;
 }
+/* The upload mark in a 54px accent tile (the artboard). */
 .dropIcon {
+  box-sizing: border-box;
+  width: 54px;
+  height: 54px;
+  padding: 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-14);
+  background: rgba(24, 151, 174, 0.12);
   color: var(--accent-text);
 }
 .dropTitle {
