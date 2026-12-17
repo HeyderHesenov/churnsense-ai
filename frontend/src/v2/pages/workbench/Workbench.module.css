@@ -109,16 +109,19 @@
   font-size: 13px;
   color: var(--muted);
 }
+/* The bar's frame carries its bubble (data-tip); nothing here clips it. */
+.stackFrame {
+  display: block;
+}
 .stack {
   display: block;
   width: 100%;
   height: 18px;
   border-radius: 9px;
-  overflow: hidden;
 }
+/* No fill on "Not assessed": its rect's own fill attribute, the hatch, applies. */
 .segment {
-  fill: var(--level-none);
-  transition: opacity 0.12s ease;
+  transition: opacity 0.15s ease;
 }
 .segment[data-level='attention'] {
   fill: var(--level-attention);
@@ -126,12 +129,12 @@
 .segment[data-level='watch'] {
   fill: var(--level-watch);
 }
-.segment[data-level='not_assessed'] {
-  fill: unset;
+.segment[data-level='no_signals'] {
+  fill: var(--level-none);
 }
 .segment[data-dim='true'],
 .levelRow[data-dim='true'] {
-  opacity: 0.4;
+  opacity: 0.3;
 }
 .hatchBack {
   fill: var(--level-unassessed);

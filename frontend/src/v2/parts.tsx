@@ -77,6 +77,20 @@ export function DatasetBanner({ dataset }: { dataset: DatasetInfo }) {
         {t.rich('{0} generated accounts', <strong key="n">{count(dataset.accounts)}</strong>)}
       </span>
       <span className={styles.bannerFact}>{t('Not your uploaded file, not real customers')}</span>
+      <span className={styles.bannerSource}>
+        {/* The generator and its seed are identifiers: never translated (LOCALIZATION §5). */}
+        {t.rich(
+          '{0} · seed {1} · {2} snapshots, {3} days apart',
+          <span key="generator" translate="no">
+            {dataset.generator_version}
+          </span>,
+          <span key="seed" translate="no">
+            {String(dataset.seed)}
+          </span>,
+          dataset.snapshots_per_account,
+          dataset.snapshot_interval_days,
+        )}
+      </span>
     </div>
   );
 }

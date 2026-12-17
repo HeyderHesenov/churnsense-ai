@@ -63,6 +63,8 @@ const KEPT = [
   'Works',
   'Pine',
   'Labs',
+  // The generator's seed: the design keeps the word in every language (banner source line).
+  'seed',
   // A status value a rule names inside its sentence (``{=0}``), such as ``past_due``.
   ...STATUSES.flatMap((status) => status.split('_')),
 ];

@@ -8,8 +8,10 @@
 import { useId, useState } from 'react';
 import { param, useParams } from '../../app/params';
 import { Link } from '../../app/router';
+import { icons } from '../../components/icons';
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
+import { CountUp } from '../../components/ui/CountUp';
 import { InfoNote } from '../../components/ui/InfoNote';
 import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -30,6 +32,9 @@ const LEVELS = ['attention', 'watch', 'no_signals', 'not_assessed'] as const;
 type LevelKey = (typeof LEVELS)[number];
 const NOT_ASSESSED = ['trialing', 'paused', 'canceled'] as const;
 
+/** A count as it is drawn while counting up: whole numbers only, the last frame the API's. */
+const whole = (value: number): string => count(Math.round(value));
+
 /** The level chart's currency in the address: one of the summary's, or all of them. */
 const PORTFOLIO_PARAMS = {
   currency: param.text({ pattern: /^[A-Z]{3}$/, maxLength: 3 }),
@@ -46,7 +51,12 @@ export default function PortfolioPage() {
   const summary = usePortfolioSummary();
   return (
     <>
-      <Header section={t(SECTION)} page={t('Portfolio')} />
+      <Header section={t(SECTION)} page={t('Portfolio')}>
+        <ButtonLink to="/v2/accounts?sort=renewal_asc" variant="secondary" size="sm">
+          {t('Accounts by nearest renewal')}
+          <icons.arrowRight size={14} />
+        </ButtonLink>
+      </Header>
       <Page>
         <PageHeader eyebrow={t('Synthetic demo · rules, not a model')} title={t('Portfolio')}>
           {t(
@@ -84,7 +94,7 @@ function Summary({ data }: { data: PortfolioSummary }) {
         <Renewals data={data} />
         <Rules data={data} />
       </div>
-      <section aria-labelledby="definitions-title" className={w.card}>
+      <section aria-labelledby="definitions-title" className={w.card} data-rise="">
         <h2 id="definitions-title" className={w.cardTitle}>
           {t('Definitions and notes')}
         </h2>
@@ -109,7 +119,9 @@ function Summary({ data }: { data: PortfolioSummary }) {
 /** The accounts by rule level: one bar drawn from the API's counts, each level a way into the list. */
 function LevelCard({ data }: { data: PortfolioSummary }) {
   const [{ currency }, set] = useParams(PORTFOLIO_PARAMS);
-  const [lit, setLit] = useState<LevelKey | null>(null);
+  // The level a reader points at: its segment and row stay lit, the others dim. A row in
+  // keyboard focus also shows its segment's bubble, as a pointer over the segment does.
+  const [lit, setLit] = useState<{ level: LevelKey; focus: boolean } | null>(null);
   const chosen = data.currencies.find((c) => c.currency === currency) ?? null;
   const total = chosen ? chosen.accounts : data.total_accounts;
   const eligible = chosen ? chosen.eligible_accounts : data.eligible_accounts;
@@ -138,7 +150,7 @@ function LevelCard({ data }: { data: PortfolioSummary }) {
     counts.not_assessed,
   );
   return (
-    <section aria-labelledby="levels-title" className={cx(w.card, w.wide)}>
+    <section aria-labelledby="levels-title" className={cx(w.card, w.wide)} data-rise="">
       <div className={w.cardHead}>
         <div>
           <h2 id="levels-title" className={w.cardTitle}>
@@ -164,22 +176,24 @@ function LevelCard({ data }: { data: PortfolioSummary }) {
         )}
       </div>
       <p className={w.total}>
-        <span className={w.totalValue}>{count(total)}</span>
+        <span className={w.totalValue}>
+          <CountUp value={total} format={whole} />
+        </span>
         <span className={w.totalSub}>
           {chosen ? t('accounts in {=0}', chosen.currency) : t('accounts in the dataset')}
         </span>
       </p>
-      <StackBar counts={counts} total={total} lit={lit} label={label} />
+      <StackBar counts={counts} total={total} lit={lit} onLight={setLit} label={label} />
       <div role="group" aria-label={t('Accounts by rule level')} className={w.levelRows}>
         {LEVELS.map((level) => (
           <Link
             key={level}
             to={to(level)}
             className={w.levelRow}
-            data-dim={lit !== null && lit !== level}
-            onMouseEnter={() => setLit(level)}
+            data-dim={lit !== null && lit.level !== level}
+            onMouseEnter={() => setLit({ level, focus: false })}
             onMouseLeave={() => setLit(null)}
-            onFocus={() => setLit(level)}
+            onFocus={() => setLit({ level, focus: true })}
             onBlur={() => setLit(null)}
           >
             <span className={w.swatch} data-level={level} aria-hidden="true" />
@@ -187,7 +201,9 @@ function LevelCard({ data }: { data: PortfolioSummary }) {
               <span className={styles.strong}>{t(LEVEL_LABEL[level])}</span>
               <span className={w.levelSub}>{sub(level)}</span>
             </span>
-            <span className={w.levelCount}>{count(counts[level])}</span>
+            <span className={w.levelCount}>
+              <CountUp value={counts[level]} format={whole} />
+            </span>
             <span aria-hidden="true" className={w.arrow}>
               →
             </span>
@@ -204,16 +220,24 @@ function LevelCard({ data }: { data: PortfolioSummary }) {
   );
 }
 
-/** One bar of four levels, each as wide as its count's share of ``total``: drawing only. */
+/**
+ * One bar of four levels, each as wide as its count's share of ``total``: drawing only, from
+ * the API's own counts. The level a reader points at - a segment, or its row - keeps its
+ * colour while the others dim, and a bubble over the bar gives its count (DESIGN_PROMPT §6.1),
+ * at the bar's start, middle or end, whichever is nearest the segment: V2 sets no inline style,
+ * so the bubble is placed by attribute. The bar's name says every count for a screen reader.
+ */
 function StackBar({
   counts,
   total,
   lit,
+  onLight,
   label,
 }: {
   counts: Record<LevelKey, number>;
   total: number;
-  lit: LevelKey | null;
+  lit: { level: LevelKey; focus: boolean } | null;
+  onLight: (lit: { level: LevelKey; focus: boolean } | null) => void;
   label: string;
 }) {
   const hatch = useId();
@@ -228,33 +252,48 @@ function StackBar({
     },
     [],
   );
+  const shown = lit ? segments.find((segment) => segment.level === lit.level) : undefined;
+  const middle = shown ? shown.x + shown.width / 2 : 50;
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      className={w.stack}
-      viewBox="0 0 100 10"
-      preserveAspectRatio="none"
+    <div
+      className={w.stackFrame}
+      data-tip={
+        shown
+          ? t('{0}: {1} of {2}', t(LEVEL_LABEL[shown.level]), counts[shown.level], total)
+          : undefined
+      }
+      // Shown while a segment or its row is lit; hover and focus elsewhere add nothing.
+      data-tip-show={shown !== undefined}
+      data-tip-at={middle < 34 ? 'start' : middle > 66 ? 'end' : undefined}
     >
-      <defs>
-        <Hatch id={hatch} />
-      </defs>
-      {segments.map(({ level, x: from, width }) => (
-        <rect
-          key={level}
-          x={from}
-          y={0}
-          width={width}
-          height={10}
-          className={w.segment}
-          data-level={level}
-          data-dim={lit !== null && lit !== level}
-          fill={level === 'not_assessed' ? `url(#${hatch})` : undefined}
-        >
-          <title>{t('{0}: {1} of {2}', t(LEVEL_LABEL[level]), counts[level], total)}</title>
-        </rect>
-      ))}
-    </svg>
+      <svg
+        role="img"
+        aria-label={label}
+        className={w.stack}
+        viewBox="0 0 100 10"
+        preserveAspectRatio="none"
+        data-grow="x"
+      >
+        <defs>
+          <Hatch id={hatch} />
+        </defs>
+        {segments.map(({ level, x: from, width }) => (
+          <rect
+            key={level}
+            x={from}
+            y={0}
+            width={width}
+            height={10}
+            className={w.segment}
+            data-level={level}
+            data-dim={lit !== null && lit.level !== level}
+            fill={level === 'not_assessed' ? `url(#${hatch})` : undefined}
+            onMouseEnter={() => onLight({ level, focus: false })}
+            onMouseLeave={() => onLight(null)}
+          />
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -278,7 +317,7 @@ function Hatch({ id }: { id: string }) {
 function AssessedCard({ data }: { data: PortfolioSummary }) {
   const hatch = useId();
   return (
-    <section aria-labelledby="assessed-title" className={cx(w.card, w.narrow)}>
+    <section aria-labelledby="assessed-title" className={cx(w.card, w.narrow)} data-rise="">
       <div>
         <h2 id="assessed-title" className={w.cardTitle}>
           {t('Who is assessed')}
@@ -290,12 +329,16 @@ function AssessedCard({ data }: { data: PortfolioSummary }) {
       <div className={w.pair}>
         <div className={w.pairTile} data-kind="assessed">
           <span className={w.pairLabel}>{t('Assessed')}</span>
-          <span className={w.pairValue}>{count(data.eligible_accounts)}</span>
+          <span className={w.pairValue}>
+            <CountUp value={data.eligible_accounts} format={whole} />
+          </span>
           <span className={w.pairSub}>{t('active or past due')}</span>
         </div>
         <div className={w.pairTile} data-kind="not_assessed">
           <span className={w.pairLabel}>{t(LEVEL_LABEL.not_assessed)}</span>
-          <span className={w.pairValue}>{count(data.excluded_accounts)}</span>
+          <span className={w.pairValue}>
+            <CountUp value={data.excluded_accounts} format={whole} />
+          </span>
           <span className={w.pairSub}>{t('no active paid subscription')}</span>
         </div>
       </div>
@@ -387,7 +430,11 @@ function CurrencyCard({ c }: { c: CurrencySummary }) {
     },
   ] as const;
   return (
-    <article aria-label={t('{=0} recurring revenue', c.currency)} className={w.currency}>
+    <article
+      aria-label={t('{=0} recurring revenue', c.currency)}
+      className={w.currency}
+      data-rise=""
+    >
       <div className={w.currencyHead}>
         <span className={w.currencyCode} translate="no">
           {c.currency}
@@ -424,7 +471,7 @@ function CurrencyCard({ c }: { c: CurrencySummary }) {
 /** The renewal windows of the rules: the API's counts, not amounts. */
 function Renewals({ data }: { data: PortfolioSummary }) {
   return (
-    <section aria-labelledby="renewals-title" className={cx(w.card, w.narrow)}>
+    <section aria-labelledby="renewals-title" className={cx(w.card, w.narrow)} data-rise="">
       <div>
         <h2 id="renewals-title" className={w.cardTitle}>
           {t('Upcoming renewals')}
@@ -467,7 +514,7 @@ function Renewals({ data }: { data: PortfolioSummary }) {
 function Rules({ data }: { data: PortfolioSummary }) {
   const { methodology } = data;
   return (
-    <section aria-labelledby="rules-title" className={cx(w.card, w.wide)}>
+    <section aria-labelledby="rules-title" className={cx(w.card, w.wide)} data-rise="">
       <div className={w.cardHead}>
         <h2 id="rules-title" className={w.cardTitle}>
           {t('How accounts are assessed')}
