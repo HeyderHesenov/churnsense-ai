@@ -110,6 +110,7 @@ export function HistoryChart({
                       height={height}
                       className={w.historyFill}
                       data-level={level}
+                      data-grow="y"
                     />
                   </svg>
                   <span className={w.historyNode} data-level={level} />

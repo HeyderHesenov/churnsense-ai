@@ -646,6 +646,59 @@
   padding: 0;
   list-style: none;
 }
+/* Two signal cards a row on a wide screen, each as tall as its neighbour (the artboard). */
+@media (min-width: 1180px) {
+  .signals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+}
+/* "Where to look first.": a note tinted by the account's level. */
+.lookFirst {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+}
+.lookFirst[data-level='attention'] {
+  border-color: var(--level-attention-line);
+  background: var(--level-attention-soft);
+}
+.lookFirst[data-level='watch'] {
+  border-color: var(--level-watch-line);
+  background: var(--level-watch-soft);
+}
+.lookIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-9);
+  background: rgba(24, 151, 174, 0.12);
+  color: var(--accent-text);
+}
+.lookText {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.lookText strong {
+  color: var(--ink);
+}
+.renewalLine[data-level='attention'] {
+  color: var(--level-attention-ink);
+}
+.renewalLine[data-level='watch'] {
+  color: var(--level-watch-ink);
+}
 .signal {
   display: flex;
   flex-direction: column;

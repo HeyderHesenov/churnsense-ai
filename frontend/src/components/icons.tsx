@@ -116,6 +116,11 @@ export const icons = {
       <path d="M5 12h14M13 6l6 6-6 6" />
     </Icon>
   ),
+  arrowLeft: (p: IconProps) => (
+    <Icon strokeWidth={2} {...p}>
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </Icon>
+  ),
   arrowUpRight: (p: IconProps) => (
     <Icon strokeWidth={2} {...p}>
       <path d="M7 17L17 7M9 7h8v8" />

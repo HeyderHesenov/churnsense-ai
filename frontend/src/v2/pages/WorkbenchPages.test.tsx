@@ -306,10 +306,10 @@ describe('an account', () => {
     server.use(v2Refuse('get', ACCOUNT, 404, 'not_found'));
     renderV2('/v2/account?id=DEMO-ACC-999999');
     expect(await screen.findByText('There is no such account')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to the accounts' })).toHaveAttribute(
-      'href',
-      '/v2/accounts',
-    );
+    // The way back is in the top bar and under the message, as in the artboard.
+    for (const back of screen.getAllByRole('link', { name: 'Back to the accounts' })) {
+      expect(back).toHaveAttribute('href', '/v2/accounts');
+    }
   });
 
   it('asks for nothing without an ID', async () => {

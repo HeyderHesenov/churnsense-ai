@@ -7,10 +7,10 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { param, useParams } from '../../app/params';
+import { icons } from '../../components/icons';
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
 import { CopyId } from '../../components/ui/CopyId';
-import { InfoNote } from '../../components/ui/InfoNote';
 import { Page } from '../../components/ui/Page';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
@@ -111,7 +111,12 @@ function Frame({
 }) {
   return (
     <>
-      <Header section={t(SECTION)} page={page} pageAsWritten={asWritten} />
+      <Header section={t(SECTION)} page={page} pageAsWritten={asWritten}>
+        <ButtonLink to="/v2/accounts" variant="secondary" size="sm">
+          <icons.arrowLeft size={14} />
+          {t('Back to the accounts')}
+        </ButtonLink>
+      </Header>
       <Page>
         {/* Where a retry leaves focus: here in every state, so it survives the reload. */}
         <h2 id={TITLE_ID} tabIndex={-1} className="sr">
@@ -157,6 +162,8 @@ function Detail({
   const { subscription: sub, latest, assessment } = data;
   const step = nextStep(data.next_step_context, assessment, sub.status);
   const profile = [latest.segment, latest.company_size_band, latest.industry].filter(Boolean);
+  // The renewal line takes the colour of the API's own renewal signal, if it gave one.
+  const renewal = assessment.indicators.find((i) => i.code === 'renewal_due')?.severity;
   return (
     <>
       <div className={w.hero}>
@@ -188,14 +195,22 @@ function Detail({
         <div className={w.heroSide}>
           <span className={w.pairLabel}>{t('MRR · {=0}', sub.currency)}</span>
           <span className={w.amountLarge}>{amount(sub.mrr, sub.currency)}</span>
-          <span className={w.cardSub}>{renewalLine(sub)}</span>
+          <span className={cx(w.cardSub, w.renewalLine)} data-level={renewal}>
+            {renewalLine(sub)}
+          </span>
         </div>
       </div>
       <DatasetBanner dataset={data.dataset} />
 
-      <InfoNote title={t('Where to look first.')}>
-        <span lang={step.lang}>{step.text}</span>
-      </InfoNote>
+      {/* Tinted by the account's level, as in the artboard: where to start, never why. */}
+      <div role="note" className={w.lookFirst} data-level={assessment.level ?? 'not_assessed'}>
+        <span className={w.lookIcon} aria-hidden="true">
+          <icons.search size={15} />
+        </span>
+        <p className={w.lookText}>
+          <strong>{t('Where to look first.')}</strong> <span lang={step.lang}>{step.text}</span>
+        </p>
+      </div>
 
       <div className={styles.grid2}>
         <Card titleId="subscription-title">
@@ -357,7 +372,7 @@ function Signal({ indicator }: { indicator: Indicator }) {
   const shown = observedText(indicator);
   const said = explanation(indicator);
   return (
-    <li className={w.signal} data-level={indicator.severity}>
+    <li className={w.signal} data-level={indicator.severity} data-rise="">
       <div className={styles.row}>
         <LevelBadge level={indicator.severity} />
         <span className={styles.strong}>{title}</span>
