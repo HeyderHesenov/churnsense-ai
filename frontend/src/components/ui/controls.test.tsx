@@ -96,6 +96,25 @@ describe('Segmented', () => {
       'false',
     );
   });
+
+  it('changes nothing for the option already chosen, as a native select', async () => {
+    const onChange = vi.fn();
+    render(
+      <Segmented
+        label="Measure"
+        value="customers"
+        onChange={onChange}
+        options={[
+          { value: 'customers', label: 'Customers' },
+          { value: 'charges', label: 'Monthly charges' },
+        ]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Customers' }));
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Monthly charges' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('charges');
+  });
 });
 
 describe('Tabs', () => {

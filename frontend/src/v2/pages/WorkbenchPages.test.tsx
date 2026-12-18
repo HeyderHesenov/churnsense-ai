@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { navigate } from '../../app/router';
+import { entriesAdded } from '../../test/history';
 import { recordRequests, server } from '../../test/server';
 import { renderV2 } from '../test/render';
 import {
@@ -195,6 +196,36 @@ describe('the account list', () => {
     await userEvent.click(screen.getByRole('button', { name: /Next page/ }));
     await waitFor(() => expect(queries.at(-1)?.get('page')).toBe('2'));
     expect(window.location.search).toContain('page=2');
+  });
+
+  it('leaves the page, the address and the API alone for a control’s chosen option', async () => {
+    const queries = listQueries();
+    server.use(v2Respond('get', ACCOUNTS, () => accountPage({ page: 4 })));
+    renderV2('/v2/accounts?page=4');
+    await screen.findByRole('row', { name: /Synthetic Copper Works/ });
+    const asked = queries.length;
+    const added = entriesAdded();
+
+    const chosen = [
+      ['Rows per page', '25'],
+      ['Currency', 'All'],
+      ['Order', 'Priority'],
+      ['Renewing within', 'Any time'],
+    ] as const;
+    for (const [group, name] of chosen) {
+      const button = within(screen.getByRole('group', { name: group })).getByRole('button', {
+        name,
+      });
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(button);
+    }
+
+    expect(window.location.search).toBe('?page=4');
+    expect(added()).toBe(0);
+    expect(screen.getByText('Page 4 of 20 · 500 accounts')).toBeInTheDocument();
+    // A change would have asked at once; give it the chance before saying none was sent.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(queries).toHaveLength(asked);
   });
 
   it('reads a linked view from the address', async () => {
