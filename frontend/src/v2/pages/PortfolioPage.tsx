@@ -124,9 +124,10 @@ function Summary({ data }: { data: PortfolioSummary }) {
 /** The accounts by rule level: one bar drawn from the API's counts, each level a way into the list. */
 function LevelCard({ data }: { data: PortfolioSummary }) {
   const [{ currency }, set] = useParams(PORTFOLIO_PARAMS);
-  // The level a reader points at: its segment and row stay lit, the others dim. A row in
-  // keyboard focus also shows its segment's bubble, as a pointer over the segment does.
-  const [lit, setLit] = useState<{ level: LevelKey; focus: boolean } | null>(null);
+  // The level a reader points at - a pointer over its segment or row, or its row in keyboard
+  // focus, alike: its segment and row stay lit, the others dim, and the bar's bubble gives
+  // its count.
+  const [lit, setLit] = useState<LevelKey | null>(null);
   const chosen = data.currencies.find((c) => c.currency === currency) ?? null;
   const total = chosen ? chosen.accounts : data.total_accounts;
   const eligible = chosen ? chosen.eligible_accounts : data.eligible_accounts;
@@ -195,10 +196,10 @@ function LevelCard({ data }: { data: PortfolioSummary }) {
             key={level}
             to={to(level)}
             className={w.levelRow}
-            data-dim={lit !== null && lit.level !== level}
-            onMouseEnter={() => setLit({ level, focus: false })}
+            data-dim={lit !== null && lit !== level}
+            onMouseEnter={() => setLit(level)}
             onMouseLeave={() => setLit(null)}
-            onFocus={() => setLit({ level, focus: true })}
+            onFocus={() => setLit(level)}
             onBlur={() => setLit(null)}
           >
             <span className={w.swatch} data-level={level} aria-hidden="true" />
@@ -241,8 +242,8 @@ function StackBar({
 }: {
   counts: Record<LevelKey, number>;
   total: number;
-  lit: { level: LevelKey; focus: boolean } | null;
-  onLight: (lit: { level: LevelKey; focus: boolean } | null) => void;
+  lit: LevelKey | null;
+  onLight: (level: LevelKey | null) => void;
   label: string;
 }) {
   const hatch = useId();
@@ -257,7 +258,7 @@ function StackBar({
     },
     [],
   );
-  const shown = lit ? segments.find((segment) => segment.level === lit.level) : undefined;
+  const shown = lit ? segments.find((segment) => segment.level === lit) : undefined;
   const middle = shown ? shown.x + shown.width / 2 : 50;
   return (
     <div
@@ -291,9 +292,9 @@ function StackBar({
             height={10}
             className={w.segment}
             data-level={level}
-            data-dim={lit !== null && lit.level !== level}
+            data-dim={lit !== null && lit !== level}
             fill={level === 'not_assessed' ? `url(#${hatch})` : undefined}
-            onMouseEnter={() => onLight({ level, focus: false })}
+            onMouseEnter={() => onLight(level)}
             onMouseLeave={() => onLight(null)}
           />
         ))}

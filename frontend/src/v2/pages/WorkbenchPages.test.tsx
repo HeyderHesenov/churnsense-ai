@@ -73,6 +73,34 @@ describe('the portfolio', () => {
     expect(screen.getByText(/Synthetic preview data: every account/)).toBeInTheDocument();
   });
 
+  it('lights the level a reader points at or tabs to, the bubble giving its count', async () => {
+    server.use(v2Answer('get', SUMMARY, summary()));
+    renderV2('/v2/portfolio');
+    const levelCard = await screen.findByRole('region', { name: 'Accounts by rule level' });
+    const rows = within(levelCard).getByRole('group', { name: 'Accounts by rule level' });
+    const row = (name: string) => within(rows).getByText(name).closest('a') as HTMLElement;
+    const bubble = levelCard.querySelector('[data-tip-show]') as HTMLElement;
+    expect(bubble).toHaveAttribute('data-tip-show', 'false');
+
+    // A row in keyboard focus.
+    act(() => row('Watch').focus());
+    expect(bubble).toHaveAttribute('data-tip-show', 'true');
+    expect(bubble).toHaveAttribute('data-tip', 'Watch: 79 of 500');
+    expect(row('Watch')).toHaveAttribute('data-dim', 'false');
+    expect(row('Attention')).toHaveAttribute('data-dim', 'true');
+    act(() => row('Watch').blur());
+    expect(bubble).toHaveAttribute('data-tip-show', 'false');
+    expect(row('Attention')).toHaveAttribute('data-dim', 'false');
+
+    // A pointer over a segment of the bar.
+    const segment = levelCard.querySelector('rect[data-level="attention"]') as SVGRectElement;
+    await userEvent.hover(segment);
+    expect(bubble).toHaveAttribute('data-tip', 'Attention: 184 of 500');
+    expect(row('Watch')).toHaveAttribute('data-dim', 'true');
+    await userEvent.unhover(segment);
+    expect(bubble).toHaveAttribute('data-tip-show', 'false');
+  });
+
   it('says so when the summary cannot be loaded, and loads it again', async () => {
     let calls = 0;
     server.use(
