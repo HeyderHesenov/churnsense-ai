@@ -83,7 +83,7 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
   const shownPath = useRef(pathname);
   // Each page's cards rise as it opens, then stay still (lib/motion).
   useEffect(() => {
-    allowEntrance(PAGE_MS);
+    allowEntrance(main.current, PAGE_MS);
   }, [pathname]);
   useEffect(() => {
     if (shownPath.current === pathname) return;

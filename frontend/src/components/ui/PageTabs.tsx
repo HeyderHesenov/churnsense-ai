@@ -11,7 +11,15 @@
  * Only the chosen tab is in the tab order; the arrow keys move between tabs and
  * choose as they go, wrapping at the ends, and Home and End jump (as ``Tabs``).
  */
-import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { param, useParams, type Param } from '../../app/params';
 import { allowEntrance, TAB_MS } from '../../lib/motion';
 import styles from './PageTabs.module.css';
@@ -103,11 +111,14 @@ export function PageTabs<T extends string>({
   );
 
   // A newly chosen tab's cards rise as the page's do (lib/motion); not on the first showing.
+  // Only the panel's window opens: the cards around the tabs have risen once already. Set
+  // before the browser paints, so the new cards never show a frame still in place.
+  const panel = useRef<HTMLDivElement>(null);
   const shownTab = useRef(value);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (shownTab.current === value) return;
     shownTab.current = value;
-    allowEntrance(TAB_MS);
+    allowEntrance(panel.current, TAB_MS);
   }, [value]);
 
   // The strip scrolls sideways on a narrow screen: keep the chosen tab in it.
@@ -186,6 +197,7 @@ export function PageTabs<T extends string>({
         </div>
       </div>
       <div
+        ref={panel}
         role="tabpanel"
         id={panelId}
         aria-labelledby={tabId(selectedIndex)}
