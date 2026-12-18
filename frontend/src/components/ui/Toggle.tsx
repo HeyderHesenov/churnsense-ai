@@ -74,6 +74,8 @@ export function RemovableChip({ label, onRemove, children }: RemovableChipProps)
 export interface Option<T extends string> {
   value: T;
   label: string;
+  /** Not available now (say, an order that needs a currency first): shown, never chosen. */
+  disabled?: boolean;
 }
 
 interface SegmentedProps<T extends string> {
@@ -107,6 +109,7 @@ export function Segmented<T extends string>({
           type="button"
           className={styles.seg}
           aria-pressed={option.value === value}
+          disabled={option.disabled}
           onClick={() => onChange(option.value)}
         >
           {option.label}

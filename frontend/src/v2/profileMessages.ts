@@ -155,7 +155,6 @@ export const LOCAL_MESSAGES: Messages = {
 
 /** The public demo's own sentences, its sessions' and their refusals'. */
 export const PUBLIC_MESSAGES: Messages = {
-  'Demo home': ['Demonun əsas səhifəsi', 'Главная демо'],
   'What this demo holds': ['Bu demoda nə var', 'Что есть в демо'],
   'Demo workflow': ['Demo iş axını', 'Демо-процесс'],
   demo: ['demo', 'демо'],

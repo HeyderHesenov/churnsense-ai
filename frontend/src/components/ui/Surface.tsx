@@ -20,7 +20,12 @@ interface CardProps {
 
 export function Card({ titleId, children, variant = 'standard', className }: CardProps) {
   return (
-    <section aria-labelledby={titleId} className={cx(styles.card, styles[variant], className)}>
+    // data-rise: the card rises into place as its page opens (styles/base.css, lib/motion).
+    <section
+      aria-labelledby={titleId}
+      className={cx(styles.card, styles[variant], className)}
+      data-rise=""
+    >
       {children}
     </section>
   );
@@ -121,9 +126,20 @@ export function StatTile({
       {sub && <span className={styles.tileSub}>{sub}</span>}
     </>
   );
-  if (!link) return <div className={classes}>{body}</div>;
+  if (!link)
+    return (
+      <div className={classes} data-rise="">
+        {body}
+      </div>
+    );
   return (
-    <Link to={link.to} aria-describedby={descriptionId} className={classes} onClick={link.onFollow}>
+    <Link
+      to={link.to}
+      aria-describedby={descriptionId}
+      className={classes}
+      onClick={link.onFollow}
+      data-rise=""
+    >
       {body}
       <span id={descriptionId} hidden>
         {link.description}

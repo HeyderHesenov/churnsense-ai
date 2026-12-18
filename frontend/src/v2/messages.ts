@@ -68,6 +68,10 @@ export const V2_SHARED: Messages = {
   'Synthetic demo data': ['Sintetik demo məlumatları', 'Синтетические демо-данные'],
   'Snapshot {0}': ['Vəziyyət tarixi {0}', 'Срез {0}'],
   '{0} generated accounts': ['{0} yaradılmış hesab', 'Сгенерировано аккаунтов: {0}'],
+  '{0} · seed {1} · {2} snapshots, {3} days apart': [
+    '{0} · seed {1} · {2} vəziyyət, {3} gün ara ilə',
+    '{0} · seed {1} · {2} {2|срез|среза|срезов} с интервалом {3} {3|день|дня|дней}',
+  ],
   'Not your uploaded file, not real customers': [
     'Yüklədiyiniz fayl deyil, real müştərilər deyil',
     'Не ваш загруженный файл и не реальные клиенты',

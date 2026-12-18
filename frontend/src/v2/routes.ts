@@ -33,6 +33,14 @@ export const V2_ROUTES: readonly V2Route[] = [
     page: lazy(() => import('./pages/HomePage')),
   },
   {
+    path: '/v2/about',
+    label: COPY.footLink,
+    description: COPY.homeDescription,
+    group: 'Start',
+    icon: 'overview',
+    page: lazy(() => import('./pages/HomePage')),
+  },
+  {
     path: '/v2/data-hub',
     label: 'Data Hub',
     description: 'Check an account file',

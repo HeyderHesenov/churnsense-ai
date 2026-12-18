@@ -115,12 +115,18 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
     'aria-pressed',
     'true',
   );
-  await page.getByRole('combobox', { name: 'Currency' }).selectOption('USD');
+  await page
+    .getByRole('group', { name: 'Currency' })
+    .getByRole('button', { name: 'USD', exact: true })
+    .click();
   await expect(page).toHaveURL(/currency=USD/);
   const rows = page.getByRole('table').getByRole('row');
   await expect(rows.nth(1)).toContainText('Attention');
   await expect(rows.nth(1)).toContainText('$');
-  await page.getByRole('combobox', { name: 'Order' }).selectOption('mrr_desc');
+  await page
+    .getByRole('group', { name: 'Order' })
+    .getByRole('button', { name: 'Highest MRR', exact: true })
+    .click();
   await expect(page).toHaveURL(/sort=mrr_desc/);
   expect(await axe(page), 'accounts').toEqual([]);
   await expect(page.getByText('UPLOAD-ONLY-1')).toHaveCount(0);

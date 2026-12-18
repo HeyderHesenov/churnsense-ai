@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { param, useParams, type Param } from '../../app/params';
+import { allowEntrance, TAB_MS } from '../../lib/motion';
 import styles from './PageTabs.module.css';
 
 export interface PageTab<T extends string> {
@@ -100,6 +101,14 @@ export function PageTabs<T extends string>({
     0,
     tabs.findIndex((tab) => tab.value === value),
   );
+
+  // A newly chosen tab's cards rise as the page's do (lib/motion); not on the first showing.
+  const shownTab = useRef(value);
+  useEffect(() => {
+    if (shownTab.current === value) return;
+    shownTab.current = value;
+    allowEntrance(TAB_MS);
+  }, [value]);
 
   // The strip scrolls sideways on a narrow screen: keep the chosen tab in it.
   // Only the strip moves, never the window (scrollIntoView would scroll both).

@@ -109,16 +109,19 @@
   font-size: 13px;
   color: var(--muted);
 }
+/* The bar's frame carries its bubble (data-tip); nothing here clips it. */
+.stackFrame {
+  display: block;
+}
 .stack {
   display: block;
   width: 100%;
   height: 18px;
   border-radius: 9px;
-  overflow: hidden;
 }
+/* No fill on "Not assessed": its rect's own fill attribute, the hatch, applies. */
 .segment {
-  fill: var(--level-none);
-  transition: opacity 0.12s ease;
+  transition: opacity 0.15s ease;
 }
 .segment[data-level='attention'] {
   fill: var(--level-attention);
@@ -126,12 +129,12 @@
 .segment[data-level='watch'] {
   fill: var(--level-watch);
 }
-.segment[data-level='not_assessed'] {
-  fill: unset;
+.segment[data-level='no_signals'] {
+  fill: var(--level-none);
 }
 .segment[data-dim='true'],
 .levelRow[data-dim='true'] {
-  opacity: 0.4;
+  opacity: 0.3;
 }
 .hatchBack {
   fill: var(--level-unassessed);
@@ -450,8 +453,18 @@
 }
 
 /* --- account list ------------------------------------------------------------------------ */
+/* The filters sit on one card, as in the artboard. */
 .filterBar {
   min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+@media (max-width: 600px) {
+  .filterBar {
+    padding: 14px;
+  }
 }
 .chipRows {
   display: flex;
@@ -462,6 +475,19 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+/* The account table's head line: how many match, and the order the API applied. */
+.tableHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 14px 18px 10px;
+  font-size: 12.5px;
+}
+.tableHead > :first-child {
+  font-size: 14px;
 }
 /* "Clear the filters" ends the chip row, as in the artboard. */
 .clearFilters {
@@ -619,6 +645,59 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* Two signal cards a row on a wide screen, each as tall as its neighbour (the artboard). */
+@media (min-width: 1180px) {
+  .signals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+}
+/* "Where to look first.": a note tinted by the account's level. */
+.lookFirst {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+}
+.lookFirst[data-level='attention'] {
+  border-color: var(--level-attention-line);
+  background: var(--level-attention-soft);
+}
+.lookFirst[data-level='watch'] {
+  border-color: var(--level-watch-line);
+  background: var(--level-watch-soft);
+}
+.lookIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-9);
+  background: rgba(24, 151, 174, 0.12);
+  color: var(--accent-text);
+}
+.lookText {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.lookText strong {
+  color: var(--ink);
+}
+.renewalLine[data-level='attention'] {
+  color: var(--level-attention-ink);
+}
+.renewalLine[data-level='watch'] {
+  color: var(--level-watch-ink);
 }
 .signal {
   display: flex;
@@ -875,6 +954,12 @@
  */
 .accountsFrame {
   container: accounts / inline-size;
+  /* The list fits its card at every width (a table above 1100px, cards below), so it needs no
+     scroll box: none, so a signal chip's bubble is never cut off (DESIGN_PROMPT §6.1).
+     div. outweighs the shared .tableWrap's overflow-x. */
+}
+div.accountsFrame {
+  overflow: visible;
 }
 @container accounts (max-width: 1100px) {
   table.accounts.accounts,

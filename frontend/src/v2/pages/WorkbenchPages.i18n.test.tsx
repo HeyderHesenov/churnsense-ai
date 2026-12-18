@@ -63,6 +63,8 @@ const KEPT = [
   'Works',
   'Pine',
   'Labs',
+  // The generator's seed: the design keeps the word in every language (banner source line).
+  'seed',
   // A status value a rule names inside its sentence (``{=0}``), such as ``past_due``.
   ...STATUSES.flatMap((status) => status.split('_')),
 ];
@@ -230,7 +232,11 @@ describe('the account list', () => {
       'true',
     );
     expect(screen.getByRole('button', { name: 'Пробный период 22' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Порядок' })).toHaveValue('renewal_asc');
+    expect(
+      within(screen.getByRole('group', { name: 'Порядок' })).getByRole('button', {
+        name: 'Ближайшее продление',
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
     // AC-4: the caption's count, in a Russian plural.
     expect(screen.getByText(/^Найдено: 22 аккаунта\./)).toBeInTheDocument();
     expect(screen.getByText('Страница 1 из 1 · 22 аккаунта')).toBeInTheDocument();

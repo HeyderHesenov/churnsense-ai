@@ -195,7 +195,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     const stale = await browser.newContext({ baseURL, storageState: before });
     try {
       const page = await stale.newPage();
-      await page.goto('/v2'); // the home page asks for nothing, a session least of all
+      await page.goto('/v2/about'); // the About page asks for nothing, a session least of all
       expect(await sessionCookie(stale)).not.toBeNull();
       expect((await get(page, `${W}/status`)).status).toBe(401);
     } finally {

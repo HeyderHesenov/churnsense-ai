@@ -81,6 +81,7 @@ SUMMARY: Final = "/api/v2/portfolio/summary"
 #: The V2 addresses a reader may open or reload directly (``src/v2``).
 V2_PAGES: Final = (
     "/v2",
+    "/v2/about",
     "/v2/data-hub",
     "/v2/portfolio",
     "/v2/accounts",

@@ -19,7 +19,7 @@ export const V2_PREVIEW: boolean = import.meta.env.VITE_CHURNSENSE_V2_PREVIEW ==
  * The public V2 demo switch: off unless the build is made with
  * ``VITE_CHURNSENSE_V2_PUBLIC=1`` (``npm run build:public-v2``, into ``build/public-v2``).
  *
- * The same seven pages as the local preview, for an anonymous visitor of the public
+ * The same eight pages as the local preview, for an anonymous visitor of the public
  * synthetic demo: the workflow pages run on a workspace of the visitor's own session
  * (``public/session``), and every sentence that is true only of a local preview has a
  * public counterpart (``profile``). Like ``V2_PREVIEW``, it is written into the bundle at
@@ -38,6 +38,21 @@ export const V2_ON: boolean = V2_PREVIEW || V2_PUBLIC;
 
 /** The address every V2 page lives under. */
 export const V2_ROOT = '/v2';
+
+/**
+ * Where the workspace opens. The public demo opens on the Portfolio (``/`` and ``/v2`` lead
+ * there); the local preview keeps its Preview home at ``/v2``.
+ */
+export const V2_HOME: string = V2_PUBLIC ? '/v2/portfolio' : V2_ROOT;
+
+/** The page that says what the workspace holds (``pages/HomePage``), at an address of its own. */
+export const V2_ABOUT_PAGE = '/v2/about';
+
+/**
+ * Where the sidebar footer's "About this demo" (or preview) leads: the public demo's About
+ * page, or the local preview's home, which says the same.
+ */
+export const V2_ABOUT: string = V2_PUBLIC ? V2_ABOUT_PAGE : V2_ROOT;
 
 /** Whether ``pathname`` is a V2 page's address. */
 export function isV2Path(pathname: string): boolean {

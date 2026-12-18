@@ -20,7 +20,8 @@ two open, and neither changes the other's routes.
 
 **What the open gate serves** (``churnsense.workspace.public_api``):
 
-1. The V2 page addresses (``churnsense.api.spa.V2_PAGES``).
+1. The V2 page addresses (``churnsense.api.spa.V2_PAGES``), and the public build's own
+   address of the dashboard's overview (``churnsense.api.spa.PUBLIC_V2_DASHBOARD_PAGES``).
 2. ``POST``/``DELETE /api/v2/session``: they create and revoke the caller's anonymous
    session.
 3. ``/api/v2/workflow/*``: every workflow route requires a usable session and holds a

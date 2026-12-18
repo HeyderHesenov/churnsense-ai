@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation } from '../../app/router';
+import { allowEntrance, PAGE_MS } from '../../lib/motion';
 import { readPreference, writePreference } from '../../lib/preferences';
 import { SMALL_SCREEN, useMediaQuery } from '../../lib/useMediaQuery';
 import { Toaster } from '../ui/Toast';
@@ -80,6 +81,10 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
   // A new page starts at the top, with focus on it so a screen reader
   // announces it. Not on the first load: that page has focus already.
   const shownPath = useRef(pathname);
+  // Each page's cards rise as it opens, then stay still (lib/motion).
+  useEffect(() => {
+    allowEntrance(PAGE_MS);
+  }, [pathname]);
   useEffect(() => {
     if (shownPath.current === pathname) return;
     shownPath.current = pathname;
@@ -128,6 +133,8 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
           tabIndex={-1}
           id={MAIN_ID}
           inert={small && drawerOpen}
+          // Entrance animations run only while "on" (lib/motion); set from there, not here.
+          data-anim="on"
         >
           {children}
         </main>

@@ -67,10 +67,11 @@ PAGES: tuple[str, ...] = (
 )
 
 #: The V2 workspace's pages, one route each - only where the public synthetic V2 gate
-#: is open. The same seven addresses as the front end's V2 routes
+#: is open. The same eight addresses as the front end's V2 routes
 #: (``frontend/src/v2/routes.ts``) and the local preview's (``scripts/v2_preview.py``).
 V2_PAGES: tuple[str, ...] = (
     "/v2",
+    "/v2/about",
     "/v2/data-hub",
     "/v2/portfolio",
     "/v2/accounts",
@@ -78,6 +79,11 @@ V2_PAGES: tuple[str, ...] = (
     "/v2/actions",
     "/v2/measure",
 )
+
+#: The dashboard's own pages that only the public V2 demo's build has at an address of
+#: their own: there ``/`` opens the demo, so the executive overview is at ``/overview``
+#: (``frontend/src/app/routes.ts``). Routed with the V2 pages, behind the same gate.
+PUBLIC_V2_DASHBOARD_PAGES: tuple[str, ...] = ("/overview",)
 
 #: A bundle file name: no separator, no leading dot, nothing a path could hide in.
 _ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
@@ -174,7 +180,7 @@ def reserved_segments(app: FastAPI) -> frozenset[str]:
     only give a browser's typo under it the shell instead of the JSON 404.
     """
     top_level = (path for route in app.routes if (path := getattr(route, "path", None)))
-    pages = frozenset((*PAGES, *V2_PAGES))
+    pages = frozenset((*PAGES, *V2_PAGES, *PUBLIC_V2_DASHBOARD_PAGES))
     return frozenset(
         path.split("/")[1] for path in (*app.openapi()["paths"], *top_level) if path not in pages
     )
@@ -206,8 +212,9 @@ def not_found_page(request: Request, exc: StarletteHTTPException) -> FileRespons
 def install(app: FastAPI, *, v2: bool = False) -> None:
     """Add the front end's routes to ``app``; call it after every API route.
 
-    ``v2`` adds the V2 pages too: pass ``public_gate.enabled()``, nothing else. Each V2
-    page checks the gate again on every request (``public_gate.require``). It also chooses
+    ``v2`` adds the V2 pages too, and the public build's own dashboard addresses
+    (``PUBLIC_V2_DASHBOARD_PAGES``): pass ``public_gate.enabled()``, nothing else. Each of
+    them checks the gate again on every request (``public_gate.require``). It also chooses
     the build every route here serves (``served``): ``PUBLIC_V2_DIST`` with the V2 pages,
     ``FRONTEND_DIST`` without them.
     """
@@ -215,7 +222,7 @@ def install(app: FastAPI, *, v2: bool = False) -> None:
     for path in PAGES:
         app.add_api_route(path, page, methods=["GET"], include_in_schema=False, name=f"page:{path}")
     if v2:
-        for path in V2_PAGES:
+        for path in (*V2_PAGES, *PUBLIC_V2_DASHBOARD_PAGES):
             app.add_api_route(
                 path,
                 page,

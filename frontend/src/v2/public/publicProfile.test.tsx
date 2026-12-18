@@ -11,7 +11,7 @@ import { overviewApi } from '../../test/overviewApi';
 import { renderAt } from '../../test/render';
 import { recordRequests, server } from '../../test/server';
 import { workflowApi, W } from '../test/workflowApi';
-import { accountDetail, summary, v2Answer } from '../test/v2Api';
+import { accountDetail, summary, SUMMARY, v2Answer } from '../test/v2Api';
 
 const PUBLIC = 'VITE_CHURNSENSE_V2_PUBLIC';
 const PREVIEW = 'VITE_CHURNSENSE_V2_PREVIEW';
@@ -87,9 +87,8 @@ describe('the public build’s switch', () => {
 
 describe('the public demo', () => {
   it('has its own group in the dashboard’s navigation, marked as the demo', async () => {
-    server.use(...overviewApi());
     const { App } = await publicBuild();
-    renderAt(<App />, '/');
+    renderAt(<App />, '/v2/about');
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     const group = within(nav).getByRole('group', { name: 'V2 Prototype' });
     expect(within(group).getByText('demo')).toBeInTheDocument();
@@ -97,62 +96,101 @@ describe('the public demo', () => {
     expect(within(group).getAllByRole('link')).toHaveLength(5);
   });
 
-  it('/ is replaced by /v2, the demo’s home, keeping the query and the fragment', async () => {
+  it('/ is replaced by the Portfolio, the demo’s home, keeping the query and the fragment', async () => {
+    server.use(v2Answer('get', SUMMARY, summary()));
     const seen = recordRequests();
     const { App } = await publicBuild();
     const entries = window.history.length;
     renderAt(<App />, '/?lang=az#top');
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Retention workspace demo' }),
-    ).toBeInTheDocument();
-    expect(window.location.pathname).toBe('/v2');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Portfolio' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/v2/portfolio');
     expect(window.location.search).toBe('?lang=az');
     expect(window.location.hash).toBe('#top');
     // The same entry, replaced: Back never returns to / to be sent on again.
     expect(window.history.length).toBe(entries);
-    // The dashboard's overview is never loaded on the way: nothing is asked of its API.
+    // The dashboard's overview is never loaded on the way, and no session is started: the
+    // Portfolio reads its summary alone.
     expect(seen.filter((url) => !url.pathname.startsWith('/api/v2/'))).toEqual([]);
-    expect(seen.filter((url) => url.pathname.startsWith('/api/v2/'))).toEqual([]);
+    expect(seen.map((url) => url.pathname)).toEqual([SUMMARY]);
   });
 
-  it('lists no overview and no guide, and keeps the other dashboard pages', async () => {
+  it('/v2 opens the Portfolio as well, replacing its entry', async () => {
+    server.use(v2Answer('get', SUMMARY, summary()));
+    const { App } = await publicBuild();
+    const entries = window.history.length;
+    renderAt(<App />, '/v2');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Portfolio' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/v2/portfolio');
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('lists the overview at /overview with the guide, and keeps the other dashboard pages', async () => {
     server.use(...overviewApi());
     const { App } = await publicBuild();
     renderAt(<App />, '/explorer');
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    // / opens the demo, so nothing links there; the overview has an address of its own.
     expect(nav.querySelector('a[href="/"]')).toBeNull();
-    expect(within(nav).queryByRole('link', { name: /^Executive overview:/ })).toBeNull();
+    expect(within(nav).getByRole('link', { name: /^Executive overview:/ })).toHaveAttribute(
+      'href',
+      '/overview',
+    );
     for (const page of ['/explorer', '/patterns', '/performance', '/simulator', '/batch']) {
       expect(nav.querySelector(`a[href="${page}"]`), page).not.toBeNull();
     }
-    expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
+    const guide = screen.getByRole('region', { name: 'Getting started' });
+    expect(within(guide).getByRole('link', { name: /See where risk sits/ })).toHaveAttribute(
+      'href',
+      '/overview',
+    );
     expect(document.querySelector('a[href="/"]')).toBeNull();
   });
 
-  it('an address no page has is the demo’s Not found, whose way back is /v2', async () => {
+  it('/overview is the executive overview, with its own sidebar item lit', async () => {
+    server.use(...overviewApi());
+    const { App } = await publicBuild();
+    renderAt(<App />, '/overview');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Where retention risk/ }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Sections' });
+    expect(within(nav).getByRole('link', { name: /^Executive overview:/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('an address no page has is the demo’s Not found, whose way back is the Portfolio', async () => {
     const seen = recordRequests();
     const { App } = await publicBuild();
     renderAt(<App />, '/no-such-page');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'There is no demo page here' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Demo home' })).toHaveAttribute('href', '/v2');
+    expect(screen.getByRole('link', { name: 'Portfolio' })).toHaveAttribute(
+      'href',
+      '/v2/portfolio',
+    );
     expect(document.querySelector('a[href="/"]')).toBeNull();
     expect(window.location.pathname).toBe('/no-such-page');
     expect(seen.filter((url) => url.pathname.startsWith('/api/v2/'))).toEqual([]);
   });
 
-  it('/v2 says what the demo is, and asks for no session', async () => {
+  it('/v2/about says what the demo is, and asks for no session', async () => {
     const seen = recordRequests();
     const { App } = await publicBuild();
-    renderAt(<App />, '/v2');
+    renderAt(<App />, '/v2/about');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Retention workspace demo' }),
     ).toBeInTheDocument();
     const card = screen.getByRole('region', { name: 'Public demo' });
     expect(within(card).getByRole('link', { name: 'About this demo' })).toHaveAttribute(
       'href',
-      '/v2',
+      '/v2/about',
+    );
+    // The breadcrumb names the page as the footer's link does.
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent(
+      'About this demo',
     );
     const about = screen.getByRole('list', { name: 'How this demo works' });
     const points = within(about)

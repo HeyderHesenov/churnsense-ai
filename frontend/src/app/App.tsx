@@ -12,15 +12,16 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { ErrorState, Skeleton } from '../components/ui/States';
 import { useLanguage } from '../i18n/lang';
 import { t } from '../i18n/shared';
-import { isV2Path, V2_ROOT } from '../v2/flag';
+import { isV2Path, V2_HOME } from '../v2/flag';
 import { navigate, useLocation } from './router';
-import { routeFor } from './routes';
+import { OVERVIEW_PATH, routeFor } from './routes';
 
 /**
  * The public V2 demo's build (``npm run build:public-v2``): there the V2 workspace is the
- * home. ``/`` is replaced by ``/v2``, and an address no page has gets the workspace's own
- * Not found page, whose way back is ``/v2`` - never the dashboard's overview. The other
- * dashboard pages stay at their addresses, secondary. Read here, like the switches below.
+ * home. ``/`` is replaced by the workspace's home (``V2_HOME``, the Portfolio), and an address
+ * no page has gets the workspace's own Not found page. The dashboard's pages stay at their
+ * addresses, secondary, the overview at ``/overview`` (``routes``). Read here, like the
+ * switches below.
  */
 const PUBLIC_V2 = import.meta.env.VITE_CHURNSENSE_V2_PUBLIC === '1';
 
@@ -44,7 +45,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
-  if (PUBLIC_V2 && pathname === '/') return <ToV2Home />;
+  if (PUBLIC_V2 && pathname === '/') return <Redirect to={V2_HOME} />;
   const route = routeFor(pathname);
   if (V2Workspace && (isV2Path(pathname) || (PUBLIC_V2 && !route))) {
     return (
@@ -70,15 +71,15 @@ export function App() {
 }
 
 /**
- * ``/`` in the public V2 demo's build: the same entry of the history becomes ``/v2``, the
- * demo's home, keeping the query (a language, say) and the fragment. Back does not return
- * to ``/``, so it never bounces.
+ * An address that only leads elsewhere (``/`` in the public V2 demo's build): the same entry
+ * of the history becomes ``to``, keeping the query (a language, say) and the fragment. Back
+ * does not return to the old address, so it never bounces.
  */
-function ToV2Home() {
+export function Redirect({ to }: { to: string }) {
   useEffect(() => {
     const { search, hash } = window.location;
-    navigate(`${V2_ROOT}${search}${hash}`, { replace: true });
-  }, []);
+    navigate(`${to}${search}${hash}`, { replace: true });
+  }, [to]);
   return <PageLoading />;
 }
 
@@ -98,7 +99,11 @@ function NotFound() {
         <PageHeader eyebrow={t('Not found')} title={t('There is no page here')}>
           {t('The address does not match any page of the dashboard.')}
         </PageHeader>
-        <ButtonLink to="/" variant="secondary" aria-label={t('Go to the executive overview')}>
+        <ButtonLink
+          to={OVERVIEW_PATH}
+          variant="secondary"
+          aria-label={t('Go to the executive overview')}
+        >
           {t('Executive overview')}
         </ButtonLink>
       </Page>

@@ -12,7 +12,7 @@
  * call those roles redundant (or wrongly treat table cells as interactive).
  */
 /* eslint-disable jsx-a11y-x/no-redundant-roles, jsx-a11y-x/no-interactive-element-to-noninteractive-role */
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { param, useParams, type Values } from '../../app/params';
 import { Link } from '../../app/router';
@@ -24,7 +24,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card } from '../../components/ui/Surface';
-import { ToggleChip } from '../../components/ui/Toggle';
+import { Segmented, ToggleChip } from '../../components/ui/Toggle';
 import { counted } from '../../i18n/translate';
 import { cx } from '../../lib/style';
 import {
@@ -69,10 +69,11 @@ export const ACCOUNT_PARAMS = {
 type State = Values<typeof ACCOUNT_PARAMS>;
 type LevelKey = (typeof LEVELS)[number];
 
+/** The orders as the design's segmented control names them; the note below explains each. */
 const SORT_LABEL = {
-  priority: 'Priority (rule level, then nearest renewal)',
+  priority: 'Priority',
   renewal_asc: 'Nearest renewal',
-  mrr_desc: 'Highest MRR (one currency)',
+  mrr_desc: 'Highest MRR',
 } as const;
 
 /** The caption's second sentence, by the order the API applied. */
@@ -172,47 +173,56 @@ export default function AccountsPage() {
               placeholder={t('Search ID or name')}
               maxLength={100}
             />
-            <NativeSelect
-              label={t('Currency')}
-              value={state.currency}
-              onChange={(currency) =>
-                set({
-                  currency,
-                  page: 1,
-                  sort: !currency && state.sort === 'mrr_desc' ? 'priority' : state.sort,
-                })
-              }
-              options={[
-                { value: '', label: t('All currencies') },
-                ...currencies.map((c) => ({ value: c, label: c })),
-              ]}
-            />
-            <NativeSelect
-              label={t('Order')}
-              value={state.sort}
-              onChange={(sort) => set({ sort: sort as State['sort'], page: 1 })}
-              options={SORTS.map((s) => ({
-                value: s,
-                label: t(SORT_LABEL[s]),
-                disabled: s === 'mrr_desc' && !state.currency,
-              }))}
-            />
+            <LabelledControl label={t('Currency')}>
+              <Segmented
+                label={t('Currency')}
+                small
+                value={state.currency}
+                onChange={(currency) =>
+                  set({
+                    currency,
+                    page: 1,
+                    sort: !currency && state.sort === 'mrr_desc' ? 'priority' : state.sort,
+                  })
+                }
+                options={[
+                  { value: '', label: t('All') },
+                  ...currencies.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            </LabelledControl>
+            <LabelledControl label={t('Order')}>
+              <Segmented
+                label={t('Order')}
+                small
+                value={state.sort}
+                onChange={(sort) => set({ sort, page: 1 })}
+                options={SORTS.map((s) => ({
+                  value: s,
+                  label: t(SORT_LABEL[s]),
+                  disabled: s === 'mrr_desc' && !state.currency,
+                }))}
+              />
+            </LabelledControl>
           </div>
           <div className={styles.filters}>
-            <NativeSelect
-              label={t('Renewing within')}
-              value={state.renewal_within_days === null ? '' : String(state.renewal_within_days)}
-              onChange={(days) =>
-                set({ renewal_within_days: days === '' ? null : Number(days), page: 1 })
-              }
-              options={[
-                { value: '', label: t('Any time') },
-                ...windowsWith(state.renewal_within_days).map((d) => ({
-                  value: String(d),
-                  label: t('{0} {0|day|days}', d),
-                })),
-              ]}
-            />
+            <LabelledControl label={t('Renewing within')}>
+              <Segmented
+                label={t('Renewing within')}
+                small
+                value={state.renewal_within_days === null ? '' : String(state.renewal_within_days)}
+                onChange={(days) =>
+                  set({ renewal_within_days: days === '' ? null : Number(days), page: 1 })
+                }
+                options={[
+                  { value: '', label: t('Any time') },
+                  ...windowsWith(state.renewal_within_days).map((d) => ({
+                    value: String(d),
+                    label: t('{0} {0|day|days}', d),
+                  })),
+                ]}
+              />
+            </LabelledControl>
             <SegmentField value={state.segment} onSettle={(segment) => set({ segment, page: 1 })} />
           </div>
           <div className={w.chipRows}>
@@ -368,11 +378,16 @@ function Results({
   }
   return (
     <Card titleId={TITLE_ID} variant="flush">
+      <div className={w.tableHead} aria-hidden="true">
+        <span className={styles.strong}>{t('{0} {0|account|accounts} match', listing.total)}</span>
+        <span className={styles.muted}>{t(ORDER_LINE[listing.sort])}</span>
+      </div>
       {/* The roles keep the table a table for screen readers where its rows are laid out as
           cards (a narrow frame), since a changed `display` drops the native table semantics. */}
       <div className={cx(styles.tableWrap, w.accountsFrame)} aria-busy={stale}>
         <table role="table" className={cx(styles.table, w.accounts)}>
-          <caption>
+          {/* Shown above the table as its head line; here for the table's own name. */}
+          <caption className="sr">
             {t('{0} {0|account|accounts} match.', listing.total)} {t(ORDER_LINE[listing.sort])}
           </caption>
           <thead role="rowgroup">
@@ -417,7 +432,12 @@ function Results({
           listing.pages,
           listing.total,
         )}
-        pageSize={{ value: listing.page_size, options: PAGE_SIZES, onChange: onPageSize }}
+        pageSize={{
+          value: listing.page_size,
+          options: PAGE_SIZES,
+          onChange: onPageSize,
+          segmented: true,
+        }}
       />
       <div className={styles.inset}>
         <Notes notes={listing.notes} />
@@ -485,7 +505,7 @@ function Row({ row }: { row: AccountRow }) {
                 data-tip={rest
                   .map((i) => `${t(LEVEL_LABEL[i.severity])} · ${signalTitle(i)}`)
                   .join('\n')}
-                data-tip-at="end"
+                data-tip-at="start"
               >
                 <span>{t('+{0} more', rest.length)}</span>
                 <span className="sr">
@@ -523,39 +543,13 @@ function Row({ row }: { row: AccountRow }) {
   );
 }
 
-interface NativeOption {
-  value: string;
-  label: string;
-  disabled?: boolean;
-}
-
-function NativeSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly NativeOption[];
-  onChange: (value: string) => void;
-}) {
-  const id = useId();
+/** A control under its visible name, as the filter bar's fields are. */
+function LabelledControl({ label, children }: { label: string; children: ReactNode }) {
   return (
     <span className={styles.label}>
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
-        className={styles.control}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      {/* The control is named by the same words (aria-label); this is the visible label. */}
+      <span aria-hidden="true">{label}</span>
+      {children}
     </span>
   );
 }
