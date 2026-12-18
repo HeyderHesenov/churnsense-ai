@@ -193,8 +193,9 @@ figure {
 /*
  * Entrance motion (DESIGN_PROMPT §6), once for every page: a card or tile marked
  * data-rise rises into place, each sibling 50 ms after the one before, up to the eighth;
- * a bar marked data-grow grows from its base. Only while the main column allows it
- * (lib/motion): afterwards nothing replays, and reduced motion stops it all (below).
+ * a bar marked data-grow grows from its base. Only while the main column, or a newly
+ * chosen tab's panel, allows it (lib/motion): afterwards nothing replays, and reduced
+ * motion stops it all (below).
  */
 @keyframes rise {
   from {
@@ -246,8 +247,13 @@ figure {
   transform-origin: 0 50%;
   animation: growx 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-main[data-anim='off'] [data-rise],
-main[data-anim='off'] [data-grow] {
+/*
+ * Once the page's window closes, everything in it stays still, except inside a region
+ * whose own window is open (a newly chosen tab's panel). Turning the animation back on
+ * restarts it, so the cards around the tabs are never switched back on.
+ */
+main[data-anim='off'] [data-rise]:not([data-anim='on'] *),
+main[data-anim='off'] [data-grow]:not([data-anim='on'] *) {
   animation: none;
 }
 

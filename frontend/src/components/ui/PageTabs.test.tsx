@@ -175,6 +175,36 @@ describe('PageTabs: the address', () => {
   });
 });
 
+describe('PageTabs: entrance motion', () => {
+  /** The page as the shell holds it: a main column whose own window has closed. */
+  function inClosedMain(search: string) {
+    window.history.replaceState(null, '', `/${search}`);
+    return render(
+      <main data-anim="off">
+        <Page />
+      </main>,
+    );
+  }
+
+  it('opens no window on the first showing', () => {
+    inClosedMain('?tab=risk');
+    expect(screen.getByRole('tabpanel')).not.toHaveAttribute('data-anim');
+  });
+
+  it('opens only the new panel on a change, never the page around the tabs', async () => {
+    const { container } = inClosedMain('');
+    await userEvent.click(tab(/^Drivers/));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-anim', 'on');
+    expect(container.querySelector('main')).toHaveAttribute('data-anim', 'off');
+  });
+
+  it('opens no window for the tab already chosen', async () => {
+    inClosedMain('');
+    await userEvent.click(tab(/^Summary/));
+    expect(screen.getByRole('tabpanel')).not.toHaveAttribute('data-anim');
+  });
+});
+
 describe('PageTabs: the keyboard', () => {
   it('moves and chooses with the arrow keys, wrapping at the ends', async () => {
     at('');

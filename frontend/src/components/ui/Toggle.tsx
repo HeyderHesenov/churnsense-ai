@@ -110,7 +110,11 @@ export function Segmented<T extends string>({
           className={styles.seg}
           aria-pressed={option.value === value}
           disabled={option.disabled}
-          onClick={() => onChange(option.value)}
+          // The option already chosen changes nothing, as a native select fires no change
+          // for it: a caller that resets the page or adds a history entry is never asked to.
+          onClick={() => {
+            if (option.value !== value) onChange(option.value);
+          }}
         >
           {option.label}
         </button>
