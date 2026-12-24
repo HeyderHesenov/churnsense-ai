@@ -1,5 +1,5 @@
 .disclosure {
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-12);
   background: var(--well);
 }
@@ -7,11 +7,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: var(--control-40);
   padding: 0 14px;
   border-radius: var(--radius-12);
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--type-13);
   font-weight: 550;
   list-style: none;
   cursor: pointer;
@@ -32,7 +32,7 @@
   width: 12px;
   color: var(--accent-text);
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: var(--type-15);
   line-height: 1;
   text-align: center;
 }
@@ -44,7 +44,23 @@
 }
 .body {
   padding: 4px 14px 14px;
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 1.55;
   color: var(--ink-2);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .disclosure {
+  background: transparent;
+}
+:global([data-look='v25']) .summary {
+  padding: 0;
+  color: var(--link);
+  font-weight: 600;
+}
+:global([data-look='v25']) .summary:hover {
+  color: var(--link-hover);
+}
+:global([data-look='v25']) .body {
+  padding: 0 0 8px;
 }

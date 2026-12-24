@@ -28,6 +28,7 @@
   --line-row: #182029;
   --line-soft: #1c232c;
   --line: #1f2730;
+  --line-panel: #1f2730;
   --line-input: #222a34;
   --line-strong: #2a3440;
   --line-hover: #3a4654;
@@ -198,6 +199,58 @@
   --radius-12: 12px;
   --radius-14: 14px;
   --radius-16: 16px;
+  /* Type sizes, named by their value, as the radii are; the small capitals' case and spacing. */
+  --type-9-5: 9.5px;
+  --type-10: 10px;
+  --type-10-5: 10.5px;
+  --type-11: 11px;
+  --type-11-5: 11.5px;
+  --type-12: 12px;
+  --type-12-5: 12.5px;
+  --type-13: 13px;
+  --type-13-5: 13.5px;
+  --type-14: 14px;
+  --type-14-5: 14.5px;
+  --type-15: 15px;
+  --type-22: 22px;
+  --type-23: 23px;
+  --type-24: 24px;
+  --type-26: 26px;
+  --type-28: 28px;
+  --type-30: 30px;
+  --type-32: 32px;
+  --type-40: 40px;
+  --caps: uppercase;
+  --caps-06: 0.06em;
+  --caps-07: 0.07em;
+  --caps-08: 0.08em;
+  --caps-1: 0.1em;
+  /* Heights of controls, named by their value here; a look may raise them (styles/v25.css) */
+  --control-40: 40px;
+  --control-36: 36px;
+  --control-34: 34px;
+  --control-32: 32px;
+  --control-30: 30px;
+  --chip-36: 36px;
+  --chip-28: 28px;
+  --copy-28: 28px;
+  --guide-close: 26px;
+  --field-34: 34px;
+  --field-36: 36px;
+
+  /* Grounds and inks of single parts */
+  --accent-hover: #1897ae;
+  --accent-tile: rgba(24, 151, 174, 0.12);
+  --accent-tile-on: rgba(24, 151, 174, 0.16);
+  --banner-glow: rgba(24, 151, 174, 0.07);
+  --level-hover: rgba(230, 237, 243, 0.04);
+  --unassessed-hatch: rgba(58, 69, 82, 0.18);
+  --lang-open: #10171f;
+  --lang-hover: #18202a;
+  --preview-card: #0e1319;
+  --chosen-ink: #e6edf3;
+  --radius-chip: 9px;
+
   --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
   --shadow-pop: 0 18px 40px rgba(0, 0, 0, 0.5);

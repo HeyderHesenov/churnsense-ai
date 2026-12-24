@@ -3,14 +3,14 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 34px;
+  min-height: var(--control-34);
   padding: 0 11px;
   border: 1px solid var(--line-input);
   border-radius: var(--radius-9);
   background: transparent;
   color: var(--muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -28,7 +28,7 @@
 
 /* A preset: a saved view, a little larger, on the card's ground. */
 .preset {
-  min-height: 36px;
+  min-height: var(--chip-36);
   padding: 0 12px;
   border-radius: var(--radius-10);
   background: var(--surface);
@@ -61,7 +61,7 @@
 
 .count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-11);
   font-weight: 400;
   color: var(--muted);
 }
@@ -71,7 +71,7 @@
   background: var(--accent-soft);
   color: var(--link);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-12);
   padding: 0 10px;
 }
 .removable:hover {
@@ -96,14 +96,14 @@
   border-radius: var(--radius-9);
 }
 .seg {
-  min-height: 32px;
+  min-height: var(--control-32);
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-7);
   background: transparent;
   color: var(--muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
@@ -117,9 +117,9 @@
   color: var(--ink);
 }
 .small .seg {
-  min-height: 30px;
+  min-height: var(--control-30);
   padding: 0 11px;
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 /*
  * On a phone a control wider than its card (longer words in Azerbaijani or
@@ -135,4 +135,35 @@
   .seg {
     flex: none;
   }
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .chip {
+  padding: 0 14px;
+  border-color: transparent;
+  border-radius: var(--radius-chip);
+  background: var(--raised);
+  color: var(--ink-2);
+}
+:global([data-look='v25']) .chip:hover {
+  background: var(--ghost-hover);
+}
+:global([data-look='v25']) .chip[aria-pressed='true'],
+:global([data-look='v25']) .seg[aria-pressed='true'] {
+  background: var(--chip-on);
+  color: var(--chosen-ink);
+}
+:global([data-look='v25']) .count,
+:global([data-look='v25']) .chip[aria-pressed='true'] .count {
+  color: inherit;
+}
+:global([data-look='v25']) .segmented {
+  padding: 3px;
+  border: 0;
+  background: var(--ground);
+}
+:global([data-look='v25']) .seg {
+  padding: 0 14px;
+  font-size: 14px;
+  color: var(--ink-2);
 }

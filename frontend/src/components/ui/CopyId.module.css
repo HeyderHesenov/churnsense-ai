@@ -3,8 +3,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--copy-28);
+  height: var(--copy-28);
   padding: 0;
   border: 1px solid var(--line-input);
   border-radius: var(--radius-7);

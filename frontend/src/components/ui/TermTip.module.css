@@ -17,7 +17,7 @@
   background: transparent;
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-11);
   font-weight: 600;
   line-height: 1;
   cursor: help;
@@ -48,7 +48,7 @@
   box-shadow: var(--shadow-term);
   color: var(--tip-ink);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   font-weight: 450;
   line-height: 1.5;
   letter-spacing: 0;

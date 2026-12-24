@@ -5,10 +5,10 @@
   padding: 6px 10px;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--type-10-5);
   font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: var(--caps-06);
+  text-transform: var(--caps);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -20,7 +20,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: var(--control-30);
   padding: 0;
   border: 0;
   background: transparent;
@@ -45,7 +45,7 @@
   padding: 2px 20px 12px;
 }
 .note {
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .pager {
@@ -55,21 +55,21 @@
   gap: 8px;
 }
 .rowsLabel {
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .pageSize {
-  height: 32px;
+  height: var(--control-32);
   padding: 0 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-8);
   background: var(--well);
-  font-size: 12px;
+  font-size: var(--type-12);
   cursor: pointer;
 }
 .pageButton {
-  width: 36px;
-  height: 36px;
+  width: var(--chip-36);
+  height: var(--chip-36);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -93,6 +93,15 @@
   min-width: 48px;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--ink-2);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .pageButton {
+  border-color: transparent;
+  background: var(--raised);
+}
+:global([data-look='v25']) .pagination {
+  padding: 8px 24px 16px;
 }

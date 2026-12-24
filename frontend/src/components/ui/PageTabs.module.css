@@ -68,7 +68,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--type-10-5);
   line-height: 1;
 }
 .tab[aria-selected='true'] .number {
@@ -84,12 +84,12 @@
   white-space: nowrap;
 }
 .label {
-  font-size: 13.5px;
+  font-size: var(--type-13-5);
   font-weight: 600;
   line-height: 1.3;
 }
 .hint {
-  font-size: 11.5px;
+  font-size: var(--type-11-5);
   line-height: 1.3;
   color: var(--placeholder);
 }
@@ -103,7 +103,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-11);
   line-height: 1.5;
   color: var(--ink-2);
 }
@@ -136,5 +136,38 @@
   }
   :global(html):has(.strip) {
     scroll-padding-top: 64px;
+  }
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .strip {
+  position: static;
+  margin: 0;
+  padding: 0;
+  backdrop-filter: none;
+}
+:global([data-look='v25']) .list {
+  gap: 28px;
+}
+:global([data-look='v25']) .tab {
+  min-height: 48px;
+  padding: 0 0 4px;
+  border-radius: 0;
+  color: var(--ink-2);
+}
+:global([data-look='v25']) .tab[aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--link);
+  color: var(--ink);
+}
+:global([data-look='v25']) .number,
+:global([data-look='v25']) .hint {
+  display: none;
+}
+:global(html):has(:global([data-look='v25']) .strip) {
+  scroll-padding-top: 0;
+}
+@media (max-width: 860px) {
+  :global([data-look='v25']) .list {
+    gap: 22px;
   }
 }

@@ -38,6 +38,17 @@ constant (`src/v2/profile.ts`, `src/v2/profileMessages.ts`, `src/v2/public/parts
 bundler drops the other profile's words and code, and
 `tests/test_public_v2_frontend_build.py` checks each build for the other's markers.
 
+## Releases of V2.5
+
+V2.5 is built in releases, each closed until it is opened on purpose.
+`VITE_CHURNSENSE_V25_RELEASES` names the open ones for one build, for example `1` or `1,2`;
+without it every page is as it was. A value that is no such list stops the build. No script,
+image or deployed file sets it.
+
+`src/app/releases.ts` answers whether a release is open. Release 1 gives the V2 workspace the
+look of `src/styles/v25.css` (`data-look="v25"` on the shell): the same tokens with other
+values, and at the end of a module the few rules a value cannot say.
+
 ## What the public demo says
 
 The home page lists how the demo works, in English, Azerbaijani and Russian:

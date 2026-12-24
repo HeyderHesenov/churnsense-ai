@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
+import { parseReleases, RELEASES_SWITCH } from './src/app/releaseList.ts';
 
 // The API the dev and preview servers forward to: `make api` (or `make api API_PORT=8001`).
 const apiPort = process.env.API_PORT ?? '8000';
@@ -53,6 +54,8 @@ const v2BuildsApart: Plugin = {
   name: 'v2-builds-apart',
   configResolved({ env, root, build, command }) {
     const profile = profileOf(env);
+    // A value that is no list of releases stops here, before anything is written.
+    parseReleases(env[RELEASES_SWITCH] as string | undefined);
     if (command !== 'build') return;
     const out = resolve(root, build.outDir);
     if (profile === 'default') {
@@ -120,9 +123,9 @@ export default defineConfig({
     fsModuleCache: false,
     // Scoped, as in the build: two modules' `.hideSm` must not meet in a test either.
     css: {
-      // The tokens as written, for the contrast test (styles/contrast.test.ts); every
-      // other stylesheet stays empty in a test, as before.
-      include: [/\/src\/styles\/tokens\.css/],
+      // Both sets of values as written, for the contrast test (styles/contrast.test.ts);
+      // every other stylesheet stays empty in a test, as before.
+      include: [/\/src\/styles\/(tokens|v25)\.css/],
       modules: { classNameStrategy: 'scoped' },
     },
     include: ['src/**/*.test.{ts,tsx}'],
