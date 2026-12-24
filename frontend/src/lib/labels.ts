@@ -12,12 +12,13 @@
  * through either.
  */
 import { SHARED } from '../i18n/shared';
-import { translator } from '../i18n/translate';
+import { counted, translator, type Counted } from '../i18n/translate';
 import { cents, months } from './format';
-import { LABELS } from './labelMessages';
+import { ANSWERS, LABELS } from './labelMessages';
 
 /** A name from these tables (``FEATURE[f]``, ``CHIP[f]``, an option's label), in the reader's language. */
 export const tLabel = translator(LABELS, SHARED);
+const tAnswer = translator(ANSWERS);
 
 export type Feature =
   | 'SeniorCitizen'
@@ -178,11 +179,16 @@ export function categoryValue(value: string): string {
   return tLabel.known(value.replace(' (automatic)', ' (auto)'));
 }
 
+/** Whether the customer is a senior, as the answer to that question. */
+export function seniorText(value: string): string {
+  return tAnswer(value === '1' ? 'Yes' : 'No');
+}
+
 /** A feature's value as the API sends it (a number or a word), written for a reader. */
 export function valueText(feature: string, value: string | number): string {
   if (feature === 'tenure') return months(Number(value));
   if (feature === 'MonthlyCharges' || feature === 'TotalCharges') return cents(Number(value));
-  if (feature === 'SeniorCitizen') return tLabel(String(value) === '1' ? 'Yes' : 'No');
+  if (feature === 'SeniorCitizen') return seniorText(String(value));
   return categoryValue(String(value));
 }
 
@@ -194,7 +200,6 @@ const LEVEL: Record<string, Record<string, string>> = {
     'Bank transfer (automatic)': 'Bank transfer',
     'Credit card (automatic)': 'Credit card',
   },
-  SeniorCitizen: { '0': 'No', '1': 'Yes' },
 };
 
 /**
@@ -217,11 +222,17 @@ function moneyLevel(value: string, under: string): string | null {
 export function level(dimension: string, value: string): string {
   const mapped = LEVEL[dimension]?.[value];
   if (mapped !== undefined) return tLabel(mapped);
+  if (dimension === 'SeniorCitizen' && (value === '0' || value === '1')) return seniorText(value);
   if (dimension === 'monthly') return moneyLevel(value, '< ${0}') ?? tLabel.known(value);
   if (dimension === 'tenure') return value.replace('-', '–');
   return tLabel.known(
     value.replace('No internet service', 'No internet').replace('No phone service', 'No phone'),
   );
+}
+
+/** A tenure level, counted by its last month: "13–24 месяца", "4–6 месяцев". */
+export function tenureLevel(value: string): Counted {
+  return counted(Number(value.split('-').at(-1)), level('tenure', value));
 }
 
 /** The overview's segment tabs word some levels more fully. */

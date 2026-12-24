@@ -9,6 +9,7 @@
  * problems the server reports, worded by their ``code`` (``issues``).
  * ``DATAHUB_SERVER`` holds the server's fixed notes, matched exactly.
  */
+import { V25_WORDS } from '../../../app/words';
 import { SHARED } from '../../../i18n/shared';
 import { translator, type Messages } from '../../../i18n/translate';
 import { V2_SHARED } from '../../messages';
@@ -59,10 +60,15 @@ export const DATAHUB: Messages = {
   // --- the upload ------------------------------------------------------------
   Upload: ['Yükləmə', 'Загрузка'],
   'Choose a CSV file of account snapshots': [
-    'Hesab vəziyyətlərindən ibarət CSV faylı seçin',
-    'Выберите CSV-файл со срезами аккаунтов',
+    V25_WORDS
+      ? 'Hesab vəziyyətlərindən ibarət CSV faylı seç'
+      : 'Hesab vəziyyətlərindən ibarət CSV faylı seçin',
+    V25_WORDS ? 'Выбрать CSV-файл со срезами аккаунтов' : 'Выберите CSV-файл со срезами аккаунтов',
   ],
-  'Choose a CSV file to check': ['Yoxlamaq üçün CSV faylı seçin', 'Выберите CSV-файл для проверки'],
+  'Choose a CSV file to check': [
+    V25_WORDS ? 'Yoxlamaq üçün CSV faylı seç' : 'Yoxlamaq üçün CSV faylı seçin',
+    V25_WORDS ? 'Выбрать CSV-файл для проверки' : 'Выберите CSV-файл для проверки',
+  ],
   'The account contract ({0} {0|field|fields})': [
     'Hesab müqaviləsi ({0} sahə)',
     'Контракт аккаунта ({0} {0|поле|поля|полей})',
@@ -142,7 +148,7 @@ export const DATAHUB: Messages = {
   'Cancellation reason': ['Ləğv səbəbi', 'Причина отмены'],
   Segment: ['Seqment', 'Сегмент'],
   'Company size band': ['Şirkət ölçüsü diapazonu', 'Диапазон размера компании'],
-  Industry: ['Sahə (sənaye)', 'Отрасль'],
+  Industry: [V25_WORDS ? 'Sahə' : 'Sahə (sənaye)', 'Отрасль'],
   'Active users': ['Aktiv istifadəçilər', 'Активные пользователи'],
   'Seats purchased': ['Alınmış yerlər', 'Куплено мест'],
   'Sessions, 30 days': ['Sessiyalar, 30 gün', 'Сессии, 30 дней'],

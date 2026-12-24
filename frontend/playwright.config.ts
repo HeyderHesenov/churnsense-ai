@@ -78,7 +78,7 @@ const v2WorkflowDb = process.env['E2E_V2_WORKFLOW_DB'];
 const publicV2Port = Number(process.env['E2E_PUBLIC_V2_PORT'] ?? port - 3);
 const publicV2URL = `http://127.0.0.1:${String(publicV2Port)}`;
 /** The specs that run against the public V2 demo, and only against it. */
-const PUBLIC_V2_SPEC = /public-v2(-actions|-errors|-isolation|-look)?\.spec\.ts$/;
+const PUBLIC_V2_SPEC = /public-v2(-actions|-errors|-isolation|-look|-words)?\.spec\.ts$/;
 const v2BuiltPort = Number(process.env['E2E_V2_BUILT_PORT'] ?? 5177);
 const v2BuiltURL = `http://127.0.0.1:${String(v2BuiltPort)}`;
 /** The spec that runs against the V2 Preview as built, and only against it. */

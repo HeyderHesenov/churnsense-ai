@@ -4,6 +4,7 @@
  * design's catalog (scopes Portfolio, Accounts, Account, v2); the rest are
  * the app's own wording, translated in the catalog's terms.
  */
+import { V25_WORDS } from '../../../app/words';
 import { SHARED } from '../../../i18n/shared';
 import { translator, type Messages } from '../../../i18n/translate';
 import { V2_SHARED } from '../../messages';
@@ -73,7 +74,7 @@ export const WORKBENCH: Messages = {
   '{0} {0|day|days}': ['{0} gün', '{0} {0|день|дня|дней}'],
   'in {0} {0|day|days}': ['{0} gün sonra', 'через {0} {0|день|дня|дней}'],
   '{0}%': ['{0}%', '{0} %'],
-  '{0} of {1}': ['{1} içindən {0}', '{0} из {1}'],
+  '{0} of {1}': [V25_WORDS ? '{0} / {1}' : '{1} içindən {0}', '{0} из {1}'],
 
   // --- Portfolio --------------------------------------------------------------------------
   'Where attention sits in a generated SaaS portfolio: accounts by rule level, upcoming renewals, and the recurring revenue of each level in each currency.':

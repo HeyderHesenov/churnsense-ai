@@ -4,6 +4,7 @@
  * ``Patterns``), re-templated where it baked a figure in; the rest in the
  * catalog's terms. Figures are never part of a translation.
  */
+import { V25_WORDS } from '../../app/words';
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
 import { LABELS } from '../../lib/labelMessages';
@@ -99,7 +100,7 @@ export const PATTERNS: Messages = {
   'streaming TV': ['striminq TV', 'стриминговое ТВ'],
   'multiple lines': ['bir neçə xətt', 'несколько линий'],
   'phone service': ['telefon xidməti', 'телефонная связь'],
-  '{0} months': ['{0} ay', '{0} мес.'],
+  '{0} months': ['{0} ay', V25_WORDS ? '{0} {0|месяц|месяца|месяцев}' : '{0} мес.'],
 
   // --- the breakdown -------------------------------------------------------------------
   Breakdown: ['Bölgü', 'Разбивка'],
@@ -121,7 +122,7 @@ export const PATTERNS: Messages = {
     '× ümumi dərəcəyə nisbətən; 1× ortadır',
     '× к общей доле; 1× — середина',
   ],
-  customers: ['müştəri', 'клиенты'],
+  customers: ['müştəri', V25_WORDS ? 'клиентов' : 'клиенты'],
   'Pinned · ': ['Bərkidilib · ', 'Закреплено · '],
   'Pinned: {0}': ['Bərkidilib: {0}', 'Закреплено: {0}'],
   'Showing {0}.': ['Göstərilir: {0}.', 'Показано: {0}.'],

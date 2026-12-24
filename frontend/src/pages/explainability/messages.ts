@@ -5,11 +5,14 @@
  * in its terms: an attribution is a contribution (töhfə, вклад) to this
  * model's output, never a reason or a cause.
  */
+import { V25_WORDS } from '../../app/words';
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
 import { LABELS } from '../../lib/labelMessages';
 
 export const EXPLAIN: Messages = {
+  // The contract's kind under the dependence chart; the amount a month is ``LABELS``' word.
+  Monthly: ['Aylıq', V25_WORDS ? 'Помесячный' : 'В месяц'],
   // A partition the API names that the page has no words for: its name as sent.
   '{=0} customers': ['{=0} müştəriləri', 'клиенты ({=0})'],
   '{=0} partition': ['{=0} hissəsi', 'выборка {=0}'],

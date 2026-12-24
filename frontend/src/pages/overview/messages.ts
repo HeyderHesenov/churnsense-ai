@@ -4,6 +4,7 @@
  * re-templated where the design baked a figure in; the rest in the catalog's
  * terms. Figures are never part of a translation.
  */
+import { V25_WORDS } from '../../app/words';
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
 import { LABELS } from '../../lib/labelMessages';
@@ -127,7 +128,7 @@ export const OVERVIEW: Messages = {
   'Observed churn rate': ['Müşahidə olunan itki dərəcəsi', 'Наблюдаемая доля оттока'],
   Withheld: ['Gizlədilib', 'Скрыто'],
   'outcomes not shown': ['nəticələr göstərilmir', 'исходы не показаны'],
-  '{0} of {1}': ['{1} nəfərdən {0}', '{0} из {1}'],
+  '{0} of {1}': [V25_WORDS ? '{0} / {1}' : '{1} nəfərdən {0}', '{0} из {1}'],
   'TRAIN+VAL': ['TƏLİM+VAL', 'ОБУЧ.+ВАЛ.'],
   'Monthly charges': ['Aylıq ödəniş', 'Ежемесячный платёж'],
   Unavailable: ['Əlçatan deyil', 'Недоступно'],
@@ -637,7 +638,7 @@ export const OVERVIEW: Messages = {
     'median: ayrılanlar {0} ay · qalanlar {1}',
     'медиана: {0} мес. у ушедших · {1} у оставшихся',
   ],
-  '{0} months': ['{0} ay', '{0} мес.'],
+  '{0} months': ['{0} ay', V25_WORDS ? '{0} {0|месяц|месяца|месяцев}' : '{0} мес.'],
   '{0} ({1} of {2})': ['{0} ({2} nəfərdən {1})', '{0} ({1} из {2})'],
   'Churn by tenure, training partition: {0}.': [
     'Müddətə görə itki, təlim hissəsi: {0}.',

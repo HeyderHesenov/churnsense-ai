@@ -3,6 +3,7 @@
  * Russian, from the design's catalog. Only the words a reader sees: a column
  * name, a category value in an address or a request stays as the API has it.
  */
+import { V25_WORDS } from '../app/words';
 import type { Messages } from '../i18n/translate';
 
 export const LABELS: Messages = {
@@ -64,8 +65,9 @@ export const LABELS: Messages = {
   'Credit card': ['Kredit kartı', 'Кредитная карта'],
   'Credit card (automatic)': ['Kredit kartı (avtomatik)', 'Кредитная карта (авто)'],
   'Credit card (auto)': ['Kredit kartı (avto)', 'Кредитная карта (авто)'],
-  Yes: ['Bəli', 'Да'],
-  No: ['Xeyr', 'Нет'],
+  // Whether the customer has it ("tech support: Var"); a question's answer is ``ANSWERS``.
+  Yes: [V25_WORDS ? 'Var' : 'Bəli', 'Да'],
+  No: [V25_WORDS ? 'Yox' : 'Xeyr', 'Нет'],
   None: ['Yoxdur', 'Нет'],
   // Monthly-charge levels (catalog v1/Patterns templates; the edges are the API's).
   '< ${0}': ['< {0} $', '< {0} $'],
@@ -97,4 +99,10 @@ export const LABELS: Messages = {
   'Random forest': ['Təsadüfi meşə', 'Случайный лес'],
   'Logistic regression': ['Logistik reqressiya', 'Логистическая регрессия'],
   'Baseline (prior)': ['Baza xətti (ilkin)', 'Базовая линия (априорная)'],
+};
+
+/** "Yes" and "No" as the answer to a question: is this customer a senior? */
+export const ANSWERS: Messages = {
+  Yes: ['Bəli', 'Да'],
+  No: ['Xeyr', 'Нет'],
 };

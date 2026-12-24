@@ -22,7 +22,7 @@ import { CopyId } from '../../components/ui/CopyId';
 import { ServerText } from '../../components/ui/ServerText';
 import { ErrorState, Skeleton } from '../../components/ui/States';
 import { cents, cut, probabilityPct, signedPoints } from '../../lib/format';
-import { categoryValue, COMPACT, isFeature } from '../../lib/labels';
+import { categoryValue, COMPACT, isFeature, seniorText } from '../../lib/labels';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { CUSTOMER_PARAMS } from '../customer/customer';
 import { explanationMeta, explanationNote } from './copy';
@@ -47,7 +47,7 @@ const ATTRIBUTES = [
 function attribute(key: (typeof ATTRIBUTES)[number], features: CustomerFeatures): string {
   if (key === 'tenure') return t('{0} mo', features.tenure);
   if (key === 'MonthlyCharges' || key === 'TotalCharges') return cents(features[key]);
-  if (key === 'SeniorCitizen') return t(features.SeniorCitizen === '1' ? 'Yes' : 'No');
+  if (key === 'SeniorCitizen') return seniorText(features.SeniorCitizen);
   return categoryValue(features[key]);
 }
 

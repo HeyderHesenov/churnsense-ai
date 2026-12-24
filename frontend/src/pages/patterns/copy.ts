@@ -10,7 +10,7 @@ import type { Schemas } from '../../api/client';
 import type { Cell, Segments } from '../../api/queries';
 import { language } from '../../i18n/lang';
 import { decimal, int, pct, times } from '../../lib/format';
-import { level } from '../../lib/labels';
+import { level, tenureLevel } from '../../lib/labels';
 import { t } from './messages';
 import type { Explore, Measure, Scale, View } from './patterns';
 
@@ -92,8 +92,9 @@ function capital(text: string): string {
 }
 
 function levelPhrase(dimension: string, value: string): string {
-  const shown = level(dimension, value);
-  return `${name(dimension)} ${dimension === 'tenure' ? t('{0} months', shown) : shown}`;
+  const shown =
+    dimension === 'tenure' ? t('{0} months', tenureLevel(value)) : level(dimension, value);
+  return `${name(dimension)} ${shown}`;
 }
 
 /** "Contract × tenure", or "Contract" for one dimension. */

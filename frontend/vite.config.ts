@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
 import { parseReleases, RELEASES_SWITCH } from './src/app/releaseList.ts';
 
 // The API the dev and preview servers forward to: `make api` (or `make api API_PORT=8001`).
@@ -79,8 +79,22 @@ const v2BuildsApart: Plugin = {
   },
 };
 
+/**
+ * Writes into a build which wording it has (``src/app/words``), as a constant the bundler
+ * can work out: the words of the other one are left out of the files.
+ */
+const v25Words: Plugin = {
+  name: 'v25-words',
+  apply: 'build',
+  config(config, { mode }) {
+    const env = loadEnv(mode, config.envDir ?? config.root ?? import.meta.dirname);
+    const open = parseReleases(env[RELEASES_SWITCH]).has(1);
+    return { define: { 'import.meta.env.V25_WORDS': JSON.stringify(open) } };
+  },
+};
+
 export default defineConfig({
-  plugins: [react(), v2BuildsApart],
+  plugins: [react(), v2BuildsApart, v25Words],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

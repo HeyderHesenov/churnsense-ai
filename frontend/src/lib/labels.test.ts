@@ -8,6 +8,7 @@ import {
   partitionOptions,
   profile,
   sentenceLabel,
+  tenureLevel,
   valueText,
 } from './labels';
 import { setLanguage } from '../i18n/lang';
@@ -16,6 +17,11 @@ import { forgetMissingMessages, missingMessages } from '../i18n/translate';
 beforeEach(() => forgetMissingMessages());
 
 describe('labels', () => {
+  it('counts a tenure level by its last month', () => {
+    expect(tenureLevel('0-3')).toEqual({ count: 3, text: '0–3' });
+    expect(tenureLevel('13-24')).toEqual({ count: 24, text: '13–24' });
+  });
+
   it('writes a profile line the way the design does', () => {
     expect(profile('Month-to-month', 'Fiber optic', 'Electronic check')).toBe(
       'Month-to-month · Fiber · E-check',
