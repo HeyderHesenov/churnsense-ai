@@ -82,7 +82,7 @@ review date is not accepted.
 
 | Advisory | Package | Why it does not affect this project | Owner | Review by |
 |---|---|---|---|---|
-| *(none)* | | | | |
+| [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) (GHSA-rr9w-vmjp-9cg9, moderate) | `pillow` 13.0.0 in both locks; affected ≤ 13.0.0, the newest release, so there is no fixed one yet. Required by `matplotlib` 3.11.2 and `streamlit` 1.66.1. | The crash needs `ImageMath`'s integer divide or modulo by `-1` on a mode-`I` image. Nothing here calls `ImageMath`: a search of the repository's tracked files and of every file of the installed packages of both locks finds the name in pillow's own files only (`watchdog`, not installed on the macOS machine searched, was not read; it does not require pillow). The project's own code does not import pillow, and the API and the dashboard take CSV uploads only, never an image. First assessed 2026-12-24. | maintainer | When a pillow release with the fix is out: upgrade to it and remove this row and both `--ignore-vuln` entries. At the latest 2027-02-01 |
 
 The front end's two npm audit tiers, in the table above, are kept apart on
 purpose (`frontend` job in `.github/workflows/ci.yml`). A moderate or low
