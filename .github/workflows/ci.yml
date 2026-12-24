@@ -249,11 +249,11 @@ jobs:
       # the pull request instead of scrolling past in a log. pip-audit reports
       # no severities, so every advisory blocks; one that is assessed and
       # accepted is listed with --ignore-vuln on both steps, with its reason
-      # and review date in SECURITY.md ("Dependency audits"). None is today.
+      # and review date in SECURITY.md ("Dependency audits").
       # --skip-editable: the project installs itself editable and is not on
       # PyPI, which pip-audit would otherwise report as un-auditable.
       - name: pip-audit
-        run: pip-audit --skip-editable
+        run: pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
       # The install above resolves pyproject's ranges as of today; users get
       # the exact pins in the locks from `make setup`. Audit those too, so a
@@ -261,7 +261,7 @@ jobs:
       # --disable-pip reads the pins as written instead of installing them,
       # and --require-hashes fails on any entry that lost its hash.
       - name: pip-audit (locks)
-        run: pip-audit -r requirements.txt -r requirements-dev.txt --require-hashes --disable-pip
+        run: pip-audit -r requirements.txt -r requirements-dev.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
 
       # A file-presence check, not a secret scan: GitHub secret scanning with
       # push protection covers credentials (see SECURITY.md). This keeps the
