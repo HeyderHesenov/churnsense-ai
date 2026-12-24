@@ -193,13 +193,19 @@ for (const lang of ['az', 'ru'] as const) {
     allowRefusals(guard);
     await rememberLanguage(page, lang);
     const words = TITLES[lang];
+    const sent = recordApi(page);
+    // One route for the whole test, only its answer changes. A route used up (``times: 1``)
+    // makes Playwright stop intercepting in the background, and a new route added in that
+    // moment is lost with it: the request then reaches the real server.
+    let refuse = refusing(409, 'workspace_busy');
+    await page.route(at(STATUS), (route) => refuse(route));
     for (const [code, status] of [
       ['workspace_busy', 409],
       ['rate_limited', 429],
       ['session_capacity_exceeded', 503],
       ['workspace_full', 507],
     ] as const) {
-      await page.route(at(STATUS), refusing(status, code), { times: 1 });
+      refuse = refusing(status, code);
       await page.goto('/v2/actions');
       const alert = page.locator(`[data-refusal="${code}"]`);
       await expect(alert, code).toContainText(words[code] ?? '');
@@ -207,5 +213,9 @@ for (const lang of ['az', 'ru'] as const) {
         await expect(alert.getByRole('button', { name: words['newSession'] ?? '' })).toBeVisible();
       }
     }
+    // Each page asked once: no refusal was retried by itself.
+    expect(sent.filter((s) => s.path === STATUS).map((s) => s.status)).toEqual([
+      409, 429, 503, 507,
+    ]);
   });
 }
