@@ -49,6 +49,13 @@ image or deployed file sets it.
 look of `src/styles/v25.css` (`data-look="v25"` on the shell): the same tokens with other
 values, and at the end of a module the few rules a value cannot say.
 
+With release 1 open, **Actions** is in the order of the work (`src/v2/pages/actions/`). The open
+tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after
+them, on demand. The API orders by due date whatever the status, so the page asks for the two
+apart, with the status filter. An open task whose due date is before the workspace's date says
+how many days it is overdue. The list can be kept to one assignee; the API counts the tasks of
+everybody, so the counts by status are not shown then. "Newest first" is the one list of before.
+
 ## What the public demo says
 
 The home page lists how the demo works, in English, Azerbaijani and Russian:

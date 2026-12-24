@@ -372,7 +372,8 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
   test.setTimeout(90_000);
   await page.goto('/v2/actions?status=completed');
   await settled(page);
-  const rows = page.getByRole('table', { name: 'Retention tasks' }).getByRole('row');
+  // With release 1 open the finished tasks are a list of their own.
+  const rows = page.getByRole('table', { name: /^(Retention|Finished) tasks$/ }).getByRole('row');
   const count = await rows.count();
   let linked = false;
   for (let i = 1; i < count && !linked; i += 1) {
