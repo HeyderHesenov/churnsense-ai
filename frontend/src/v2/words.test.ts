@@ -1,16 +1,17 @@
 /**
  * The words of V2.5 come with release 1 and not before it: every dictionary of the app is
- * read twice, as a build with the release closed and with it open would hold it.
+ * read twice, as a build with the release closed and with it open would hold it. The test
+ * is here because nothing outside ``src/v2`` may name a file of V2.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RELEASES_SWITCH } from '../app/releaseList';
 import { AFTER, BEFORE, found } from '../test/words';
-import type { Messages } from './translate';
+import type { Messages } from '../i18n/translate';
 
 const files = import.meta.glob<Record<string, unknown>>([
   '../**/messages.ts',
   '../**/*Messages.ts',
-  './shared.ts',
+  '../i18n/shared.ts',
 ]);
 
 async function dictionaries(releases: string): Promise<Record<string, Messages>> {
@@ -30,9 +31,9 @@ afterEach(() => {
   vi.resetModules();
 });
 
-const WORKFLOW = '../v2/workflow/messages.ts WORKFLOW';
-const DATAHUB = '../v2/pages/dataHub/messages.ts DATAHUB';
-const WORKBENCH = '../v2/pages/workbench/messages.ts WORKBENCH';
+const WORKFLOW = './workflow/messages.ts WORKFLOW';
+const DATAHUB = './pages/dataHub/messages.ts DATAHUB';
+const WORKBENCH = './pages/workbench/messages.ts WORKBENCH';
 const BATCH = '../pages/batch/messages.ts BATCH';
 const PATTERNS = '../pages/patterns/messages.ts PATTERNS';
 const OVERVIEW = '../pages/overview/messages.ts OVERVIEW';

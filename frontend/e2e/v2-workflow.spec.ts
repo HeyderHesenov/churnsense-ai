@@ -27,8 +27,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
+
+/** Release 1 of V2.5 changes some words (src/app/words.ts); the run is told as its servers are. */
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const W = '/api/v2/workflow';
@@ -74,7 +78,7 @@ async function freshAccount(api: APIRequestContext): Promise<string> {
 /** The enroll action's words in each language (src/v2/workflow/messages.ts). */
 const ENROLL = {
   en: 'Enroll the next eligible accounts',
-  az: 'Növbəti uyğun hesabları qeydiyyata al',
+  az: OPEN ? 'Növbəti uyğun hesabları qoş' : 'Növbəti uyğun hesabları qeydiyyata al',
   ru: 'Включить следующие подходящие аккаунты',
 } as const;
 
