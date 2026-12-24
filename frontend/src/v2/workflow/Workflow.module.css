@@ -233,6 +233,32 @@
   color: var(--moderate-ink);
   font-weight: 500;
 }
+/* An open task past its due date: the words say it, under the date. */
+.overdue {
+  display: block;
+  font-size: var(--type-12);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* The filters of the task list: beside the title on a wide page; on a phone the order and
+   the statuses wait behind one button. */
+.filterBar,
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.filterBar {
+  padding: 0 20px;
+}
+.finished {
+  padding: 0 20px 20px;
+}
+.more {
+  display: none;
+}
 
 /* The whole workspace's evidence is stale: said once, under the bar, with the way back. */
 .expired {
@@ -304,6 +330,18 @@
 @media (max-width: 600px) {
   .flushHeader {
     padding: 0 16px;
+  }
+  .filterBar {
+    padding: 0 16px;
+  }
+  .finished {
+    padding: 0 16px 16px;
+  }
+  .more {
+    display: inline-flex;
+  }
+  .filters:not([data-open]) {
+    display: none;
   }
   .rowCards thead {
     position: absolute;

@@ -7,7 +7,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { param, useParams } from '../../app/params';
-import { Link, useLocation, withParams } from '../../app/router';
+import { releaseOpen } from '../../app/releases';
+import { Link } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
@@ -54,24 +55,23 @@ import {
   personName,
 } from '../workflow/parts';
 import f from '../workflow/Workflow.module.css';
+import { PAGE_SIZE, STATUSES } from './actions/list';
+import { TaskTable } from './actions/TaskTable';
+import { WorkList } from './actions/WorkList';
 import { signalTitle } from './workbench/signals';
 
-const STATUSES = [
-  'proposed',
-  'approved',
-  'in_progress',
-  'completed',
-  'dismissed',
-  'cancelled',
-] as const satisfies readonly TaskStatus[];
-
+const ID = /^[0-9a-f-]{36}$/;
 const ACTIONS_PARAMS = {
   status: param.list(STATUSES, [] as readonly TaskStatus[]),
   page: param.int({ min: 1, max: 10_000, fallback: 1 }),
-  task: param.text({ pattern: /^[0-9a-f-]{36}$/, maxLength: 36 }),
+  task: param.text({ pattern: ID, maxLength: 36 }),
+  // V2.5, release 1 (``WorkList``): the order, one assignee, and the finished tasks.
+  sort: param.choice(['due', 'newest'], 'due'),
+  assignee: param.text({ pattern: ID, maxLength: 36 }),
+  finished: param.optional(['shown']),
+  fpage: param.int({ min: 1, max: 10_000, fallback: 1 }),
 };
 
-const PAGE_SIZE = 25;
 const NOBODY = 'none';
 
 export default function ActionsPage() {
@@ -109,14 +109,18 @@ function Body({ status }: { status: WorkflowStatus }) {
           onClose={() => set({ task: '' })}
         />
       )}
-      <TaskList
-        statuses={state.status}
-        page={state.page}
-        people={people}
-        selected={state.task}
-        onStatuses={(next) => set({ status: next, page: 1 })}
-        onPage={(page) => set({ page })}
-      />
+      {releaseOpen(1) ? (
+        <WorkList choice={state} onChoose={set} status={status} people={people} />
+      ) : (
+        <TaskList
+          statuses={state.status}
+          page={state.page}
+          people={people}
+          selected={state.task}
+          onStatuses={(next) => set({ status: next, page: 1 })}
+          onPage={(page) => set({ page })}
+        />
+      )}
     </div>
   );
 }
@@ -190,31 +194,12 @@ function TaskList({
         </EmptyState>
       ) : (
         <>
-          <div className={styles.tableWrap}>
-            <table className={`${styles.table} ${f.rowCards}`}>
-              <caption className="sr">{t('Retention tasks')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('Account')}</th>
-                  <th scope="col">{t('Playbook')}</th>
-                  <th scope="col">{t('Status')}</th>
-                  <th scope="col">{t('Assignee')}</th>
-                  <th scope="col">{t('Due')}</th>
-                  <th scope="col">{t('Proposed')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasks.data.rows.map((task) => (
-                  <Row
-                    key={task.task_id}
-                    task={task}
-                    people={people}
-                    selected={task.task_id === selected}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TaskTable
+            caption={t('Retention tasks')}
+            tasks={tasks.data.rows}
+            people={people}
+            selected={selected}
+          />
           <div className={styles.inset}>
             <Pagination
               page={tasks.data.page}
@@ -226,47 +211,6 @@ function TaskList({
         </>
       )}
     </Card>
-  );
-}
-
-function Row({
-  task,
-  people,
-  selected,
-}: {
-  task: Task;
-  people: Map<string, string>;
-  selected: boolean;
-}) {
-  // Opening a task keeps the list as the reader filtered and paged it.
-  const location = useLocation();
-  return (
-    <tr className={selected ? f.selected : undefined}>
-      <th scope="row" className={f.cardLead}>
-        <Link
-          className={styles.link}
-          to={withParams(location, { task: task.task_id })}
-          aria-current={selected ? 'true' : undefined}
-        >
-          <span translate="no">{task.account_id}</span>
-        </Link>
-      </th>
-      <td className={f.cardWide}>
-        <ServerSentence text={task.playbook.title} />
-      </td>
-      <td className={f.cardAside}>
-        <StatusBadge status={task.status} />
-      </td>
-      <td className={f.cardWide} data-label={t('Assignee')}>
-        {task.assignee_id ? (people.get(task.assignee_id) ?? '—') : t('Nobody yet')}
-      </td>
-      <td className={f.cardWide} data-label={t('Due')}>
-        {task.due_date ? shortDate(task.due_date) : '—'}
-      </td>
-      <td className={f.cardWide} data-label={t('Proposed')}>
-        {shortDate(task.created.at.slice(0, 10))}
-      </td>
-    </tr>
   );
 }
 

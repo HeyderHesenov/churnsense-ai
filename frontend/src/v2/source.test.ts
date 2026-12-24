@@ -27,6 +27,9 @@ const sources = Object.entries(
 const WORKFLOW_FILES = new Set([
   './pages/ActionsPage.tsx',
   './pages/MeasurePage.tsx',
+  './pages/actions/TaskTable.tsx',
+  './pages/actions/WorkList.tsx',
+  './pages/actions/list.ts',
   './workflow/AccountTasks.tsx',
   './workflow/api.ts',
   './workflow/copy.ts',

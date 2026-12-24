@@ -199,6 +199,15 @@ for (const width of [1440, 375] as const) {
     await page.getByRole('table').getByRole('link').first().click();
     await settled(page);
     await wearsTheLook(page, 'Actions, a task open');
+    await page.goto('/v2/actions?finished=shown');
+    await settled(page);
+    await page.getByLabel('Move the date forward').selectOption('30');
+    await page.getByRole('button', { name: 'Move forward' }).click();
+    await expect(page.getByText('9 days overdue').first()).toBeVisible();
+    const more = page.getByRole('button', { name: 'More filters' });
+    if (width === 375) await more.click();
+    else await expect(more).toBeHidden();
+    await wearsTheLook(page, 'Actions, overdue and finished tasks');
 
     await page.goto('/v2/measure');
     await settled(page);
