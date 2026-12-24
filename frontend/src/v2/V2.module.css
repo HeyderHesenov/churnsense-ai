@@ -7,11 +7,10 @@
   align-items: center;
   gap: 6px 14px;
   padding: 9px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-12);
-  background:
-    linear-gradient(90deg, rgba(24, 151, 174, 0.07), rgba(24, 151, 174, 0) 55%), var(--well);
-  font-size: 12.5px;
+  background: linear-gradient(90deg, var(--banner-glow), transparent 55%), var(--well);
+  font-size: var(--type-12-5);
   color: var(--ink-2);
 }
 .bannerTag {
@@ -19,17 +18,17 @@
   border: 1px solid var(--accent-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--type-10-5);
   font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: var(--caps-07);
+  text-transform: var(--caps);
   color: var(--accent-text);
 }
 /* The generator, its seed and its snapshots, as the API states them; dropped on phones. */
 .bannerSource {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-11);
   color: var(--placeholder);
 }
 @media (max-width: 600px) {
@@ -61,7 +60,7 @@
   padding: 2px 9px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--type-12);
   font-weight: 500;
   white-space: nowrap;
   color: var(--ink-2);
@@ -133,12 +132,12 @@
   gap: 10px;
 }
 .muted {
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   line-height: 1.5;
   color: var(--muted);
 }
 .body {
-  font-size: 13.5px;
+  font-size: var(--type-13-5);
   line-height: 1.55;
   color: var(--ink-2);
 }
@@ -148,13 +147,13 @@
   gap: 6px;
   margin: 0;
   padding: 0 0 0 18px;
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 1.5;
   color: var(--ink-2);
 }
 .mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
 }
 
 /* --- tables ------------------------------------------------------------------------- */
@@ -165,12 +164,12 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 .table caption {
   padding: 0 20px 8px;
   text-align: start;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   color: var(--muted);
 }
 .table th {
@@ -183,9 +182,9 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-10-5);
+  letter-spacing: var(--caps-06);
+  text-transform: var(--caps);
   color: var(--muted);
 }
 /*
@@ -224,7 +223,7 @@
 .cellNote {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .link {
@@ -245,20 +244,20 @@
 }
 .facts dt {
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-10-5);
+  letter-spacing: var(--caps-06);
+  text-transform: var(--caps);
   color: var(--muted);
 }
 .facts dd {
   margin: 3px 0 0;
-  font-size: 13.5px;
+  font-size: var(--type-13-5);
   color: var(--ink);
 }
 
 /* --- forms ---------------------------------------------------------------------------- */
 .control {
-  height: 34px;
+  height: var(--field-34);
   min-width: 0;
   max-width: 100%;
   padding: 0 10px;
@@ -267,7 +266,7 @@
   background: var(--well);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 .control:focus-visible,
 /* A date field's calendar button is focused inside the field, where the field itself no
@@ -283,7 +282,7 @@
   /* Never wider than the filter bar: a long option is cut inside the field, not by the screen. */
   min-width: 0;
   max-width: 100%;
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .filters {
@@ -306,7 +305,7 @@
 .legend {
   margin-bottom: 6px;
   padding: 0;
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 
@@ -323,12 +322,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
 }
 .context {
   min-width: 220px;
   max-width: 360px;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   line-height: 1.45;
 }
 button.link {
@@ -345,7 +344,7 @@ button.link {
   flex-direction: column;
   gap: 6px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-12);
   background: var(--well);
   list-style: none;
@@ -387,4 +386,69 @@ button.link {
   .scope :global([role='group'] > button[aria-pressed]) {
     flex: 1 1 auto;
   }
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .banner {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  color: var(--muted);
+}
+:global([data-look='v25']) .bannerTag {
+  padding: 0;
+  border: 0;
+  font-weight: 400;
+  color: var(--muted);
+}
+:global([data-look='v25']) .bannerSource {
+  margin-left: 0;
+}
+:global([data-look='v25']) .bannerFact strong {
+  font-weight: 400;
+  color: inherit;
+}
+/* A level: its dot and its word, without a box. Watch is an empty ring. */
+:global([data-look='v25']) .level,
+:global([data-look='v25']) .level[data-level] {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  color: var(--ink);
+}
+:global([data-look='v25']) .level::before {
+  flex: none;
+  width: 9px;
+  height: 9px;
+}
+:global([data-look='v25']) .level[data-level='watch']::before {
+  box-sizing: border-box;
+  border: 2px solid var(--level-watch);
+  background: transparent;
+}
+:global([data-look='v25']) .level[data-level='not_assessed'] {
+  color: var(--ink-2);
+}
+:global([data-look='v25']) .table thead th {
+  font-size: 12px;
+}
+/* Above the phone layout only: there a row is a card with its own spacing. */
+@media (min-width: 601px) {
+  :global([data-look='v25']) .table td,
+  :global([data-look='v25']) .table tbody th {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+:global([data-look='v25']) button.link {
+  min-height: 40px;
+}
+:global([data-look='v25']) .control {
+  padding: 0 14px;
+}
+:global([data-look='v25']) .signal {
+  background: var(--raised);
 }

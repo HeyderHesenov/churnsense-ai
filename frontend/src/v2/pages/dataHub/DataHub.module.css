@@ -6,12 +6,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: var(--control-34);
   padding: 0 12px;
   border: 1px solid var(--ok-line);
   border-radius: 999px;
   background: var(--ok-soft);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   font-weight: 500;
   white-space: nowrap;
   color: var(--ok-text);
@@ -31,12 +31,12 @@
   gap: 12px;
   padding: 16px 18px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-16);
 }
 .panelTitle {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--type-14);
   font-weight: 600;
   color: var(--ink);
 }
@@ -75,11 +75,11 @@
   padding: 12px;
   border: 1px solid var(--accent-line);
   border-radius: var(--radius-14);
-  background: rgba(24, 151, 174, 0.12);
+  background: var(--accent-tile);
   color: var(--accent-text);
 }
 .dropTitle {
-  font-size: 14px;
+  font-size: var(--type-14);
   font-weight: 600;
   color: var(--ink);
 }
@@ -110,7 +110,7 @@
   padding: 0 6px;
   border: 1px solid var(--accent-line);
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--type-10-5);
   line-height: 16px;
   color: var(--accent-text);
 }
@@ -137,7 +137,7 @@
   border: 1px solid var(--accent-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--type-11);
   color: var(--accent-text);
 }
 .stepText {
@@ -145,7 +145,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--type-13);
   overflow-wrap: anywhere;
 }
 
@@ -154,7 +154,7 @@
   display: flex;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-left-width: 4px;
   border-radius: var(--radius-12);
   background: var(--surface);
@@ -190,7 +190,7 @@
   min-width: 0;
 }
 .statusTitle {
-  font-size: 15px;
+  font-size: var(--type-15);
   font-weight: 600;
   color: var(--ink);
 }
@@ -232,7 +232,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -256,9 +256,9 @@
 .stateLabel {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-10-5);
+  letter-spacing: var(--caps-06);
+  text-transform: var(--caps);
   color: var(--muted);
 }
 
@@ -270,7 +270,7 @@
   border: 1px solid var(--critical-line);
   border-radius: var(--radius-12);
   background: var(--critical-soft);
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -302,7 +302,7 @@
   border: 1px solid var(--level-watch-line);
   border-radius: 999px;
   background: var(--level-watch-soft);
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--ink-2);
 }
 .chip[data-done='true'] {
@@ -327,13 +327,13 @@
   gap: 6px;
 }
 .filterChip {
-  min-height: 32px;
+  min-height: var(--control-32);
   padding: 0 12px;
   border: 1px solid var(--line-input);
   border-radius: 999px;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   white-space: nowrap;
   color: var(--muted);
   cursor: pointer;
@@ -516,7 +516,7 @@
   }
   .rowCards [data-area='row'],
   .rowCards [data-area='segment'] {
-    font-size: 12px;
+    font-size: var(--type-12);
     color: var(--muted);
   }
   .mappingCards.mappingCards tr {
@@ -534,5 +534,76 @@
   }
   .panelInset {
     padding: 0 16px;
+  }
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .headerChip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:global([data-look='v25']) .panel {
+  gap: 16px;
+  padding: 22px 24px;
+}
+:global([data-look='v25']) .panelTitle {
+  font-size: 16px;
+}
+:global([data-look='v25']) .tag {
+  padding: 0;
+  border: 0;
+}
+:global([data-look='v25']) .stepNumber {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: var(--raised);
+}
+:global([data-look='v25']) .status {
+  padding: 18px 20px;
+  border: 0;
+}
+/* The verdict's colour is on its mark; the title beside it says it in words. */
+:global([data-look='v25']) .status[data-status='valid'] .statusMark {
+  color: var(--ok);
+}
+:global([data-look='v25']) .status[data-status='partially_valid'] .statusMark {
+  color: var(--level-watch);
+}
+:global([data-look='v25']) .status[data-status='mapping_required'] .statusMark {
+  color: var(--link);
+}
+:global([data-look='v25']) .status[data-status='invalid'] .statusMark {
+  color: var(--critical);
+}
+:global([data-look='v25']) .refused,
+:global([data-look='v25']) .refused[data-kind] {
+  border: 0;
+  background: var(--raised);
+}
+:global([data-look='v25']) .chip:not([data-done='true']) .chipMark {
+  color: var(--level-watch);
+}
+:global([data-look='v25']) .filterChip {
+  padding: 0 14px;
+  border-color: transparent;
+  background: var(--raised);
+  color: var(--ink-2);
+}
+:global([data-look='v25']) .filterChip:hover {
+  background: var(--ghost-hover);
+}
+:global([data-look='v25']) .filterChip[aria-pressed='true'] {
+  background: var(--chip-on);
+  color: var(--chosen-ink);
+}
+@media (max-width: 600px) {
+  :global([data-look='v25']) .panel {
+    padding: 18px;
+  }
+  /* The table is a block here, so its caption is one too: else it is one narrow column. */
+  :global([data-look='v25']) .cards caption {
+    display: block;
   }
 }

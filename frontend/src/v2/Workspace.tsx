@@ -5,6 +5,7 @@
  */
 import { Suspense } from 'react';
 import { PageBoundary, Redirect } from '../app/App';
+import { releaseOpen } from '../app/releases';
 import { useLocation } from '../app/router';
 import { Header } from '../components/shell/Header';
 import { Shell } from '../components/shell/Shell';
@@ -31,13 +32,16 @@ export default function Workspace() {
   );
 }
 
+/** Every page of the workspace belongs to release 1, so its look comes with that release. */
+const LOOK = releaseOpen(1) ? 'v25' : undefined;
+
 function Pages() {
   const { pathname } = useLocation();
   // The public demo opens on its Portfolio: /v2 leads there (its About page is /v2/about).
   if (V2_PUBLIC && pathname === V2_ROOT) return <Redirect to={V2_HOME} />;
   const route = v2RouteFor(pathname);
   return (
-    <Shell>
+    <Shell look={LOOK}>
       {/* V2's own adjustments of shared controls apply inside this box only (V2.module.css). */}
       <div className={v2.scope}>
         {route ? (

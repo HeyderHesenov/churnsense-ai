@@ -34,6 +34,8 @@ PREVIEW = PROJECT_ROOT / "build" / "v2-preview"
 PUBLIC = PROJECT_ROOT / "build" / "public-v2"
 PREVIEW_FLAG = "VITE_CHURNSENSE_V2_PREVIEW"
 PUBLIC_FLAG = "VITE_CHURNSENSE_V2_PUBLIC"
+#: The V2.5 releases a build opens: none unless it is named (frontend/src/app/releaseList.ts).
+RELEASES_FLAG = "VITE_CHURNSENSE_V25_RELEASES"
 REQUIRED = os.environ.get("CHURNSENSE_REQUIRE_FRONTEND_BUILD") == "1"
 
 #: In every V2 build: the Workbench's and the workflow's requests.
@@ -160,9 +162,24 @@ def test_no_deployed_or_default_file_sets_the_public_switch():
     assert [str(f) for f in files if f.is_file() and PUBLIC_FLAG in f.read_text()] == []
 
 
+def test_no_build_script_or_deployed_file_opens_a_v25_release():
+    """A release is opened on purpose, in a change of its own: never by a default."""
+    files = [
+        FRONTEND / "package.json",
+        PROJECT_ROOT / "Dockerfile",
+        PROJECT_ROOT / "Makefile",
+        PROJECT_ROOT / ".env.example",
+        *(p for p in (PROJECT_ROOT / "deploy").rglob("*") if p.is_file()),
+        *(PROJECT_ROOT / "configs").glob("*"),
+    ]
+    assert [str(f) for f in files if f.is_file() and RELEASES_FLAG in f.read_text()] == []
+
+
 def _vite_build(out: Path, **flags: str) -> subprocess.CompletedProcess[str]:
     environ = {
-        name: value for name, value in os.environ.items() if name not in (PREVIEW_FLAG, PUBLIC_FLAG)
+        name: value
+        for name, value in os.environ.items()
+        if name not in (PREVIEW_FLAG, PUBLIC_FLAG, RELEASES_FLAG)
     }
     environ.update(flags)
     return subprocess.run(
@@ -220,6 +237,15 @@ def test_the_default_profile_is_refused_in_the_public_folder():
     refused = _vite_build(PUBLIC)
     assert refused.returncode != 0 and "build/public-v2" in refused.stderr
     assert (PUBLIC / "index.html").read_bytes() == before
+
+
+@needs_vite
+def test_a_wrong_list_of_releases_is_refused_before_anything_is_written(tmp_path):
+    out = tmp_path / "out"
+    refused = _vite_build(out, **{RELEASES_FLAG: "yes"})
+    assert refused.returncode != 0
+    assert f"{RELEASES_FLAG}=yes" in refused.stderr
+    assert not out.exists()
 
 
 @needs_vite

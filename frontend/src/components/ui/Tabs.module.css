@@ -4,14 +4,14 @@
   border-bottom: 1px solid var(--line);
 }
 .tab {
-  min-height: 36px;
+  min-height: var(--field-36);
   padding: 0 10px;
   border: 0;
   background: transparent;
   box-shadow: inset 0 -2px 0 transparent;
   color: var(--muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   font-weight: 550;
   cursor: pointer;
   transition:
@@ -29,4 +29,9 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .tab[aria-selected='true'] {
+  box-shadow: inset 0 -2px 0 var(--link);
 }

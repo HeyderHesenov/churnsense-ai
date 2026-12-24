@@ -7,10 +7,10 @@
   align-items: center;
   gap: 8px 14px;
   padding: 10px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-12);
   background: var(--well);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   color: var(--ink-2);
 }
 .barTag {
@@ -19,9 +19,9 @@
   border-radius: 999px;
   background: var(--low-soft);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-10-5);
+  letter-spacing: var(--caps-06);
+  text-transform: var(--caps);
   color: var(--low-ink);
 }
 .barFact {
@@ -54,7 +54,7 @@
   border: 1px solid var(--moderate-line);
   border-radius: var(--radius-12);
   background: var(--moderate-soft);
-  font-size: 13px;
+  font-size: var(--type-13);
   font-weight: 500;
   color: var(--moderate-ink);
 }
@@ -64,9 +64,9 @@
   border-radius: 999px;
   background: var(--well);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--type-10-5);
+  letter-spacing: var(--caps-06);
+  text-transform: var(--caps);
   color: var(--moderate-ink);
 }
 
@@ -77,7 +77,7 @@
   padding: 2px 9px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--type-12);
   font-weight: 500;
   white-space: nowrap;
   color: var(--ink-2);
@@ -118,7 +118,7 @@
   background: var(--well);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--type-13);
   resize: vertical;
 }
 .textarea:focus-visible {
@@ -140,7 +140,7 @@
   gap: 8px;
   margin: 0;
   padding: 0 0 0 20px;
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 1.5;
   color: var(--ink-2);
 }
@@ -151,7 +151,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--type-13);
   color: var(--ink-2);
 }
 .timeline li {
@@ -174,7 +174,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-12);
   background: var(--well);
 }
@@ -188,7 +188,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--type-11-5);
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -218,7 +218,7 @@
   padding: 2px 9px;
   border: 1px dashed var(--line-strong);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .versionTag[data-active='true'] {
@@ -243,7 +243,7 @@
   border-radius: var(--radius-12);
   background: var(--moderate-soft);
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 1.55;
 }
 .expired p {
@@ -255,7 +255,7 @@
 }
 .expired code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--type-12);
   overflow-wrap: anywhere;
 }
 
@@ -323,7 +323,7 @@
     gap: 6px 12px;
     margin: 0 12px 10px;
     padding: 12px 14px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--line-panel);
     border-radius: var(--radius-12);
     background: var(--well);
   }
@@ -390,4 +390,62 @@
   max-width: 100%;
   white-space: normal;
   text-align: center;
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .bar {
+  padding: 14px 16px;
+  background: var(--surface);
+}
+:global([data-look='v25']) .barTag,
+:global([data-look='v25']) .syntheticTag,
+:global([data-look='v25']) .versionTag {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+/* Only a task's status keeps its outline. */
+:global([data-look='v25']) .status {
+  min-height: 24px;
+  padding: 1px 10px;
+  border-color: var(--line-hover);
+  background: transparent;
+  color: var(--ink-2);
+}
+:global([data-look='v25']) .status[data-status='approved'],
+:global([data-look='v25']) .status[data-status='in_progress'] {
+  border-color: var(--accent);
+  color: var(--link);
+}
+:global([data-look='v25']) .status[data-status='completed'] {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+:global([data-look='v25']) .code {
+  padding: 0;
+  border: 0;
+}
+:global([data-look='v25']) .textarea {
+  padding: 12px 14px;
+}
+:global([data-look='v25']) .done {
+  color: var(--ok);
+}
+/* The look's larger type needs the room between the columns where the menu stands beside a
+   narrow page: the eight-column arm table fits its card at 1024 px in Russian too. */
+@media (min-width: 601px) and (max-width: 1180px) {
+  :global([data-look='v25']) table.rowCards th,
+  :global([data-look='v25']) table.rowCards td {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+  :global([data-look='v25']) table.rowCards th:first-child,
+  :global([data-look='v25']) table.rowCards td:first-child {
+    padding-left: 12px;
+  }
+  :global([data-look='v25']) table.rowCards th:last-child,
+  :global([data-look='v25']) table.rowCards td:last-child {
+    padding-right: 12px;
+  }
 }

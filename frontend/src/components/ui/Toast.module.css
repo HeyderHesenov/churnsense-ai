@@ -13,7 +13,7 @@
   border: 1px solid var(--line-strong);
   background: var(--raised);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   line-height: 1.45;
   box-shadow: var(--shadow-pop);
   animation: toastIn 0.18s ease-out both;

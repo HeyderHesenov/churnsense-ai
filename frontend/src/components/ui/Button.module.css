@@ -48,28 +48,28 @@
 
 /* --- sizes ---------------------------------------------------------------- */
 .lg {
-  min-height: 40px;
+  min-height: var(--control-40);
   padding: 0 14px;
   border-radius: var(--radius-10);
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 .md {
-  min-height: 36px;
+  min-height: var(--control-36);
   padding: 0 14px;
   border-radius: var(--radius-9);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
 }
 .sm {
-  min-height: 34px;
+  min-height: var(--control-34);
   padding: 0 12px;
   border-radius: var(--radius-8);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
 }
 .xs {
-  min-height: 32px;
+  min-height: var(--control-32);
   padding: 0 12px;
   border-radius: var(--radius-8);
-  font-size: 12px;
+  font-size: var(--type-12);
 }
 
 /* --- variants ------------------------------------------------------------- */
@@ -132,7 +132,7 @@
   --btn-bg-hover: var(--ok-soft);
   --btn-line-hover: var(--ok-text);
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
 }
 
 /* --- icon-only: a square of the size's height ------------------------------ */
@@ -141,14 +141,45 @@
   padding: 0;
 }
 .icon.lg {
-  width: 40px;
+  width: var(--control-40);
 }
 .icon.md {
-  width: 36px;
+  width: var(--control-36);
 }
 .icon.sm {
-  width: 34px;
+  width: var(--control-34);
 }
 .icon.xs {
-  width: 32px;
+  width: var(--control-32);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .button {
+  --btn-line: transparent;
+  --btn-line-hover: transparent;
+  font-weight: 600;
+}
+:global([data-look='v25']) .xs {
+  font-size: 14px;
+}
+/* A button that was only an outline stands on the control's own ground. */
+:global([data-look='v25']) .ghost,
+:global([data-look='v25']) .outline,
+:global([data-look='v25']) .icon {
+  --btn-bg: var(--raised);
+}
+:global([data-look='v25']) .primary:hover:not(:disabled) {
+  --btn-bg-hover: var(--accent-hover);
+  filter: none;
+}
+:global([data-look='v25']) .quiet {
+  --btn-fg: var(--link);
+  --btn-fg-hover: var(--link-hover);
+  --btn-bg-hover: transparent;
+}
+@media (max-width: 860px) {
+  :global([data-look='v25']) .button:not(.icon) {
+    max-width: 100%;
+    white-space: normal;
+  }
 }

@@ -11,13 +11,13 @@
 }
 .searchInput {
   width: 100%;
-  height: 40px;
+  height: var(--control-40);
   padding: 0 12px 0 38px;
   background: var(--surface);
   border: 1px solid var(--line-input);
   border-radius: var(--radius-10);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--type-13);
 }
 
 .field {
@@ -31,21 +31,31 @@
   gap: 4px;
 }
 .label {
-  font-size: 12px;
+  font-size: var(--type-12);
   color: var(--muted);
 }
 .stacked .label {
-  font-size: 11.5px;
+  font-size: var(--type-11-5);
 }
 .select {
-  height: 34px;
+  height: var(--field-34);
   padding: 0 8px;
   background: var(--well);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-9);
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   cursor: pointer;
 }
 .stacked .select {
-  height: 36px;
+  height: var(--field-36);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .searchInput,
+:global([data-look='v25']) .select {
+  padding-right: 14px;
+  border-color: var(--line-input);
+}
+:global([data-look='v25']) .select {
+  padding-left: 14px;
 }

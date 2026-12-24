@@ -48,9 +48,11 @@ interface ShellProps {
   children: ReactNode;
   /** The navigation: the dashboard's own, or the V2 Preview workspace's. */
   sidebar?: ComponentType<SidebarProps>;
+  /** The look of an open V2.5 release (``styles/v25.css``); without it the page keeps today's. */
+  look?: 'v25' | undefined;
 }
 
-export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
+export function Shell({ children, sidebar: Navigation = Sidebar, look }: ShellProps) {
   const [expanded, setExpanded] = useState(() => readPreference('sidebar') !== 'collapsed');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const small = useMediaQuery(SMALL_SCREEN);
@@ -99,7 +101,7 @@ export function Shell({ children, sidebar: Navigation = Sidebar }: ShellProps) {
 
   return (
     <ShellContext.Provider value={state}>
-      <div className={styles.root}>
+      <div className={styles.root} data-look={look}>
         {/* The first stop for a keyboard: past the navigation, straight to the page. */}
         <a
           href={`#${MAIN_ID}`}

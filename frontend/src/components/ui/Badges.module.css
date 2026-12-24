@@ -22,7 +22,7 @@
   border: 1px solid var(--line-stayed);
   border-radius: var(--radius-5);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--type-11-5);
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -40,7 +40,7 @@
   padding: 2px 7px;
   border-radius: var(--radius-5);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--type-11-5);
   white-space: nowrap;
 }
 .attribution[data-direction='raises'] {
@@ -77,4 +77,12 @@
 }
 .value {
   font-family: var(--font-mono);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .outcome,
+:global([data-look='v25']) .attribution {
+  padding: 0;
+  border: 0;
+  background: transparent;
 }

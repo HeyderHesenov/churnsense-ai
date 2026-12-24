@@ -341,7 +341,7 @@ jobs:
   e2e:
     name: e2e (chromium)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -415,6 +415,17 @@ jobs:
       - name: Browser tests (Playwright and axe)
         working-directory: frontend
         run: npx --no-install playwright test
+
+      # The same V2 tests on a build that opens the V2.5 releases being built. Nothing
+      # deployed sets the switch (tests/test_public_v2_frontend_build.py).
+      - name: Browser tests with V2.5 release 1 open
+        working-directory: frontend
+        env:
+          VITE_CHURNSENSE_V25_RELEASES: "1"
+        run: |
+          npm run build:v2-preview
+          npm run build:public-v2
+          npx --no-install playwright test --project=v2-workflow --project=public-v2
 
       # Traces and screenshots hold synthetic data only (scripts/e2e_server.py). The
       # public-v2 project keeps no trace: a visitor's session cookie stays out of it.

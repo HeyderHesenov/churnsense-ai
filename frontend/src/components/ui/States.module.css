@@ -41,7 +41,7 @@
 }
 .body {
   max-width: 460px;
-  font-size: 12.5px;
+  font-size: var(--type-12-5);
   color: var(--muted);
 }
 
@@ -60,10 +60,22 @@
   justify-content: center;
   gap: 8px;
   padding: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-panel);
   border-radius: var(--radius-12);
   color: var(--ink-2);
 }
 .errorInline .body {
   color: var(--ink-2);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .block {
+  border-radius: var(--radius-16);
+}
+:global([data-look='v25']) .title {
+  font-size: 20px;
+  line-height: 1.35;
+}
+:global([data-look='v25']) .empty .icon {
+  display: none;
 }

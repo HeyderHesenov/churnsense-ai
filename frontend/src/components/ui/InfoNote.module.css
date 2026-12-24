@@ -7,7 +7,7 @@
   border-radius: var(--radius-12);
   background: var(--info-soft);
   color: var(--info-text);
-  font-size: 13px;
+  font-size: var(--type-13);
   line-height: 1.55;
 }
 .icon {
@@ -21,4 +21,9 @@
 .title {
   font-weight: 600;
   color: var(--ink);
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .note {
+  padding: 14px 16px;
 }

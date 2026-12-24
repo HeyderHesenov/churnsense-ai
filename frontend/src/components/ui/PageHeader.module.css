@@ -6,26 +6,43 @@
 }
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--type-11);
+  letter-spacing: var(--caps-1);
+  text-transform: var(--caps);
   color: var(--accent-text);
 }
 .sim {
   color: var(--sim);
 }
 .title {
-  font-size: 32px;
+  font-size: var(--type-32);
   font-weight: 650;
   line-height: 1.12;
   letter-spacing: -0.028em;
   text-wrap: balance;
 }
 .md {
-  font-size: 30px;
+  font-size: var(--type-30);
 }
 .lede {
-  font-size: 14.5px;
+  font-size: var(--type-14-5);
   color: var(--ink-2);
   text-wrap: pretty;
+}
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .root {
+  gap: 8px;
+}
+:global([data-look='v25']) .eyebrow {
+  display: none;
+}
+:global([data-look='v25']) .title {
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+:global([data-look='v25']) .lede {
+  font-size: 16px;
+  line-height: 1.5;
 }

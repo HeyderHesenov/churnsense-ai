@@ -17,3 +17,22 @@
     padding-right: 16px;
   }
 }
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+:global([data-look='v25']) .page {
+  max-width: 1312px;
+  gap: 26px;
+  margin: 0 auto;
+  padding: 48px 56px 40px;
+}
+@media (max-width: 1180px) {
+  :global([data-look='v25']) .page {
+    padding: 40px 32px 32px;
+  }
+}
+@media (max-width: 860px) {
+  :global([data-look='v25']) .page {
+    gap: 22px;
+    padding: 20px 20px 28px;
+  }
+}

@@ -1,0 +1,178 @@
+/*
+ * The V2.5 look: the values of tokens.css that differ, under one attribute.
+ *
+ * The shell sets data-look="v25" on a page of an open release (app/releases); without it
+ * every page keeps the values of tokens.css. Components read the same names in both, so a
+ * colour, size or radius is chosen here and never inside a page. The few rules a value
+ * cannot say (a border that goes, a height) stand beside each component, under the same
+ * attribute. When the last page of the old look is gone these values move to tokens.css.
+ */
+[data-look='v25'] {
+  /* One ground for the page and the menu; panels and controls stand on it without a line. */
+  --ground: #0a0d12;
+  --header: #0a0d12;
+  --sidebar: #0a0d12;
+  --well: #0a0d12;
+  --surface: #0f141b;
+  --raised: #151c25;
+  --row-hover: #10161e;
+  --hover: #10161e;
+  --nav-hover: #10161e;
+  --selected: #141c25;
+  --selected-row: #141c25;
+  --chip-on: #1d3038;
+  --track: #1a222c;
+  --track-2: #1a222c;
+  --seg-on: #1d3038;
+  --ghost-hover: #212c38;
+
+  /* Lines: between rows, under tabs, beside the menu, and around a field */
+  --line-row: #1a222c;
+  --line-soft: #1a222c;
+  --line: #1a222c;
+  --line-panel: transparent;
+  --line-input: #26303b;
+  --line-strong: #26303b;
+  --line-hover: #3a4654;
+  --line-dash: #3a4654;
+  --line-stayed: #26303b;
+  --tile-hover-line: transparent;
+
+  /* Text */
+  --ink: #eef2f6;
+  --ink-2: #a9b4c0;
+  --muted: #8e99a6;
+  --placeholder: #8e99a6;
+  --disabled: #8e99a6;
+
+  /* What can be pressed (teal) and what is chosen */
+  --accent: #1c9fb7;
+  --accent-text: #7fd3e3;
+  --link: #7fd3e3;
+  --link-hover: #c4eef6;
+  --accent-line: transparent;
+  --accent-soft: #1d3038;
+  --accent-soft-2: #1d3038;
+  --accent-soft-3: #1d3038;
+  --accent-row: #141c25;
+  --on-accent: #04141a;
+
+  /* The forecast alone: violet to pink */
+  --model-0: #7a7ff2;
+  --model-1: #b07bf0;
+  --model-2: #f27bb4;
+
+  /* A rule fired: one amber. Attention is a filled dot, watch an empty ring, the word beside both. */
+  --level-attention: #f0b45c;
+  --level-attention-ink: #eef2f6;
+  --level-attention-soft: #151c25;
+  --level-attention-line: transparent;
+  --level-watch: #f0b45c;
+  --level-watch-ink: #eef2f6;
+  --level-watch-soft: #151c25;
+  --level-watch-line: transparent;
+  --level-none: #8e99a6;
+  --level-none-ink: #eef2f6;
+  --level-none-soft: #151c25;
+  --level-none-line: transparent;
+  --level-unassessed: #3a4654;
+  --level-unassessed-ink: #8e99a6;
+  --level-unassessed-line: #3a4654;
+  --level-unassessed-dot: #8e99a6;
+
+  /* Done, and something went wrong. No page of this look holds a risk band. */
+  --ok: #7fcf98;
+  --ok-text: #7fcf98;
+  --ok-line: transparent;
+  --ok-soft: #151c25;
+  --critical: #f08a7b;
+  --critical-ink: #f08a7b;
+  --critical-soft: #151c25;
+  --critical-line: transparent;
+
+  /* Quiet notes and marks */
+  --info-text: #a9b4c0;
+  --info-icon: #7fd3e3;
+  --info-soft: #151c25;
+  --lowers-line: transparent;
+  --low-ink: #eef2f6;
+  --low-soft: transparent;
+  --low-line: #3a4654;
+  --moderate-ink: #eef2f6;
+  --moderate-soft: #151c25;
+  --moderate-line: transparent;
+  --skeleton: #0f141b;
+  --skeleton-hi: #18202a;
+  --ambient-accent: transparent;
+  --ambient-violet: transparent;
+  --guide-glow: transparent;
+  --guide-line: transparent;
+  --tabs-ground: #0a0d12;
+  --tab-selected: transparent;
+  --stepper-ground: #0a0d12;
+  --term-line: #3a4654;
+
+  /* Type: 12, 14, 16, 20, 32 and, for the first line of two pages, 56 px. One family, no capitals. */
+  --type-9-5: 12px;
+  --type-10: 12px;
+  --type-10-5: 12px;
+  --type-11: 12px;
+  --type-11-5: 12px;
+  --type-12-5: 14px;
+  --type-13: 14px;
+  --type-13-5: 14px;
+  --type-14-5: 14px;
+  --type-15: 16px;
+  --type-22: 20px;
+  --type-23: 20px;
+  --type-24: 20px;
+  --type-26: 32px;
+  --type-28: 32px;
+  --type-30: 32px;
+  --type-40: 32px;
+  --caps: none;
+  --caps-06: 0;
+  --caps-07: 0;
+  --caps-08: 0;
+  --caps-1: 0;
+  --font-mono: var(--font-sans);
+
+  /* Radii: 16 a panel, 12 a button or field, 9 a choice inside its group */
+  --radius-7: 9px;
+  --radius-8: 12px;
+  --radius-9: 12px;
+  --radius-10: 12px;
+  --radius-11: 12px;
+  --radius-14: 16px;
+
+  /* Heights: 44 a control, 40 a chip or a button inside a row */
+  --control-40: 44px;
+  --control-36: 44px;
+  --control-34: 40px;
+  --control-32: 40px;
+  --control-30: 40px;
+  --chip-36: 40px;
+  --chip-28: 40px;
+  --copy-28: 40px;
+  --guide-close: 40px;
+  --field-34: 44px;
+  --field-36: 44px;
+
+  /* Single parts: what is chosen, a tile, a menu's row */
+  --accent-hover: #38bcd4;
+  --focus: #9fe6f2;
+  --accent-tile: #1d3038;
+  --accent-tile-on: #1d3038;
+  --banner-glow: transparent;
+  --level-hover: #10161e;
+  --unassessed-hatch: transparent;
+  --lang-open: #151c25;
+  --lang-hover: #212c38;
+  --preview-card: #0f141b;
+  --chosen-ink: #c4eef6;
+  --radius-chip: 20px;
+}
+[data-look='v25'] :focus-visible {
+  outline-color: var(--focus);
+  outline-offset: 3px;
+}
