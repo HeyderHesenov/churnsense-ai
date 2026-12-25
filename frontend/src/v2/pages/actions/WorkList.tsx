@@ -106,6 +106,7 @@ export function WorkList({
         <CardHeader
           id="tasks-title"
           title={t('Tasks')}
+          focusable
           subtitle={
             counts.data ? (
               <>

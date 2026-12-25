@@ -6,7 +6,7 @@
  * and piece of evidence; this page asks for a move and shows what it answered.
  */
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { param, useParams } from '../../app/params';
+import { param, useParams, type Values } from '../../app/params';
 import { releaseOpen } from '../../app/releases';
 import { Link, navigate } from '../../app/router';
 import { Header } from '../../components/shell/Header';
@@ -15,6 +15,7 @@ import { Select } from '../../components/ui/Field';
 import { InfoNote } from '../../components/ui/InfoNote';
 import { Page } from '../../components/ui/Page';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { PageTabs, pageTabs } from '../../components/ui/PageTabs';
 import { Pagination } from '../../components/ui/Pagination';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
@@ -58,11 +59,16 @@ import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
 import { PAGE_SIZE, STATUSES } from './actions/list';
 import { ContinueFirst } from './actions/ContinueFirst';
+import { LastWeek, MAX_BACK } from './actions/LastWeek';
 import { TaskTable } from './actions/TaskTable';
 import { WorkList } from './actions/WorkList';
 import { signalTitle } from './workbench/signals';
 
 const ID = /^[0-9a-f-]{36}$/;
+const TABS = pageTabs([
+  { value: 'tasks', label: 'Tasks', hint: '' },
+  { value: 'week', label: 'Last 7 days', hint: '' },
+]);
 const ACTIONS_PARAMS = {
   status: param.list(STATUSES, [] as readonly TaskStatus[]),
   page: param.int({ min: 1, max: 10_000, fallback: 1 }),
@@ -73,6 +79,10 @@ const ACTIONS_PARAMS = {
   finished: param.optional(['shown']),
   calls: param.optional(['agreed', 'overdue']),
   fpage: param.int({ min: 1, max: 10_000, fallback: 1 }),
+  // The page's two parts, and the week shown in the second (``LastWeek``).
+  ...TABS.schema,
+  back: param.int({ min: 0, max: MAX_BACK, fallback: 0 }),
+  wpage: param.int({ min: 1, max: 10_000, fallback: 1 }),
 };
 
 const NOBODY = 'none';
@@ -108,18 +118,92 @@ function ToTask({ taskId }: { taskId: string }) {
   );
 }
 
-/** V2.5, release 1: what to continue first, and the list below it. */
-function Work(props: Omit<ComponentProps<typeof WorkList>, 'waiting'>) {
+/** V2.5, release 1: the tasks, and what was said in the last 7 days. */
+function Parts({
+  state,
+  set,
+  status,
+  people,
+}: {
+  state: Values<typeof ACTIONS_PARAMS>;
+  set: (change: Partial<Values<typeof ACTIONS_PARAMS>>) => void;
+  status: WorkflowStatus;
+  people: Map<string, string>;
+}) {
+  const [toList, setToList] = useState(false);
+  // Both parts show these counts: held here, a read under way goes on when the part changes.
+  useTaskCounts(state.tab === 'tasks' || state.back === 0);
+  return (
+    <PageTabs
+      def={{ ...TABS, tabs: TABS.tabs.map((tab) => ({ ...tab, label: t(tab.label) })) }}
+      label={t('Actions sections')}
+      value={state.tab}
+      onChange={(tab) => {
+        if (tab !== state.tab) set({ tab });
+      }}
+    >
+      {state.tab === 'tasks' ? (
+        <Work
+          choice={state}
+          onChoose={set}
+          status={status}
+          people={people}
+          focus={toList}
+          onFocused={() => setToList(false)}
+        />
+      ) : (
+        <LastWeek
+          back={state.back}
+          page={state.wpage}
+          onChoose={set}
+          onAgreed={() => {
+            // Exactly the agreed calls: whatever else the list was filtered by is let go.
+            set({
+              tab: 'tasks',
+              calls: 'agreed',
+              status: [],
+              assignee: '',
+              sort: 'due',
+              finished: null,
+              page: 1,
+              fpage: 1,
+            });
+            setToList(true);
+          }}
+          today={status.clock.today}
+          people={people}
+        />
+      )}
+    </PageTabs>
+  );
+}
+
+/** What to continue first, and the list below it. */
+function Work({
+  focus,
+  onFocused,
+  ...props
+}: Omit<ComponentProps<typeof WorkList>, 'waiting'> & {
+  /** The reader was sent to the list: its title takes focus once it stands in its place. */
+  focus: boolean;
+  onFocused: () => void;
+}) {
   const { choice, status, people } = props;
   // Beside one person's tasks the block of everybody would only confuse.
   const everybody = !status.assignees.some((p) => p.member_id === choice.assignee);
   // The API's largest page: more calls than this at once are found in the list below.
   const first = useTasks({ to_continue: true, sort: 'call_day_asc', page_size: 100 }, everybody);
+  const waiting = everybody && first.isPending;
+  useEffect(() => {
+    if (!focus || waiting) return;
+    document.getElementById('tasks-title')?.focus();
+    onFocused();
+  }, [focus, waiting, onFocused]);
   return (
     <>
       {everybody && <ContinueFirst tasks={first} people={people} today={status.clock.today} />}
       {/* The rows wait for the block above them: coming later, it would push them down. */}
-      <WorkList {...props} waiting={everybody && first.isPending} />
+      <WorkList {...props} waiting={waiting} />
     </>
   );
 }
@@ -144,7 +228,7 @@ function Body({ status }: { status: WorkflowStatus }) {
         />
       )}
       {releaseOpen(1) ? (
-        <Work choice={state} onChoose={set} status={status} people={people} />
+        <Parts state={state} set={set} status={status} people={people} />
       ) : (
         <TaskList
           statuses={state.status}

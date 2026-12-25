@@ -316,6 +316,133 @@
   }
 }
 
+/* The last 7 days: four figures over their words, then one line for each call. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+.figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.figures dd {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.weekLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.textButton {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--link);
+  cursor: pointer;
+}
+.textButton:hover {
+  color: var(--link-hover);
+}
+.calls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.calls li {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(170px, 1fr) minmax(0, 1.7fr) 96px;
+  align-items: center;
+  gap: 4px 20px;
+  min-height: 62px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.calls a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.calls a:hover strong {
+  text-decoration: underline;
+}
+.calls strong {
+  font-weight: 600;
+}
+.calls small,
+.calls time {
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.calls time {
+  white-space: nowrap;
+}
+.went {
+  color: var(--ink);
+}
+.nothing {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 18px 0;
+  text-align: center;
+}
+.nothing h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.nothing p,
+.afterWeek {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.afterWeek a {
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calls li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .calls li > :nth-child(2),
+  .calls li > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .calls time {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
 /* The filters of the task list: beside the title on a wide page; on a phone the order and
    the statuses wait behind one button. */
 .filterBar,

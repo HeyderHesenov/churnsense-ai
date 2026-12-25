@@ -172,6 +172,58 @@ export const WORKFLOW: Messages = {
   Overdue: ['Vaxtı keçib', 'Просрочено'],
   'agreed with the customer': ['müştəri ilə razılaşdırılıb', 'согласовано с клиентом'],
   'to try again': ['yenidən cəhd', 'повторная попытка'],
+  // --- the last 7 days (V2.5, release 1) ---
+  'Actions sections': ['Tapşırıqlar səhifəsinin bölmələri', 'Разделы страницы задач'],
+  'Last 7 days': ['Son 7 gün', 'Последние 7 дней'],
+  'Calls written down in tasks, the made-up examples included.': [
+    'Tapşırıqlarda qeyd olunan zənglər, uydurma nümunələr də daxil olmaqla.',
+    'Звонки, записанные в задачах, включая вымышленные примеры.',
+  ],
+  'Loading the calls…': ['Zənglər yüklənir…', 'Загрузка звонков…'],
+  'customers talked to': ['müştəri ilə danışılıb', 'клиентов, с кем поговорили'],
+  'calls without a talk': ['zəngdə söhbət alınmayıb', 'звонков без разговора'],
+  'agreed next calls': ['razılaşdırılmış növbəti zəng', 'согласованных следующих звонков'],
+  'agreed next calls, {0} overdue': [
+    'razılaşdırılmış növbəti zəng, vaxtı keçən: {0}',
+    'согласованных следующих звонков, просрочено: {0}',
+  ],
+  'tasks still open': ['tapşırıq hələ açıqdır', 'задач ещё открыто'],
+  'tasks still open, {0} overdue': [
+    'tapşırıq hələ açıqdır, vaxtı keçən: {0}',
+    'задач ещё открыто, просрочено: {0}',
+  ],
+  'Earlier 7 days': ['Əvvəlki 7 gün', 'Предыдущие 7 дней'],
+  'Later 7 days': ['Sonrakı 7 gün', 'Следующие 7 дней'],
+  'Show the agreed calls': ['Razılaşdırılmış zəngləri göstər', 'Показать согласованные звонки'],
+  'How each one went': ['Hər biri necə keçdi', 'Как прошёл каждый'],
+  'Plans to stay: {0}': ['Qalmağı planlaşdırır: {0}', 'Планируют остаться: {0}'],
+  'Not sure yet: {0}': ['Hələ qərar verməyib: {0}', 'Пока не решили: {0}'],
+  'Plans to leave: {0}': ['Ayrılmağı planlaşdırır: {0}', 'Планируют уйти: {0}'],
+  'Nobody has said yet whether they plan to stay.': [
+    'Hələ heç kim qalıb-qalmayacağını deməyib.',
+    'Пока никто не сказал, планирует ли остаться.',
+  ],
+  'No note': ['Qeyd yoxdur', 'Без заметки'],
+  '{0} {0|call|calls} shown of {1}': [
+    '{1} zəngdən {0} zəng göstərilir',
+    '{0|Показан|Показаны|Показано} {0} {0|звонок|звонка|звонков} из {1}',
+  ],
+  'Nothing was written down in these days': [
+    'Bu günlərdə heç nə qeyd olunmayıb',
+    'За эти дни ничего не записано',
+  ],
+  'When a call is made, its result is written in the task.': [
+    'Zəng ediləndə nəticəsi tapşırığa yazılır.',
+    'Когда звонок сделан, его результат записывают в задаче.',
+  ],
+  'This is what customers said. Who really stayed is seen later.': [
+    'Bu, müştərilərin dedikləridir. Kimin həqiqətən qaldığı sonra görünür.',
+    'Это то, что сказали клиенты. Кто действительно остался, видно позже.',
+  ],
+  'See the outcomes in Measure': [
+    'Nəticələrə «Ölçmə» səhifəsində bax',
+    'Смотреть исходы в «Измерении»',
+  ],
   '{0} recorded a try': ['{0} cəhdi qeyd etdi', '{0}: записана попытка'],
   'This account already has an open task from this playbook.': [
     'Bu hesabın bu iş planı üzrə artıq açıq tapşırığı var.',

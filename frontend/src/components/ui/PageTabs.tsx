@@ -27,7 +27,7 @@ import styles from './PageTabs.module.css';
 export interface PageTab<T extends string> {
   value: T;
   label: string;
-  /** One line under the label: what the tab answers. */
+  /** One line under the label: what the tab answers; '' shows none. */
   hint: string;
 }
 
@@ -158,6 +158,7 @@ export function PageTabs<T extends string>({
           {tabs.map((tab, index) => {
             const selected = index === selectedIndex;
             const count = counts?.[tab.value];
+            const hint = hints?.[tab.value] ?? tab.hint;
             return (
               <button
                 key={tab.value}
@@ -180,8 +181,13 @@ export function PageTabs<T extends string>({
                 </span>
                 {/* The spaces render as nothing in a flex box; they keep the words apart in the name. */}
                 <span className={styles.text}>
-                  <span className={styles.label}>{tab.label}</span>{' '}
-                  <span className={styles.hint}>{hints?.[tab.value] ?? tab.hint}</span>
+                  <span className={styles.label}>{tab.label}</span>
+                  {hint && (
+                    <>
+                      {' '}
+                      <span className={styles.hint}>{hint}</span>
+                    </>
+                  )}
                 </span>
                 {count && (
                   <>
