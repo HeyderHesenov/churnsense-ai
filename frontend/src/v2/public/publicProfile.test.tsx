@@ -6,6 +6,7 @@
  * ``gating.test.tsx``'s, and is unchanged by this one.
  */
 import { act, screen, within } from '@testing-library/react';
+import { delay } from 'msw';
 import { http, HttpResponse } from 'msw/http';
 import { overviewApi } from '../../test/overviewApi';
 import { renderAt } from '../../test/render';
@@ -257,6 +258,36 @@ describe('the public demo', () => {
     expect(calls).toEqual(['POST /api/v2/session']);
     expect(localWords()).toEqual([]);
   });
+});
+
+describe('a new session', () => {
+  it.each(['', '1'])(
+    'reads the workspace first, then each part once (releases "%s")',
+    async (r) => {
+      vi.stubEnv('VITE_CHURNSENSE_V25_RELEASES', r);
+      const calls: string[] = [];
+      server.use(...sessionApi(calls), ...workflowApi());
+      const { App } = await publicBuild();
+      renderAt(<App />, '/v2/actions');
+      await screen.findByRole('table', { name: 'Retention tasks' });
+      // Every answer takes a moment, as on a network: the page is empty until the workspace is there.
+      server.use(
+        http.get(`${W}/*`, async () => {
+          await delay(50);
+        }),
+      );
+      const seen = recordRequests();
+      act(() => screen.getByRole('button', { name: 'Start a new demo session' }).click());
+      act(() => screen.getByRole('button', { name: 'Discard and start again' }).click());
+      await screen.findByText('Loading the workflow…');
+      await screen.findByRole('table', { name: 'Retention tasks' });
+      const [end, start, first, ...rest] = seen.map((url) => url.pathname + url.search);
+      expect([end, start, first]).toEqual(['/api/v2/session', '/api/v2/session', `${W}/status`]);
+      expect(rest).toHaveLength(r === '1' ? 3 : 2);
+      expect(new Set(rest).size).toBe(rest.length);
+      expect(rest.every((path) => path.startsWith(`${W}/tasks`))).toBe(true);
+    },
+  );
 });
 
 describe('the session layer’s refusals, in the visitor’s language', () => {
