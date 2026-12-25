@@ -30,7 +30,9 @@ async function examples(page: Page): Promise<Record<string, Task>> {
   await settled(page);
   await expect(page.locator('main table tbody tr').first()).toBeVisible();
   const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?page_size=25`);
-  return Object.fromEntries(rows.map((task) => [task.status, task]));
+  // Of the open ones, those nobody has called about yet.
+  const fresh = rows.filter((task) => task.status === 'completed' || task.last_contact === null);
+  return Object.fromEntries(fresh.map((task) => [task.status, task]));
 }
 
 /** The workspace's own date. */
@@ -131,6 +133,8 @@ test.describe('with release 1 open', () => {
     await page.keyboard.press('Enter');
     await step(page).getByRole('button', { name: 'Not sure yet' }).press('Enter');
     await words(page).fill('A new price first.');
+    // A next call is offered after "Not sure yet"; this talk needs none.
+    await step(page).getByRole('button', { name: 'No next call' }).press('Enter');
     await step(page).getByRole('button', { name: 'Save and finish the task' }).press('Enter');
     await expect(said(page)).toHaveText('Moved to Completed.');
     await expect(said(page)).toBeFocused();
@@ -145,13 +149,11 @@ test.describe('with release 1 open', () => {
     await expect(step(page)).toContainText('We talked · Not sure yet');
     await expect(step(page)).toContainText('A new price first.');
     await expect(step(page)).toContainText('This task is closed. Its record no longer changes.');
-    await expect(step(page).getByRole('button')).toHaveCount(0);
+    await expect(step(page).getByRole('button')).toHaveText(['Plan the next call']);
     await expect(page.locator('main').getByRole('combobox')).toHaveCount(0);
   });
 
-  test('"No answer" needs the day of the next call, and the task waits for it', async ({
-    page,
-  }) => {
+  test('"No answer" offers a day, needs one, and the task waits for it', async ({ page }) => {
     const { in_progress: task } = await examples(page);
     const day = await today(page);
     await visit(page, task);
@@ -163,7 +165,8 @@ test.describe('with release 1 open', () => {
     await step(page).getByRole('button', { name: 'No answer' }).press('Enter');
     const save = step(page).getByRole('button', { name: 'Save this try' });
     const next = step(page).getByLabel('Next call');
-    await expect(next).toHaveValue('');
+    await expect(next).toHaveValue(plus(day, 2)); // from a Saturday: Monday
+    await next.fill('');
     await save.press('Enter');
     await expect(step(page).getByRole('alert')).toHaveText('Choose a day, today or later.');
     await expect(next).toBeFocused();
@@ -174,10 +177,14 @@ test.describe('with release 1 open', () => {
 
     await next.fill(plus(day, 3));
     await save.press('Enter');
-    await expect(said(page)).toHaveText('Saved in the history.');
+    await expect(said(page)).toHaveText('Saved. The task comes back on Nov 3, 2026.');
     await expect(said(page)).toBeFocused();
     expect(sent.map((body) => JSON.parse(body ?? '') as unknown)).toEqual([
-      { result: 'no_answer', next_call_on: plus(day, 3) },
+      {
+        result: 'no_answer',
+        next_call_on: plus(day, 3),
+        request_id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+      },
     ]);
     // The address alone brings it back: in progress, with that day, and the try in its history.
     await page.reload();
@@ -208,12 +215,14 @@ test.describe('with release 1 open', () => {
     await visit(page, task);
     await step(page).getByRole('button', { name: 'Asked to call back' }).click();
     const renews = step(page).getByText(/^The renewal is on .*, before this call\.$/);
+    expect((await step(page).getByLabel('Next call').inputValue()) < renewal).toBe(true);
+    await expect(step(page).getByText(/^The renewal is on/)).toHaveCount(0);
     await step(page).getByLabel('Next call').fill(renewal);
-    await expect(renews).toHaveCount(0);
+    await expect(step(page).getByText(/, the day of this call\.$/)).toBeVisible();
     await step(page).getByLabel('Next call').fill(plus(renewal, 1));
     await expect(renews).toBeVisible();
     await step(page).getByRole('button', { name: 'Save this try' }).click();
-    await expect(said(page)).toHaveText('Saved in the history.');
+    await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
   });
 
   test('a closed task offers no move and an unknown one says so in words', async ({
@@ -248,12 +257,22 @@ test.describe('with release 1 open', () => {
     // More proposed tasks than one page of the list holds.
     await propose(
       page,
-      Array.from({ length: 34 }, (_, i) => i + 1),
+      Array.from({ length: 31 }, (_, i) => i + 1),
     );
     const address = '/v2/actions?sort=newest&status=proposed&page=2';
+    // The block above the list answers last: the rows come with it, never before it.
+    await page.route(
+      (url) => url.searchParams.has('to_continue'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.fallback();
+      },
+    );
     await page.goto(address);
     await settled(page);
     const links = page.getByRole('table', { name: 'Retention tasks' }).getByRole('link');
+    const above = page.getByRole('list', { name: 'Continue these first' });
+    await expect(above).toBeVisible();
     await expect(links).toHaveCount(10);
     const place = () => page.evaluate(() => Math.round(window.scrollY));
 
@@ -274,6 +293,7 @@ test.describe('with release 1 open', () => {
         }
         await page.goBack();
       }
+      await expect(above).toBeVisible();
       await expect(links).toHaveCount(10);
       expect(new URL(page.url()).pathname + new URL(page.url()).search, way).toBe(address);
       await expect.poll(place, way).toBe(before);
@@ -338,7 +358,9 @@ test.describe('with release 1 open', () => {
     await back.click();
     await expect(links.first()).toBeVisible();
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(address);
-    await expect.poll(place).toBe(before);
+    // The task closed on the way was one to continue: that block, above the list, is a row
+    // shorter now, so the same row is on the screen at another height of the page.
+    await expect(links.last()).toBeInViewport();
   });
 
   for (const how of ['every request fails', 'the browser is offline'] as const) {
@@ -377,16 +399,136 @@ test.describe('with release 1 open', () => {
       mend = await lose();
       const save = step(page).getByRole('button', { name: 'Save this try' });
       await save.click();
-      await expect(alert).toContainText('The workflow could not be reached.');
+      await expect(alert).toContainText('No answer came back, so this may already be saved.');
       await page.waitForTimeout(2_000);
       await expect(words(page)).toHaveValue('After lunch');
       await expect(step(page).getByLabel('Next call')).toHaveValue(day);
       await mend();
       await save.click();
-      await expect(said(page)).toHaveText('Saved in the history.');
+      await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
       await expect(history(page).first()).toContainText('After lunch');
       // Sent once: nothing waited unseen for the network.
       await expect(step(page)).toContainText('1 try so far.');
+    });
+  }
+
+  /**
+   * The server does what ``to`` asks and its answer is lost, ``times`` times; with ``reads``,
+   * every read fails meanwhile. The returned function lets the reads through again.
+   */
+  async function loseAnswers(
+    page: Page,
+    guard: Guard,
+    to: RegExp,
+    { times = 1, reads = false } = {},
+  ): Promise<() => void> {
+    guard.allowConsole(/ERR_FAILED/, /^\/api\/v2\//);
+    guard.allowFailedRequest(/\/api\/v2\//);
+    let left = times;
+    let down = reads;
+    await page.route(
+      (url) => url.pathname.startsWith(W),
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST' && to.test(request.url()) && left > 0) {
+          left -= 1;
+          expect((await route.fetch()).ok()).toBe(true); // the server has written it
+          await route.abort('failed');
+        } else if (request.method() === 'GET' && down) await route.abort('failed');
+        else await route.fallback();
+      },
+    );
+    return () => {
+      down = false;
+    };
+  }
+  const LOST = 'No answer came back, so this may already be saved.';
+  const tries = (page: Page) =>
+    history(page).filter({ hasText: /We talked|No answer|Asked to call back/ });
+  const total = async (page: Page) =>
+    (await ask<Schemas['TaskStatusCounts']>(page, `${W}/tasks/counts`)).total;
+
+  for (const answer of ['No answer', 'Asked to call back']) {
+    for (const reads of [false, true]) {
+      test(`"${answer}" is written once when its answer is lost${reads ? ', and the reads fail too' : ''}`, async ({
+        page,
+        guard,
+      }) => {
+        const { in_progress: working } = await examples(page);
+        const before = await total(page);
+        await visit(page, working);
+        await step(page).getByRole('button', { name: answer }).click();
+        await words(page).fill('After lunch');
+        const restore = await loseAnswers(page, guard, /\/calls$/, { reads });
+        const save = step(page).getByRole('button', { name: 'Save this try' });
+        await save.click();
+        const alert = step(page).getByRole('alert');
+        await expect(alert).toContainText(LOST);
+        await expect(alert).toBeFocused();
+        await expect(page.locator('main')).not.toContainText('Nothing was changed');
+        await expect(words(page)).toHaveValue('After lunch');
+        if (reads)
+          await page.waitForTimeout(2_000); // the reads' own retry fails too
+        else await expect(tries(page)).toHaveCount(1); // read again: it is there
+        restore();
+        await save.click();
+        await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
+        await expect(alert).toHaveCount(0);
+        await expect(step(page)).toContainText('1 try so far.');
+        await page.reload();
+        await expect(tries(page)).toHaveCount(1);
+        await expect(tries(page)).toContainText(answer);
+        expect(await total(page)).toBe(before);
+      });
+    }
+  }
+
+  for (const reads of [false, true]) {
+    test(`a talk and its next call are written once when both answers are lost${reads ? ', and the reads fail too' : ''}`, async ({
+      page,
+      guard,
+    }) => {
+      const { in_progress: working } = await examples(page);
+      const before = await total(page);
+      const chosen = plus(await today(page), 12);
+      await visit(page, working);
+      await step(page).getByRole('button', { name: 'We talked' }).click();
+      await step(page).getByRole('button', { name: 'Not sure yet' }).click();
+      await step(page).getByLabel('Next call').fill(chosen);
+      const restore = await loseAnswers(page, guard, /\/(calls|next-call)$/, { times: 2, reads });
+      const save = step(page).getByRole('button', { name: 'Save and plan the next call' });
+      const plan = step(page).getByRole('button', { name: 'Plan the next call' });
+      const alert = step(page).getByRole('alert');
+      await save.click();
+      if (reads) {
+        // Nothing can be read, so the whole of it is sent again: the talk is known, and the
+        // next call is planned, its answer lost in its turn.
+        await expect(alert).toContainText(LOST);
+        await page.waitForTimeout(2_000);
+        await save.click();
+        await expect(alert).toContainText(LOST);
+        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        restore();
+        await plan.click();
+      } else {
+        // The page reads the task again: the talk is there, its next call is not.
+        await expect(said(page)).toHaveText('The talk is saved. Its next call is not planned yet.');
+        await expect(alert).toHaveCount(0);
+        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        await expect(tries(page)).toHaveCount(1);
+        await plan.click();
+      }
+      await expect(step(page).getByRole('link', { name: /^Next call: / })).toBeVisible();
+      await expect(alert).toHaveCount(0);
+      await page.reload();
+      await expect(tries(page)).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 2, name: 'Completed' })).toBeVisible();
+      expect(await total(page)).toBe(before + 1);
+      const { followed_by: next } = await ask<Schemas['TaskDetail']>(
+        page,
+        `${W}/tasks/${working?.task_id ?? ''}`,
+      );
+      expect(next?.on).toBe(chosen);
     });
   }
 
@@ -530,6 +672,46 @@ test.describe('with release 1 open', () => {
     await expect(page.locator('main')).toContainText('The call was due Oct 28, 2026, 3 days ago');
   });
 
+  test('the next call is the API’s: its day, its person and what was said', async ({ page }) => {
+    const { completed: task } = await examples(page);
+    const { assignees } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
+    const at = `${W}/tasks/${task?.task_id ?? ''}`;
+    const other = '00000000-0000-4000-8000-000000000001';
+    let change: (detail: Schemas['TaskDetail']) => void = (detail) => {
+      detail.followed_by = {
+        task_id: other,
+        status: 'approved',
+        on: '2026-12-24',
+        assignee_id: assignees[1]?.member_id ?? null,
+      };
+    };
+    await page.route(
+      (url) => url.pathname === at,
+      async (route) => {
+        const response = await route.fetch();
+        const detail = (await response.json()) as Schemas['TaskDetail'];
+        change(detail);
+        await route.fulfill({ response, json: detail });
+      },
+    );
+    await visit(page, task);
+    const next = step(page).getByRole('link', { name: /^Next call: Dec 24, 2026 · Demo CSM 2/ });
+    await expect(next).toHaveAttribute('href', `${TASK}?id=${other}`);
+    change = (detail) => {
+      detail.task.status = 'approved';
+      detail.task.completed = null;
+      detail.task.due_date = '2026-12-24';
+      detail.task.follows = detail.task.task_id;
+      detail.tries = { count: 0, last: null };
+      detail.last_contact = { on: '2026-10-05', result: 'talked', said: 'plans_to_leave' };
+    };
+    await page.reload();
+    await expect(page.locator('main')).toContainText('Next call Dec 24, 2026');
+    await expect(
+      page.getByRole('link', { name: 'Last time, Oct 5, 2026: We talked · Plans to leave' }),
+    ).toBeVisible();
+  });
+
   test('changing the language keeps the task, the reason typed so far and the place', async ({
     page,
   }) => {
@@ -606,6 +788,8 @@ test.describe('with release 1 open', () => {
       await visit(page, task);
       await look('two tries');
       await answer(2).click();
+      await look('no answer, with the offered day');
+      await step(page).locator('input[type="date"]').fill('');
       await save();
       await expect(step(page).getByRole('alert')).toBeVisible();
       await look('no answer, without a day');
@@ -613,11 +797,26 @@ test.describe('with release 1 open', () => {
       await save();
       await expect(step(page).getByRole('alert')).toBeVisible();
       await look('a talk, without what was said');
-      await step(page).getByRole('group').nth(1).getByRole('button').nth(1).click();
+      await step(page).getByRole('group').nth(1).getByRole('button').nth(2).click();
+      await expect(step(page).getByRole('combobox')).toBeVisible();
+      await look('a talk, with its next call');
       await save();
       await expect(said(page)).toBeFocused();
       await expect(page.getByRole('link', { name: /DEMO-ACC/ }).first()).toBeVisible();
       await look('completed by a talk');
+      // Two ways on, and never both to the call just planned.
+      const ways = await step(page)
+        .locator('a[href*="/v2/actions/task"]')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+      expect(new Set(ways).size).toBe(ways.length);
+      const next = step(page).locator('a[href*="/v2/actions/task"]').first();
+      await expect(next).toBeVisible();
+      await next.click();
+      await expect(
+        page.locator('section[aria-labelledby="prepare-title"] a').first(),
+      ).toBeVisible();
+      await expect(history(page).last()).toBeVisible();
+      await look('the next call of a talk');
       expect(untranslated).toEqual([]);
     });
 

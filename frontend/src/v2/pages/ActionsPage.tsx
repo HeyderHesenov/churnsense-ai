@@ -5,7 +5,7 @@
  * be linked to as an order in time. The API decides every status, time, actor
  * and piece of evidence; this page asks for a move and shows what it answered.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { param, useParams } from '../../app/params';
 import { releaseOpen } from '../../app/releases';
 import { Link, navigate } from '../../app/router';
@@ -57,6 +57,7 @@ import {
 import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
 import { PAGE_SIZE, STATUSES } from './actions/list';
+import { ContinueFirst } from './actions/ContinueFirst';
 import { TaskTable } from './actions/TaskTable';
 import { WorkList } from './actions/WorkList';
 import { signalTitle } from './workbench/signals';
@@ -70,6 +71,7 @@ const ACTIONS_PARAMS = {
   sort: param.choice(['due', 'newest'], 'due'),
   assignee: param.text({ pattern: ID, maxLength: 36 }),
   finished: param.optional(['shown']),
+  calls: param.optional(['agreed', 'overdue']),
   fpage: param.int({ min: 1, max: 10_000, fallback: 1 }),
 };
 
@@ -106,6 +108,22 @@ function ToTask({ taskId }: { taskId: string }) {
   );
 }
 
+/** V2.5, release 1: what to continue first, and the list below it. */
+function Work(props: Omit<ComponentProps<typeof WorkList>, 'waiting'>) {
+  const { choice, status, people } = props;
+  // Beside one person's tasks the block of everybody would only confuse.
+  const everybody = !status.assignees.some((p) => p.member_id === choice.assignee);
+  // The API's largest page: more calls than this at once are found in the list below.
+  const first = useTasks({ to_continue: true, sort: 'call_day_asc', page_size: 100 }, everybody);
+  return (
+    <>
+      {everybody && <ContinueFirst tasks={first} people={people} today={status.clock.today} />}
+      {/* The rows wait for the block above them: coming later, it would push them down. */}
+      <WorkList {...props} waiting={everybody && first.isPending} />
+    </>
+  );
+}
+
 function Body({ status }: { status: WorkflowStatus }) {
   const [state, set] = useParams(ACTIONS_PARAMS);
   const people = new Map<string, string>(
@@ -126,7 +144,7 @@ function Body({ status }: { status: WorkflowStatus }) {
         />
       )}
       {releaseOpen(1) ? (
-        <WorkList choice={state} onChoose={set} status={status} people={people} />
+        <Work choice={state} onChoose={set} status={status} people={people} />
       ) : (
         <TaskList
           statuses={state.status}

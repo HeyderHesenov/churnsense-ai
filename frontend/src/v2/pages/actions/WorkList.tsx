@@ -1,7 +1,8 @@
 /**
- * The task list in the order of work (V2.5, release 1): the open tasks by due date, then
- * the finished ones on demand. The API orders by due date whatever the status, so the two
- * are asked for apart, each with its own pages. "Newest first" is one list of every status.
+ * The task list in the order of work (V2.5, release 1): the open tasks by the day of their
+ * next call, else their due date, then the finished ones on demand. The API orders by the
+ * day whatever the status, so the two are asked for apart, each with its own pages.
+ * "Newest first" is one list of every status.
  */
 import { useId, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
@@ -34,32 +35,48 @@ export interface ListChoice {
   sort: 'due' | 'newest';
   assignee: string;
   finished: 'shown' | null;
+  /** Only the calls agreed with a customer, or only the overdue ones. */
+  calls: 'agreed' | 'overdue' | null;
   fpage: number;
 }
 
 const EVERYONE = 'everyone';
+const CALLS = [
+  ['agreed', 'Agreed calls'],
+  ['overdue', 'Overdue'],
+] as const;
 
 export function WorkList({
   choice,
   onChoose,
   status,
   people,
+  waiting,
 }: {
   choice: ListChoice;
   onChoose: (change: Partial<ListChoice>) => void;
   status: WorkflowStatus;
   people: Map<string, string>;
+  /** What stands above the list is still loading: the rows come with it. */
+  waiting: boolean;
 }) {
   const counts = useTaskCounts();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filters = useId();
-  const { status: chosen, sort } = choice;
+  const { sort, calls } = choice;
+  // An agreed or an overdue call is an open one: beside them no finished status counts.
+  const chosen = calls === null ? choice.status : choice.status.filter(isOpen);
   // An address may name anybody; only a person this workspace has is a filter.
   const assignee = status.assignees.find((p) => p.member_id === choice.assignee)?.member_id;
 
   const byDue = sort === 'due';
   const open = chosen.length === 0 ? OPEN_STATUSES : chosen.filter(isOpen);
-  const finished = chosen.length === 0 ? FINISHED_STATUSES : chosen.filter((s) => !isOpen(s));
+  const finished =
+    calls !== null
+      ? []
+      : chosen.length === 0
+        ? FINISHED_STATUSES
+        : chosen.filter((s) => !isOpen(s));
   // A finished status chosen by name is shown at once; otherwise the finished wait.
   const finishedShown = chosen.length > 0 || choice.finished === 'shown';
   // The API counts the tasks of everybody: beside one person's tasks no count is right.
@@ -70,15 +87,19 @@ export function WorkList({
   const toggle = (value: TaskStatus) =>
     choose({
       status: chosen.includes(value) ? chosen.filter((s) => s !== value) : [...chosen, value],
+      // A finished task is neither an agreed call nor an overdue one.
+      ...(isOpen(value) ? {} : { calls: null }),
     });
   const shared = {
+    waiting,
     people,
     selected: choice.task,
     today: status.clock.today,
-    filtered: chosen.length > 0 || assignee !== undefined,
+    filtered: chosen.length > 0 || calls !== null || assignee !== undefined,
+    calls,
     ...(assignee === undefined ? {} : { assignee }),
   };
-  const on = chosen.length;
+  const on = chosen.length + (calls === null ? 0 : 1);
   return (
     <Card titleId="tasks-title" variant="flush">
       <div className={f.flushHeader}>
@@ -140,6 +161,16 @@ export function WorkList({
             onChange={(value) => choose({ sort: value })}
           />
           <div className={styles.chips} role="group" aria-label={t('Filter by status')}>
+            {CALLS.map(([value, label]) => (
+              <ToggleChip
+                key={value}
+                pressed={calls === value}
+                onToggle={() => choose({ calls: calls === value ? null : value })}
+                {...(all ? { count: count(all[value]) } : {})}
+              >
+                {t(label)}
+              </ToggleChip>
+            ))}
             {STATUSES.map((value) => (
               <ToggleChip
                 key={value}
@@ -171,12 +202,12 @@ export function WorkList({
               {...shared}
               caption={t('Retention tasks')}
               statuses={open}
-              sort="due_date_asc"
+              sort="call_day_asc"
               page={choice.page}
               onPage={(page) => onChoose({ page })}
             />
           )}
-          {chosen.length === 0 && finishedCount !== 0 && (
+          {chosen.length === 0 && calls === null && finishedCount !== 0 && (
             <div className={f.finished}>
               <Button
                 aria-expanded={finishedShown}
@@ -212,6 +243,7 @@ function Tasks({
   caption,
   statuses,
   assignee,
+  calls,
   sort,
   page,
   onPage,
@@ -219,10 +251,12 @@ function Tasks({
   selected,
   today,
   filtered,
+  waiting,
 }: {
   caption: string;
   statuses: readonly TaskStatus[];
   assignee?: string;
+  calls: ListChoice['calls'];
   sort: NonNullable<TaskQuery['sort']>;
   page: number;
   onPage: (page: number) => void;
@@ -230,6 +264,7 @@ function Tasks({
   selected: string;
   today: string;
   filtered: boolean;
+  waiting: boolean;
 }) {
   const tasks = useTasks({
     status: [...statuses],
@@ -237,8 +272,9 @@ function Tasks({
     page_size: PAGE_SIZE,
     sort,
     ...(assignee === undefined ? {} : { assignee_id: assignee }),
+    ...(calls === null ? {} : { [calls]: true }),
   });
-  if (tasks.isPending) return <Skeleton label={t('Loading the tasks…')} rows={4} />;
+  if (tasks.isPending || waiting) return <Skeleton label={t('Loading the tasks…')} rows={4} />;
   if (tasks.isError) {
     return (
       <div className={styles.inset}>

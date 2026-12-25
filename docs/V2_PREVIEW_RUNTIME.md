@@ -234,9 +234,9 @@ on this machine ([V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md),
   first opened read-only, with no setting applied, and must carry the workflow's
   `PRAGMA application_id` (`0x43535746`, "CSWF") and a schema version this code knows
   (`PRAGMA user_version`). A new, empty file is made one; a version 1 file (made before
-  the application ID existed, with exactly the workflow's tables) and a version 2 file
-  (made before a call had a result) are migrated, their records as they were. The version
-  is now 3, and code from before it refuses the file: `make v2-preview-backup`, run before
+  the application ID existed, with exactly the workflow's tables), a version 2 file (made
+  before a call had a result) and a version 3 file (made before a task could follow a
+  talk) are migrated, their records as they were. The version is now 4, and code from before it refuses the file: `make v2-preview-backup`, run before
   the new code opens the file, keeps a copy the old code can still open. Any other
   file - another application's database, a damaged file, one from a newer version - is
   refused and left byte for byte as it was: no write-ahead log is switched on and no
@@ -247,12 +247,13 @@ on this machine ([V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md),
   than changed. SQLite's `-wal` and `-shm` files are kept at `0600` too. A symbolic link
   in the place of the file, its folder or a side file is refused, never followed, and
   permissions are changed through a descriptor opened without following links.
-- **First start.** A missing file is created and filled with a fixed demo scenario: six
-  tasks across the lifecycle, synthetic outcomes for October (from each account's own
-  1 October and 31 October snapshots, so they never contradict what the Workbench shows)
-  and one declared experiment, on the simulated date of **31 October 2026**, the date of
-  the newest account snapshot. An existing file is opened as it is and never reset by a
-  start.
+- **First start.** A missing file is created and filled with a fixed demo scenario: sixteen
+  tasks across the lifecycle, made from 19 to 30 October on the evidence of 1 October, with
+  calls nobody answered, a day a customer named and three talks; synthetic outcomes for
+  October (from each account's own 1 October and 31 October snapshots, so they never
+  contradict what the Workbench shows) and one declared experiment, on the simulated date
+  of **31 October 2026**, the date of the newest account snapshot. An existing file is
+  opened as it is and never reset by a start.
 - **The simulated date** is kept in the file as a date. It never follows the machine's
   clock: waiting, a reload, a restart or a changed system date leave it where it is. Only
   "Move forward" on Actions or Measure moves it, by 1, 7 or 30 days, each move one

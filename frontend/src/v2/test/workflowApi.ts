@@ -32,6 +32,8 @@ interface Fixtures {
   tasks: TaskPage;
   completedDetail: TaskDetail;
   proposedDetail: TaskDetail;
+  /** The task a planned next call is answered with. */
+  planned?: TaskDetail;
   proposedEvents: TaskEventPage;
   completedEvents: TaskEventPage;
   candidates: LinkCandidates;
@@ -113,6 +115,10 @@ export function workflowApi(sent: Sent[] = [], data: Fixtures = fx()) {
     http.post(`${W}/tasks/:id/calls`, async ({ request }) => {
       await record(request);
       return json(data.proposedDetail);
+    }),
+    http.post(`${W}/tasks/:id/next-call`, async ({ request }) => {
+      await record(request);
+      return json(data.planned ?? data.proposedDetail, 201);
     }),
     http.post(`${W}/tasks/:id/assignee`, async ({ request }) => {
       await record(request);

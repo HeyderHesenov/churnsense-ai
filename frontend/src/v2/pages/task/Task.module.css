@@ -222,6 +222,9 @@
 .step .go {
   width: 100%;
   min-height: 48px;
+  height: auto;
+  padding-block: 10px;
+  white-space: normal;
   font-size: 16px;
 }
 .closes {
@@ -309,6 +312,26 @@
   font-size: 16px;
   color: var(--ink);
   color-scheme: dark;
+}
+/* The day and the person of the next call are read whole: they wrap in the narrow card. */
+.step .planned {
+  height: auto;
+  min-height: 44px;
+  padding-block: 8px;
+  white-space: normal;
+  text-align: center;
+}
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.days .reason {
+  padding: 6px 12px;
+}
+.last {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 .next .small:empty {
   position: absolute;

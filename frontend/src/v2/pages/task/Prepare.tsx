@@ -4,6 +4,7 @@
  * rules without a signal are the account's own (``GET /api/v2/accounts/{id}``), and wait
  * for it: a figure that has not arrived is not shown.
  */
+import type { ReactNode } from 'react';
 import { Link } from '../../../app/router';
 import { ErrorState } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
@@ -111,12 +112,15 @@ export function Prepare({
   task,
   status,
   account,
+  last: before,
   failed,
   onRetry,
 }: {
   task: Task;
   status: WorkflowStatus;
   account: AccountDetail | undefined;
+  /** What happened last time, when this call follows a talk. */
+  last: ReactNode;
   /** The account could not be read; the task still can be worked on. */
   failed: boolean;
   onRetry: () => void;
@@ -132,6 +136,7 @@ export function Prepare({
   return (
     <Card titleId="prepare-title">
       <CardHeader id="prepare-title" title={t('Before the call')} focusable />
+      {before}
       {account && <Facts account={account} today={status.clock.today} />}
       {failed && (
         <ErrorState inline onRetry={onRetry} focusTo="prepare-title">

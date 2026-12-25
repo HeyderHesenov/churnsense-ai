@@ -20,6 +20,7 @@ import random
 import sqlite3
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -1020,7 +1021,7 @@ def test_a_new_database_gets_the_scenario_once_and_an_existing_one_is_left_alone
     assert status.scenario_version == workflow.SCENARIO_VERSION
     assert status.clock.today == workflow.SCENARIO_TODAY == synthetic.DEFAULT_AS_OF
     counts = service.task_counts()
-    assert (counts.total, counts.completed) == (6, 2)
+    assert (counts.total, counts.completed) == (16, 3)
     used = WorkflowService(Store(tmp_path / "b.sqlite3"))
     _propose(used)
     assert not used.ensure_scenario()
@@ -1072,8 +1073,81 @@ def test_the_scenario_happens_on_or_before_its_date_with_fresh_evidence(tmp_path
     assert stamps and max(datetime.fromisoformat(s).date() for s in stamps) <= today
     assert max(datetime.fromisoformat(s) for s in stamps) <= service.status().clock.now
     for task in service.tasks(m3.TaskListQuery(page_size=100)).rows:
-        assert task.evidence.assessment_as_of_date == today
+        assert not workflow.evidence_freshness(task.evidence.assessment_as_of_date, today).stale
         assert service.account_playbooks(task.account_id).evidence.stale is False
+
+
+def test_the_scenario_shows_a_week_of_work(tmp_path):
+    """S25: sixteen tasks, two of them to continue, and one of those on a day a customer named."""
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    today = service.status().clock.today
+    counts = service.task_counts()
+    assert counts.model_dump() == {
+        "total": 16,
+        "proposed": 4,
+        "approved": 4,
+        "in_progress": 3,
+        "completed": 3,
+        "dismissed": 1,
+        "cancelled": 1,
+        "agreed": 1,
+        "overdue": 0,
+    }
+    first = service.tasks(m3.TaskListQuery(to_continue=True)).rows
+    assert [(r.status, r.last_contact.result, r.agreed) for r in first] == [
+        ("in_progress", "no_answer", False),
+        ("in_progress", "call_back", True),
+    ]
+    rows = service.tasks(m3.TaskListQuery(page_size=100)).rows
+    assert len({r.account_id for r in rows}) == 16
+    week, before = [], []
+    for row in rows:
+        assert today <= row.due_date <= today + timedelta(days=14)
+        # No evidence is younger than its task, and no event older.
+        assert row.evidence.assessment_as_of_date == date(2026, 10, 1) <= row.created.at.date()
+        events = service.task_events(row.task_id, 1, 100).events
+        times = [e.occurred_at for e in events]
+        assert row.created.at == times[0] and times == sorted(times)
+        assert row.updated_at == times[-1]
+        for event in events:
+            ago = (today - event.occurred_at.date()).days
+            if event.action == "contact_tried" and ago < 7:
+                week.append((event.result, event.said))
+            if 7 <= ago < 14:
+                before.append(event.action)
+            # Every note and every reason says that it is made up.
+            assert event.reason is None or event.reason.endswith("(synthetic).")
+        # The signal the task began with is still there on the account's own page.
+        offered = service.account_playbooks(row.account_id).applicable
+        assert row.playbook.playbook_id in {a.playbook.playbook_id for a in offered}
+        for day in (row.due_date, row.next_call_on):
+            assert day is None or day.weekday() < 5
+            renewal = workflow._account(row.account_id).account.latest.renewal_date
+            assert day is None or renewal is None or day < renewal
+    assert {said for result, said in week if result == "talked"} == {
+        "plans_to_stay",
+        "not_sure",
+        "plans_to_leave",
+    }
+    assert before.count("contact_tried") >= 2
+
+
+def test_a_scenario_task_is_worked_on_like_any_other(tmp_path):
+    """Its record is what the service itself would have written: every next step works."""
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    day = workflow.SCENARIO_TODAY + timedelta(days=9)
+    for row in service.tasks(m3.TaskListQuery(page_size=100)).rows:
+        for target in service.task(row.task_id).next_statuses:
+            if target in {"approved", "in_progress"}:
+                service.transition(row.task_id, m3.TransitionTaskRequest(to_status=target))
+        task = service.task(row.task_id).task
+        if task.status == "approved" or task.status == "in_progress":
+            assert service.record_call(row.task_id, _call("talked", said="not_sure")).task.completed
+        if row.status == "completed" or task.status in {"approved", "in_progress"}:
+            planned = service.plan_next_call(row.task_id, _next(day))
+            assert (planned.task.status, planned.task.follows) == ("approved", row.task_id)
 
 
 def test_the_scenarios_outcomes_never_contradict_the_accounts_own_snapshots(tmp_path):
@@ -1453,7 +1527,12 @@ def test_a_call_without_a_talk_keeps_the_task_in_progress_until_its_next_day(svc
     )
     # Read again from the file, and in the list.
     assert svc.task(task.task_id) == detail
-    assert svc.tasks(m3.TaskListQuery()).rows == (detail.task,)
+    (row,) = svc.tasks(m3.TaskListQuery()).rows
+    assert row.model_dump() == {
+        **detail.task.model_dump(),
+        "agreed": result == "call_back",
+        "last_contact": {"on": TODAY, "result": result, "said": None},
+    }
 
 
 def test_each_try_is_an_event_of_its_own_and_only_the_day_is_replaced(svc):
@@ -1492,7 +1571,7 @@ def test_a_talk_completes_the_task_and_keeps_what_was_said(svc, said, steps):
     done = detail.task
     assert (done.status, done.next_call_on, detail.next_statuses) == ("completed", None, ())
     assert (done.completed.said, done.completed.note) == (said, "A new price first.")
-    assert detail.tries.last == m3.LastTry(on=TODAY, result="talked")
+    assert detail.tries.last == m3.LastTry(on=TODAY, result="talked", said=said)
     tried, moved = svc.task_events(task.task_id, 1, 100).events[-2:]
     assert (tried.action, tried.result, tried.said, tried.reason) == (
         "contact_tried",
@@ -1586,3 +1665,322 @@ def test_a_failed_part_of_a_call_leaves_nothing_of_it(svc, monkeypatch):
     assert calls == ["status_changed", "contact_tried", "status_changed"]
     assert svc.task(task.task_id).task == task
     assert svc.task_events(task.task_id, 1, 100) == events
+
+
+# --- M3: the next call after a talk, and the calls agreed with a customer --------------------------
+
+
+def _next(due: date, assignee: uuid.UUID | None = None) -> m3.PlanNextCallRequest:
+    return m3.PlanNextCallRequest(due_date=due, assignee_id=assignee)
+
+
+def _talked(svc, said: str = "not_sure") -> m3.RetentionTask:
+    task = _started(svc, "approved", "in_progress")
+    return svc.record_call(task.task_id, _call("talked", said=said)).task
+
+
+def _list(svc, **query) -> list[uuid.UUID]:
+    return [r.task_id for r in svc.tasks(m3.TaskListQuery(page_size=100, **query)).rows]
+
+
+def test_the_next_call_after_a_talk_is_an_approved_task_that_leads_back_to_it(svc):
+    talk = _talked(svc)
+    day, who = TODAY + timedelta(days=14), workflow.ASSIGNEES[1].member_id
+    detail = svc.plan_next_call(talk.task_id, _next(day, who))
+    task = detail.task
+    assert task.task_id != talk.task_id
+    assert (task.status, task.due_date, task.assignee_id) == ("approved", day, who)
+    assert (task.account_id, task.playbook) == (talk.account_id, talk.playbook)
+    assert task.evidence == talk.evidence  # copied with its own date
+    assert task.follows == talk.task_id
+    assert task.approved.by == PRINCIPAL.member_id
+    assert detail.tries == m3.Tries(count=0, last=None)
+    assert detail.last_contact == m3.LastTry(on=TODAY, result="talked", said="not_sure")
+    events = svc.task_events(task.task_id, 1, 100).events
+    assert [(e.action, e.to_status) for e in events] == [
+        ("task_proposed", "proposed"),
+        ("task_assigned", None),
+        ("status_changed", "approved"),
+    ]
+    before = svc.task(talk.task_id)
+    assert before.task == talk  # the talk stays as it was
+    assert before.followed_by == m3.NextCall(
+        task_id=task.task_id, status="approved", on=day, assignee_id=who
+    )
+
+
+def test_a_next_call_needs_neither_fresh_evidence_nor_a_signal_nor_a_day_before_the_renewal(
+    svc, monkeypatch
+):
+    talk = _talked(svc)
+    today = _advance(svc, workflow.MAX_EVIDENCE_AGE_DAYS + 1)
+    monkeypatch.setattr(workflow.playbooks, "applicable", lambda _: ())
+    detail = svc.plan_next_call(talk.task_id, _next(today + timedelta(days=300)))
+    assert detail.task.status == "approved"
+    assert detail.task.evidence.assessment_as_of_date == TODAY
+
+
+@pytest.mark.parametrize(
+    ("steps", "call"),
+    [
+        ((), None),
+        (("approved", "in_progress"), None),
+        (("approved", "in_progress", "completed"), None),
+    ],
+)
+def test_a_next_call_is_planned_only_after_a_talk(svc, steps, call):
+    task = _started(svc, *steps)
+    error = _refusal(lambda: svc.plan_next_call(task.task_id, _next(TODAY)))
+    assert (error.status_code, error.code) == (422, "talk_required")
+    assert _list(svc) == [task.task_id]
+
+
+@pytest.mark.parametrize(("days", "code"), [(-1, "next_call_in_past"), (367, "next_call_too_far")])
+def test_the_day_of_a_planned_call_has_the_limits_of_any_next_call(svc, days, code):
+    talk = _talked(svc)
+    error = _refusal(lambda: svc.plan_next_call(talk.task_id, _next(TODAY + timedelta(days=days))))
+    assert (error.status_code, error.code) == (422, code)
+    for allowed in (0, 366):
+        done = svc.plan_next_call(talk.task_id, _next(TODAY + timedelta(days=allowed))).task
+        svc.transition(
+            done.task_id, m3.TransitionTaskRequest(to_status="cancelled", reason="Again.")
+        )
+
+
+def test_a_next_call_is_refused_beside_an_open_task_and_for_an_account_that_left(svc, monkeypatch):
+    talk = _talked(svc)
+    svc.plan_next_call(talk.task_id, _next(TODAY))
+    error = _refusal(lambda: svc.plan_next_call(talk.task_id, _next(TODAY)))
+    assert (error.status_code, error.code) == (409, "duplicate_open_task")
+    left = next(a for a in synthetic.iter_accounts() if a.latest.status == "canceled")
+    monkeypatch.setattr(workflow.synthetic, "find", lambda _: left)
+    error = _refusal(lambda: svc.plan_next_call(talk.task_id, _next(TODAY)))
+    assert (error.status_code, error.code) == (422, "account_left")
+
+
+def test_an_unknown_assignee_plans_nothing(svc):
+    talk = _talked(svc)
+    error = _refusal(lambda: svc.plan_next_call(talk.task_id, _next(TODAY, uuid.uuid4())))
+    assert error.code == "unknown_assignee"
+    assert _list(svc) == [talk.task_id]
+
+
+# --- M3: a save sent again after its answer was lost ------------------------------------------------
+
+
+def _again(request, **changes):
+    """The same request with some of its content changed, under the same ID."""
+    return request.model_copy(update=changes)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"result": "no_answer", "next_call_on": TODAY + timedelta(days=2), "note": " Line busy. "},
+        {"result": "call_back", "next_call_on": TODAY + timedelta(days=7)},
+        {"result": "talked", "said": "not_sure", "note": "Asked for a quote."},
+    ],
+    ids=lambda f: f["result"],
+)
+@pytest.mark.parametrize("steps", [("approved",), ("approved", "in_progress")])
+def test_a_call_sent_again_under_its_id_is_written_once(svc, fields, steps):
+    task = _started(svc, *steps)
+    call = m3.RecordCallRequest(**fields, request_id=uuid.uuid4())
+    first = svc.record_call(task.task_id, call)
+    events, clock = svc.task_events(task.task_id, 1, 100), svc.status().clock
+    assert svc.record_call(task.task_id, call) == first
+    assert svc.task_events(task.task_id, 1, 100) == events
+    assert svc.status().clock == clock
+    assert first.tries.count == 1
+    assert [e.event_id for e in events.events if e.action == "contact_tried"] == [call.request_id]
+
+
+def test_a_call_sent_again_later_answers_with_the_task_as_it_is_now(svc):
+    task = _started(svc, "approved", "in_progress")
+    day = TODAY + timedelta(days=1)
+    call = _call("no_answer", next_call_on=day, request_id=uuid.uuid4())
+    svc.record_call(task.task_id, call)
+    _advance(svc, 5)  # the day it named has passed: a new request could not name it
+    done = svc.record_call(task.task_id, _call("talked", said="plans_to_stay"))
+    assert svc.record_call(task.task_id, call) == done
+    assert done.tries.count == 2
+
+
+def test_two_calls_that_say_the_same_are_two_tries_unless_they_share_an_id(svc):
+    task = _started(svc, "approved", "in_progress")
+    same = {"next_call_on": TODAY + timedelta(days=2)}
+    for request_id in (None, None, uuid.uuid4(), uuid.uuid4()):
+        detail = svc.record_call(task.task_id, _call("no_answer", **same, request_id=request_id))
+    assert detail.tries.count == 4
+
+
+def test_an_id_already_used_for_something_else_is_refused_and_writes_nothing(svc):
+    one, other = _several(svc, 2)
+    day = TODAY + timedelta(days=2)
+    call = _call("no_answer", next_call_on=day, note="Line busy.", request_id=uuid.uuid4())
+    svc.record_call(one.task_id, call)
+    talk = _call("talked", said="not_sure", request_id=uuid.uuid4())
+    before = [svc.task_events(t.task_id, 1, 100) for t in (one, other)]
+    proposed = before[0].events[0].event_id
+    for task_id, request in (
+        (one.task_id, _again(call, result="call_back")),
+        (one.task_id, _again(call, next_call_on=day + timedelta(days=1))),
+        (one.task_id, _again(call, note=None)),
+        (one.task_id, _again(talk, request_id=call.request_id)),
+        (other.task_id, call),
+        (one.task_id, _again(call, request_id=proposed)),
+    ):
+        error = _refusal(lambda t=task_id, r=request: svc.record_call(t, r))
+        assert (error.status_code, error.code) == (409, "request_id_reused")
+    assert [svc.task_events(t.task_id, 1, 100) for t in (one, other)] == before
+
+
+@pytest.mark.parametrize("who", [None, workflow.ASSIGNEES[1].member_id], ids=["nobody", "someone"])
+def test_a_next_call_sent_again_under_its_id_is_planned_once(svc, who):
+    talk = _talked(svc)
+    asked = _again(_next(TODAY + timedelta(days=14), who), request_id=uuid.uuid4())
+    first = svc.plan_next_call(talk.task_id, asked)
+    assert svc.plan_next_call(talk.task_id, asked) == first
+    assert svc.task_events(first.task.task_id, 1, 100).events[0].event_id == asked.request_id
+    assert svc.task_counts().total == 2
+    # Also after the task went on: given to another person, and closed.
+    task_id = first.task.task_id
+    svc.assign(task_id, m3.AssignTaskRequest(assignee_id=workflow.ASSIGNEES[2].member_id))
+    now = svc.transition(task_id, m3.TransitionTaskRequest(to_status="cancelled", reason="Left."))
+    assert svc.plan_next_call(talk.task_id, asked) == now
+    assert svc.task_counts().total == 2
+
+
+def test_the_id_of_a_next_call_names_one_day_one_person_and_one_talk(svc):
+    first, second = _several(svc, 2)
+    call = _call("talked", said="not_sure", request_id=uuid.uuid4())
+    svc.record_call(first.task_id, call)
+    svc.record_call(second.task_id, _call("talked", said="not_sure"))
+    day = TODAY + timedelta(days=14)
+    asked = _again(_next(day), request_id=uuid.uuid4())
+    svc.plan_next_call(first.task_id, asked)
+    total = svc.task_counts().total
+    for task_id, request in (
+        (first.task_id, _again(asked, due_date=day + timedelta(days=1))),
+        (first.task_id, _again(asked, assignee_id=workflow.ASSIGNEES[0].member_id)),
+        (second.task_id, asked),
+        (second.task_id, _again(asked, request_id=call.request_id)),
+    ):
+        error = _refusal(lambda t=task_id, r=request: svc.plan_next_call(t, r))
+        assert (error.status_code, error.code) == (409, "request_id_reused")
+    assert svc.task_counts().total == total
+
+
+def test_the_same_save_sent_at_once_from_several_threads_is_written_once(tmp_path):
+    svc = WorkflowService(Store(tmp_path / "db.sqlite3"))
+    task = _started(svc, "approved", "in_progress")
+    call = _call("talked", said="not_sure", request_id=uuid.uuid4())
+    asked = _again(_next(TODAY + timedelta(days=14)), request_id=uuid.uuid4())
+    barrier = threading.Barrier(8)
+
+    def save(_):
+        barrier.wait()
+        talk = svc.record_call(task.task_id, call)
+        return talk.tries.count, svc.plan_next_call(task.task_id, asked).task.task_id
+
+    with ThreadPoolExecutor(8) as pool:
+        answers = set(pool.map(save, range(8)))
+    assert len(answers) == 1
+    assert svc.task_counts().total == 2
+
+
+def _several(svc, count: int) -> list[m3.RetentionTask]:
+    """``count`` tasks in progress on accounts of their own, due in three weeks."""
+    made = []
+    for account, matches in _with_playbook("attention")[:count]:
+        task = _propose(
+            svc, account, matches[0].playbook.playbook_id, due_date=TODAY + timedelta(days=21)
+        ).task
+        for target in ("approved", "in_progress"):
+            task = svc.transition(task.task_id, m3.TransitionTaskRequest(to_status=target)).task
+        made.append(task)
+    return made
+
+
+def test_agreed_is_a_day_the_customer_or_the_talk_gave_and_never_one_after_no_answer(svc):
+    called_back, no_answer, talked, untouched = _several(svc, 4)
+    day = TODAY + timedelta(days=3)
+    svc.record_call(called_back.task_id, _call("call_back", next_call_on=day))
+    svc.record_call(no_answer.task_id, _call("no_answer", next_call_on=day))
+    svc.record_call(talked.task_id, _call("talked", said="not_sure"))
+    planned = svc.plan_next_call(talked.task_id, _next(day)).task
+    rows = {r.task_id: r for r in svc.tasks(m3.TaskListQuery(page_size=100)).rows}
+    assert {k for k, r in rows.items() if r.agreed} == {called_back.task_id, planned.task_id}
+    assert set(_list(svc, agreed=True)) == {called_back.task_id, planned.task_id}
+    assert svc.task_counts().agreed == 2
+    # What happened last time: the task's own last try, else the talk it follows.
+    assert rows[no_answer.task_id].last_contact.result == "no_answer"
+    assert rows[planned.task_id].last_contact == m3.LastTry(
+        on=TODAY, result="talked", said="not_sure"
+    )
+    assert rows[untouched.task_id].last_contact is None
+    # Nobody answered on the agreed day: the new day is the caller's, not a promise.
+    svc.record_call(planned.task_id, _call("no_answer", next_call_on=day + timedelta(days=1)))
+    assert _list(svc, agreed=True) == [called_back.task_id]
+    # A closed task holds no promise.
+    svc.transition(
+        called_back.task_id, m3.TransitionTaskRequest(to_status="cancelled", reason="Left.")
+    )
+    assert svc.task_counts().agreed == 0
+
+
+def test_overdue_is_an_open_task_whose_day_is_before_the_workspaces_date(svc):
+    late, moved, closed = _several(svc, 3)
+    svc.record_call(late.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=1)))
+    svc.record_call(closed.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=1)))
+    svc.record_call(moved.task_id, _call("call_back", next_call_on=TODAY + timedelta(days=40)))
+    _advance(svc, 1)
+    assert svc.task_counts().overdue == 0  # the day itself is not late
+    _advance(svc, 1)
+    svc.record_call(closed.task_id, _call("talked", said="plans_to_stay"))
+    assert _list(svc, overdue=True) == [late.task_id]
+    assert svc.task_counts().overdue == 1
+    _advance(svc, 28)  # past every due date: the next call's day is the one that counts
+    assert _list(svc, overdue=True) == [late.task_id]
+    assert svc.tasks(m3.TaskListQuery(overdue=True)).filters.overdue is True
+
+
+def test_the_order_of_calls_is_the_next_call_else_the_due_date_then_the_renewal(svc):
+    first, second, third, fourth = _several(svc, 4)
+    svc.record_call(third.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=2)))
+    renewal = {
+        t.task_id: synthetic.find(t.account_id).latest.renewal_date or date.max
+        for t in (first, second, fourth)
+    }
+    rest = sorted(renewal, key=lambda k: renewal[k])
+    listed = _list(svc, sort="call_day_asc")
+    assert listed[0] == third.task_id
+    assert [renewal[k] for k in listed[1:]] == [renewal[k] for k in rest]
+    assert _list(svc, sort="due_date_asc")[0] == first.task_id  # as before
+
+
+def test_what_to_continue_first_is_late_or_promised_this_week_with_planned_calls_on_top(svc):
+    # SCENARIO_TODAY is a Saturday: the week that counts ends on the next Friday.
+    this_week, next_week, late, untouched = _several(svc, 4)
+    svc.record_call(this_week.task_id, _call("call_back", next_call_on=TODAY + timedelta(days=6)))
+    svc.record_call(next_week.task_id, _call("call_back", next_call_on=TODAY + timedelta(days=7)))
+    assert _list(svc, to_continue=True) == [this_week.task_id]
+    account, matches = _with_playbook("attention")[4]
+    other = _propose(
+        svc, account, matches[0].playbook.playbook_id, due_date=TODAY + timedelta(days=1)
+    ).task
+    _advance(svc, 2)
+    # An overdue task with no call behind it comes after the promised ones.
+    assert _list(svc, to_continue=True) == [this_week.task_id, other.task_id]
+    assert {late.task_id, untouched.task_id}.isdisjoint(_list(svc, to_continue=True))
+
+
+def test_the_new_filters_and_order_leave_an_old_request_as_it_was(svc):
+    _several(svc, 2)
+    page = svc.tasks(m3.TaskListQuery())
+    assert (page.filters.agreed, page.filters.overdue, page.filters.to_continue) == (
+        None,
+        None,
+        None,
+    )
+    assert page.sort == "due_date_asc"

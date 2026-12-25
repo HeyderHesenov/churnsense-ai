@@ -180,6 +180,7 @@ def test_a_gate_shut_after_start_refuses_every_public_route_and_makes_nothing(
                 ("GET", f"{WORKFLOW}/status"),
                 ("POST", f"{WORKFLOW}/clock/advance"),
                 ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
+                ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/next-call"),
                 *STATELESS,
             ):
                 answer = await visitor.request(method, path, json={"days": 1})
@@ -320,6 +321,7 @@ def test_the_workflow_needs_a_valid_session_and_makes_none(tmp_path, cfg, cookie
                 ("GET", f"{WORKFLOW}/status"),
                 ("POST", f"{WORKFLOW}/tasks"),
                 ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
+                ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/next-call"),
             ):
                 answer = await visitor.request(
                     method,
@@ -456,6 +458,10 @@ def test_two_visitors_never_see_or_change_each_others_workspace(tmp_path, cfg, l
                 f"{WORKFLOW}/tasks/{task_a}/calls", json={"result": "talked", "said": "not_sure"}
             )
             assert called.status_code == 404
+            planned = await b.post(
+                f"{WORKFLOW}/tasks/{task_a}/next-call", json={"due_date": "2026-11-02"}
+            )
+            assert planned.status_code == 404
             task_b = await _task(b)  # the same account and playbook: no clash with A's
             assert (await a.get(f"{WORKFLOW}/tasks/{task_b}")).status_code == 404
             assert (await a.get(f"{WORKFLOW}/tasks/{task_a}")).status_code == 200
@@ -767,8 +773,8 @@ def test_a_linked_rollback_journal_is_refused_for_a_public_workspace(tmp_path):
 
 def test_a_full_workspace_answers_507_and_stays_whole_and_alone(tmp_path, cfg):
     root = tmpfs_root(tmp_path)
-    # The seeded scenario is 113 pages: a cap of 116 leaves room for a few writes only.
-    app, made = _app(cfg, root, dataclasses.replace(LIMITS, max_pages=116))
+    # The seeded scenario is 124 pages: a cap of 127 leaves room for a few writes only.
+    app, made = _app(cfg, root, dataclasses.replace(LIMITS, max_pages=127))
 
     async def main():
         async with running(app), client(app) as a, client(app) as b:
@@ -796,10 +802,10 @@ def test_a_full_workspace_answers_507_and_stays_whole_and_alone(tmp_path, cfg):
             for session in made[0]._sessions.values():
                 with session.service.store.connection() as connection:
                     assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-                    assert connection.execute("PRAGMA page_count").fetchone()[0] <= 116
+                    assert connection.execute("PRAGMA page_count").fetchone()[0] <= 127
                     assert connection.execute("PRAGMA page_size").fetchone()[0] == 4096
                 # The cap is a cap in bytes: the file never grew past its pages.
-                assert session.service.store.path.stat().st_size <= 116 * 4096
+                assert session.service.store.path.stat().st_size <= 127 * 4096
             assert (await b.post(f"{WORKFLOW}/clock/advance", json={"days": 1})).status_code == 200
             # Nothing but workspace folders and SQLite's own files anywhere in the root.
             for path in root.path.rglob("*"):

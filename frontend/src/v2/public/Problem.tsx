@@ -48,7 +48,18 @@ export function useNewSession() {
       await client.cancelQueries({ queryKey: workflowKeys.all });
       await startNewSession();
     },
-    onSuccess: () => client.resetQueries({ queryKey: workflowKeys.all }),
+    // The workspace first, then what its page still lacks. All of them at once would be sent
+    // twice: a page shows nothing until the workspace is there, so its reads are cancelled and
+    // asked anew, and the server, still busy with the first ones, refuses some of the second.
+    onSuccess: async () => {
+      const { all, status } = workflowKeys;
+      for (const query of client.getQueryCache().findAll({ queryKey: all })) query.reset();
+      await client.refetchQueries({ queryKey: status });
+      await client.refetchQueries(
+        { queryKey: all, type: 'active', predicate: (query) => query.state.status === 'pending' },
+        { cancelRefetch: false },
+      );
+    },
   });
 }
 

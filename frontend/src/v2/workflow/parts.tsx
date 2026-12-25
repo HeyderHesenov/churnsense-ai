@@ -266,15 +266,23 @@ export function ServerSentence({ text }: { text: string }) {
 }
 
 /**
+ * Whether nobody knows what became of a request: no answer came, or none that the API wrote.
+ * What it asked for may be done. A refusal the API gave, by its code, says that it is not.
+ */
+export function unanswered(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return Boolean(error);
+  if (PUBLIC_PARTS?.publicRefusalOf(error)) return false;
+  return error.status === 0 || (error.status >= 500 && !Object.hasOwn(REFUSAL, error.code));
+}
+
+/**
  * A refusal in the page's words, by the API's code; the reasons a 422 lists
  * describe the reader's own input and are shown as the API wrote them.
  */
 export function WorkflowRefusal({ error }: { error: unknown }) {
   if (!(error instanceof ApiError)) return <>{t(REFUSED)}</>;
   if (PUBLIC_PARTS?.publicRefusalOf(error)) return <PUBLIC_PARTS.PublicRefusalText error={error} />;
-  if (error.status === 0 || (error.status >= 500 && !Object.hasOwn(REFUSAL, error.code))) {
-    return <>{t(UNREACHABLE)}</>;
-  }
+  if (unanswered(error)) return <>{t(UNREACHABLE)}</>;
   const said = Object.hasOwn(REFUSAL, error.code) ? REFUSAL[error.code] : undefined;
   const lang = language() === 'en' ? undefined : 'en';
   return (

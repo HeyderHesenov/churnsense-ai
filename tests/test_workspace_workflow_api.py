@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -246,7 +247,7 @@ def test_a_body_with_a_server_derived_field_is_refused(client, field, value):
         f"{PREFIX}/tasks", json={"account_id": account, "playbook_id": playbook, field: value}
     )
     assert answer.status_code == 422
-    assert client.get(f"{PREFIX}/tasks/counts").json()["proposed"] == 1  # the scenario's own
+    assert client.get(f"{PREFIX}/tasks/counts").json()["proposed"] == 4  # the scenario's own
 
 
 def test_an_outcome_cannot_name_its_source_and_an_enrollment_cannot_name_an_arm(client):
@@ -309,8 +310,15 @@ def test_a_refusal_carries_its_rule_code_and_reason(client):
     assert client.get(f"{PREFIX}/tasks", params={"colour": "red"}).status_code == 422
 
 
+def _uncalled(client) -> dict:
+    """The scenario's task in progress that nobody has called about yet."""
+    rows = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"]
+    (task,) = [r for r in rows if r["last_contact"] is None]
+    return task
+
+
 def test_a_call_over_http_is_refused_with_a_sentence_or_changes_the_task(client):
-    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    task = _uncalled(client)
     path = f"{PREFIX}/tasks/{task['task_id']}"
     today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
     refused = client.post(f"{path}/calls", json={"result": "no_answer"})
@@ -326,10 +334,64 @@ def test_a_call_over_http_is_refused_with_a_sentence_or_changes_the_task(client)
     tried = client.post(f"{path}/calls", json={"result": "no_answer", "next_call_on": today})
     assert tried.status_code == 200
     assert tried.json()["task"]["next_call_on"] == today
-    assert tried.json()["tries"] == {"count": 1, "last": {"on": today, "result": "no_answer"}}
+    assert tried.json()["tries"] == {
+        "count": 1,
+        "last": {"on": today, "result": "no_answer", "said": None},
+    }
     talked = client.post(f"{path}/calls", json={"result": "talked", "said": "not_sure"})
     assert talked.json()["task"]["completed"]["said"] == "not_sure"
     assert client.get(path).json() == talked.json()
+
+
+def test_a_save_sent_again_over_http_writes_nothing_new(client):
+    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    path = f"{PREFIX}/tasks/{task['task_id']}"
+    today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
+    call = {"result": "talked", "said": "not_sure", "request_id": str(uuid.uuid4())}
+    first = client.post(f"{path}/calls", json=call)
+    # An ID is an ID in either case of its letters.
+    again = client.post(f"{path}/calls", json={**call, "request_id": call["request_id"].upper()})
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.json() == first.json()
+    plan = {"due_date": today, "request_id": str(uuid.uuid4())}
+    made = [client.post(f"{path}/next-call", json=plan) for _ in range(2)]
+    assert [m.status_code for m in made] == [201, 201]
+    assert made[0].json() == made[1].json()
+    other = client.post(f"{path}/next-call", json={**plan, "request_id": call["request_id"]})
+    assert (other.status_code, other.json()["error"]) == (409, "request_id_reused")
+    assert client.post(f"{path}/calls", json={**call, "request_id": "x"}).status_code == 422
+
+
+def test_a_next_call_is_planned_and_found_again_over_http(client):
+    task = _uncalled(client)
+    path = f"{PREFIX}/tasks/{task['task_id']}"
+    today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
+    refused = client.post(f"{path}/next-call", json={"due_date": today})
+    assert (refused.status_code, refused.json()["error"]) == (422, "talk_required")
+    client.post(f"{path}/calls", json={"result": "talked", "said": "plans_to_leave"})
+    for body in ({}, {"due_date": None}, {"due_date": today, "follows": task["task_id"]}):
+        assert client.post(f"{path}/next-call", json=body).status_code == 422
+    planned = client.post(f"{path}/next-call", json={"due_date": today})
+    assert planned.status_code == 201
+    made = planned.json()["task"]
+    assert (made["status"], made["follows"], made["due_date"]) == (
+        "approved",
+        task["task_id"],
+        today,
+    )
+    assert client.get(path).json()["followed_by"]["task_id"] == made["task_id"]
+    agreed = client.get(f"{PREFIX}/tasks", params={"agreed": "true", "sort": "call_day_asc"})
+    # Its day is today: before the scenario's own agreed call, on Thursday.
+    assert agreed.json()["rows"][0]["task_id"] == made["task_id"]
+    assert agreed.json()["total"] == 2
+    assert agreed.json()["rows"][0]["last_contact"] == {
+        "on": today,
+        "result": "talked",
+        "said": "plans_to_leave",
+    }
+    counts = client.get(f"{PREFIX}/tasks/counts").json()
+    assert (counts["agreed"], counts["overdue"]) == (2, 0)
+    assert client.get(f"{PREFIX}/tasks", params={"overdue": "maybe"}).status_code == 422
 
 
 def test_a_body_over_the_json_limit_is_refused_unread(client):

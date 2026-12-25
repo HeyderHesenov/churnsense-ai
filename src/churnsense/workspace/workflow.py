@@ -87,7 +87,9 @@ from churnsense.workspace.workflow_store import (
     StoreError,
 )
 
-SCENARIO_VERSION: Final = "workflow_scenario.v2"
+SCENARIO_VERSION: Final = "workflow_scenario.v3"
+#: The October pilot is that of version 2: the same accounts in the same arms.
+_ARMS_SEED: Final = "workflow_scenario.v2/arms"
 _NAMESPACE: Final = UUID("6f1b8f8e-4a77-5b0e-9d0a-2b9b3c1f7e10")
 #: The simulated date a new workspace opens on: the M2 snapshot date of the synthetic accounts.
 SCENARIO_TODAY: Final = synthetic.DEFAULT_AS_OF
@@ -97,7 +99,6 @@ SCENARIO_EXPERIMENT_CREATED: Final = datetime(2026, 10, 1, 8, 0, tzinfo=UTC)
 SCENARIO_ASSIGNED: Final = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
 SCENARIO_OUTCOME_WINDOW: Final = (date(2026, 10, 1), date(2026, 10, 31))
 SCENARIO_RECORDED: Final = datetime(2026, 10, 31, 9, 15, tzinfo=UTC)
-SCENARIO_TASKS_FROM: Final = datetime(2026, 10, 31, 9, 30, tzinfo=UTC)
 SCENARIO_ENROLLED: Final = 80
 #: Evidence older than this, in days on the simulated date, is stale: shown, never acted on.
 MAX_EVIDENCE_AGE_DAYS: Final = 30
@@ -180,6 +181,14 @@ class WorkflowError(StarletteHTTPException):
 
 def _not_found(what: str) -> WorkflowError:
     return WorkflowError(404, "not_found", f"No {what} with that ID.")
+
+
+def _reused() -> WorkflowError:
+    return WorkflowError(
+        409,
+        "request_id_reused",
+        "This request_id was already used to save something else.",
+    )
 
 
 def _refused(error: ActionRefused) -> WorkflowError:
@@ -308,6 +317,44 @@ class _Account:
 #: The statuses in which a task is open: not in ``lifecycle.TERMINAL``.
 _OPEN_STATUSES: Final = tuple(s for s in lifecycle.STATUSES if s not in lifecycle.TERMINAL)
 _OPEN_PLACEHOLDERS: Final = ", ".join("?" * len(_OPEN_STATUSES))
+
+
+#: SQL over ``tasks``. The day a task is worked on: its next call's, else its due date.
+_CALL_DAY: Final = "COALESCE(tasks.next_call_on, tasks.due_date)"
+_IS_OPEN: Final = "tasks.status IN ('proposed', 'approved', 'in_progress')"
+_LAST_RESULT: Final = (
+    "(SELECT json_extract(e.record, '$.result') FROM task_events AS e "
+    "WHERE e.task_id = tasks.task_id AND json_extract(e.record, '$.action') = 'contact_tried' "
+    "ORDER BY e.sequence DESC LIMIT 1)"
+)
+#: Whoever set the day decides. The last try did when there is one: a day after "no answer" is
+#: the caller's own, also on a task that was planned after a talk.
+_AGREED: Final = (
+    f"({_IS_OPEN} AND CASE WHEN tasks.next_call_on IS NULL THEN tasks.follows IS NOT NULL "
+    f"ELSE {_LAST_RESULT} = 'call_back' END)"
+)
+_OVERDUE: Final = f"({_IS_OPEN} AND COALESCE({_CALL_DAY} < :today, 0))"
+_NEXT_CALL: Final = "(tasks.next_call_on IS NOT NULL OR tasks.follows IS NOT NULL)"
+_TO_CONTINUE: Final = f"({_OVERDUE} OR ({_IS_OPEN} AND {_NEXT_CALL} AND {_CALL_DAY} <= :friday))"
+_ORDER: Final[dict[m3.TaskSortKey, str]] = {
+    "due_date_asc": "due_date IS NULL, due_date, created_at, task_id",
+    "created_desc": "created_at DESC, task_id",
+    "call_day_asc": f"{_CALL_DAY} IS NULL, {_CALL_DAY}, renewal_of(account_id) IS NULL, "
+    "renewal_of(account_id), created_at, task_id",
+}
+
+
+def _days(today: date) -> dict[str, str]:
+    """The two days the expressions above compare with: today, and this week's Friday (on a
+    Saturday or a Sunday, the next one)."""
+    friday = today + timedelta(days=(4 - today.weekday()) % 7)
+    return {"today": today.isoformat(), "friday": friday.isoformat()}
+
+
+def _renewal_of(account_id: str) -> str | None:
+    found = synthetic.find(account_id)
+    day = None if found is None else found.latest.renewal_date
+    return None if day is None else day.isoformat()
 
 
 def _account(account_id: str) -> _Account:
@@ -558,16 +605,7 @@ class WorkflowService:
                 proposal = m3.check_proposal(request, found.assessment, now.date())
             except ActionRefused as refused:
                 raise _refused(refused) from None
-            if connection.execute(
-                "SELECT 1 FROM tasks WHERE account_id = ? AND playbook_id = ? AND status IN "
-                "('proposed', 'approved', 'in_progress')",
-                (proposal.account_id, proposal.playbook.playbook_id),
-            ).fetchone():
-                raise WorkflowError(
-                    409,
-                    "duplicate_open_task",
-                    "This account already has an open task from this playbook.",
-                )
+            self._refuse_duplicate(connection, proposal.account_id, proposal.playbook.playbook_id)
             stamp = m3.Stamp(by=PRINCIPAL.member_id, at=now)
             task = m3.RetentionTask(
                 task_id=self._new_id(),
@@ -588,6 +626,20 @@ class WorkflowService:
 
         return self._write(work)
 
+    @staticmethod
+    def _refuse_duplicate(
+        connection: sqlite3.Connection, account_id: str, playbook_id: str
+    ) -> None:
+        if connection.execute(
+            f"SELECT 1 FROM tasks WHERE account_id = ? AND playbook_id = ? AND {_IS_OPEN}",
+            (account_id, playbook_id),
+        ).fetchone():
+            raise WorkflowError(
+                409,
+                "duplicate_open_task",
+                "This account already has an open task from this playbook.",
+            )
+
     def _check_assignee(self, assignee: UUID | None) -> None:
         if assignee is not None and assignee not in _ASSIGNEE_IDS:
             raise WorkflowError(
@@ -598,7 +650,8 @@ class WorkflowService:
     def _insert_task(connection: sqlite3.Connection, task: m3.RetentionTask) -> None:
         connection.execute(
             "INSERT INTO tasks (task_id, account_id, playbook_id, status, assignee_id, due_date, "
-            "next_call_on, created_at, updated_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "next_call_on, follows, created_at, updated_at, record) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 str(task.task_id),
                 task.account_id,
@@ -607,6 +660,7 @@ class WorkflowService:
                 None if task.assignee_id is None else str(task.assignee_id),
                 None if task.due_date is None else task.due_date.isoformat(),
                 None if task.next_call_on is None else task.next_call_on.isoformat(),
+                None if task.follows is None else str(task.follows),
                 _iso(task.created.at),
                 _iso(task.updated_at),
                 _dump(task),
@@ -641,6 +695,7 @@ class WorkflowService:
         previous: UUID | None = None,
         reason: str | None = None,
         call: m3.RecordCallRequest | None = None,
+        request_id: UUID | None = None,
     ) -> m3.TaskAuditEvent:
         sequence = (
             connection.execute(
@@ -650,7 +705,7 @@ class WorkflowService:
             + 1
         )
         event = m3.TaskAuditEvent(
-            event_id=self._new_id(),
+            event_id=request_id or self._new_id(),
             task_id=task.task_id,
             sequence=sequence,
             action=action,
@@ -676,6 +731,17 @@ class WorkflowService:
         )
 
     @staticmethod
+    def _seen(connection: sqlite3.Connection, request_id: UUID | None) -> m3.TaskAuditEvent | None:
+        """What an earlier request with this ID wrote: its ID is the event's own, so the
+        table's key admits it once."""
+        if request_id is None:
+            return None
+        row = connection.execute(
+            "SELECT record FROM task_events WHERE event_id = ?", (str(request_id),)
+        ).fetchone()
+        return None if row is None else _load(m3.TaskAuditEvent, row["record"])
+
+    @staticmethod
     def _task(connection: sqlite3.Connection, task_id: UUID) -> m3.RetentionTask:
         row = connection.execute(
             "SELECT record FROM tasks WHERE task_id = ?", (str(task_id),)
@@ -696,7 +762,34 @@ class WorkflowService:
             return m3.Tries(count=0, last=None)
         last = _load(m3.TaskAuditEvent, rows[-1]["record"])
         return m3.Tries(
-            count=len(rows), last=m3.LastTry(on=last.occurred_at.date(), result=last.result)
+            count=len(rows),
+            last=m3.LastTry(on=last.occurred_at.date(), result=last.result, said=last.said),
+        )
+
+    @classmethod
+    def _last_contact(
+        cls, connection: sqlite3.Connection, task: m3.RetentionTask
+    ) -> m3.LastTry | None:
+        """What happened last time: the task's own last try, else the talk it follows."""
+        own = cls._tries(connection, task.task_id).last
+        if own is not None or task.follows is None:
+            return own
+        return cls._tries(connection, task.follows).last
+
+    @staticmethod
+    def _followed_by(connection: sqlite3.Connection, task_id: UUID) -> m3.NextCall | None:
+        row = connection.execute(
+            "SELECT record FROM tasks WHERE follows = ? AND status <> 'cancelled' "
+            "ORDER BY created_at DESC, task_id LIMIT 1",
+            (str(task_id),),
+        ).fetchone()
+        if row is None:
+            return None
+        task = _load(m3.RetentionTask, row["record"])
+        day = task.next_call_on or task.due_date
+        assert day is not None  # a call planned after a talk always has its day
+        return m3.NextCall(
+            task_id=task.task_id, status=task.status, on=day, assignee_id=task.assignee_id
         )
 
     @classmethod
@@ -711,6 +804,8 @@ class WorkflowService:
             playbook=m3.playbook_out(current),
             next_statuses=lifecycle.next_statuses(task.status),
             tries=cls._tries(connection, task.task_id),
+            last_contact=cls._last_contact(connection, task),
+            followed_by=cls._followed_by(connection, task.task_id),
             notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL),
         )
 
@@ -741,33 +836,43 @@ class WorkflowService:
         return self.store.read(work)
 
     def tasks(self, query: m3.TaskListQuery) -> m3.TaskPage:
-        where, params = ["1 = 1"], []
+        where: list[str] = ["1 = 1"]
+        values: dict[str, object] = {}
         if query.status:
-            where.append(f"status IN ({', '.join('?' * len(query.status))})")
-            params.extend(query.status)
+            names = [f"status_{n}" for n in range(len(query.status))]
+            where.append(f"status IN ({', '.join(f':{n}' for n in names)})")
+            values.update(zip(names, query.status, strict=True))
         for column, value in (
             ("account_id", query.account_id),
             ("assignee_id", None if query.assignee_id is None else str(query.assignee_id)),
             ("playbook_id", query.playbook_id),
         ):
             if value is not None:
-                where.append(f"{column} = ?")
-                params.append(value)
-        order = (
-            "due_date IS NULL, due_date, created_at, task_id"
-            if query.sort == "due_date_asc"
-            else "created_at DESC, task_id"
-        )
+                where.append(f"{column} = :{column}")
+                values[column] = value
+        for expression, wanted in (
+            (_AGREED, query.agreed),
+            (_OVERDUE, query.overdue),
+            (_TO_CONTINUE, query.to_continue),
+        ):
+            if wanted is not None:
+                where.append(expression if wanted else f"NOT {expression}")
+        order = _ORDER[query.sort]
+        if query.to_continue:
+            order = f"{_NEXT_CALL} DESC, {order}"
         clause = " AND ".join(where)
 
         def work(connection: sqlite3.Connection) -> m3.TaskPage:
+            connection.create_function("renewal_of", 1, _renewal_of, deterministic=True)
+            params = {**values, **_days(self._today(connection))}
             total = connection.execute(
                 f"SELECT COUNT(*) FROM tasks WHERE {clause}", params
             ).fetchone()[0]
             pages, page = _pages(total, query.page, query.page_size)
             rows = connection.execute(
-                f"SELECT record FROM tasks WHERE {clause} ORDER BY {order} LIMIT ? OFFSET ?",
-                [*params, query.page_size, (page - 1) * query.page_size],
+                f"SELECT record, {_AGREED} AS agreed FROM tasks WHERE {clause} ORDER BY {order} "
+                "LIMIT :limit OFFSET :offset",
+                {**params, "limit": query.page_size, "offset": (page - 1) * query.page_size},
             ).fetchall()
             return m3.TaskPage(
                 total=total,
@@ -776,16 +881,22 @@ class WorkflowService:
                 pages=pages,
                 sort=query.sort,
                 filters=m3.TaskFilters(
-                    status=query.status,
-                    account_id=query.account_id,
-                    assignee_id=query.assignee_id,
-                    playbook_id=query.playbook_id,
+                    **query.model_dump(include=set(m3.TaskFilters.model_fields))
                 ),
-                rows=tuple(_load(m3.RetentionTask, r["record"]) for r in rows),
+                rows=tuple(self._row(connection, r) for r in rows),
                 notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL),
             )
 
         return self.store.read(work)
+
+    @classmethod
+    def _row(cls, connection: sqlite3.Connection, row: sqlite3.Row) -> m3.TaskRow:
+        task = _load(m3.RetentionTask, row["record"])
+        return m3.TaskRow(
+            **task.model_dump(),
+            agreed=bool(row["agreed"]),
+            last_contact=cls._last_contact(connection, task),
+        )
 
     def task_counts(self) -> wf.TaskStatusCounts:
         def work(connection: sqlite3.Connection) -> wf.TaskStatusCounts:
@@ -794,7 +905,17 @@ class WorkflowService:
                 "SELECT status, COUNT(*) AS n FROM tasks GROUP BY status"
             ):
                 counts[row["status"]] = row["n"]
-            return wf.TaskStatusCounts(total=sum(counts.values()), **counts)
+            calls = connection.execute(
+                f"SELECT COALESCE(SUM({_AGREED}), 0) AS agreed, "
+                f"COALESCE(SUM({_OVERDUE}), 0) AS overdue FROM tasks",
+                _days(self._today(connection)),
+            ).fetchone()
+            return wf.TaskStatusCounts(
+                total=sum(counts.values()),
+                agreed=calls["agreed"],
+                overdue=calls["overdue"],
+                **counts,
+            )
 
         return self.store.read(work)
 
@@ -885,10 +1006,21 @@ class WorkflowService:
     def record_call(self, task_id: UUID, request: m3.RecordCallRequest) -> m3.TaskDetail:
         """Write down how a call went, in one transaction: the try, an event of its own, and
         what follows from it. An approved task starts by it; a talk completes the task;
-        without a talk it stays in progress and keeps the day of the next call."""
+        without a talk it stays in progress and keeps the day of the next call. A request sent
+        again under its own ID writes nothing, whatever has happened to the task since."""
 
         def work(connection: sqlite3.Connection) -> m3.TaskDetail:
             task = self._task(connection, task_id)
+            if (seen := self._seen(connection, request.request_id)) is not None:
+                asked = (request.result, request.said, request.next_call_on, request.note)
+                if (seen.task_id, seen.action) != (task_id, "contact_tried") or asked != (
+                    seen.result,
+                    seen.said,
+                    seen.next_call_on,
+                    seen.reason,
+                ):
+                    raise _reused()
+                return self._detail(connection, task)
             try:
                 lifecycle.validate_call_status(task.status)
                 lifecycle.validate_call(
@@ -908,7 +1040,15 @@ class WorkflowService:
                     }
                 )
                 self._update_task(connection, task)
-            self._event(connection, task, "contact_tried", now, reason=request.note, call=request)
+            self._event(
+                connection,
+                task,
+                "contact_tried",
+                now,
+                reason=request.note,
+                call=request,
+                request_id=request.request_id,
+            )
             if request.result == "talked":
                 task = self._move(
                     connection, task, "completed", self._stamp(connection), call=request
@@ -916,6 +1056,84 @@ class WorkflowService:
             return self._detail(connection, task)
 
         return self._write(work)
+
+    def plan_next_call(self, task_id: UUID, request: m3.PlanNextCallRequest) -> m3.TaskDetail:
+        """The next call after the talk that completed ``task_id``: a task of its own that
+        follows it, with its playbook and its evidence as recorded, already approved. Sent
+        again under its own ID, the answer is the task it made the first time."""
+        self._check_assignee(request.assignee_id)
+
+        def work(connection: sqlite3.Connection) -> m3.TaskDetail:
+            talk = self._task(connection, task_id)
+            if (seen := self._seen(connection, request.request_id)) is not None:
+                made = self._task(connection, seen.task_id)
+                if (
+                    seen.action,
+                    made.follows,
+                    made.due_date,
+                    self._first_assignee(connection, made),
+                ) != (
+                    "task_proposed",
+                    task_id,
+                    request.due_date,
+                    request.assignee_id,
+                ):
+                    raise _reused()
+                return self._detail(connection, made)
+            said = None if talk.completed is None else talk.completed.said
+            account = _account(talk.account_id).account.latest
+            try:
+                lifecycle.validate_next_call(talk.status, said, account.status)
+                lifecycle.validate_next_day(request.due_date, self._today(connection))
+            except ActionRefused as refused:
+                raise _refused(refused) from None
+            self._refuse_duplicate(connection, talk.account_id, talk.playbook.playbook_id)
+            by = PRINCIPAL.member_id
+            created, approved = self._stamp(connection), self._stamp(connection)
+            task = m3.RetentionTask(
+                task_id=self._new_id(),
+                account_id=talk.account_id,
+                playbook=talk.playbook,
+                evidence=talk.evidence,
+                status="approved",
+                assignee_id=request.assignee_id,
+                due_date=request.due_date,
+                follows=talk.task_id,
+                created=m3.Stamp(by=by, at=created),
+                approved=m3.Stamp(by=by, at=approved),
+                updated_at=approved,
+            )
+            self._insert_task(connection, task)
+            self._event(
+                connection,
+                task,
+                "task_proposed",
+                created,
+                to_status="proposed",
+                request_id=request.request_id,
+            )
+            if task.assignee_id is not None:
+                self._event(connection, task, "task_assigned", created, assignee=task.assignee_id)
+            self._event(
+                connection,
+                task,
+                "status_changed",
+                approved,
+                from_status="proposed",
+                to_status="approved",
+            )
+            return self._detail(connection, task)
+
+        return self._write(work)
+
+    @staticmethod
+    def _first_assignee(connection: sqlite3.Connection, task: m3.RetentionTask) -> UUID | None:
+        """Who a planned call was given to when it was made: its second event, if that names one."""
+        row = connection.execute(
+            "SELECT record FROM task_events WHERE task_id = ? AND sequence = 2",
+            (str(task.task_id),),
+        ).fetchone()
+        return None if row is None else _load(m3.TaskAuditEvent, row["record"]).assignee_id
 
     def _write[R](self, work: Callable[[sqlite3.Connection], R]) -> R:
         """A write whose contract violations are refusals, never a 500 or a half-written change."""
@@ -1759,15 +1977,127 @@ def _sid(key: str) -> UUID:
     return uuid5(_NAMESPACE, f"{SCENARIO_VERSION}/{key}")
 
 
-#: The scenario's tasks: (final status, hours between its steps), all on ``SCENARIO_TODAY``.
+@dataclass(frozen=True)
+class _Example:
+    """One task of the scenario: what it is about and what happened to it, by day of October."""
+
+    playbook_id: str
+    made: int
+    due: date
+    #: (day, what happened, further facts): a status, or how a call went.
+    steps: tuple[tuple[int, str, dict[str, object]], ...] = ()
+
+
+def _november(day: int) -> date:
+    return date(2026, 11, day)
+
+
+_APPROVED: Final = "approved"
+_STARTED: Final = "in_progress"
+#: The scenario's sixteen tasks: 3 completed, 3 in progress, 4 approved, 4 proposed, 1
+#: dismissed, 1 cancelled. Two in progress wait for a next call this week, one of them on a
+#: day the customer named. Every person, note and result is made up, and each note says so.
 _SCENARIO_TASKS: Final = (
-    ("completed", 1),
-    ("completed", 2),
-    ("in_progress", 3),
-    ("approved", 4),
-    ("proposed", 5),
-    ("dismissed", 6),
+    _Example(
+        "renewal_readiness",
+        19,
+        _november(2),
+        (
+            (19, _APPROVED, {}),
+            (20, _STARTED, {}),
+            (28, "talked", {"said": "plans_to_stay", "note": "They want to renew (synthetic)."}),
+        ),
+    ),
+    _Example(
+        "customer_reengagement",
+        20,
+        _november(3),
+        (
+            (20, _APPROVED, {}),
+            (22, "no_answer", {"next_call_on": date(2026, 10, 26)}),
+            (
+                29,
+                "talked",
+                {"said": "not_sure", "note": "Waiting for next year's budget (synthetic)."},
+            ),
+        ),
+    ),
+    _Example(
+        "payment_resolution",
+        21,
+        _november(4),
+        (
+            (21, _APPROVED, {}),
+            (
+                23,
+                "call_back",
+                {
+                    "next_call_on": date(2026, 10, 30),
+                    "note": "On holiday until Friday (synthetic).",
+                },
+            ),
+            (
+                30,
+                "talked",
+                {"said": "plans_to_leave", "note": "The price is too high (synthetic)."},
+            ),
+        ),
+    ),
+    _Example(
+        "renewal_readiness",
+        26,
+        _november(5),
+        (
+            (27, _APPROVED, {}),
+            (30, "no_answer", {"next_call_on": _november(2)}),
+        ),
+    ),
+    _Example(
+        "product_usage_investigation",
+        26,
+        _november(6),
+        (
+            (27, _APPROVED, {}),
+            (
+                29,
+                "call_back",
+                {"next_call_on": _november(5), "note": "Asked for a call on Thursday (synthetic)."},
+            ),
+        ),
+    ),
+    _Example(
+        "adoption_coverage_improvement",
+        27,
+        _november(9),
+        ((28, _APPROVED, {}), (30, _STARTED, {})),
+    ),
+    _Example("payment_resolution", 27, _november(4), ((28, _APPROVED, {}),)),
+    _Example("renewal_readiness", 27, _november(6), ((29, _APPROVED, {}),)),
+    _Example("customer_reengagement", 28, _november(10), ((29, _APPROVED, {}),)),
+    _Example("renewal_readiness", 28, _november(11), ((30, _APPROVED, {}),)),
+    _Example("payment_resolution", 29, _november(6)),
+    _Example("renewal_readiness", 29, _november(9)),
+    _Example("product_usage_investigation", 30, _november(12)),
+    _Example("adoption_coverage_improvement", 30, _november(13)),
+    _Example(
+        "renewal_readiness",
+        19,
+        _november(2),
+        ((20, "dismissed", {"note": "Duplicate of an existing account review (synthetic)."}),),
+    ),
+    _Example(
+        "product_usage_investigation",
+        20,
+        _november(3),
+        (
+            (21, _APPROVED, {}),
+            (23, "cancelled", {"note": "Support is already in touch (synthetic)."}),
+        ),
+    ),
 )
+#: No example's account renews before the last of their days: a due date and a next call
+#: stand before the renewal, as the days the page itself offers.
+_SCENARIO_LAST_DAY: Final = _november(14)
 
 
 def _snapshot_on(account: synthetic.Account, day: date) -> Snapshot:
@@ -1789,13 +2119,14 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
     * synthetic demo outcomes (``synthetic_demo``) of the window 1 to 31 October for
       every account paying on 1 October: ``_synthetic_fact`` reads each account's own
       31 October snapshot, never a signal, and leaves some records missing or unknown;
-    * six retention tasks proposed on 31 October from that day's assessment, with
-      their full audit trails, from proposed to completed.
+    * sixteen retention tasks made from 19 to 30 October on the 1 October assessment, the
+      newest there was, with their full audit trails: calls that nobody answered, a day a
+      customer named, and talks with what was said (``_SCENARIO_TASKS``).
 
     The pilot's windows end on 31 October, so its accounts can join another
     experiment from 1 November: the overlap rule shows on the first move forward.
     """
-    rng = random.Random(f"{SCENARIO_VERSION}/arms")
+    rng = random.Random(_ARMS_SEED)
     book = list(synthetic.iter_accounts())
     start, end = SCENARIO_OUTCOME_WINDOW
     principal = PRINCIPAL.member_id
@@ -1858,25 +2189,36 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
         )
         WorkflowService._insert_assignment(connection, assignment)
 
-    # Tasks on 31 October's assessment; the completed ones among accounts with an observed outcome.
-    with_playbook = []
+    # Each task's account is the first one free whose playbook applied on 1 October and still
+    # does on 31 October, so the task and the account's own page tell the same; a completed
+    # task's account has an observed outcome to link.
+    free: dict[str, list[tuple[synthetic.Account, playbooks.Match]]] = {}
     for account in book:
-        assessment = risk.assess(account.latest, account.snapshots[:-1])
-        matches = playbooks.applicable(assessment)
-        if matches:
-            with_playbook.append((account, matches[0]))
-    observed = [
-        p
-        for p in with_playbook
-        if (o := outcomes.get(p[0].account_id)) is not None and o.status in m4.OBSERVED_STATUSES
-    ]
-    others = [p for p in with_playbook if p not in observed]
-    chosen = observed[:2] + others[:4]
+        then = next(n for n, s in enumerate(account.snapshots) if s.as_of_date == start)
+        before = playbooks.applicable(
+            risk.assess(account.snapshots[then], account.snapshots[:then])
+        )
+        now = playbooks.applicable(risk.assess(account.latest, account.snapshots[:-1]))
+        renewal = account.latest.renewal_date
+        if (
+            before
+            and now
+            and before[0].playbook.playbook_id == now[0].playbook.playbook_id
+            and (renewal is None or renewal > _SCENARIO_LAST_DAY)
+        ):
+            free.setdefault(before[0].playbook.playbook_id, []).append((account, before[0]))
     last = SCENARIO_RECORDED
-    for n, ((account, match), (final, step)) in enumerate(
-        zip(chosen, _SCENARIO_TASKS, strict=True), start=1
-    ):
-        last = max(last, _seed_task(connection, n, account.account_id, match, final, step))
+    for n, example in enumerate(_SCENARIO_TASKS, start=1):
+        talked = any(what == "talked" for _, what, _ in example.steps)
+        offered = free[example.playbook_id]
+        account, match = next(
+            (a, m)
+            for a, m in offered
+            if not talked
+            or ((o := outcomes.get(a.account_id)) and o.status in m4.OBSERVED_STATUSES)
+        )
+        offered.remove((account, match))
+        last = max(last, _seed_task(connection, n, account.account_id, match, example))
 
     _set_meta(connection, _SCENARIO_KEY, SCENARIO_VERSION)
     _set_meta(connection, SIMULATED_DATE_KEY, SCENARIO_TODAY.isoformat())
@@ -1888,74 +2230,82 @@ def _seed_task(
     n: int,
     account_id: str,
     match: playbooks.Match,
-    final: str,
-    step: int,
+    example: _Example,
 ) -> datetime:
     """One scenario task and its audit trail; the time of its last event."""
     principal = PRINCIPAL.member_id
     p = match.playbook
     assignee = ASSIGNEES[n % len(ASSIGNEES)].member_id
-    created = SCENARIO_TASKS_FROM + timedelta(minutes=10 * n)
-    times = [created + timedelta(hours=step * k) for k in range(4)]
-    path = {
-        "proposed": [],
-        "approved": ["approved"],
-        "in_progress": ["approved", "in_progress"],
-        "completed": ["approved", "in_progress", "completed"],
-        "dismissed": ["dismissed"],
-    }[final]
+
+    def on(day: int, hour: int) -> datetime:
+        return datetime(2026, 10, day, hour, n, tzinfo=UTC)
+
+    created = on(example.made, 9)
+    status = "proposed"
     stamps: dict[str, object] = {}
-    for target, at in zip(path, times[1:], strict=False):
-        stamp = m3.Stamp(by=principal, at=at)
-        if target == "approved":
-            stamps["approved"] = stamp
-        elif target == "in_progress":
-            stamps["started"] = stamp
-        elif target == "completed":
-            stamps["completed"] = m3.Completion(
-                by=principal, at=at, note="Renewal discussion held; findings recorded (synthetic)."
-            )
-        else:
-            stamps["closed"] = m3.Closure(
-                by=principal, at=at, reason="Duplicate of an existing account review (synthetic)."
-            )
-    last = times[len(path)]
-    if last.date() != SCENARIO_TODAY:
-        raise ValueError("every scenario task happens on the scenario's day")
-    task = m3.RetentionTask(
-        task_id=_sid(f"task/{n}"),
-        account_id=account_id,
-        playbook=m3.PlaybookRef(playbook_id=p.playbook_id, version=p.version, title=p.title),
-        evidence=m3.task_evidence(match),
-        status=final,
-        assignee_id=assignee,
-        due_date=SCENARIO_TODAY + timedelta(days=21),
-        created=m3.Stamp(by=principal, at=created),
-        updated_at=last,
-        **stamps,
-    )
-    WorkflowService._insert_task(connection, task)
-    events = [
-        {"action": "task_proposed", "to_status": "proposed", "at": task.created.at},
-        {"action": "task_assigned", "assignee_id": str(assignee), "at": task.created.at},
+    events: list[dict[str, object]] = [
+        {"action": "task_proposed", "to_status": "proposed", "at": created},
+        {"action": "task_assigned", "assignee_id": str(assignee), "at": created},
     ]
-    previous = "proposed"
-    for target, at in zip(path, times[1:], strict=False):
-        reason = None
-        if target == "completed":
-            reason = "Renewal discussion held; findings recorded (synthetic)."
-        elif target == "dismissed":
-            reason = "Duplicate of an existing account review (synthetic)."
+
+    def move(target: str, at: datetime, reason: object = None) -> None:
+        nonlocal status
         events.append(
             {
                 "action": "status_changed",
-                "from_status": previous,
+                "from_status": status,
                 "to_status": target,
                 "reason": reason,
                 "at": at,
             }
         )
-        previous = target
+        status = target
+
+    for day, what, facts in example.steps:
+        note = facts.get("note")
+        if what == "approved":
+            stamps["approved"] = m3.Stamp(by=principal, at=on(day, 10))
+            move(what, on(day, 10))
+        elif what in {"dismissed", "cancelled"}:
+            stamps["closed"] = m3.Closure(by=principal, at=on(day, 16), reason=note)
+            move(what, on(day, 16), note)
+        else:
+            if status == "approved":  # work starts by hand, or by the first call
+                stamps["started"] = m3.Stamp(by=principal, at=on(day, 13))
+                move("in_progress", on(day, 13))
+            if what == "in_progress":
+                continue
+            said, stamps["next_call_on"] = facts.get("said"), facts.get("next_call_on")
+            events.append(
+                {
+                    "action": "contact_tried",
+                    "result": what,
+                    "said": said,
+                    "next_call_on": stamps["next_call_on"],
+                    "reason": note,
+                    "at": on(day, 14),
+                }
+            )
+            if what == "talked":
+                stamps["completed"] = m3.Completion(
+                    by=principal, at=on(day, 15), note=note, said=said
+                )
+                move("completed", on(day, 15))  # the call's own event has the words
+    last = events[-1]["at"]
+    assert isinstance(last, datetime)
+    task = m3.RetentionTask(
+        task_id=_sid(f"task/{n}"),
+        account_id=account_id,
+        playbook=m3.PlaybookRef(playbook_id=p.playbook_id, version=p.version, title=p.title),
+        evidence=m3.task_evidence(match),
+        status=status,
+        assignee_id=assignee,
+        due_date=example.due,
+        created=m3.Stamp(by=principal, at=created),
+        updated_at=last,
+        **stamps,
+    )
+    WorkflowService._insert_task(connection, task)
     for sequence, event in enumerate(events, start=1):
         at = event.pop("at")
         record = m3.TaskAuditEvent(

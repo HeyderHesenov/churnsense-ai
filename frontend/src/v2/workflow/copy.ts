@@ -6,7 +6,7 @@
  */
 import { V2_PUBLIC } from '../flag';
 import { COPY } from '../profile';
-import type { TaskStatus } from './api';
+import type { CallResult, CustomerSaid, TaskStatus } from './api';
 
 /** The banner every page showing a synthetic outcome carries, word for word. */
 export const SYNTHETIC_FACTS_BANNER =
@@ -91,6 +91,18 @@ export const ARM_LABEL = { control: 'Control', treatment: 'Treatment' } as const
  */
 export const SMALL_ARM_MATURED = 30;
 
+/** How a call went, and what the customer said about staying: neither is an outcome. */
+export const RESULT: Record<CallResult, string> = {
+  talked: 'We talked',
+  call_back: 'Asked to call back',
+  no_answer: 'No answer',
+};
+export const SAID: Record<CustomerSaid, string> = {
+  plans_to_stay: 'Plans to stay',
+  not_sure: 'Not sure yet',
+  plans_to_leave: 'Plans to leave',
+};
+
 /**
  * Why the API refused, in the page's own words, by its stable ``error`` code. A
  * code not listed here is told as a general refusal; the reasons a 422 lists
@@ -114,7 +126,11 @@ export const REFUSAL: Readonly<Record<string, string>> = {
   next_call_in_past: 'Choose a day, today or later.',
   next_call_too_far: 'Choose a day within a year.',
   next_call_not_allowed: 'A value is not valid. Each reason is listed below.',
+  talk_required: 'A next call is planned only after a talk.',
+  account_left: 'The account has left, so no next call is planned.',
   duplicate_open_task: 'This account already has an open task from this playbook.',
+  request_id_reused:
+    'This was already sent once with other content, so nothing was saved now. Reload the page and look before you save again.',
   playbook_version_gone: 'The task’s playbook version is no longer served.',
   not_found: 'It no longer exists, or never did.',
   unknown_account: 'There is no demo account with that ID.',

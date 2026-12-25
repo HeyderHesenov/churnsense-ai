@@ -20,7 +20,7 @@ import { SECTION } from '../copy';
 import { longDate, shortDate } from '../format';
 import styles from '../V2.module.css';
 import { useTask, useWorkflowStatus, type TaskDetail, type WorkflowStatus } from '../workflow/api';
-import { REFUSAL } from '../workflow/copy';
+import { REFUSAL, RESULT, SAID } from '../workflow/copy';
 import {
   daysBetween,
   ExpiredWorkspace,
@@ -31,6 +31,7 @@ import {
   WithWorkflow,
   WorkflowRefusal,
 } from '../workflow/parts';
+import { taskAddress } from '../workflow/taskAddress';
 import { isOpen } from './actions/list';
 import { Afterwards } from './task/Afterwards';
 import { t } from './task/messages';
@@ -171,7 +172,7 @@ function Failed({ error }: { error: Error }) {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 ? (
     <WorkflowRefusal error={error} />
   ) : (
-    <>{t('The task could not be loaded. Nothing was changed.')}</>
+    <>{t('The task could not be loaded.')}</>
   );
 }
 
@@ -184,9 +185,11 @@ function lateBy({ task }: TaskDetail, status: WorkflowStatus): number {
 
 /** The day an open task waits for: its next call once a try set one, else its due date. */
 function dayLine(detail: TaskDetail, status: WorkflowStatus): string {
-  const { next_call_on: next, due_date: due } = detail.task;
+  const { due_date: due } = detail.task;
+  // A task planned after a talk is itself the next call: its due date is the agreed day.
+  const next = detail.task.next_call_on ?? (detail.task.follows ? due : null);
   const late = lateBy(detail, status);
-  if (next) {
+  if (next && isOpen(detail.task.status)) {
     return late > 0
       ? t('The call was due {0}, {1} {1|day|days} ago', shortDate(next), late)
       : t('Next call {0}', shortDate(next));
@@ -229,6 +232,29 @@ function Facts({
   );
 }
 
+/** What was said in the talk this call follows, and the way to it. */
+function LastTime({ detail: { task, last_contact: last } }: { detail: TaskDetail }) {
+  const talk = useTask(task.follows ?? null);
+  if (!last || !task.follows) return null;
+  const note = talk.data?.task.completed?.note;
+  const how = last.said
+    ? `${t(RESULT[last.result])} · ${t(SAID[last.said])}`
+    : t(RESULT[last.result]);
+  return (
+    <div className={f.last}>
+      <Link className={f.link} to={taskAddress(task.follows)} through>
+        {t('Last time, {0}: {1}', shortDate(last.on), how)} <span aria-hidden="true">→</span>
+      </Link>
+      {/* A person's own words: kept as written, never machine-translated. */}
+      {note && (
+        <p className={f.quote} translate="no">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Body({
   detail,
   status,
@@ -250,6 +276,7 @@ function Body({
           task={task}
           status={status}
           account={account.data}
+          last={task.follows && detail.tries.count === 0 ? <LastTime detail={detail} /> : null}
           failed={account.isError}
           onRetry={() => void account.refetch()}
         />
@@ -258,6 +285,7 @@ function Body({
         detail={detail}
         today={status.clock.today}
         renewal={account.data?.subscription.renewal_date ?? null}
+        assignees={status.assignees}
       />
       <div className={f.more}>
         {task.status === 'completed' && <Afterwards task={task} />}
@@ -278,7 +306,7 @@ function Body({
           </Card>
         )}
         <Steps playbook={playbook} />
-        <History taskId={task.task_id} people={people} />
+        <History taskId={task.task_id} planned={Boolean(task.follows)} people={people} />
       </div>
     </div>
   );

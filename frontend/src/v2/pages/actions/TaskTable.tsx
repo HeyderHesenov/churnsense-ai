@@ -3,12 +3,12 @@ import { releaseOpen } from '../../../app/releases';
 import { Link, useLocation, withParams } from '../../../app/router';
 import { shortDate } from '../../format';
 import styles from '../../V2.module.css';
-import type { Task } from '../../workflow/api';
+import type { TaskRow } from '../../workflow/api';
 import { t } from '../../workflow/messages';
 import { daysBetween, ServerSentence, StatusBadge } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import f from '../../workflow/Workflow.module.css';
-import { isOpen } from './list';
+import { callDay, isOpen } from './list';
 
 export function TaskTable({
   caption,
@@ -18,7 +18,7 @@ export function TaskTable({
   today,
 }: {
   caption: string;
-  tasks: readonly Task[];
+  tasks: readonly TaskRow[];
   people: Map<string, string>;
   selected: string;
   /** The workspace's date: with it an open task past its due date says how many days. */
@@ -60,7 +60,7 @@ function Row({
   selected,
   today,
 }: {
-  task: Task;
+  task: TaskRow;
   people: Map<string, string>;
   selected: boolean;
   today: string | undefined;
@@ -68,10 +68,16 @@ function Row({
   // Opening a task keeps the list as the reader filtered and paged it: Back returns to it
   // from the task's own page, and the card above the list keeps its address.
   const location = useLocation();
-  const late =
-    today !== undefined && task.due_date && isOpen(task.status)
-      ? daysBetween(task.due_date, today)
-      : 0;
+  // With the release closed the list knows due dates only, as before.
+  const day = releaseOpen(1) ? callDay(task) : task.due_date;
+  const open = isOpen(task.status);
+  const late = today !== undefined && day && open ? daysBetween(day, today) : 0;
+  // Who gave the day: "agreed" is said only of one the customer or a talk gave.
+  const given = !releaseOpen(1)
+    ? null
+    : task.agreed
+      ? 'agreed with the customer'
+      : task.next_call_on && 'to try again';
   return (
     <tr className={selected ? f.selected : undefined}>
       <th scope="row" className={f.cardLead}>
@@ -97,11 +103,17 @@ function Row({
         {task.assignee_id ? (people.get(task.assignee_id) ?? '—') : t('Nobody yet')}
       </td>
       <td className={f.cardWide} data-label={t('Due')}>
-        {task.due_date ? shortDate(task.due_date) : '—'}
+        {day ? (open && releaseOpen(1) && day === today ? t('Today') : shortDate(day)) : '—'}
         {late > 0 && (
           <>
             {' '}
             <span className={f.overdue}>{t('{0} {0|day|days} overdue', late)}</span>
+          </>
+        )}
+        {given && (
+          <>
+            {' '}
+            <span className={f.given}>{t(given)}</span>
           </>
         )}
       </td>

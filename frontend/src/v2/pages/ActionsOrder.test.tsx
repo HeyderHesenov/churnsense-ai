@@ -4,33 +4,45 @@
  * and "Newest first" as before. The API here filters, orders and pages as the real one does
  * (``workflow.py``), so a test sees the rows a wrong request would bring.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import type { JsonBodyType } from 'msw';
+import { delay, type JsonBodyType } from 'msw';
 import { renderAt } from '../../test/render';
 import { recordRequests, server } from '../../test/server';
 import { fx, W, workflowApi } from '../test/workflowApi';
-import type { Task, TaskStatus } from '../workflow/api';
+import type { TaskRow, TaskStatus } from '../workflow/api';
 
 const OPEN = ['proposed', 'approved', 'in_progress'];
 const FINISHED = ['completed', 'dismissed', 'cancelled'];
 
 /** The fixture's tasks with these due dates, and the workspace's date. */
-function workspace(today: string, tasks: [status: TaskStatus, due: string | null][]) {
+function workspace(
+  today: string,
+  tasks: [status: TaskStatus, due: string | null][],
+  change: (rows: TaskRow[]) => void = () => undefined,
+) {
   const data = fx();
   data.status.clock.today = today;
   const [first] = data.tasks.rows;
   if (!first) throw new Error('the fixture has no task');
-  const rows: Task[] = tasks.map(([status, due], n) => ({
+  const rows: TaskRow[] = tasks.map(([status, due], n) => ({
     ...first,
     task_id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
     account_id: `ACC-${String(n)}`,
     status,
     due_date: due,
     assignee_id: data.status.assignees[n % 2]?.member_id ?? null,
+    next_call_on: null,
+    agreed: false,
+    last_contact: null,
     created: { ...first.created, at: `2026-10-${String(10 + n)}T09:00:00Z` },
   }));
+  change(rows);
+  const day = (row: TaskRow) => row.next_call_on ?? row.due_date ?? '9999';
+  const late = (row: TaskRow) => OPEN.includes(row.status) && day(row) < today;
+  data.counts.agreed = rows.filter((row) => row.agreed).length;
+  data.counts.overdue = rows.filter(late).length;
   for (const status of [...OPEN, ...FINISHED] as TaskStatus[]) {
     data.counts[status] = rows.filter((row) => row.status === status).length;
   }
@@ -45,10 +57,15 @@ function workspace(today: string, tasks: [status: TaskStatus, due: string | null
       const found = rows
         .filter((row) => statuses.length === 0 || statuses.includes(row.status))
         .filter((row) => assignee === null || row.assignee_id === assignee)
+        .filter((row) => query.get('agreed') === null || row.agreed)
+        .filter((row) => query.get('overdue') === null || late(row))
+        .filter((row) => query.get('to_continue') === null || late(row) || row.next_call_on)
         .sort((a, b) =>
           newest
             ? b.created.at.localeCompare(a.created.at)
-            : (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'),
+            : query.get('sort') === 'call_day_asc'
+              ? day(a).localeCompare(day(b))
+              : (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'),
         );
       const pages = Math.max(1, Math.ceil(found.length / size));
       const page = Math.min(Number(query.get('page') ?? 1), pages);
@@ -95,9 +112,25 @@ const accounts = (table: HTMLElement) =>
     .map((cell) => cell.textContent);
 const row = (table: HTMLElement, account: string) =>
   within(table).getByRole('rowheader', { name: account }).closest('tr');
-const listRequests = (seen: URL[]) => seen.filter((url) => url.pathname === `${W}/tasks`);
+const listRequests = (seen: URL[]) =>
+  seen.filter((url) => url.pathname === `${W}/tasks` && !url.searchParams.has('to_continue'));
 
 describe('Actions in the order of work', () => {
+  /** ACC-1 was asked to be called back, nobody answered at ACC-2, ACC-3 is just late. */
+  const called = (rows: TaskRow[]) => {
+    Object.assign(rows[1] ?? {}, {
+      status: 'in_progress',
+      next_call_on: '2026-11-10',
+      agreed: true,
+      last_contact: { on: '2026-11-05', result: 'call_back', said: null },
+    });
+    Object.assign(rows[2] ?? {}, {
+      status: 'in_progress',
+      next_call_on: '2026-11-11',
+      last_contact: { on: '2026-11-06', result: 'no_answer', said: null },
+    });
+  };
+
   it('opens with the open tasks by due date, and asks for no finished one', async () => {
     workspace('2026-11-10', MIXED);
     const seen = recordRequests();
@@ -240,9 +273,16 @@ describe('Actions in the order of work', () => {
   });
 
   it.each(['az', 'ru'] as const)('leaves no English in %s', async (lang) => {
-    workspace('2026-11-17', MIXED);
+    // Every way a call can have gone, and every word said about its day.
+    workspace('2026-11-17', MIXED, (rows) => {
+      called(rows);
+      Object.assign(rows[3] ?? {}, {
+        last_contact: { on: '2026-11-04', result: 'talked', said: 'plans_to_leave' },
+      });
+    });
     const { container } = await actions('1', '/v2/actions?finished=shown');
     await list('Finished tasks');
+    await screen.findByRole('list', { name: 'Continue these first' });
     // The app was loaded afresh, and its language with it.
     const { expectNothingUntranslated, useLanguageInTest } = await import('../../test/i18n');
     useLanguageInTest(lang);
@@ -251,6 +291,103 @@ describe('Actions in the order of work', () => {
     );
     expectNothingUntranslated();
     useLanguageInTest('en');
+  });
+
+  it('orders by the day of the next call, and says who gave it', async () => {
+    workspace('2026-11-10', MIXED, called);
+    const seen = recordRequests();
+    await actions('1');
+    const open = await list();
+    expect(accounts(open)).toEqual(['ACC-3', 'ACC-1', 'ACC-2', 'ACC-5']);
+    expect(listRequests(seen)[0]?.searchParams.get('sort')).toBe('call_day_asc');
+    expect(row(open, 'ACC-1')).toHaveTextContent('Today agreed with the customer');
+    expect(row(open, 'ACC-2')).toHaveTextContent('Nov 11, 2026 to try again');
+    expect(row(open, 'ACC-3')).not.toHaveTextContent(/agreed|try again/);
+  });
+
+  it('puts above the list what to continue first, with what happened last time', async () => {
+    workspace('2026-11-10', MIXED, called);
+    await actions('1');
+    const first = await screen.findByRole('list', { name: 'Continue these first' });
+    expect(
+      within(first)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^ACC-3.*Not called yetNov 9, 2026, overdue$/),
+      expect.stringMatching(/^ACC-1.*Asked to call back, Nov 5, 2026Today$/),
+      expect.stringMatching(/^ACC-2.*No answer, Nov 6, 2026Nov 11, 2026$/),
+    ]);
+    expect(within(first).getAllByRole('link')[0]).toHaveAttribute(
+      'href',
+      '/v2/actions/task?id=00000000-0000-4000-8000-000000000003',
+    );
+    // Beside one person's tasks it would be everybody's.
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Assignee' }),
+      'Demo CSM 1 (fictional)',
+    );
+    expect(screen.queryByRole('list', { name: 'Continue these first' })).toBeNull();
+  });
+
+  it('comes with the rows below it, never after them, and is asked for beside them', async () => {
+    workspace('2026-11-10', MIXED, called);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(`${W}/tasks`, async ({ request }) => {
+        if (new URL(request.url).searchParams.has('to_continue')) await held;
+      }),
+    );
+    const seen = recordRequests();
+    await actions('1');
+    await waitFor(() => expect(listRequests(seen)).toHaveLength(1));
+    await act(() => delay(200)); // the rows' own answer is in by now
+    expect(screen.queryByRole('table')).toBeNull();
+    answer();
+    await list();
+    expect(screen.getByRole('list', { name: 'Continue these first' })).toBeInTheDocument();
+  });
+
+  it('is not there when nothing is to be continued', async () => {
+    workspace('2026-11-01', MIXED);
+    await actions('1');
+    await list();
+    await waitFor(() => expect(screen.queryByText('Continue these first')).toBeNull());
+  });
+
+  it.each([
+    [/^Agreed calls\s*1$/, 'agreed', ['ACC-1']],
+    [/^Overdue\s*1$/, 'overdue', ['ACC-3']],
+  ])('%s shows exactly those, by the API’s count', async (name, key, found) => {
+    workspace('2026-11-10', MIXED, called);
+    const seen = recordRequests();
+    await actions('1');
+    await list();
+    await userEvent.click(screen.getByRole('button', { name }));
+    await waitFor(async () => expect(accounts(await list())).toEqual(found));
+    expect(listRequests(seen).at(-1)?.searchParams.get(key)).toBe('true');
+    expect(window.location.search).toContain(`calls=${key}`);
+    expect(screen.queryByRole('button', { name: /finished tasks/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name }));
+    await waitFor(async () => expect(accounts(await list())).toHaveLength(4));
+  });
+
+  it('an agreed call and a finished status leave each other, never an empty page', async () => {
+    workspace('2026-11-10', MIXED, called);
+    // Only an address can name both: a finished task is never an agreed call.
+    await actions('1', '/v2/actions?calls=agreed&status=completed');
+    expect(accounts(await list())).toEqual(['ACC-1']);
+    const completed = screen.getByRole('button', { name: /^Completed/ });
+    expect(completed).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(completed);
+    expect(accounts(await list('Finished tasks'))).toEqual(['ACC-0']);
+    expect(window.location.search).not.toContain('calls=');
+    await userEvent.click(screen.getByRole('button', { name: /^Agreed calls/ }));
+    expect(accounts(await list())).toEqual(['ACC-1']);
+    expect(completed).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('with the release closed the page is the one of before', async () => {

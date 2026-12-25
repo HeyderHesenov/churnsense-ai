@@ -123,7 +123,7 @@ def public_profile(max_pages: int) -> StoreProfile:
     return StoreProfile(max_page_count=max_pages)
 
 
-SCHEMA_VERSION: Final = 3
+SCHEMA_VERSION: Final = 4
 #: ``PRAGMA application_id`` of a workflow database: "CSWF", ChurnSense workflow.
 APPLICATION_ID: Final = 0x43535746
 
@@ -287,6 +287,13 @@ ALTER TABLE tasks ADD COLUMN next_call_on TEXT
     CHECK (next_call_on IS NULL OR status = 'in_progress');
 """
 
+#: Version 4: the next call after a talk is a task of its own and names the task it follows.
+#: Old rows follow nothing.
+_V4_FOLLOWS: Final = """
+ALTER TABLE tasks ADD COLUMN follows TEXT REFERENCES tasks (task_id) ON DELETE RESTRICT;
+CREATE INDEX tasks_by_follows ON tasks (follows) WHERE follows IS NOT NULL;
+"""
+
 
 Migration = str | Callable[[sqlite3.Connection, Now], None]
 
@@ -295,6 +302,7 @@ MIGRATIONS: Final[tuple[Migration, ...]] = (
     _SCHEMA_V1,
     _v2_keep_the_simulated_date,
     _V3_NEXT_CALL,
+    _V4_FOLLOWS,
 )
 assert len(MIGRATIONS) == SCHEMA_VERSION
 

@@ -85,6 +85,8 @@ SERVER_DERIVED_FIELDS: Final = frozenset(
         "started",
         "completed",
         "closed",
+        "follows",
+        "last_contact",
     }
 )
 REASON_MAX_LENGTH: Final = 500
@@ -122,7 +124,8 @@ Reason = Annotated[
     ),
 ]
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
-TaskSortKey = Literal["due_date_asc", "created_desc"]
+#: ``call_day_asc``: the day of the next call, else the due date; then the nearest renewal.
+TaskSortKey = Literal["due_date_asc", "created_desc", "call_day_asc"]
 AuditAction = Literal[
     "task_proposed", "task_assigned", "task_unassigned", "status_changed", "contact_tried"
 ]
@@ -227,6 +230,16 @@ class TransitionTaskRequest(_Model):
         return self
 
 
+RequestId = Annotated[
+    UUID,
+    Field(
+        description="Optional: the client's own ID for this one save. Sent again with the same "
+        "content, after an answer that was lost, it writes nothing new and is answered with the "
+        "task as it is now. With other content it is refused."
+    ),
+]
+
+
 class RecordCallRequest(_Model):
     """Write down how a call went. The day of the call is the service's own date.
 
@@ -246,13 +259,43 @@ class RecordCallRequest(_Model):
         "then. From today to 366 days ahead, also on or after the renewal.",
     )
     note: Reason | None = Field(default=None, description="An optional note, as written.")
+    request_id: RequestId | None = None
+
+
+class PlanNextCallRequest(_Model):
+    """Plan the next call after a talk: a new task, approved by whoever agreed the day."""
+
+    due_date: IsoDate = Field(
+        description="The agreed day: from today to 366 days ahead, also on or after the renewal."
+    )
+    assignee_id: UUID | None = Field(
+        default=None, description="Who calls: a member of the caller's organization, or none."
+    )
+    request_id: RequestId | None = None
 
 
 class TaskFilters(_Model):
+    """``agreed``, ``overdue`` and ``to_continue`` are the server's own answers about a task
+    on the workspace's date; ``None`` does not ask."""
+
     status: tuple[TaskStatus, ...] = ()
     account_id: AccountId | None = None
     assignee_id: UUID | None = None
     playbook_id: PlaybookId | None = None
+    agreed: bool | None = Field(
+        default=None,
+        description="Open, and its day was given by the customer or in a talk: a next call "
+        "planned after a talk, or one set by call_back. A day after no_answer is not agreed.",
+    )
+    overdue: bool | None = Field(
+        default=None,
+        description="Open, and the day of its next call, else its due date, has passed.",
+    )
+    to_continue: bool | None = Field(
+        default=None,
+        description="Overdue, or a next call whose day is no later than this week's Friday. "
+        "Next calls come first in the list.",
+    )
 
     @field_validator("status")
     @classmethod
@@ -344,6 +387,11 @@ class RetentionTask(_Model):
         description="The day of the next call, set by the last try; only while the task is in "
         "progress. The due date never changes with it.",
     )
+    follows: UUID | None = Field(
+        default=None,
+        description="The completed task whose talk this call was planned after. Its evidence "
+        "is that task's, with its own date.",
+    )
     created: Stamp
     updated_at: AwareDatetime
     approved: Stamp | None = None
@@ -397,6 +445,27 @@ def _present(name: str, value: object, *, required: bool, allowed: bool) -> None
 class LastTry(_Model):
     on: date = Field(description="The day the call was recorded.")
     result: CallResult
+    said: CustomerSaid | None = Field(
+        default=None, description="What the customer said about staying: only after a talk."
+    )
+
+
+class TaskRow(RetentionTask):
+    """A task in a list, with what the server derives from its calls."""
+
+    agreed: bool = Field(description="As the filter of the same name.")
+    last_contact: LastTry | None = Field(
+        description="The task's last try; without one, the talk it follows."
+    )
+
+
+class NextCall(_Model):
+    """The task planned after this one's talk, as it is now."""
+
+    task_id: UUID
+    status: TaskStatus
+    on: date = Field(description="The day of its next call, else its due date.")
+    assignee_id: UUID | None
 
 
 class Tries(_Model):
@@ -421,6 +490,12 @@ class TaskDetail(_Model):
         description="The lifecycle's allowed moves from the task's status; empty when final."
     )
     tries: Tries
+    last_contact: LastTry | None = Field(
+        description="The task's last try; without one, the talk it follows."
+    )
+    followed_by: NextCall | None = Field(
+        description="The newest task planned after this one's talk that was not cancelled."
+    )
     notes: tuple[str, ...]
 
     @model_validator(mode="after")
@@ -442,7 +517,7 @@ class TaskPage(_Model):
     pages: int = Field(ge=1)
     sort: TaskSortKey
     filters: TaskFilters
-    rows: tuple[RetentionTask, ...] = Field(max_length=MAX_PAGE_SIZE)
+    rows: tuple[TaskRow, ...] = Field(max_length=MAX_PAGE_SIZE)
     notes: tuple[str, ...]
 
     @model_validator(mode="after")

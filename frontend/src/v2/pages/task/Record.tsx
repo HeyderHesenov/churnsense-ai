@@ -13,9 +13,8 @@ import {
   type Task,
   type TaskEvent,
 } from '../../workflow/api';
-import { STATUS_LABEL } from '../../workflow/copy';
+import { RESULT, SAID, STATUS_LABEL } from '../../workflow/copy';
 import { personName, ServerSentence, WorkflowRefusal } from '../../workflow/parts';
-import { RESULT, SAID } from './Call';
 import { t } from './messages';
 import styles from './Task.module.css';
 
@@ -121,12 +120,16 @@ export function Steps({ playbook }: { playbook: Playbook }) {
   );
 }
 
-function eventLine(event: TaskEvent, people: ReadonlyMap<string, string>): string {
+function eventLine(
+  event: TaskEvent,
+  people: ReadonlyMap<string, string>,
+  planned: boolean,
+): string {
   const name = (id: string | null | undefined) => people.get(id ?? '') ?? '—';
   const who = name(event.actor_id);
   switch (event.action) {
     case 'task_proposed':
-      return t('{0} proposed the task', who);
+      return planned ? t('{0} planned the next call', who) : t('{0} proposed the task', who);
     case 'task_assigned':
       return t('{0} assigned it to {1}', who, name(event.assignee_id));
     case 'task_unassigned':
@@ -158,9 +161,12 @@ function Try({ event }: { event: TaskEvent }) {
 /** Every change of the task, the newest first, each with who made it and why. */
 export function History({
   taskId,
+  planned,
   people,
 }: {
   taskId: string;
+  /** Planned after a talk: whoever chose the day approved it too, and each has its own line. */
+  planned: boolean;
   people: ReadonlyMap<string, string>;
 }) {
   const events = useTaskEvents(taskId);
@@ -171,7 +177,7 @@ export function History({
         <Skeleton label={t('Loading the task')} rows={3} />
       ) : events.isError ? (
         <ErrorState inline onRetry={() => void events.refetch()} focusTo="history-title">
-          {t('The task could not be loaded. Nothing was changed.')}
+          {t('The task could not be loaded.')}
         </ErrorState>
       ) : (
         <ol reversed aria-labelledby="history-title" className={styles.history}>
@@ -179,7 +185,7 @@ export function History({
             <li key={event.event_id}>
               <time dateTime={event.occurred_at}>{shortDate(event.occurred_at.slice(0, 10))}</time>
               <div>
-                {eventLine(event, people)}
+                {eventLine(event, people, planned)}
                 <Try event={event} />
                 {event.reason && (
                   <span className={styles.quote} translate="no">
