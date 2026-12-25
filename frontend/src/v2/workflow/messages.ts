@@ -310,7 +310,6 @@ export const WORKFLOW: Messages = {
     '{1} tapşırıqdan {0} göstərilir',
     '{0|Показана|Показаны|Показано} {0} {0|задача|задачи|задач} из {1}',
   ],
-  Task: ['Tapşırıq', 'Задача'],
   Close: ['Bağla', 'Закрыть'],
   'Loading the task…': ['Tapşırıq yüklənir…', 'Загрузка задачи…'],
   'Evidence from the rules as of {0}': ['Qaydaların sübutu, {0} tarixinə', 'Данные правил на {0}'],
@@ -773,8 +772,14 @@ export const WORKFLOW: Messages = {
   '{0}: {1}%': ['{0}: {1}%', '{0}: {1}%'],
 
   // --- the fictional people, as the API names them ------------------------------------
-  'Demo CSM 1 (fictional)': ['Demo CSM 1 (uydurma)', 'Демо CSM 1 (вымышленный)'],
-  'Demo CSM 2 (fictional)': ['Demo CSM 2 (uydurma)', 'Демо CSM 2 (вымышленный)'],
+  'Demo CSM 1 (fictional)': [
+    'Demo CSM 1 (uydurma)',
+    V25_WORDS ? 'Демо-CSM 1 (вымышленный)' : 'Демо CSM 1 (вымышленный)',
+  ],
+  'Demo CSM 2 (fictional)': [
+    'Demo CSM 2 (uydurma)',
+    V25_WORDS ? 'Демо-CSM 2 (вымышленный)' : 'Демо CSM 2 (вымышленный)',
+  ],
   'Demo account manager (fictional)': [
     'Demo hesab meneceri (uydurma)',
     'Демо-менеджер аккаунта (вымышленный)',

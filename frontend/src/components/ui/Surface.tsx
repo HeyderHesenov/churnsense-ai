@@ -16,15 +16,24 @@ interface CardProps {
   /** dense: the explorer's tighter padding; sim: simulated money; flush: a table edge to edge. */
   variant?: 'standard' | 'dense' | 'sim' | 'flush';
   className?: string | undefined;
+  /** On a phone the card waits at the bottom edge until its own place is reached (its class says how). */
+  stick?: boolean;
 }
 
-export function Card({ titleId, children, variant = 'standard', className }: CardProps) {
+export function Card({
+  titleId,
+  children,
+  variant = 'standard',
+  className,
+  stick = false,
+}: CardProps) {
   return (
     // data-rise: the card rises into place as its page opens (styles/base.css, lib/motion).
     <section
       aria-labelledby={titleId}
       className={cx(styles.card, styles[variant], className)}
       data-rise=""
+      data-stick={stick ? 'yes' : undefined}
     >
       {children}
     </section>

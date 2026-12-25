@@ -35,6 +35,7 @@ import {
   WithWorkflow,
   WorkflowRefusal,
 } from './parts';
+import { taskAddress } from './taskAddress';
 import f from './Workflow.module.css';
 
 const NOBODY = 'none';
@@ -142,11 +143,7 @@ function Body({ accountId, status }: { accountId: string; status: WorkflowStatus
                   <span className={styles.muted}>
                     {t('proposed {0}', shortDate(task.created.at.slice(0, 10)))}
                   </span>
-                  <ButtonLink
-                    size="xs"
-                    variant="ghost"
-                    to={`/v2/actions?task=${encodeURIComponent(task.task_id)}`}
-                  >
+                  <ButtonLink size="xs" variant="ghost" to={taskAddress(task.task_id)}>
                     {t('Open task')}
                   </ButtonLink>
                 </span>
@@ -196,11 +193,7 @@ function Proposal({
       {openTask ? (
         <div className={styles.row}>
           <span className={styles.muted}>{t('An open task from this playbook exists.')}</span>
-          <ButtonLink
-            size="xs"
-            variant="secondary"
-            to={`/v2/actions?task=${encodeURIComponent(openTask)}`}
-          >
+          <ButtonLink size="xs" variant="secondary" to={taskAddress(openTask)}>
             {t('Open task')}
           </ButtonLink>
         </div>
@@ -245,10 +238,7 @@ function Proposal({
       {propose.isSuccess && (
         <p role="status" className={f.done}>
           {t('Task proposed. It waits for a person to approve it.')}{' '}
-          <Link
-            className={f.inlineLink}
-            to={`/v2/actions?task=${encodeURIComponent(propose.data.task.task_id)}`}
-          >
+          <Link className={f.inlineLink} to={taskAddress(propose.data.task.task_id)}>
             {t('Open task')}
           </Link>
         </p>

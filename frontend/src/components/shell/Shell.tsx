@@ -17,6 +17,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation } from '../../app/router';
+import { arrive } from '../../lib/arrive';
 import { allowEntrance, PAGE_MS } from '../../lib/motion';
 import { readPreference, writePreference } from '../../lib/preferences';
 import { SMALL_SCREEN, useMediaQuery } from '../../lib/useMediaQuery';
@@ -81,18 +82,21 @@ export function Shell({ children, sidebar: Navigation = Sidebar, look }: ShellPr
   }
 
   // A new page starts at the top, with focus on it so a screen reader
-  // announces it. Not on the first load: that page has focus already.
+  // announces it. Not on the first load: that page has focus already. In the
+  // look of an open release, Back returns to where the page was left.
   const shownPath = useRef(pathname);
   // Each page's cards rise as it opens, then stay still (lib/motion).
   useEffect(() => {
     allowEntrance(main.current, PAGE_MS);
   }, [pathname]);
   useEffect(() => {
-    if (shownPath.current === pathname) return;
+    if (shownPath.current === pathname) return undefined;
     shownPath.current = pathname;
+    if (look) return arrive(main.current);
     window.scrollTo(0, 0);
     main.current?.focus();
-  }, [pathname]);
+    return undefined;
+  }, [pathname, look]);
 
   const state = useMemo(
     () => ({ expanded, toggleSidebar, drawerOpen, openDrawer, menuButton }),

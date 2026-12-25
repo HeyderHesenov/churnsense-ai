@@ -8,6 +8,7 @@
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { icons } from '../components/icons';
+import { releaseOpen, type Release } from '../app/releases';
 import { COPY } from './profile';
 
 export const V2_GROUPS = ['Start', 'Your file', 'Synthetic demo', COPY.workflowGroup] as const;
@@ -21,6 +22,8 @@ export interface V2Route {
   page: LazyExoticComponent<ComponentType>;
   /** A page reached from another (an account from the list): the link it lights up. */
   under?: string;
+  /** The V2.5 release that brings the page: while it is closed the address has no page. */
+  release?: Release;
 }
 
 export const V2_ROUTES: readonly V2Route[] = [
@@ -82,6 +85,16 @@ export const V2_ROUTES: readonly V2Route[] = [
     page: lazy(() => import('./pages/ActionsPage')),
   },
   {
+    path: '/v2/actions/task',
+    label: 'Task',
+    description: 'Retention tasks, approved by a person',
+    group: COPY.workflowGroup,
+    icon: 'check',
+    page: lazy(() => import('./pages/TaskPage')),
+    under: '/v2/actions',
+    release: 1,
+  },
+  {
     path: '/v2/measure',
     label: 'Measure',
     description: 'Outcomes, retention and experiments',
@@ -92,5 +105,7 @@ export const V2_ROUTES: readonly V2Route[] = [
 ];
 
 export function v2RouteFor(pathname: string): V2Route | undefined {
-  return V2_ROUTES.find((route) => route.path === pathname);
+  return V2_ROUTES.find(
+    ({ path, release }) => path === pathname && (release === undefined || releaseOpen(release)),
+  );
 }

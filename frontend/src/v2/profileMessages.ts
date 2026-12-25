@@ -6,6 +6,7 @@
  * as a dictionary key, and a local build none of the public demo's.
  */
 import { V2_PUBLIC } from './flag';
+import { V25_WORDS } from '../app/words';
 import type { Messages } from '../i18n/translate';
 
 /** The local preview's own sentences. */
@@ -314,7 +315,10 @@ export const PUBLIC_MESSAGES: Messages = {
       'Yeni demo sessiyası başladılsın? Bu iş sahəsinin tapşırıqları, nəticələri və eksperimentləri atılır və ssenarinin ilk tarixində yeni, boş iş sahəsi başlayır.',
       'Начать новую демо-сессию? Задачи, исходы и эксперименты этой рабочей области будут отброшены, и новая пустая рабочая область начнётся с первой даты сценария.',
     ],
-  'Discard and start again': ['At və yenidən başla', 'Отбросить и начать заново'],
+  'Discard and start again': [
+    V25_WORDS ? 'Sil və yenidən başla' : 'At və yenidən başla',
+    V25_WORDS ? 'Удалить и начать заново' : 'Отбросить и начать заново',
+  ],
   'Keep this workspace': ['Bu iş sahəsini saxla', 'Оставить эту рабочую область'],
   'A new demo session could not be started. Try again in a moment.': [
     'Yeni demo sessiyası başlatmaq mümkün olmadı. Bir azdan yenidən cəhd edin.',

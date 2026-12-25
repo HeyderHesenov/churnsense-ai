@@ -151,7 +151,8 @@ make v2-preview-serve
 
 Then open <http://127.0.0.1:5180/v2>. Every V2 address can be opened and reloaded
 directly: `/v2`, `/v2/data-hub`, `/v2/portfolio`, `/v2/accounts`, `/v2/account?id=…`,
-`/v2/actions`, `/v2/measure`.
+`/v2/actions`, `/v2/measure`, and `/v2/actions/task?id=…` in a build that opens release 1 of
+V2.5.
 
 The server is `vite preview`. It answers those addresses with the app's page and
 forwards `/api` to the API (`preview.proxy` in `frontend/vite.config.ts`). The API sees

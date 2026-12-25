@@ -1,10 +1,12 @@
 /** The retention tasks as a table: one row a task, its account the link that opens it. */
+import { releaseOpen } from '../../../app/releases';
 import { Link, useLocation, withParams } from '../../../app/router';
 import { shortDate } from '../../format';
 import styles from '../../V2.module.css';
 import type { Task } from '../../workflow/api';
 import { t } from '../../workflow/messages';
 import { daysBetween, ServerSentence, StatusBadge } from '../../workflow/parts';
+import { taskAddress } from '../../workflow/taskAddress';
 import f from '../../workflow/Workflow.module.css';
 import { isOpen } from './list';
 
@@ -63,7 +65,8 @@ function Row({
   selected: boolean;
   today: string | undefined;
 }) {
-  // Opening a task keeps the list as the reader filtered and paged it.
+  // Opening a task keeps the list as the reader filtered and paged it: Back returns to it
+  // from the task's own page, and the card above the list keeps its address.
   const location = useLocation();
   const late =
     today !== undefined && task.due_date && isOpen(task.status)
@@ -74,7 +77,11 @@ function Row({
       <th scope="row" className={f.cardLead}>
         <Link
           className={styles.link}
-          to={withParams(location, { task: task.task_id })}
+          to={
+            releaseOpen(1)
+              ? taskAddress(task.task_id)
+              : withParams(location, { task: task.task_id })
+          }
           aria-current={selected ? 'true' : undefined}
         >
           <span translate="no">{task.account_id}</span>

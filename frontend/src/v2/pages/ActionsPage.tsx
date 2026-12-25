@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { param, useParams } from '../../app/params';
 import { releaseOpen } from '../../app/releases';
-import { Link } from '../../app/router';
+import { Link, navigate } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
@@ -54,6 +54,7 @@ import {
   WorkspaceBar,
   personName,
 } from '../workflow/parts';
+import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
 import { PAGE_SIZE, STATUSES } from './actions/list';
 import { TaskTable } from './actions/TaskTable';
@@ -75,6 +76,8 @@ const ACTIONS_PARAMS = {
 const NOBODY = 'none';
 
 export default function ActionsPage() {
+  const [{ task }] = useParams(ACTIONS_PARAMS);
+  if (releaseOpen(1) && task) return <ToTask taskId={task} />;
   return (
     <>
       <Header section={t(SECTION)} page={t('Actions')} />
@@ -87,6 +90,19 @@ export default function ActionsPage() {
         <WithWorkflow>{(status) => <Body status={status} />}</WithWorkflow>
       </Page>
     </>
+  );
+}
+
+/**
+ * ``/v2/actions?task=…``, an address from before the task had a page of its own: the same
+ * entry of the history becomes that page, so Back does not return here.
+ */
+function ToTask({ taskId }: { taskId: string }) {
+  useEffect(() => navigate(taskAddress(taskId), { replace: true }), [taskId]);
+  return (
+    <Page>
+      <Skeleton label={t('Loading the task…')} rows={3} />
+    </Page>
   );
 }
 

@@ -73,6 +73,7 @@ V2_PAGES = {
     "AccountPage",
     "ActionsPage",
     "MeasurePage",
+    "TaskPage",
 }
 
 

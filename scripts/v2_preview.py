@@ -87,6 +87,7 @@ V2_PAGES: Final = (
     "/v2/accounts",
     "/v2/account",
     "/v2/actions",
+    "/v2/actions/task",
     "/v2/measure",
 )
 #: Text only a build with the preview on holds. The client adds "/api" to these paths.

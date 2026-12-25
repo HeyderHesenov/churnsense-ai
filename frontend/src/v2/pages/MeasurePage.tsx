@@ -9,6 +9,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { param, useParams } from '../../app/params';
+import { releaseOpen } from '../../app/releases';
+import { Link } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
@@ -70,6 +72,7 @@ import {
   WorkflowRefusal,
   WorkspaceBar,
 } from '../workflow/parts';
+import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
 
 const MEASURE_PARAMS = {
@@ -1186,8 +1189,14 @@ function LinksCard() {
           <ul aria-label={t('Task-outcome links')} className={styles.list}>
             {links.data.associations.map((a) => (
               <li key={a.association_id}>
-                <span translate="no">{a.account_id}</span> ·{' '}
-                <ServerSentence text={a.playbook.title} />{' '}
+                {releaseOpen(1) ? (
+                  <Link className={f.inlineLink} to={taskAddress(a.task_id)}>
+                    <span translate="no">{a.account_id}</span>
+                  </Link>
+                ) : (
+                  <span translate="no">{a.account_id}</span>
+                )}{' '}
+                · <ServerSentence text={a.playbook.title} />{' '}
                 {t(
                   'completed {0}; {1} in the window {2} to {3}',
                   shortDate(a.task_completed_on),

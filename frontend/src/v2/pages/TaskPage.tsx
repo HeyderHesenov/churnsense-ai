@@ -1,0 +1,267 @@
+/**
+ * Task (V2.5, release 1): one retention task at an address of its own, ``?id=…`` - the
+ * account and what the rules see of it, the one step that is next, and the task's record.
+ * The API decides every status, time and actor; the page asks for a move and shows what it
+ * answered. The account's facts come from ``GET /api/v2/accounts/{id}``, everything else
+ * from ``/api/v2/workflow``.
+ */
+import { useEffect, useRef } from 'react';
+import { ApiError } from '../../api/client';
+import { param, useParams } from '../../app/params';
+import { Link, opensHere, useCameFrom } from '../../app/router';
+import { Header } from '../../components/shell/Header';
+import { ButtonLink } from '../../components/ui/Button';
+import { Page } from '../../components/ui/Page';
+import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
+import { Card, CardHeader } from '../../components/ui/Surface';
+import { arrive } from '../../lib/arrive';
+import { useAccount, type AccountDetail } from '../api';
+import { SECTION } from '../copy';
+import { longDate, shortDate } from '../format';
+import styles from '../V2.module.css';
+import { useTask, useWorkflowStatus, type TaskDetail, type WorkflowStatus } from '../workflow/api';
+import { REFUSAL } from '../workflow/copy';
+import {
+  daysBetween,
+  ExpiredWorkspace,
+  personName,
+  ServerSentence,
+  StatusBadge,
+  WithWorkflow,
+  WorkflowRefusal,
+} from '../workflow/parts';
+import { isOpen } from './actions/list';
+import { Afterwards } from './task/Afterwards';
+import { t } from './task/messages';
+import { NextStep } from './task/NextStep';
+import { Prepare, Signals } from './task/Prepare';
+import { Assignee, History, Steps } from './task/Record';
+import f from './task/Task.module.css';
+
+const ID = /^[0-9a-f-]{36}$/;
+/** Any ID an address names is read, so that one no task can have is told as such. */
+const TASK_PARAMS = { id: param.text({ pattern: /^[^\p{Cc}]*$/u, maxLength: 200 }) };
+const TITLE_ID = 'task-title';
+
+/** The demo's own tasks are written with name-based IDs (version 5); a visitor's are random. */
+const isExample = (taskId: string) => taskId[14] === '5';
+
+/** "Synthetic Copper Works #188" -> "Copper Works #188": the page says once that all is synthetic. */
+const nameOf = (name: string) => name.replace(/^Synthetic /, '');
+
+export default function TaskPage() {
+  const [{ id }] = useParams(TASK_PARAMS);
+  const status = useWorkflowStatus();
+  const task = useTask(status.data && ID.test(id) ? id : null);
+  const account = useAccount(task.data?.task.account_id ?? null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // From one task to the next the address keeps its path, so the shell sees no new page.
+  const shown = useRef(id);
+  useEffect(() => {
+    if (shown.current === id) return undefined;
+    shown.current = id;
+    return arrive(title.current);
+  }, [id]);
+  // One moment for the whole page: no heading or figure stands there before its facts.
+  const ready = status.data && task.data && !account.isPending;
+  const name = ready && nameOf(account.data?.account_name ?? task.data.task.account_id);
+  return (
+    <>
+      <Header section={t(SECTION)} page={name || t('Task')} pageAsWritten={Boolean(name)} />
+      <Page>
+        <div className={f.top}>
+          <BackLink />
+          <p role="note" aria-label={t('About this data')} className={f.data}>
+            <span>{t('Synthetic demo data')}</span>
+            {ready && account.data && (
+              <span>{t('{0} generated accounts', account.data.dataset.accounts)}</span>
+            )}
+            {ready && <span>{longDate(status.data.clock.today)}</span>}
+          </p>
+        </div>
+        <section>
+          {/* Here in every state, so a retry leaves focus somewhere that stays. */}
+          <h1
+            ref={title}
+            id={TITLE_ID}
+            tabIndex={-1}
+            className={f.title}
+            translate={name ? 'no' : undefined}
+          >
+            {name || t('Task')}
+          </h1>
+          {ready && <Facts detail={task.data} status={status.data} account={account.data} />}
+        </section>
+        <WithWorkflow>
+          {(workspace) =>
+            id === '' ? (
+              <Nothing title={t('No task chosen')}>
+                {t('Open a task to prepare the call, make it, and write down how it went.')}
+              </Nothing>
+            ) : !ID.test(id) || (task.error instanceof ApiError && task.error.status === 404) ? (
+              <Nothing title={t('There is no such task')}>{t(REFUSAL['not_found'] ?? '')}</Nothing>
+            ) : task.isError ? (
+              <ErrorState onRetry={() => void task.refetch()} focusTo={TITLE_ID}>
+                <Failed error={task.error} />
+              </ErrorState>
+            ) : ready ? (
+              <>
+                <ExpiredWorkspace status={workspace} />
+                <Body key={id} detail={task.data} status={workspace} account={account} />
+              </>
+            ) : (
+              <Skeleton label={t('Loading the task')} rows={3} rowHeight={200} />
+            )
+          }
+        </WithWorkflow>
+      </Page>
+    </>
+  );
+}
+
+/** Where a reader may have come from; from anywhere else, the task list. */
+const ACTIONS = { path: '/v2/actions', label: 'Actions' };
+const ORIGINS = [
+  ACTIONS,
+  { path: '/v2/account', label: 'The account' },
+  { path: '/v2/measure', label: 'Measure' },
+];
+
+/**
+ * The way back. When the page before this one is the one it names, it is the browser's own
+ * Back, so a list is found as it was left: its filters, its page and its place.
+ */
+function BackLink() {
+  const from = useCameFrom();
+  const origin = ORIGINS.find(({ path }) => from?.split('?', 1)[0] === path);
+  const { path, label } = origin ?? ACTIONS;
+  return (
+    <Link
+      className={f.link}
+      to={origin && from ? from : path}
+      onClick={(event) => {
+        if (!origin || !opensHere(event)) return;
+        event.preventDefault();
+        window.history.back();
+      }}
+    >
+      <span aria-hidden="true">←</span> {t(label)}
+    </Link>
+  );
+}
+
+function Nothing({ title, children }: { title: string; children: string }) {
+  return (
+    <>
+      <EmptyState title={title}>{children}</EmptyState>
+      <div className={f.center}>
+        <ButtonLink to="/v2/actions" variant="primary">
+          {t('Open Actions')}
+        </ButtonLink>
+      </div>
+    </>
+  );
+}
+
+/** A failure to reach the API, or its refusal (too many requests, say) in the page's words. */
+function Failed({ error }: { error: Error }) {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500 ? (
+    <WorkflowRefusal error={error} />
+  ) : (
+    <>{t('The task could not be loaded. Nothing was changed.')}</>
+  );
+}
+
+/** Days an open task is past its due date; 0 for any other. */
+function lateBy({ task }: TaskDetail, status: WorkflowStatus): number {
+  if (!task.due_date || !isOpen(task.status)) return 0;
+  return Math.max(0, daysBetween(task.due_date, status.clock.today));
+}
+
+function Facts({
+  detail,
+  status,
+  account,
+}: {
+  detail: TaskDetail;
+  status: WorkflowStatus;
+  account: AccountDetail | undefined;
+}) {
+  const { task, playbook } = detail;
+  const due = task.due_date ? shortDate(task.due_date) : '—';
+  const late = lateBy(detail, status);
+  const profile = [account?.latest.segment, account?.latest.industry].filter(Boolean);
+  return (
+    <>
+      <p className={f.profile}>
+        <span translate="no">{task.account_id}</span>
+        {profile.map((word) => ` · ${t.known(word ?? '')}`)}
+      </p>
+      <div className={f.facts}>
+        <StatusBadge status={task.status} />
+        <span>
+          <ServerSentence text={playbook.title} />
+        </span>
+        <span>
+          {late > 0 ? t('Was due {0}, {1} {1|day|days} ago', due, late) : t('Due {0}', due)}
+        </span>
+      </div>
+      {isExample(task.task_id) && (
+        <p className={`${f.small} ${f.example}`}>
+          {t('This is an example task. Its people, steps and notes are made up.')}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Body({
+  detail,
+  status,
+  account,
+}: {
+  detail: TaskDetail;
+  status: WorkflowStatus;
+  account: ReturnType<typeof useAccount>;
+}) {
+  const { task, playbook } = detail;
+  const open = isOpen(task.status);
+  const people = new Map<string, string>(
+    [status.principal, ...status.assignees].map((p) => [p.member_id, personName(p)]),
+  );
+  return (
+    <div className={f.columns}>
+      {open && (
+        <Prepare
+          task={task}
+          status={status}
+          account={account.data}
+          failed={account.isError}
+          onRetry={() => void account.refetch()}
+        />
+      )}
+      <NextStep detail={detail} />
+      <div className={f.more}>
+        {task.status === 'completed' && <Afterwards task={task} />}
+        {open && (
+          <Assignee task={task} assignees={status.assignees} late={lateBy(detail, status) > 0} />
+        )}
+        {!open && (
+          <Card titleId="signals-title">
+            <CardHeader id="signals-title" title={t('Signals behind this task')} />
+            <div className={styles.stack}>
+              <Signals
+                codes={task.evidence.indicators.map(({ code }) => code)}
+                task={task}
+                status={status}
+                labelledBy="signals-title"
+              />
+            </div>
+          </Card>
+        )}
+        <Steps playbook={playbook} />
+        <History taskId={task.task_id} people={people} />
+      </div>
+    </div>
+  );
+}

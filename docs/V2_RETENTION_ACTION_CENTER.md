@@ -421,7 +421,9 @@ produced.
 - a simulated date for due dates and the audit trail (the synthetic accounts
   are as of 31 October 2026);
 - the Actions page (`/v2/actions`) and a task card on each account page
-  (`/v2/account`), in English, Azerbaijani and Russian;
+  (`/v2/account`), in English, Azerbaijani and Russian. In a
+  build with V2.5 release 1 open a task has a page of its own
+  (`/v2/actions/task?id=`); without it the task opens above the list;
 - tests: contracts, service, storage, routes and gate, front-end components,
   and browser journeys (`frontend/e2e/v2-workflow.spec.ts`, Journey A).
 

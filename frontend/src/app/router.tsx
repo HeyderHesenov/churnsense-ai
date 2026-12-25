@@ -12,6 +12,7 @@ import {
   type AnchorHTMLAttributes,
   type MouseEvent,
 } from 'react';
+import { releaseOpen } from './releases';
 
 const NAVIGATE = 'churnsense:navigate';
 
@@ -90,14 +91,50 @@ function canonical(url: URL): string {
   return `${url.pathname}?${query.toString()}${url.hash}`;
 }
 
+/**
+ * What an entry of the history remembers, from release 1 of V2.5 on: how far the page was
+ * scrolled when the reader left it for another, and the address they came to it from. Both
+ * live in the browser's own entry, so Back, Forward and a reload find them again.
+ */
+interface Entry {
+  y?: number;
+  from?: string;
+}
+const REMEMBERS = releaseOpen(1);
+
+function entry(): Entry {
+  const state: unknown = window.history.state;
+  return typeof state === 'object' && state !== null ? state : {};
+}
+
+/** How far down the page of this entry was when the reader left it; 0 for a new page. */
+export function placeLeft(): number {
+  const { y } = entry();
+  return typeof y === 'number' ? y : 0;
+}
+
+function cameFrom(): string | null {
+  const { from } = entry();
+  return typeof from === 'string' ? from : null;
+}
+
+/** The address in this app the reader came here from: the entry before this one, or ``null``. */
+export function useCameFrom(): string | null {
+  return useSyncExternalStore(onNavigate, cameFrom);
+}
+
 /** Go to ``to`` (a path in this app, with an optional query and fragment). */
 export function navigate(to: string, options: { replace?: boolean } = {}): void {
   const url = appUrl(to);
   writeDrafts();
   if (canonical(url) === canonical(new URL(window.location.href))) return;
   // Whole, for the same reason: a bare path beginning "//" would not be this origin.
-  if (options.replace) window.history.replaceState(null, '', url.href);
-  else window.history.pushState(null, '', url.href);
+  const from = cameFrom();
+  if (options.replace) window.history.replaceState(from === null ? null : { from }, '', url.href);
+  else {
+    if (REMEMBERS) window.history.replaceState({ ...entry(), y: window.scrollY }, '');
+    window.history.pushState(REMEMBERS ? { from: snapshot() } : null, '', url.href);
+  }
   window.dispatchEvent(new Event(NAVIGATE));
 }
 
@@ -156,6 +193,18 @@ export function useSearchParams(): [
   return [location.search, update];
 }
 
+/** A click that opens its link here: not one for a new tab or window, nor one already handled. */
+export function opensHere(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return !(
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  );
+}
+
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { to: string };
 
 /** A link that changes page without a reload, and is still a link. */
@@ -163,17 +212,7 @@ export function Link({ to, onClick, children, ...props }: LinkProps) {
   appUrl(to);
   const handle = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey ||
-      props.target === '_blank'
-    ) {
-      return;
-    }
+    if (!opensHere(event) || props.target === '_blank') return;
     event.preventDefault();
     navigate(to);
   };
