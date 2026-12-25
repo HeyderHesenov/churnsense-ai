@@ -94,35 +94,38 @@ export function LastWeek({
             <WorkflowRefusal error={counts.error} />
           </ErrorState>
         )}
-        <div className={f.weekLinks}>
-          {back < MAX_BACK && (
-            <button
-              type="button"
-              className={f.textButton}
-              onClick={() => onChoose({ back: back + 1, wpage: 1 })}
-            >
-              {t('Earlier 7 days')}
-            </button>
-          )}
-          {back > 0 && (
-            <button
-              type="button"
-              className={f.textButton}
-              onClick={() => {
-                onChoose({ back: back - 1, wpage: 1 });
-                // The button goes with the last step forward: the week it opened takes focus.
-                if (back === 1) document.getElementById('week-title')?.focus();
-              }}
-            >
-              {t('Later 7 days')}
-            </button>
-          )}
-          {Boolean(now?.data?.agreed) && (
-            <button type="button" className={f.textButton} onClick={onAgreed}>
-              {t('Show the agreed calls')}
-            </button>
-          )}
-        </div>
+        {/* They come with the figures, which take more or less room above them. */}
+        {!loading && (
+          <div className={f.weekLinks}>
+            {back < MAX_BACK && (
+              <button
+                type="button"
+                className={f.textButton}
+                onClick={() => onChoose({ back: back + 1, wpage: 1 })}
+              >
+                {t('Earlier 7 days')}
+              </button>
+            )}
+            {back > 0 && (
+              <button
+                type="button"
+                className={f.textButton}
+                onClick={() => {
+                  onChoose({ back: back - 1, wpage: 1 });
+                  // The button goes with the last step forward: the week it opened takes focus.
+                  if (back === 1) document.getElementById('week-title')?.focus();
+                }}
+              >
+                {t('Later 7 days')}
+              </button>
+            )}
+            {Boolean(now?.data?.agreed) && (
+              <button type="button" className={f.textButton} onClick={onAgreed}>
+                {t('Show the agreed calls')}
+              </button>
+            )}
+          </div>
+        )}
       </Card>
       {!week.isError &&
         (loading ? (

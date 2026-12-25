@@ -1,6 +1,7 @@
 /**
  * "Last 7 days" of Actions (V2.5, release 1), in the public demo: two weeks of work are read
- * apart, and every figure is held against the history of the tasks themselves, task by task.
+ * apart, and every figure is held against the history of the tasks themselves, task by task
+ * (test F2 of the design, without the group message).
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
@@ -263,26 +264,31 @@ test('the figures are the API’s: another answer, another page; each is asked f
   expect(seen.toSorted()).toEqual(['/events', '/status', '/tasks/counts']);
 });
 
-test('nothing below the figures moves when the counts of today come late', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.route(
-    (url) => url.pathname === `${W}/tasks/counts`,
-    async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.continue();
-    },
-  );
-  await page.goto(WEEK);
-  await expect(lines(page).first()).toBeVisible();
-  const place = () =>
-    lines(page)
-      .first()
-      .evaluate((line) => line.getBoundingClientRect().top);
-  const first = await place();
-  await settled(page);
-  await expect(page.getByRole('button', { name: 'Show the agreed calls' })).toBeVisible();
-  expect(await place()).toBe(first);
-});
+for (const late of ['/tasks/counts', '/events']) {
+  test(`nothing that stands on the page moves when ${late} comes late`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.route(
+      (url) => url.pathname === `${W}${late}`,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.continue();
+      },
+    );
+    await page.goto(WEEK);
+    for (const part of [
+      page.getByRole('button', { name: 'Earlier 7 days' }),
+      lines(page).first(),
+    ]) {
+      await expect(part).toBeVisible();
+      const place = () => part.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const first = await place();
+      await settled(page);
+      await expect(page.getByRole('button', { name: 'Show the agreed calls' })).toBeVisible();
+      await expect(lines(page)).toHaveCount(5);
+      expect(await place()).toBe(first);
+    }
+  });
+}
 
 test('more calls than one page: the figures stay those of the whole week', async ({ page }) => {
   test.setTimeout(60_000);
