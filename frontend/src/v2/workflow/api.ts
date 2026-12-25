@@ -52,6 +52,9 @@ export type Task = Schemas['RetentionTask'];
 export type TaskStatus = Task['status'];
 export type TaskTarget = Schemas['TransitionTaskRequest']['to_status'];
 export type TaskDetail = Schemas['TaskDetail'];
+export type CallAnswer = Schemas['RecordCallRequest'];
+export type CallResult = CallAnswer['result'];
+export type CustomerSaid = NonNullable<CallAnswer['said']>;
 export type TaskEventPage = Schemas['TaskEventPage'];
 export type TaskEvent = Schemas['TaskAuditEvent'];
 export type LinkCandidates = Schemas['TaskLinkCandidates'];
@@ -113,6 +116,7 @@ export const WORKFLOW_API_PATHS = [
   `${P.tasks}/{task_id}/events`,
   `${P.tasks}/{task_id}/assignee`,
   `${P.tasks}/{task_id}/transitions`,
+  `${P.tasks}/{task_id}/calls`,
   `${P.tasks}/{task_id}/outcome-candidates`,
   `${P.accounts}/{account_id}/playbooks`,
   P.facts,
@@ -366,13 +370,46 @@ export function useAssign() {
   );
 }
 
+interface MoveArgs {
+  taskId: string;
+  to: TaskTarget;
+  reason?: string | undefined;
+}
+
+function move({ taskId, to, reason }: MoveArgs): Promise<TaskDetail> {
+  return request<TaskDetail>(`${P.tasks}/${id(taskId)}/transitions`, {
+    method: 'POST',
+    json: reason === undefined ? { to_status: to } : { to_status: to, reason },
+  });
+}
+
 export function useMove() {
-  return useChange(
-    ({ taskId, to, reason }: { taskId: string; to: TaskTarget; reason?: string | undefined }) =>
-      request<TaskDetail>(`${P.tasks}/${id(taskId)}/transitions`, {
-        method: 'POST',
-        json: reason === undefined ? { to_status: to } : { to_status: to, reason },
-      }),
+  return useChange(move);
+}
+
+/**
+ * A change made on the task's own page, beside words a person has typed. Its answer is the
+ * task itself, so the page has it even when the reads after it fail; and without a network it
+ * fails at once, to be sent again by the person, instead of waiting unseen for the network.
+ */
+function useTaskChange<A>(send: (args: A) => Promise<TaskDetail>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    networkMode: 'always',
+    onSuccess: (detail) => client.setQueryData(workflowKeys.task(detail.task.task_id), detail),
+    // Not waited for: what the person is told does not hang on the reads that follow.
+    onSettled: () => void client.invalidateQueries({ queryKey: workflowKeys.all }),
+  });
+}
+
+export function useTaskMove() {
+  return useTaskChange(move);
+}
+
+export function useRecordCall() {
+  return useTaskChange(({ taskId, call }: { taskId: string; call: CallAnswer }) =>
+    request<TaskDetail>(`${P.tasks}/${id(taskId)}/calls`, { method: 'POST', json: call }),
   );
 }
 

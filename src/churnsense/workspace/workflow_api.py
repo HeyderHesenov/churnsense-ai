@@ -360,6 +360,13 @@ def transition_task(task_id: UUID, body: m3.TransitionTaskRequest, svc: Service)
     return svc.transition(task_id, body)
 
 
+@routes.post("/tasks/{task_id}/calls", response_model=m3.TaskDetail, responses=_ERRORS)
+def record_call(task_id: UUID, body: m3.RecordCallRequest, svc: Service) -> m3.TaskDetail:
+    """Write down how a call went. Without a talk the task stays in progress until the next
+    call's day; a talk completes it. An approved task starts by the same request."""
+    return svc.record_call(task_id, body)
+
+
 @routes.get(
     "/tasks/{task_id}/outcome-candidates",
     response_model=wf.TaskLinkCandidates,

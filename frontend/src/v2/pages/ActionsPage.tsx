@@ -530,6 +530,8 @@ function eventLine(event: TaskEvent, people: Map<string, string>): string {
       return event.previous_assignee_id
         ? t('{0} removed the assignee, {1}', who, people.get(event.previous_assignee_id) ?? '—')
         : t('{0} removed the assignee', who);
+    case 'contact_tried':
+      return t('{0} recorded a try', who);
     default:
       return t(
         '{0} moved it from {1} to {2}',

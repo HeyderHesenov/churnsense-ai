@@ -110,6 +110,55 @@ export const TASK: Messages = {
   ],
   'Approved, ready to call': ['Təsdiqlənib, zəng etmək olar', 'Одобрено, можно звонить'],
   'Approved.': ['Təsdiqləndi.', 'Одобрено.'],
+  // --- how the call went ---
+  'How did the call go?': ['Zəng necə keçdi?', 'Как прошёл звонок?'],
+  'We talked': ['Danışdıq', 'Поговорили'],
+  'Asked to call back': ['Sonra zəng istədi', 'Просили перезвонить'],
+  'No answer': ['Cavab vermədi', 'Не ответили'],
+  '{0} {0|try|tries} so far.': ['İndiyədək cəhd sayı: {0}.', 'Попыток пока: {0}.'],
+  // A Russian date ends with its own full stop ("31 окт. 2026 г."): the sentence adds none.
+  'Last: {0}, {1}.': ['Sonuncusu: {0}, {1}.', 'Последняя: {0}, {1}'],
+  'Next call: {0}.': ['Növbəti zəng: {0}.', 'Следующий звонок: {0}'],
+  'Next call {0}': ['Növbəti zəng: {0}', 'Следующий звонок: {0}'],
+  'next call {0}': ['növbəti zəng: {0}', 'следующий звонок: {0}'],
+  'Next call': ['Növbəti zəng', 'Следующий звонок'],
+  'The call was due {0}, {1} {1|day|days} ago': [
+    'Zəng {0} üçün nəzərdə tutulmuşdu, üstündən {1} gün keçib',
+    'Звонок был назначен на {0}, {1} {1|день|дня|дней} назад',
+  ],
+  'What did they say about staying?': [
+    'Qalmaq barədə nə dedilər?',
+    'Что сказали о том, останутся ли?',
+  ],
+  'Plans to stay': ['Qalmağı planlaşdırır', 'Планирует остаться'],
+  'Not sure yet': ['Hələ qərar verməyib', 'Пока не решили'],
+  'Plans to leave': ['Ayrılmağı planlaşdırır', 'Планирует уйти'],
+  'What was said and agreed? (optional)': [
+    'Nə deyildi, nə razılaşdırıldı? (istəyə bağlı)',
+    'Что сказали и о чём договорились? (необязательно)',
+  ],
+  'Note (optional)': ['Qeyd (istəyə bağlı)', 'Заметка (необязательно)'],
+  'The renewal is on {0}, before this call.': [
+    'Yenilənmə bu zəngdən əvvəldir: {0}.',
+    'Продление {0}, раньше этого звонка.',
+  ],
+  'Save this try': ['Bu cəhdi saxla', 'Сохранить попытку'],
+  'Save and finish the task': ['Saxla və tapşırığı bitir', 'Сохранить и завершить задачу'],
+  'This records what they said.': [
+    'Bu, onların dediklərini qeyd edir.',
+    'Здесь записано то, что они сказали.',
+  ],
+  'Whether the account stays is seen later.': [
+    'Hesabın qalıb-qalmadığı sonra görünəcək.',
+    'Останется ли аккаунт, будет видно позже.',
+  ],
+  'The task stays in progress.': ['Tapşırıq icrada qalır.', 'Задача остаётся в работе.'],
+  'Saved in the history.': ['Tarixçədə saxlanıldı.', 'Сохранено в истории.'],
+  'No answer after several tries': [
+    'Bir neçə cəhdə cavab verilmədi',
+    'Не ответили после нескольких попыток',
+  ],
+  // --- closing it ---
   'Why is this task not needed?': ['Bu tapşırıq niyə lazım deyil?', 'Почему эта задача не нужна?'],
   'Why is the task cancelled?': ['Tapşırıq niyə ləğv edilir?', 'Почему задача отменяется?'],
   'Common reasons': ['Tez-tez rast gəlinən səbəblər', 'Частые причины'],

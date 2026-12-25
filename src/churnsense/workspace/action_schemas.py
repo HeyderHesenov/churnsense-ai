@@ -48,7 +48,13 @@ from churnsense.workspace import action_lifecycle as lifecycle
 from churnsense.workspace import action_playbooks as playbooks
 from churnsense.workspace import contract, risk, workbench
 from churnsense.workspace import workbench_schemas as m2
-from churnsense.workspace.action_lifecycle import ActionRefused, TaskStatus, TransitionTarget
+from churnsense.workspace.action_lifecycle import (
+    ActionRefused,
+    CallResult,
+    CustomerSaid,
+    TaskStatus,
+    TransitionTarget,
+)
 from churnsense.workspace.action_playbooks import PlaybookId
 from churnsense.workspace.risk import IndicatorCode
 
@@ -117,7 +123,9 @@ Reason = Annotated[
 ]
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
 TaskSortKey = Literal["due_date_asc", "created_desc"]
-AuditAction = Literal["task_proposed", "task_assigned", "task_unassigned", "status_changed"]
+AuditAction = Literal[
+    "task_proposed", "task_assigned", "task_unassigned", "status_changed", "contact_tried"
+]
 
 
 class _Model(BaseModel):
@@ -219,6 +227,27 @@ class TransitionTaskRequest(_Model):
         return self
 
 
+class RecordCallRequest(_Model):
+    """Write down how a call went. The day of the call is the service's own date.
+
+    Which fields a result needs is the lifecycle's to say (``validate_call``), so each
+    refusal has its own code and sentence.
+    """
+
+    result: CallResult
+    said: CustomerSaid | None = Field(
+        default=None,
+        description="What the customer said about staying: required after a talk, and only "
+        "then. It is not an outcome.",
+    )
+    next_call_on: IsoDate | None = Field(
+        default=None,
+        description="The day of the next call: required after call_back and no_answer, and only "
+        "then. From today to 366 days ahead, also on or after the renewal.",
+    )
+    note: Reason | None = Field(default=None, description="An optional note, as written.")
+
+
 class TaskFilters(_Model):
     status: tuple[TaskStatus, ...] = ()
     account_id: AccountId | None = None
@@ -289,6 +318,11 @@ class Stamp(_Model):
 
 class Completion(Stamp):
     note: Reason | None = None
+    said: CustomerSaid | None = Field(
+        default=None,
+        description="What the customer said about staying, when a talk completed the task; null "
+        "when it was completed without a result. Not an outcome.",
+    )
 
 
 class Closure(Stamp):
@@ -305,6 +339,11 @@ class RetentionTask(_Model):
     status: TaskStatus
     assignee_id: UUID | None
     due_date: date | None
+    next_call_on: date | None = Field(
+        default=None,
+        description="The day of the next call, set by the last try; only while the task is in "
+        "progress. The due date never changes with it.",
+    )
     created: Stamp
     updated_at: AwareDatetime
     approved: Stamp | None = None
@@ -329,6 +368,7 @@ class RetentionTask(_Model):
         )
         _present("completed", self.completed, required=status == "completed", allowed=False)
         _present("closed", self.closed, required=status in lifecycle.REASON_REQUIRED, allowed=False)
+        _present("next_call_on", self.next_call_on, required=False, allowed=status == "in_progress")
         times = [
             s.at
             for s in (self.created, self.approved, self.started, self.completed, self.closed)
@@ -354,6 +394,24 @@ def _present(name: str, value: object, *, required: bool, allowed: bool) -> None
         raise ValueError(f"{name} must be null for a task in this status")
 
 
+class LastTry(_Model):
+    on: date = Field(description="The day the call was recorded.")
+    result: CallResult
+
+
+class Tries(_Model):
+    """The calls recorded on a task: how many ``contact_tried`` events, and the last one."""
+
+    count: int = Field(ge=0)
+    last: LastTry | None
+
+    @model_validator(mode="after")
+    def _last_if_any(self) -> Tries:
+        if (self.count == 0) != (self.last is None):
+            raise ValueError("last is the last of the tries, and null without one")
+        return self
+
+
 class TaskDetail(_Model):
     """One task, the playbook version it follows, and the statuses it may move to next."""
 
@@ -362,6 +420,7 @@ class TaskDetail(_Model):
     next_statuses: tuple[TransitionTarget, ...] = Field(
         description="The lifecycle's allowed moves from the task's status; empty when final."
     )
+    tries: Tries
     notes: tuple[str, ...]
 
     @model_validator(mode="after")
@@ -408,10 +467,21 @@ class TaskAuditEvent(_Model):
     previous_assignee_id: UUID | None = Field(
         default=None, description="On an assignment event: who the task was assigned to before."
     )
-    reason: Reason | None = None
+    reason: Reason | None = Field(
+        default=None, description="A person's words: a reason, or the note of a call."
+    )
+    result: CallResult | None = Field(
+        default=None, description="On contact_tried, and only there: how the call went."
+    )
+    said: CustomerSaid | None = None
+    next_call_on: date | None = None
 
     @model_validator(mode="after")
     def _shape_of_action(self) -> TaskAuditEvent:
+        if self.action != "contact_tried" and (
+            self.result is not None or self.said is not None or self.next_call_on is not None
+        ):
+            raise ValueError("only a contact_tried event records how a call went")
         if self.previous_assignee_id is not None and self.action not in {
             "task_assigned",
             "task_unassigned",
@@ -439,6 +509,19 @@ class TaskAuditEvent(_Model):
                     raise ValueError("a status change records no assignee")
                 try:
                     lifecycle.validate_transition(self.from_status, self.to_status, self.reason)
+                except ActionRefused as refused:
+                    raise ValueError(str(refused)) from None
+            case "contact_tried":
+                if self.from_status is not None or self.to_status is not None:
+                    raise ValueError("a try records no status change: that is an event of its own")
+                if self.assignee_id is not None:
+                    raise ValueError("a try records no assignee")
+                if self.result is None:
+                    raise ValueError("a try records how the call went")
+                try:
+                    lifecycle.validate_call(
+                        self.result, self.said, self.next_call_on, self.occurred_at.date()
+                    )
                 except ActionRefused as refused:
                     raise ValueError(str(refused)) from None
         return self

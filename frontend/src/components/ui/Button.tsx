@@ -56,13 +56,14 @@ export function IconButton({
 type AnchorProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>;
 type ButtonLinkProps = Look &
   AnchorProps &
-  ({ to: string; href?: never } | { href: string; to?: never });
+  ({ to: string; through?: boolean; href?: never } | { href: string; to?: never; through?: never });
 
 export function ButtonLink({
   variant,
   size,
   className,
   to,
+  through,
   href,
   children,
   ...props
@@ -70,7 +71,7 @@ export function ButtonLink({
   const classes = look({ variant, size }, className);
   if (to !== undefined) {
     return (
-      <Link to={to} className={classes} {...props}>
+      <Link to={to} through={through} className={classes} {...props}>
         {children}
       </Link>
     );

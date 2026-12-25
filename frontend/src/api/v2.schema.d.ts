@@ -913,6 +913,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/workflow/tasks/{task_id}/calls': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record Call
+     * @description Write down how a call went. Without a talk the task stays in progress until the next
+     *     call's day; a talk completes it. An approved task starts by the same request.
+     */
+    post: operations['record_call_api_v2_workflow_tasks__task_id__calls_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/workflow/tasks/{task_id}/events': {
     parameters: {
       query?: never;
@@ -1857,6 +1878,11 @@ export interface components {
       by: string;
       /** Note */
       note?: string | null;
+      /**
+       * Said
+       * @description What the customer said about staying, when a talk completed the task; null when it was completed without a result. Not an outcome.
+       */
+      said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
     };
     /** Contribution */
     Contribution: {
@@ -3129,6 +3155,20 @@ export interface components {
       /** Recall */
       recall: number | null;
     };
+    /** LastTry */
+    LastTry: {
+      /**
+       * On
+       * Format: date
+       * @description The day the call was recorded.
+       */
+      on: string;
+      /**
+       * Result
+       * @enum {string}
+       */
+      result: 'talked' | 'call_back' | 'no_answer';
+    };
     /** LevelCounts */
     LevelCounts: {
       /** Attention */
@@ -3879,6 +3919,35 @@ export interface components {
       status: 'ready' | 'not_ready';
     };
     /**
+     * RecordCallRequest
+     * @description Write down how a call went. The day of the call is the service's own date.
+     *
+     *     Which fields a result needs is the lifecycle's to say (``validate_call``), so each
+     *     refusal has its own code and sentence.
+     */
+    RecordCallRequest: {
+      /**
+       * Next Call On
+       * @description The day of the next call: required after call_back and no_answer, and only then. From today to 366 days ahead, also on or after the renewal.
+       */
+      next_call_on?: string | null;
+      /**
+       * Note
+       * @description An optional note, as written.
+       */
+      note?: string | null;
+      /**
+       * Result
+       * @enum {string}
+       */
+      result: 'talked' | 'call_back' | 'no_answer';
+      /**
+       * Said
+       * @description What the customer said about staying: required after a talk, and only then. It is not an outcome.
+       */
+      said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
+    };
+    /**
      * ReliabilityBin
      * @description Customers whose probability fell in ``(low, high]`` (the first bin holds 0 too).
      *
@@ -3978,6 +4047,11 @@ export interface components {
       /** Due Date */
       due_date: string | null;
       evidence: components['schemas']['TaskEvidence'];
+      /**
+       * Next Call On
+       * @description The day of the next call, set by the last try; only while the task is in progress. The due date never changes with it.
+       */
+      next_call_on?: string | null;
       playbook: components['schemas']['PlaybookRef'];
       started?: components['schemas']['Stamp'] | null;
       /**
@@ -4483,7 +4557,8 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: 'task_proposed' | 'task_assigned' | 'task_unassigned' | 'status_changed';
+      action:
+        'task_proposed' | 'task_assigned' | 'task_unassigned' | 'status_changed' | 'contact_tried';
       /**
        * Actor Id
        * Format: uuid
@@ -4500,6 +4575,8 @@ export interface components {
       /** From Status */
       from_status?:
         ('proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled') | null;
+      /** Next Call On */
+      next_call_on?: string | null;
       /**
        * Occurred At
        * Format: date-time
@@ -4510,8 +4587,18 @@ export interface components {
        * @description On an assignment event: who the task was assigned to before.
        */
       previous_assignee_id?: string | null;
-      /** Reason */
+      /**
+       * Reason
+       * @description A person's words: a reason, or the note of a call.
+       */
       reason?: string | null;
+      /**
+       * Result
+       * @description On contact_tried, and only there: how the call went.
+       */
+      result?: ('talked' | 'call_back' | 'no_answer') | null;
+      /** Said */
+      said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
       /**
        * Sequence
        * @description The event's place in the task's history, from 1.
@@ -4540,6 +4627,7 @@ export interface components {
       notes: string[];
       playbook: components['schemas']['Playbook'];
       task: components['schemas']['RetentionTask'];
+      tries: components['schemas']['Tries'];
     };
     /**
      * TaskEventPage
@@ -4759,6 +4847,15 @@ export interface components {
        * @enum {string}
        */
       to_status: 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled';
+    };
+    /**
+     * Tries
+     * @description The calls recorded on a task: how many ``contact_tried`` events, and the last one.
+     */
+    Tries: {
+      /** Count */
+      count: number;
+      last: components['schemas']['LastTry'] | null;
     };
     /** UnresolvedField */
     UnresolvedField: {
@@ -8789,6 +8886,104 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['AssignTaskRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  record_call_api_v2_workflow_tasks__task_id__calls_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordCallRequest'];
       };
     };
     responses: {

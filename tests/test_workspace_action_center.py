@@ -605,20 +605,39 @@ def test_evidence_tells_one_story():
             contracts.TaskEvidence.model_validate({**good.model_dump(), **update})
 
 
+NO_TRIES = contracts.Tries(count=0, last=None)
+
+
 def test_task_detail_shows_the_lifecycle_moves_and_the_playbook_version():
     task = contracts.RetentionTask.model_validate(_task("approved"))
     playbook = contracts.playbook_out(playbooks.BY_ID["payment_resolution"])
     detail = contracts.TaskDetail(
-        task=task, playbook=playbook, next_statuses=("in_progress", "cancelled"), notes=()
+        task=task,
+        playbook=playbook,
+        next_statuses=("in_progress", "cancelled"),
+        tries=NO_TRIES,
+        notes=(),
     )
     assert detail.next_statuses == ("in_progress", "cancelled")
     with pytest.raises(ValidationError):
-        contracts.TaskDetail(task=task, playbook=playbook, next_statuses=("completed",), notes=())
+        contracts.TaskDetail(
+            task=task, playbook=playbook, next_statuses=("completed",), tries=NO_TRIES, notes=()
+        )
     other = contracts.playbook_out(playbooks.BY_ID["renewal_readiness"])
     with pytest.raises(ValidationError):
         contracts.TaskDetail(
-            task=task, playbook=other, next_statuses=("in_progress", "cancelled"), notes=()
+            task=task,
+            playbook=other,
+            next_statuses=("in_progress", "cancelled"),
+            tries=NO_TRIES,
+            notes=(),
         )
+    for wrong in (
+        {"count": 1, "last": None},
+        {"count": 0, "last": {"on": "2026-11-02", "result": "talked"}},
+    ):
+        with pytest.raises(ValidationError):
+            contracts.Tries.model_validate(wrong)
 
 
 def test_a_task_page_is_bounded():
@@ -661,10 +680,13 @@ def test_a_valid_audit_trail_round_trips():
         _event(3, "task_assigned", assignee_id=MEMBER),
         _event(4, "status_changed", from_status="proposed", to_status="approved"),
         _event(5, "status_changed", from_status="approved", to_status="in_progress"),
-        _event(6, "status_changed", from_status="in_progress", to_status="cancelled", reason="x"),
+        _event(6, "contact_tried", result="no_answer", next_call_on="2026-11-05"),
+        _event(7, "contact_tried", result="call_back", next_call_on="2026-11-09", reason="Busy."),
+        _event(8, "contact_tried", result="talked", said="not_sure"),
+        _event(9, "status_changed", from_status="in_progress", to_status="cancelled", reason="x"),
     ]
     page = contracts.TaskEventPage(
-        task_id=TASK, total=6, page=1, page_size=25, pages=1, events=events
+        task_id=TASK, total=9, page=1, page_size=25, pages=1, events=events
     )
     assert contracts.TaskEventPage.model_validate_json(page.model_dump_json()) == page
     assert all(e.actor_id == MEMBER for e in page.events)
@@ -687,6 +709,16 @@ def test_a_valid_audit_trail_round_trips():
         _event(
             2, "status_changed", from_status="proposed", to_status="approved", assignee_id=MEMBER
         ),
+        _event(2, "contact_tried"),
+        _event(2, "contact_tried", result="no_answer"),
+        _event(2, "contact_tried", result="no_answer", next_call_on="2020-01-01"),
+        _event(2, "contact_tried", result="no_answer", next_call_on="2026-11-09", said="not_sure"),
+        _event(2, "contact_tried", result="talked"),
+        _event(2, "contact_tried", result="talked", said="not_sure", next_call_on="2026-11-09"),
+        _event(2, "contact_tried", result="talked", said="not_sure", to_status="completed"),
+        _event(2, "contact_tried", result="talked", said="not_sure", assignee_id=MEMBER),
+        _event(2, "task_unassigned", result="no_answer"),
+        _event(2, "status_changed", from_status="proposed", to_status="approved", said="not_sure"),
         {**_event(2, "task_assigned", assignee_id=MEMBER), "occurred_at": datetime(2026, 11, 2)},
         {**_event(2, "task_assigned", assignee_id=MEMBER), "organization_id": str(MEMBER)},
     ],

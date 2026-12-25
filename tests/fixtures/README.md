@@ -23,3 +23,7 @@ test model, and a demo customer must never have an outcome.
 counts), taken from the synthetic test book on Linux, where `np.linalg.pinv` failed to
 solve it. Synthetic, like everything here; `tests/test_disclosure_audit.py` keeps the
 auditor's solver exact on it.
+
+`workflow_v2.sql` is a V2 workflow file as schema version 2 left it, dumped by that
+version's own code: tasks and events of the synthetic demo scenario, and two worked on
+since. `tests/workflow_v2.py` turns it back into a file for the migration tests.

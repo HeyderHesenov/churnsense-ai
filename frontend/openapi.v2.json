@@ -2067,6 +2067,23 @@
               }
             ],
             "title": "Note"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plans_to_stay",
+                  "not_sure",
+                  "plans_to_leave"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the customer said about staying, when a talk completed the task; null when it was completed without a result. Not an outcome.",
+            "title": "Said"
           }
         },
         "required": [
@@ -4892,6 +4909,32 @@
         "title": "LabelCheck",
         "type": "object"
       },
+      "LastTry": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "The day the call was recorded.",
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "talked",
+              "call_back",
+              "no_answer"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "result"
+        ],
+        "title": "LastTry",
+        "type": "object"
+      },
       "LevelCounts": {
         "additionalProperties": false,
         "properties": {
@@ -6835,6 +6878,71 @@
         "title": "ReadinessResponse",
         "type": "object"
       },
+      "RecordCallRequest": {
+        "additionalProperties": false,
+        "description": "Write down how a call went. The day of the call is the service's own date.\n\nWhich fields a result needs is the lifecycle's to say (``validate_call``), so each\nrefusal has its own code and sentence.",
+        "properties": {
+          "next_call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day of the next call: required after call_back and no_answer, and only then. From today to 366 days ahead, also on or after the renewal.",
+            "title": "Next Call On"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An optional note, as written.",
+            "title": "Note"
+          },
+          "result": {
+            "enum": [
+              "talked",
+              "call_back",
+              "no_answer"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plans_to_stay",
+                  "not_sure",
+                  "plans_to_leave"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the customer said about staying: required after a talk, and only then. It is not an outcome.",
+            "title": "Said"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "RecordCallRequest",
+        "type": "object"
+      },
       "ReliabilityBin": {
         "additionalProperties": false,
         "description": "Customers whose probability fell in ``(low, high]`` (the first bin holds 0 too).\n\n``churned`` and ``rate`` are null for fewer than 20 customers.",
@@ -7125,6 +7233,19 @@
           },
           "evidence": {
             "$ref": "#/components/schemas/TaskEvidence"
+          },
+          "next_call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day of the next call, set by the last try; only while the task is in progress. The due date never changes with it.",
+            "title": "Next Call On"
           },
           "playbook": {
             "$ref": "#/components/schemas/PlaybookRef"
@@ -8506,7 +8627,8 @@
               "task_proposed",
               "task_assigned",
               "task_unassigned",
-              "status_changed"
+              "status_changed",
+              "contact_tried"
             ],
             "title": "Action",
             "type": "string"
@@ -8553,6 +8675,18 @@
             ],
             "title": "From Status"
           },
+          "next_call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Call On"
+          },
           "occurred_at": {
             "format": "date-time",
             "title": "Occurred At",
@@ -8583,7 +8717,41 @@
                 "type": "null"
               }
             ],
+            "description": "A person's words: a reason, or the note of a call.",
             "title": "Reason"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "talked",
+                  "call_back",
+                  "no_answer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On contact_tried, and only there: how the call went.",
+            "title": "Result"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plans_to_stay",
+                  "not_sure",
+                  "plans_to_leave"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
           },
           "sequence": {
             "description": "The event's place in the task's history, from 1.",
@@ -8658,12 +8826,16 @@
           },
           "task": {
             "$ref": "#/components/schemas/RetentionTask"
+          },
+          "tries": {
+            "$ref": "#/components/schemas/Tries"
           }
         },
         "required": [
           "task",
           "playbook",
           "next_statuses",
+          "tries",
           "notes"
         ],
         "title": "TaskDetail",
@@ -9135,6 +9307,33 @@
           "to_status"
         ],
         "title": "TransitionTaskRequest",
+        "type": "object"
+      },
+      "Tries": {
+        "additionalProperties": false,
+        "description": "The calls recorded on a task: how many ``contact_tried`` events, and the last one.",
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastTry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "last"
+        ],
+        "title": "Tries",
         "type": "object"
       },
       "UnresolvedField": {
@@ -15287,6 +15486,130 @@
           }
         },
         "summary": "Assign Task",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      }
+    },
+    "/api/v2/workflow/tasks/{task_id}/calls": {
+      "post": {
+        "description": "Write down how a call went. Without a talk the task stays in progress until the next\ncall's day; a talk completes it. An approved task starts by the same request.",
+        "operationId": "record_call_api_v2_workflow_tasks__task_id__calls_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Record Call",
         "tags": [
           "v2 workflow preview"
         ]

@@ -15,6 +15,7 @@ import {
 } from '../../workflow/api';
 import { STATUS_LABEL } from '../../workflow/copy';
 import { personName, ServerSentence, WorkflowRefusal } from '../../workflow/parts';
+import { RESULT, SAID } from './Call';
 import { t } from './messages';
 import styles from './Task.module.css';
 
@@ -130,6 +131,8 @@ function eventLine(event: TaskEvent, people: ReadonlyMap<string, string>): strin
       return t('{0} assigned it to {1}', who, name(event.assignee_id));
     case 'task_unassigned':
       return t('{0} left it without an assignee', who);
+    case 'contact_tried':
+      return t('{0} recorded a try', who);
     default:
       return t(
         '{0} moved it from {1} to {2}',
@@ -138,6 +141,18 @@ function eventLine(event: TaskEvent, people: ReadonlyMap<string, string>): strin
         t(STATUS_LABEL[event.to_status ?? 'proposed']),
       );
   }
+}
+
+/** How a call went, in one line: "No answer · next call Oct 26", "We talked · Not sure yet". */
+function Try({ event }: { event: TaskEvent }) {
+  if (!event.result) return null;
+  return (
+    <strong className={styles.result}>
+      {t(RESULT[event.result])}
+      {event.said && ` · ${t(SAID[event.said])}`}
+      {event.next_call_on && ` · ${t('next call {0}', shortDate(event.next_call_on))}`}
+    </strong>
+  );
 }
 
 /** Every change of the task, the newest first, each with who made it and why. */
@@ -165,6 +180,7 @@ export function History({
               <time dateTime={event.occurred_at}>{shortDate(event.occurred_at.slice(0, 10))}</time>
               <div>
                 {eventLine(event, people)}
+                <Try event={event} />
                 {event.reason && (
                   <span className={styles.quote} translate="no">
                     {event.reason}

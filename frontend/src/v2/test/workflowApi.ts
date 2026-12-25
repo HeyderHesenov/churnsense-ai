@@ -110,6 +110,10 @@ export function workflowApi(sent: Sent[] = [], data: Fixtures = fx()) {
       await record(request);
       return json(data.proposedDetail);
     }),
+    http.post(`${W}/tasks/:id/calls`, async ({ request }) => {
+      await record(request);
+      return json(data.proposedDetail);
+    }),
     http.post(`${W}/tasks/:id/assignee`, async ({ request }) => {
       await record(request);
       return json(data.proposedDetail);

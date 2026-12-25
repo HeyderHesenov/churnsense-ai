@@ -165,11 +165,26 @@ const LOCAL_COMMANDS = V2_PUBLIC
       restore: 'make v2-preview-restore',
     };
 
-/** The workflow's status, or the page's own message while it cannot be had. */
-export function WithWorkflow({ children }: { children: (status: WorkflowStatus) => ReactNode }) {
+/** Whether a refused read means that what was read before is not there any more. */
+export function isGone(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 404);
+}
+
+/**
+ * The workflow's status, or the page's own message while it cannot be had. With ``keep`` a
+ * page that has the status stays when reading it again fails (the network is down, say), and
+ * so does what a person has typed on it; only a workspace that is gone takes the page away.
+ */
+export function WithWorkflow({
+  children,
+  keep = false,
+}: {
+  children: (status: WorkflowStatus) => ReactNode;
+  keep?: boolean;
+}) {
   const status = useWorkflowStatus();
   if (status.isPending) return <p className={styles.muted}>{t('Loading the workflow…')}</p>;
-  if (status.isError) {
+  if (status.isError && !(keep && status.data && !isGone(status.error))) {
     // The public demo's session refusals say what happened and offer the visitor's way on.
     const { error } = status;
     if (PUBLIC_PARTS && error instanceof ApiError && PUBLIC_PARTS.publicRefusalOf(error)) {

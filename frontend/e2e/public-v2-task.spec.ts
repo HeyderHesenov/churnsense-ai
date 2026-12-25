@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, settled, test, type Guard } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -16,7 +16,7 @@ import {
   sidewaysInside,
 } from './languages';
 import { wearsTheLook } from './look';
-import { ask, propose, W, type Schemas } from './publicV2';
+import { ask, plus, propose, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 const TASK = '/v2/actions/task';
@@ -33,7 +33,28 @@ async function examples(page: Page): Promise<Record<string, Task>> {
   return Object.fromEntries(rows.map((task) => [task.status, task]));
 }
 
+/** The workspace's own date. */
+const today = async (page: Page) =>
+  (await ask<Schemas['WorkflowStatus']>(page, `${W}/status`)).clock.today;
+
+/** Write down a call as another page would, straight to the API. */
+const record = (page: Page, task: Task | undefined, call: Schemas['RecordCallRequest']) =>
+  ask<Schemas['TaskDetail']>(page, `${W}/tasks/${task?.task_id ?? ''}/calls`, call);
+
+/** Every workflow request fails, as without a network, until the returned function is called. */
+async function cut(page: Page, guard: Guard): Promise<() => Promise<void>> {
+  guard.allowConsole(/ERR_(FAILED|INTERNET_DISCONNECTED)/, /^\/api\/v2\//);
+  guard.allowFailedRequest(/\/api\/v2\//);
+  const workflow = (url: URL) => url.pathname.startsWith(W);
+  await page.route(workflow, (route) => route.abort());
+  return () => page.unroute(workflow);
+}
+
 const step = (page: Page) => page.locator('section[aria-labelledby="step-title"]');
+/** What the page answered to the last change. */
+const said = (page: Page) => step(page).locator('h2 + [role="status"]');
+/** Where a person writes: a reason, or the note of a call. */
+const words = (page: Page) => step(page).locator('textarea');
 const history = (page: Page) => page.locator('ol[aria-labelledby="history-title"] > li');
 
 /** Open a task by its address and wait until its record is there. */
@@ -64,6 +85,26 @@ test.describe('with release 1 closed', () => {
     await expect(page.locator('main nav [aria-current="page"]')).toHaveText('Not found');
     expect(await page.evaluate(() => window.history.state as unknown)).toBeNull();
   });
+
+  test('the card of before works beside a call recorded elsewhere', async ({ page }) => {
+    const { in_progress: task } = await examples(page);
+    await record(page, task, { result: 'no_answer', next_call_on: await today(page) });
+    await page.goto(`/v2/actions?task=${task?.task_id ?? ''}`);
+    const card = page.getByRole('region', { name: task?.account_id ?? '' });
+    await expect(card.getByText('Demo reviewer recorded a try')).toBeVisible();
+    await expect(card).not.toContainText(/How did the call go|No answer/);
+    await card.getByRole('button', { name: 'Mark completed' }).click();
+    await expect(card.getByText('Moved to Completed.')).toBeFocused();
+    const { task: done } = await ask<Schemas['TaskDetail']>(
+      page,
+      `${W}/tasks/${task?.task_id ?? ''}`,
+    );
+    expect([done.status, done.completed?.said, done.next_call_on]).toEqual([
+      'completed',
+      null,
+      null,
+    ]);
+  });
 });
 
 test.describe('with release 1 open', () => {
@@ -77,25 +118,102 @@ test.describe('with release 1 open', () => {
     await expect(step(page).getByRole('button', { name: 'Start work' })).toHaveCount(0);
 
     await step(page).getByRole('button', { name: 'Approve' }).press('Enter');
-    await expect(step(page).getByRole('status')).toHaveText('Approved.');
-    await expect(step(page).getByRole('status')).toBeFocused();
+    await expect(said(page)).toHaveText('Approved.');
+    await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('Approved, ready to call');
     await page.keyboard.press('Tab');
     await expect(step(page).getByRole('button', { name: 'Start work' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(step(page).getByRole('status')).toBeFocused();
-    await step(page).getByRole('button', { name: 'Mark completed' }).press('Enter');
-    await expect(step(page).getByRole('status')).toHaveText('Moved to Completed.');
+    await expect(said(page)).toBeFocused();
+    await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
+    await page.keyboard.press('Tab');
+    await expect(step(page).getByRole('button', { name: 'We talked' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await step(page).getByRole('button', { name: 'Not sure yet' }).press('Enter');
+    await words(page).fill('A new price first.');
+    await step(page).getByRole('button', { name: 'Save and finish the task' }).press('Enter');
+    await expect(said(page)).toHaveText('Moved to Completed.');
+    await expect(said(page)).toBeFocused();
 
     // The address alone brings the same task back, closed and with its whole history.
     const answer = await page.reload();
     expect(answer?.status()).toBe(200);
     await settled(page);
-    await expect(history(page)).toHaveCount(5);
+    await expect(history(page)).toHaveCount(6);
     await expect(history(page).first()).toContainText('from In progress to Completed');
+    await expect(history(page).nth(1)).toContainText('We talked · Not sure yet');
+    await expect(step(page)).toContainText('We talked · Not sure yet');
+    await expect(step(page)).toContainText('A new price first.');
     await expect(step(page)).toContainText('This task is closed. Its record no longer changes.');
     await expect(step(page).getByRole('button')).toHaveCount(0);
     await expect(page.locator('main').getByRole('combobox')).toHaveCount(0);
+  });
+
+  test('"No answer" needs the day of the next call, and the task waits for it', async ({
+    page,
+  }) => {
+    const { in_progress: task } = await examples(page);
+    const day = await today(page);
+    await visit(page, task);
+    const before = await history(page).count();
+    const sent: (string | null)[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST') sent.push(request.postData());
+    });
+    await step(page).getByRole('button', { name: 'No answer' }).press('Enter');
+    const save = step(page).getByRole('button', { name: 'Save this try' });
+    const next = step(page).getByLabel('Next call');
+    await expect(next).toHaveValue('');
+    await save.press('Enter');
+    await expect(step(page).getByRole('alert')).toHaveText('Choose a day, today or later.');
+    await expect(next).toBeFocused();
+    await next.fill(plus(day, 367));
+    await save.press('Enter');
+    await expect(step(page).getByRole('alert')).toHaveText('Choose a day within a year.');
+    expect(sent).toEqual([]);
+
+    await next.fill(plus(day, 3));
+    await save.press('Enter');
+    await expect(said(page)).toHaveText('Saved in the history.');
+    await expect(said(page)).toBeFocused();
+    expect(sent.map((body) => JSON.parse(body ?? '') as unknown)).toEqual([
+      { result: 'no_answer', next_call_on: plus(day, 3) },
+    ]);
+    // The address alone brings it back: in progress, with that day, and the try in its history.
+    await page.reload();
+    await settled(page);
+    await expect(history(page)).toHaveCount(before + 1);
+    await expect(history(page).first()).toContainText(/No answer · next call Nov 3, 2026/);
+    await expect(page.locator('main')).toContainText('Next call Nov 3, 2026');
+    await expect(step(page)).toContainText(
+      '1 try so far. Last: No answer, Oct 31, 2026. Next call: Nov 3, 2026.',
+    );
+    const { task: kept } = await ask<Schemas['TaskDetail']>(
+      page,
+      `${W}/tasks/${task?.task_id ?? ''}`,
+    );
+    expect([kept.status, kept.due_date]).toEqual(['in_progress', task?.due_date]);
+  });
+
+  test('the page says that the renewal comes before the call, and the day is accepted', async ({
+    page,
+  }) => {
+    const { in_progress: task } = await examples(page);
+    const { subscription } = await ask<Schemas['AccountDetail']>(
+      page,
+      `/api/v2/accounts/${task?.account_id ?? ''}`,
+    );
+    const renewal = subscription.renewal_date ?? '';
+    expect(renewal > (await today(page)), 'the example renews later').toBe(true);
+    await visit(page, task);
+    await step(page).getByRole('button', { name: 'Asked to call back' }).click();
+    const renews = step(page).getByText(/^The renewal is on .*, before this call\.$/);
+    await step(page).getByLabel('Next call').fill(renewal);
+    await expect(renews).toHaveCount(0);
+    await step(page).getByLabel('Next call').fill(plus(renewal, 1));
+    await expect(renews).toBeVisible();
+    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await expect(said(page)).toHaveText('Saved in the history.');
   });
 
   test('a closed task offers no move and an unknown one says so in words', async ({
@@ -174,6 +292,104 @@ test.describe('with release 1 open', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   });
 
+  test('after the next task "Actions" is still the list the reader came from', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(PHONE);
+    await examples(page);
+    await propose(
+      page,
+      Array.from({ length: 30 }, (_, i) => i + 1),
+    );
+    const { rows } = await ask<Schemas['TaskPage']>(
+      page,
+      `${W}/tasks?page_size=100&status=proposed`,
+    );
+    for (const { task_id } of rows.slice(0, 28)) {
+      await ask(page, `${W}/tasks/${task_id}/transitions`, { to_status: 'dismissed', reason: 'x' });
+    }
+    const address = '/v2/actions?sort=newest&status=dismissed&page=2';
+    await page.goto(address);
+    await settled(page);
+    const links = page.getByRole('table', { name: 'Retention tasks' }).getByRole('link');
+    await expect(links.first()).toBeVisible();
+    const place = () => page.evaluate(() => Math.round(window.scrollY));
+    await links.last().scrollIntoViewIfNeeded();
+    const before = await place();
+    expect(before).toBeGreaterThan(100);
+    await links.last().click();
+
+    // One task after another, a reload between them, and the way back stays the same.
+    const back = page.locator('main').getByRole('link', { name: 'Actions', exact: true });
+    await page.getByRole('link', { name: /^Next: / }).click();
+    await expect(page.getByRole('heading', { name: 'Before the call' })).toBeVisible();
+    await expect(back).toHaveAttribute('href', address);
+    await step(page)
+      .getByRole('button', { name: /^(Dismiss|Cancel task)$/ })
+      .click();
+    await step(page).getByRole('button', { name: 'Somebody is already in touch' }).click();
+    await step(page)
+      .getByRole('button', { name: /^(Dismiss|Cancel) the task$/ })
+      .click();
+    await page.getByRole('link', { name: /^Next: / }).click();
+    await expect(page.getByRole('heading', { name: 'Before the call' })).toBeVisible();
+    await page.reload();
+    await expect(history(page).first()).toBeVisible();
+    await expect(back).toHaveAttribute('href', address);
+    await back.click();
+    await expect(links.first()).toBeVisible();
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(address);
+    await expect.poll(place).toBe(before);
+  });
+
+  for (const how of ['every request fails', 'the browser is offline'] as const) {
+    test(`what is typed stays when it cannot be sent: ${how}`, async ({ page, guard }) => {
+      const { proposed, in_progress: working } = await examples(page);
+      const lose = async () => {
+        const mend = await cut(page, guard);
+        if (how === 'every request fails') return mend;
+        await mend();
+        await page.context().setOffline(true);
+        return () => page.context().setOffline(false);
+      };
+      const alert = step(page).getByRole('alert');
+
+      await visit(page, proposed);
+      await step(page).getByRole('button', { name: 'Dismiss' }).click();
+      await words(page).fill('Called on Monday');
+      let mend = await lose();
+      const dismiss = step(page).getByRole('button', { name: 'Dismiss the task' });
+      await dismiss.click();
+      await expect(alert).toContainText('The workflow could not be reached.');
+      await expect(alert).toBeFocused();
+      // The page's own reads fail after it, their retry too: the form outlives them.
+      await page.waitForTimeout(2_000);
+      await expect(words(page)).toHaveValue('Called on Monday');
+      await mend();
+      await dismiss.click();
+      await expect(said(page)).toHaveText('Moved to Dismissed.');
+      await expect(step(page)).toContainText('Called on Monday');
+
+      await visit(page, working);
+      const day = plus(await today(page), 2);
+      await step(page).getByRole('button', { name: 'Asked to call back' }).click();
+      await words(page).fill('After lunch');
+      await step(page).getByLabel('Next call').fill(day);
+      mend = await lose();
+      const save = step(page).getByRole('button', { name: 'Save this try' });
+      await save.click();
+      await expect(alert).toContainText('The workflow could not be reached.');
+      await page.waitForTimeout(2_000);
+      await expect(words(page)).toHaveValue('After lunch');
+      await expect(step(page).getByLabel('Next call')).toHaveValue(day);
+      await mend();
+      await save.click();
+      await expect(said(page)).toHaveText('Saved in the history.');
+      await expect(history(page).first()).toContainText('After lunch');
+      // Sent once: nothing waited unseen for the network.
+      await expect(step(page)).toContainText('1 try so far.');
+    });
+  }
+
   test('the account names its task’s page, whose way back is the account', async ({ page }) => {
     const { proposed } = await examples(page);
     await page.goto(`/v2/account?id=${proposed?.account_id ?? ''}`);
@@ -226,6 +442,34 @@ test.describe('with release 1 open', () => {
     expect((link?.y ?? 0) + (link?.height ?? 0)).toBeLessThanOrEqual((await box()).top);
   });
 
+  test('on a phone the three answers wait in one row, and the form takes its own place', async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    const { in_progress: task } = await examples(page);
+    await record(page, task, { result: 'no_answer', next_call_on: await today(page) });
+    await visit(page, task);
+    const answers = step(page).getByRole('group', { name: 'How did the call go?' });
+    const boxes = await answers
+      .getByRole('button')
+      .evaluateAll((all) => all.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+    expect(new Set(boxes.map((b) => Math.round(b.top))).size, 'one row').toBe(1);
+    expect(Math.min(...boxes.map((b) => b.height))).toBeGreaterThanOrEqual(44);
+    const card = await step(page).boundingBox();
+    expect(Math.round((card?.y ?? 0) + (card?.height ?? 0)), 'at the bottom edge').toBe(
+      PHONE.height,
+    );
+    expect(card?.y ?? 0).toBeGreaterThan(PHONE.height / 2);
+    await answers.getByRole('button', { name: 'We talked' }).click();
+    expect(await step(page).evaluate((node) => getComputedStyle(node).position)).toBe('static');
+    // The reader goes with the card: its start is at the top of the screen.
+    await expect
+      .poll(async () => Math.abs((await step(page).boundingBox())?.y ?? Number.NaN))
+      .toBeLessThan(80);
+    await answers.getByRole('button', { name: 'We talked' }).click();
+    expect(await step(page).evaluate((node) => getComputedStyle(node).position)).toBe('sticky');
+  });
+
   test('the figures are the API’s: another answer, another page', async ({ page }) => {
     const { proposed } = await examples(page);
     const at = (path: string) => (url: URL) => url.pathname === path;
@@ -264,6 +508,28 @@ test.describe('with release 1 open', () => {
     await expect(step(page).getByRole('button')).toHaveText(['Cancel task']);
   });
 
+  test('the tries are the API’s too: their number, the last one and the next day', async ({
+    page,
+  }) => {
+    const { in_progress: task } = await examples(page);
+    const at = `${W}/tasks/${task?.task_id ?? ''}`;
+    await page.route(
+      (url) => url.pathname === at,
+      async (route) => {
+        const response = await route.fetch();
+        const detail = (await response.json()) as Schemas['TaskDetail'];
+        detail.task.next_call_on = '2026-10-28';
+        detail.tries = { count: 7, last: { on: '2026-10-27', result: 'call_back' } };
+        await route.fulfill({ response, json: detail });
+      },
+    );
+    await visit(page, task);
+    await expect(step(page)).toContainText(
+      '7 tries so far. Last: Asked to call back, Oct 27, 2026. Next call: Oct 28, 2026.',
+    );
+    await expect(page.locator('main')).toContainText('The call was due Oct 28, 2026, 3 days ago');
+  });
+
   test('changing the language keeps the task, the reason typed so far and the place', async ({
     page,
   }) => {
@@ -271,7 +537,7 @@ test.describe('with release 1 open', () => {
     const { proposed } = await examples(page);
     await visit(page, proposed);
     await step(page).getByRole('button', { name: 'Dismiss' }).click();
-    await step(page).getByRole('textbox').fill('Called on Monday');
+    await words(page).fill('Called on Monday');
     const address = page.url();
     for (const [lang, title] of [
       ['az', 'Bu tapşırıq niyə lazım deyil?'],
@@ -279,12 +545,82 @@ test.describe('with release 1 open', () => {
     ] as const) {
       await chooseLanguage(page, lang);
       await expect(step(page).getByRole('heading')).toHaveText(title);
-      await expect(step(page).getByRole('textbox')).toHaveValue('Called on Monday');
+      await expect(words(page)).toHaveValue('Called on Monday');
       expect(page.url()).toBe(address);
     }
   });
 
+  test('changing the language keeps the answer, the note, the day and the place', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const { in_progress: task } = await examples(page);
+    const day = plus(await today(page), 9);
+    await visit(page, task);
+    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await words(page).fill('Called on Monday');
+    await step(page).locator('input[type="date"]').fill(day);
+    // As far down as the selector, at the page's top, can still be seen and pressed.
+    await page.evaluate(() => window.scrollTo(0, 10));
+    for (const [lang, answer] of [
+      ['az', 'Cavab vermədi'],
+      ['ru', 'Не ответили'],
+    ] as const) {
+      await chooseLanguage(page, lang);
+      await expect(step(page).getByRole('button', { name: answer })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await expect(words(page)).toHaveValue('Called on Monday');
+      await expect(step(page).locator('input[type="date"]')).toHaveValue(day);
+      expect(await page.evaluate(() => window.scrollY)).toBe(10);
+    }
+  });
+
   for (const lang of LANGS) {
+    test(`the call form wears the look in every state, in ${lang}`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const untranslated: string[] = [];
+      page.on('console', (message) => {
+        if (message.text().startsWith('[i18n]')) untranslated.push(message.text());
+      });
+      await rememberLanguage(page, lang);
+      const { in_progress: task } = await examples(page);
+      const day = await today(page);
+      for (const add of [1, 2]) {
+        await record(page, task, { result: 'no_answer', next_call_on: plus(day, add) });
+      }
+      const answer = (n: number) =>
+        step(page).getByRole('group').first().getByRole('button').nth(n);
+      const save = () => step(page).locator('button[type="submit"]').click();
+      const look = async (state: string) => {
+        for (const width of [1440, 1000, 768, 375, 320] as const) {
+          await page.setViewportSize({ width, height: 900 });
+          const where = `${state}, ${lang}, ${String(width)} px`;
+          await wearsTheLook(page, where);
+          expect.soft(await sidewaysInside(page), where).toEqual([]);
+        }
+        if (lang === 'ru') expect(await latinWords(page), state).toEqual([]);
+        if (lang === 'az') expect(await englishInAzerbaijani(page), state).toEqual([]);
+      };
+      await visit(page, task);
+      await look('two tries');
+      await answer(2).click();
+      await save();
+      await expect(step(page).getByRole('alert')).toBeVisible();
+      await look('no answer, without a day');
+      await answer(0).click();
+      await save();
+      await expect(step(page).getByRole('alert')).toBeVisible();
+      await look('a talk, without what was said');
+      await step(page).getByRole('group').nth(1).getByRole('button').nth(1).click();
+      await save();
+      await expect(said(page)).toBeFocused();
+      await expect(page.getByRole('link', { name: /DEMO-ACC/ }).first()).toBeVisible();
+      await look('completed by a talk');
+      expect(untranslated).toEqual([]);
+    });
+
     test(`the page wears the look in every state, in ${lang}`, async ({ page }) => {
       test.setTimeout(90_000);
       const untranslated: string[] = [];
