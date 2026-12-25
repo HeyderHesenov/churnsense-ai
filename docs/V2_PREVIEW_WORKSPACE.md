@@ -13,6 +13,7 @@ that keeps state.
 | Accounts | `/v2/accounts` | `GET /api/v2/accounts` (M2) |
 | Account | `/v2/account?id=…` | `GET /api/v2/accounts/{account_id}` (M2), and its task card's workflow reads (M3) |
 | Actions | `/v2/actions` | The local workflow's task routes (M3, [V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md)) |
+| Task | `/v2/actions/task?id=…` | With release 1 of V2.5 open: one task's workflow reads (M3) and its account (M2). Without it the task opens above the list on Actions. |
 | Measure | `/v2/measure` | The local workflow's outcome, retention and experiment routes (M4, [V2_RETENTION_IMPACT_EXPERIMENTS.md](V2_RETENTION_IMPACT_EXPERIMENTS.md)) |
 
 The M1 and M2 pages ask the API for their four routes. The Actions and Measure

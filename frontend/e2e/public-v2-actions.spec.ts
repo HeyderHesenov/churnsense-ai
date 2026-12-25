@@ -4,65 +4,13 @@
  * an account's page proposes them, and the date moves only as the page moves it.
  */
 import type { Page } from '@playwright/test';
-import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 import { chooseLanguage, LANGS, latinWords, overflow, rememberLanguage } from './languages';
-import { W } from './publicV2';
+import { propose } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
-
-type Schemas = components['schemas'];
-
-/** ``path``'s answer, asked by the page itself: with its visitor's session. */
-function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
-  return page.evaluate(
-    async ([path, body]) => {
-      const answer = await fetch(
-        path,
-        body === undefined
-          ? {}
-          : {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(body),
-            },
-      );
-      if (!answer.ok) throw new Error(`${String(answer.status)} for ${path}`);
-      return (await answer.json()) as unknown;
-    },
-    [path, body] as const,
-  ) as Promise<T>;
-}
-
-const plus = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-
-/** Tasks due ``days`` after the workspace's date, on accounts that have none open; their accounts. */
-async function propose(page: Page, days: readonly number[]): Promise<string[]> {
-  const { clock } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
-  const list = await ask<Schemas['AccountPage']>(page, '/api/v2/accounts?page_size=25');
-  const made: string[] = [];
-  for (const { account_id } of list.rows) {
-    const day = days[made.length];
-    if (day === undefined) break;
-    const offer = await ask<Schemas['AccountPlaybooks']>(
-      page,
-      `${W}/accounts/${account_id}/playbooks`,
-    );
-    const [first] = offer.applicable;
-    if (!first || offer.tasks.length > 0) continue;
-    await ask(page, `${W}/tasks`, {
-      account_id,
-      playbook_id: first.playbook.playbook_id,
-      due_date: plus(clock.today, day),
-    });
-    made.push(account_id);
-  }
-  expect(made).toHaveLength(days.length);
-  return made;
-}
 
 const rows = (page: Page) =>
   page.getByRole('table', { name: 'Retention tasks' }).locator('tbody tr');

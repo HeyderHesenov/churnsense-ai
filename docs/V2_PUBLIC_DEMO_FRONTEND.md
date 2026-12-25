@@ -1,6 +1,6 @@
 # V2 public demo: front end
 
-The front end of the anonymous public V2 demo: the same eight V2 pages as the local
+The front end of the anonymous public V2 demo: the same V2 pages as the local
 preview ([V2_PREVIEW_WORKSPACE.md](V2_PREVIEW_WORKSPACE.md)), built by a profile of their
 own, with their own words, on the public API's anonymous sessions.
 
@@ -55,6 +55,17 @@ them, on demand. The API orders by due date whatever the status, so the page ask
 apart, with the status filter. An open task whose due date is before the workspace's date says
 how many days it is overdue. The list can be kept to one assignee; the API counts the tasks of
 everybody, so the counts by status are not shown then. "Newest first" is the one list of before.
+
+A **task** has a page of its own, `/v2/actions/task?id=…` (`src/v2/pages/TaskPage.tsx`): the
+account and what the rules see of it, the one step that is next, and the task's record. The
+list, an account's page and the links on Measure lead there, and the earlier address,
+`/v2/actions?task=…`, is replaced by it. The page's own words are in
+`src/v2/pages/task/messages.ts`. On a phone the next step waits at the bottom edge of the screen
+until its own place is reached. Closed, the address has no page and a task opens above the list.
+
+With the release open the history remembers where a page was left (`src/app/router.tsx`,
+`src/lib/arrive.ts`): Back finds a list with its filters, its page and its place, and a task's
+page names the page the reader came from.
 
 Release 1 also changes some **words** in Azerbaijani and Russian, for example "Набор" and not
 "Включение" for enrollment. English does not change. A dictionary holds both words side by side

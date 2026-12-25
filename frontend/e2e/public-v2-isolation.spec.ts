@@ -6,8 +6,11 @@
  * workspace, the old one gone, and the other visitor's untouched.
  */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 import { count, recordApi, SESSION, sessionCookie, W, type Sent } from './publicV2';
+
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 
 interface Visitor {
   context: BrowserContext;
@@ -137,8 +140,10 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await settled(a.page);
     await a.page.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(
-      a.page.getByRole('status').filter({ hasText: 'Moved to Approved.' }),
+      a.page.getByRole('status').filter({ hasText: OPEN ? 'Approved.' : 'Moved to Approved.' }),
     ).toBeVisible();
+    // A task's own page (release 1) has no clock: the date moves on the list's.
+    if (OPEN) await a.page.goto('/v2/actions');
     await a.page.getByRole('button', { name: 'Move forward' }).click();
     await expect.poll(() => today(a)).not.toBe(start);
     const movedA = await today(a);
@@ -155,6 +160,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await b.page.goto(`/v2/actions?task=${proposed}`);
     await settled(b.page);
     await expect(b.page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
+    if (OPEN) await b.page.goto('/v2/actions');
     await expect(b.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
 
     // B changes its own date: A's does not move with it.

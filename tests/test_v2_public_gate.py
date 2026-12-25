@@ -2,7 +2,7 @@
 
 Only ``deployment.v2: public_synthetic`` beside ``public_demo`` and ``synthetic`` opens
 it (``churnsense.workspace.public_gate``); no environment variable does. At this stage
-the open gate serves the eight V2 page addresses and the public build's ``/overview``, the
+the open gate serves the nine V2 page addresses and the public build's ``/overview``, the
 anonymous session
 (``POST``/``DELETE /api/v2/session``) and the workflow under ``/api/v2/workflow`` on each
 visitor's own workspace (``churnsense.workspace.public_api``) - and nothing else under
@@ -100,7 +100,7 @@ def _script_v2_pages() -> tuple[str, ...]:
     return ast.literal_eval(value)
 
 
-#: The eight V2 pages, written out: a route added or dropped anywhere fails the test below.
+#: The nine V2 pages, written out: a route added or dropped anywhere fails the test below.
 EXPECTED_V2_PAGES = (
     "/v2",
     "/v2/about",
@@ -109,6 +109,7 @@ EXPECTED_V2_PAGES = (
     "/v2/accounts",
     "/v2/account",
     "/v2/actions",
+    "/v2/actions/task",
     "/v2/measure",
 )
 #: A ``path`` key with its quoted value: single or double quotes, any spacing, a comma or not.
@@ -140,9 +141,9 @@ def test_the_route_reader_takes_either_quote_any_spacing_and_an_optional_comma(t
     assert [m.group(2) for m in _ROUTE_PATH.finditer(text)] == ["/v2"]
 
 
-def test_the_eight_v2_pages_are_the_front_ends_and_the_local_previews():
+def test_the_nine_v2_pages_are_the_front_ends_and_the_local_previews():
     declared = _front_end_v2_pages()
-    assert len(declared) == len(set(declared)) == 8
+    assert len(declared) == len(set(declared)) == 9
     assert declared == EXPECTED_V2_PAGES
     assert spa.V2_PAGES == EXPECTED_V2_PAGES == _script_v2_pages()
     assert not set(spa.V2_PAGES) & set(spa.PAGES)

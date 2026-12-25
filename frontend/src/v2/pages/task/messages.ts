@@ -1,0 +1,153 @@
+/**
+ * The Task page's own words (V2.5, release 1) in Azerbaijani and Russian, as the accepted
+ * design says them. What the page shares with the other workflow pages it says in their
+ * words (``workflow/messages``).
+ */
+import { SHARED } from '../../../i18n/shared';
+import { translator, type Messages } from '../../../i18n/translate';
+import { V2_SHARED } from '../../messages';
+import { WORKFLOW } from '../../workflow/messages';
+
+export const TASK: Messages = {
+  // --- the page and its states ---
+  'The account': ['Hesab', 'Аккаунт'],
+  'Loading the task': ['Tapşırıq yüklənir', 'Загрузка задачи'],
+  'No task chosen': ['Tapşırıq seçilməyib', 'Задача не выбрана'],
+  'Open a task to prepare the call, make it, and write down how it went.': [
+    'Tapşırığı açın: zəngə hazırlaşın, zəng edin və necə keçdiyini yazın.',
+    'Откройте задачу, чтобы подготовиться к звонку, позвонить и записать, что из этого вышло.',
+  ],
+  'The task could not be loaded. Nothing was changed.': [
+    'Tapşırığı yükləmək mümkün olmadı. Heç nə dəyişməyib.',
+    'Не удалось загрузить задачу. Ничего не изменено.',
+  ],
+  'There is no such task': ['Belə tapşırıq yoxdur', 'Такой задачи нет'],
+  // --- the heading ---
+  'This is an example task. Its people, steps and notes are made up.': [
+    'Bu, nümunə tapşırıqdır. Adamlar, addımlar və qeydlər uydurmadır.',
+    'Это пример задачи. Люди, шаги и заметки вымышлены.',
+  ],
+  'Due {0}': ['Son tarix: {0}', 'Срок: {0}'],
+  'Was due {0}, {1} {1|day|days} ago': [
+    'Son tarix {0} idi, üstündən {1} gün keçib',
+    'Срок был {0}, {1} {1|день|дня|дней} назад',
+  ],
+  SMB: ['Kiçik biznes', 'Малый бизнес'],
+  'Mid-Market': ['Orta biznes', 'Средний бизнес'],
+  Enterprise: ['İri biznes', 'Крупный бизнес'],
+  Software: ['Proqram təminatı', 'Разработка ПО'],
+  Healthcare: ['Səhiyyə', 'Здравоохранение'],
+  'Financial services': ['Maliyyə xidmətləri', 'Финансовые услуги'],
+  Retail: ['Pərakəndə ticarət', 'Розничная торговля'],
+  Manufacturing: ['İstehsal', 'Производство'],
+  Education: ['Təhsil', 'Образование'],
+  Logistics: ['Logistika', 'Логистика'],
+  Media: ['Media', 'Медиа'],
+  'Professional services': ['Peşəkar xidmətlər', 'Профессиональные услуги'],
+  // --- before the call ---
+  'Before the call': ['Zəngdən əvvəl', 'Перед звонком'],
+  'The account’s facts could not be loaded.': [
+    'Hesabın məlumatlarını yükləmək mümkün olmadı.',
+    'Не удалось загрузить данные аккаунта.',
+  ],
+  'No renewal date': ['Yenilənmə tarixi yoxdur', 'Нет даты продления'],
+  'renews in {0} days': ['{0} günə yenilənir', 'продление через {0} {0|день|дня|дней}'],
+  'renews today': ['bu gün yenilənir', 'продление сегодня'],
+  'renews tomorrow': ['sabah yenilənir', 'продление завтра'],
+  'the renewal date has passed': ['yenilənmə tarixi keçib', 'дата продления прошла'],
+  'What the rules see': ['Qaydalar nə görür', 'Что видят правила'],
+  'No signal from': ['Siqnal verməyən qaydalar', 'Нет сигнала'],
+  'Payment past due': ['Ödəniş gecikib', 'Просрочен платёж'],
+  'Renewal approaching': ['Yenilənmə yaxınlaşır', 'Приближается продление'],
+  'No recent product activity': [
+    'Son vaxtlar məhsulda fəallıq yoxdur',
+    'Нет недавней активности в продукте',
+  ],
+  'Fewer sessions': ['Sessiyalar azalıb', 'Меньше сессий'],
+  'Fewer key product actions': [
+    'Əsas məhsul əməliyyatları azalıb',
+    'Меньше ключевых действий в продукте',
+  ],
+  'Low active-user coverage': [
+    'Aktiv istifadəçi əhatəsi aşağıdır',
+    'Низкий охват активными пользователями',
+  ],
+  'Renewal date': ['Yenilənmə tarixi', 'Дата продления'],
+  'No recent activity': ['Son vaxtlar fəallıq yoxdur', 'Нет недавней активности'],
+  'Fewer key actions': ['Əsas əməliyyatlar azalıb', 'Меньше ключевых действий'],
+  'Few seats in use': ['Yerlərin az hissəsi istifadə olunur', 'Используется мало мест'],
+  'What to ask': ['Nə soruşmalı', 'О чём спросить'],
+  'Is something holding up the invoice on your side?': [
+    'Hesab-fakturanı sizin tərəfdə nəsə ləngidir?',
+    'Что-то задерживает оплату счёта с вашей стороны?',
+  ],
+  'What do you need from us before you decide on the renewal?': [
+    'Yenilənmə barədə qərar verməzdən əvvəl bizdən nə lazımdır?',
+    'Что вам нужно от нас, прежде чем вы решите о продлении?',
+  ],
+  'Has anything changed in how your team works with the product?': [
+    'Komandanızın məhsulla işində nəsə dəyişib?',
+    'Изменилось ли что-то в том, как ваша команда работает с продуктом?',
+  ],
+  'Who on your team uses the product today, and who has stopped?': [
+    'Komandanızda məhsuldan indi kim istifadə edir, kim dayandırıb?',
+    'Кто в вашей команде сейчас пользуется продуктом, а кто перестал?',
+  ],
+  'What is going well, and what is not?': [
+    'Nə yaxşı gedir, nə yox?',
+    'Что идёт хорошо, а что нет?',
+  ],
+  'The demo data has no phone numbers.': [
+    'Demo məlumatlarında telefon nömrəsi yoxdur.',
+    'В демоданных нет номеров телефонов.',
+  ],
+  'Open the account page': ['Hesabın səhifəsini aç', 'Открыть страницу аккаунта'],
+  // --- the next step ---
+  'Waiting for approval': ['Təsdiq gözləyir', 'Ждёт одобрения'],
+  'Read why the account is here. Work starts only after a person approves the task.': [
+    'Hesabın niyə burada olduğunu oxuyun. İş yalnız insan tapşırığı təsdiqləyəndən sonra başlayır.',
+    'Прочитайте, почему аккаунт здесь. Работа начинается только после того, как человек одобрит задачу.',
+  ],
+  'Approved, ready to call': ['Təsdiqlənib, zəng etmək olar', 'Одобрено, можно звонить'],
+  'Approved.': ['Təsdiqləndi.', 'Одобрено.'],
+  'Why is this task not needed?': ['Bu tapşırıq niyə lazım deyil?', 'Почему эта задача не нужна?'],
+  'Why is the task cancelled?': ['Tapşırıq niyə ləğv edilir?', 'Почему задача отменяется?'],
+  'Common reasons': ['Tez-tez rast gəlinən səbəblər', 'Частые причины'],
+  'Planned by mistake': ['Səhvən planlanıb', 'Запланировано по ошибке'],
+  'Somebody is already in touch': ['Artıq kimsə əlaqə saxlayır', 'Кто-то уже на связи с клиентом'],
+  'The account asked for no calls': [
+    'Müştəri zəng etməməyi xahiş edib',
+    'Клиент просил не звонить',
+  ],
+  'Write a reason first.': ['Əvvəlcə səbəbi yazın.', 'Сначала напишите причину.'],
+  'Dismiss the task': ['Tapşırığı rədd et', 'Отклонить задачу'],
+  'Cancel the task': ['Tapşırığı ləğv et', 'Отменить задачу'],
+  'Keep the task': ['Tapşırığı saxla', 'Оставить задачу'],
+  'Next: {0}': ['Növbəti: {0}', 'Дальше: {0}'],
+  'No open task left. Back to Actions': [
+    'Açıq tapşırıq qalmayıb. «Tədbirlər» səhifəsinə qayıt',
+    'Открытых задач не осталось. Назад к «Действиям»',
+  ],
+  // --- what happened afterwards ---
+  'What happened afterwards': ['Sonra nə baş verdi', 'Что было потом'],
+  'The task was completed': ['Tapşırıq tamamlanıb', 'Задача завершена'],
+  'Outcome observed: {0}': ['Müşahidə olunan nəticə: {0}', 'Наблюдавшийся исход: {0}'],
+  'This is an order in time. It does not show that the call changed anything.': [
+    'Bu, zaman ardıcıllığıdır. Zəngin nəyisə dəyişdiyini göstərmir.',
+    'Это порядок во времени. Он не показывает, что звонок что-то изменил.',
+  ],
+  'No outcome of this account has been recorded since the task was completed. What was said on the call is not an outcome: whether the account stays is seen later.':
+    [
+      'Tapşırıq tamamlanandan bəri bu hesabın nəticəsi qeyd olunmayıb. Zəngdə deyilənlər nəticə deyil: hesabın qalıb-qalmadığı sonra görünəcək.',
+      'С завершения задачи исход этого аккаунта не записан. Сказанное в звонке — не исход: останется ли аккаунт, будет видно позже.',
+    ],
+  // --- the record ---
+  'Assignee and due date': ['İcraçı və son tarix', 'Исполнитель и срок'],
+  'The due date was set when the task was planned and does not change.': [
+    'Son tarix tapşırıq planlananda qoyulub və dəyişmir.',
+    'Срок задан при планировании задачи и не меняется.',
+  ],
+  '{0} left it without an assignee': ['{0} icraçını götürdü', '{0}: исполнитель снят'],
+};
+
+export const t = /* @__PURE__ */ translator(TASK, WORKFLOW, V2_SHARED, SHARED);

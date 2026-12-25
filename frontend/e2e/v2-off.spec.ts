@@ -22,7 +22,7 @@ test('the served build has no V2 Preview', async ({ page, guard }) => {
 
   guard.allowConsole(
     /status of 404/,
-    /^\/v2(\/data-hub|\/portfolio|\/accounts|\/actions|\/measure)?$/,
+    /^\/v2(\/data-hub|\/portfolio|\/accounts|\/actions|\/actions\/task|\/measure)?$/,
   );
   for (const path of [
     '/v2',
@@ -30,6 +30,7 @@ test('the served build has no V2 Preview', async ({ page, guard }) => {
     '/v2/portfolio',
     '/v2/accounts',
     '/v2/actions',
+    '/v2/actions/task',
     '/v2/measure',
   ]) {
     const response = await page.goto(path);

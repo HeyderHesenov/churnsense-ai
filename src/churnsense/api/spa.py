@@ -67,7 +67,7 @@ PAGES: tuple[str, ...] = (
 )
 
 #: The V2 workspace's pages, one route each - only where the public synthetic V2 gate
-#: is open. The same eight addresses as the front end's V2 routes
+#: is open. The same nine addresses as the front end's V2 routes
 #: (``frontend/src/v2/routes.ts``) and the local preview's (``scripts/v2_preview.py``).
 V2_PAGES: tuple[str, ...] = (
     "/v2",
@@ -77,6 +77,7 @@ V2_PAGES: tuple[str, ...] = (
     "/v2/accounts",
     "/v2/account",
     "/v2/actions",
+    "/v2/actions/task",
     "/v2/measure",
 )
 

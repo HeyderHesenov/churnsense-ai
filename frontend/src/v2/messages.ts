@@ -31,6 +31,7 @@ export const V2_SHARED: Messages = {
     'Saxlama tapşırıqları, insan təsdiqi ilə',
     'Задачи удержания, с одобрения человека',
   ],
+  Task: ['Tapşırıq', 'Задача'],
   Measure: ['Ölçmə', 'Измерение'],
   'Outcomes, retention and experiments': [
     'Nəticələr, saxlama və eksperimentlər',

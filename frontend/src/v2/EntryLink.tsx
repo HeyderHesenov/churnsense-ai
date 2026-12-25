@@ -5,6 +5,7 @@
  * (``flag``); the sidebar imports nothing else of V2, and nothing here loads a
  * page (``nav``), so a default build leaves all of it out.
  */
+import { releaseOpen } from '../app/releases';
 import { Link } from '../app/router';
 import { icons } from '../components/icons';
 import styles from '../components/shell/Shell.module.css';
@@ -13,8 +14,9 @@ import { COPY } from './profile';
 import { t } from './messages';
 import { V2_NAV } from './nav';
 
-/** The V2 page a link lights up: an account lights up the list it came from. */
+/** The V2 page a link lights up: an account or a task lights up the list it came from. */
 function litPath(pathname: string): string {
+  if (pathname === '/v2/actions/task' && releaseOpen(1)) return '/v2/actions';
   return pathname === '/v2/account' ? '/v2/accounts' : pathname;
 }
 

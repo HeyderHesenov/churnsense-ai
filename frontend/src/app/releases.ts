@@ -5,6 +5,8 @@
  */
 import { parseReleases, type Release } from './releaseList';
 
+export type { Release };
+
 const value: unknown = import.meta.env.VITE_CHURNSENSE_V25_RELEASES;
 const OPEN = parseReleases(typeof value === 'string' ? value : undefined);
 

@@ -111,13 +111,16 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   await card.getByRole('link', { name: 'Open task' }).last().click();
   await settled(page);
 
-  const task = page.getByRole('region', { name: account });
+  // With release 1 open the task has a page of its own; before it, a card above the list.
+  const shown = () => page.getByRole(OPEN ? 'main' : 'region', OPEN ? {} : { name: account });
+  const task = shown();
+  if (OPEN) await expect(page).toHaveURL(/\/v2\/actions\/task\?id=[0-9a-f-]{36}$/);
   await expect(task.getByText('Proposed', { exact: true }).first()).toBeVisible();
   // Work never starts before a person approves.
   await expect(task.getByRole('button', { name: 'Start work' })).toHaveCount(0);
 
   // Assigned to a fictional demo assignee.
-  await task.getByLabel('Assignee').selectOption({ index: 1 });
+  await task.getByRole('combobox', { name: 'Assignee' }).selectOption({ index: 1 });
   await task.getByRole('button', { name: 'Save assignee' }).click();
   await expect(task.getByText('Assignee saved.')).toBeVisible();
 
@@ -133,7 +136,9 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   }
   await expect(approve).toBeFocused();
   await page.keyboard.press('Enter');
-  const said = task.getByRole('status').filter({ hasText: 'Moved to Approved.' });
+  const said = task
+    .getByRole('status')
+    .filter({ hasText: OPEN ? 'Approved.' : 'Moved to Approved.' });
   await expect(said).toBeFocused();
   await expect(task.getByText('Approved', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('Tab');
@@ -142,7 +147,7 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
       document.activeElement?.closest('section')?.getAttribute('aria-labelledby'),
     ),
     'focus stays in the task after Tab',
-  ).toBe('task-title');
+  ).toBe(OPEN ? 'step-title' : 'task-title');
 
   for (const [button, status] of [
     ['Start work', 'In progress'],
@@ -156,15 +161,21 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   // State is the server's: a reload reads the same task and its whole history.
   await page.reload();
   await settled(page);
-  const again = page.getByRole('region', { name: account });
+  const again = shown();
   await expect(again.getByText('Completed', { exact: true }).first()).toBeVisible();
   const history = again.getByRole('list', { name: 'Task history' }).getByRole('listitem');
   await expect(history).toHaveCount(5);
-  await expect(history.nth(0)).toContainText('Local demo reviewer proposed the task');
-  await expect(history.nth(1)).toContainText('Local demo reviewer assigned it to Demo');
-  await expect(history.nth(2)).toContainText('from Proposed to Approved');
-  await expect(history.nth(3)).toContainText('from Approved to In progress');
-  await expect(history.nth(4)).toContainText('from In progress to Completed');
+  const told = [
+    'Local demo reviewer proposed the task',
+    'Local demo reviewer assigned it to Demo',
+    'from Proposed to Approved',
+    'from Approved to In progress',
+    'from In progress to Completed',
+  ];
+  // The task's own page tells the newest first.
+  for (const [i, line] of (OPEN ? told.toReversed() : told).entries()) {
+    await expect(history.nth(i)).toContainText(line);
+  }
   expect(await axe(page), 'actions').toEqual([]);
 
   for (const { body } of sent) expect(body, 'a server-derived field').not.toMatch(SERVER_FIELDS);
@@ -383,12 +394,26 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
   for (let i = 1; i < count && !linked; i += 1) {
     await rows.nth(i).getByRole('link').click();
     await settled(page);
-    // The filter stays as it was, and the task's outcomes have been read.
-    await expect(page).toHaveURL(/status=completed/);
-    await expect(page.getByText('Observed outcomes after this task')).toBeVisible();
     const button = page.getByRole('button', { name: 'Link as an order in time' }).first();
-    if ((await button.count()) === 0) continue;
-    await expect(page.getByText('An order in time, not an effect.').first()).toBeVisible();
+    if (OPEN) {
+      await expect(page.getByRole('region', { name: 'What happened afterwards' })).toBeVisible();
+      await settled(page);
+      if ((await button.count()) === 0) {
+        // Back finds the list with its filter.
+        await page.goBack();
+        await expect(page).toHaveURL(/\/v2\/actions\?status=completed$/);
+        await settled(page);
+        await expect(rows).toHaveCount(count);
+        continue;
+      }
+      await expect(page.getByText(/It does not show that the task changed/)).toBeVisible();
+    } else {
+      // The filter stays as it was, and the task's outcomes have been read.
+      await expect(page).toHaveURL(/status=completed/);
+      await expect(page.getByText('Observed outcomes after this task')).toBeVisible();
+      if ((await button.count()) === 0) continue;
+      await expect(page.getByText('An order in time, not an effect.').first()).toBeVisible();
+    }
     await button.click();
     await expect(page.getByRole('list', { name: 'Linked outcomes' })).toBeVisible();
     linked = true;
