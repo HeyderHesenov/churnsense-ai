@@ -60,7 +60,7 @@ const association = {
   task_id: completed.task_id,
   account_id: completed.account_id,
   playbook: completed.playbook,
-  task_completed_on: '2026-10-31',
+  task_completed_on: '2026-10-28',
   outcome_status: 'churned',
   window_start: '2026-10-31',
   window_end: '2026-11-30',
@@ -77,6 +77,7 @@ describe('the Task page', () => {
     await proposal((data) => {
       data.status.clock.today = '2026-11-03';
       data.proposedDetail.task.due_date = '2026-11-20';
+      data.proposedDetail.task.evidence.assessment_as_of_date = '2026-10-31';
     });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Copper Works #188$/);
     const main = screen.getByRole('main');
@@ -284,7 +285,9 @@ describe('a closed task', () => {
       await closed((data) => {
         Object.assign(data.completedDetail.task, {
           status,
-          closed: status === 'completed' ? null : { ...completed.created, reason: 'Not needed.' },
+          ...(status === 'completed'
+            ? {}
+            : { completed: null, closed: { ...completed.created, reason: 'Not needed.' } }),
         });
       });
       const main = screen.getByRole('main');
@@ -297,7 +300,9 @@ describe('a closed task', () => {
         .filter((b) => b.closest('header') === null)
         .map((b) => b.textContent);
       // Linking an outcome changes no task: it records an order in time.
-      expect(left).toEqual(status === 'completed' ? ['Link as an order in time'] : []);
+      expect(left).toEqual(
+        status === 'completed' ? ['Plan the next call', 'Link as an order in time'] : [],
+      );
       expect(screen.getByRole('region', { name: 'Signals behind this task' })).toHaveTextContent(
         'Renewal approaching',
       );
@@ -344,7 +349,7 @@ describe('a closed task', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Oct 31, 2026The task was completed', 'Nov 30, 2026Outcome observed: Churned']);
+    ).toEqual(['Oct 28, 2026The task was completed', 'Nov 30, 2026Outcome observed: Churned']);
     expect(screen.getByText(/It does not show that the call changed anything/)).toBeInTheDocument();
   });
 
@@ -625,7 +630,13 @@ describe('how the call went', () => {
   });
 
   it('a task completed without a result shows none', async () => {
-    server.use(v2Answer('get', ACCOUNT, account()), ...workflowApi());
+    const data = fx();
+    const { completedDetail: detail, completedEvents: history } = data;
+    if (!detail.task.completed) throw new Error('the fixture is not completed');
+    detail.task.completed.said = null;
+    Object.assign(detail, { tries: { count: 0, last: null }, last_contact: null });
+    history.events = history.events.filter(({ action }) => action !== 'contact_tried');
+    server.use(v2Answer('get', ACCOUNT, account()), ...workflowApi([], data));
     await open(`${TASK}?id=${completed.task_id}`);
     await screen.findByRole('list', { name: 'Task history' });
     expect(completed.completed?.note).toBeTruthy();

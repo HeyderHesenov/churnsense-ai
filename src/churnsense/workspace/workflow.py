@@ -87,7 +87,9 @@ from churnsense.workspace.workflow_store import (
     StoreError,
 )
 
-SCENARIO_VERSION: Final = "workflow_scenario.v2"
+SCENARIO_VERSION: Final = "workflow_scenario.v3"
+#: The October pilot is that of version 2: the same accounts in the same arms.
+_ARMS_SEED: Final = "workflow_scenario.v2/arms"
 _NAMESPACE: Final = UUID("6f1b8f8e-4a77-5b0e-9d0a-2b9b3c1f7e10")
 #: The simulated date a new workspace opens on: the M2 snapshot date of the synthetic accounts.
 SCENARIO_TODAY: Final = synthetic.DEFAULT_AS_OF
@@ -97,7 +99,6 @@ SCENARIO_EXPERIMENT_CREATED: Final = datetime(2026, 10, 1, 8, 0, tzinfo=UTC)
 SCENARIO_ASSIGNED: Final = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
 SCENARIO_OUTCOME_WINDOW: Final = (date(2026, 10, 1), date(2026, 10, 31))
 SCENARIO_RECORDED: Final = datetime(2026, 10, 31, 9, 15, tzinfo=UTC)
-SCENARIO_TASKS_FROM: Final = datetime(2026, 10, 31, 9, 30, tzinfo=UTC)
 SCENARIO_ENROLLED: Final = 80
 #: Evidence older than this, in days on the simulated date, is stale: shown, never acted on.
 MAX_EVIDENCE_AGE_DAYS: Final = 30
@@ -1976,15 +1977,127 @@ def _sid(key: str) -> UUID:
     return uuid5(_NAMESPACE, f"{SCENARIO_VERSION}/{key}")
 
 
-#: The scenario's tasks: (final status, hours between its steps), all on ``SCENARIO_TODAY``.
+@dataclass(frozen=True)
+class _Example:
+    """One task of the scenario: what it is about and what happened to it, by day of October."""
+
+    playbook_id: str
+    made: int
+    due: date
+    #: (day, what happened, further facts): a status, or how a call went.
+    steps: tuple[tuple[int, str, dict[str, object]], ...] = ()
+
+
+def _november(day: int) -> date:
+    return date(2026, 11, day)
+
+
+_APPROVED: Final = "approved"
+_STARTED: Final = "in_progress"
+#: The scenario's sixteen tasks: 3 completed, 3 in progress, 4 approved, 4 proposed, 1
+#: dismissed, 1 cancelled. Two in progress wait for a next call this week, one of them on a
+#: day the customer named. Every person, note and result is made up, and each note says so.
 _SCENARIO_TASKS: Final = (
-    ("completed", 1),
-    ("completed", 2),
-    ("in_progress", 3),
-    ("approved", 4),
-    ("proposed", 5),
-    ("dismissed", 6),
+    _Example(
+        "renewal_readiness",
+        19,
+        _november(2),
+        (
+            (19, _APPROVED, {}),
+            (20, _STARTED, {}),
+            (28, "talked", {"said": "plans_to_stay", "note": "They want to renew (synthetic)."}),
+        ),
+    ),
+    _Example(
+        "customer_reengagement",
+        20,
+        _november(3),
+        (
+            (20, _APPROVED, {}),
+            (22, "no_answer", {"next_call_on": date(2026, 10, 26)}),
+            (
+                29,
+                "talked",
+                {"said": "not_sure", "note": "Waiting for next year's budget (synthetic)."},
+            ),
+        ),
+    ),
+    _Example(
+        "payment_resolution",
+        21,
+        _november(4),
+        (
+            (21, _APPROVED, {}),
+            (
+                23,
+                "call_back",
+                {
+                    "next_call_on": date(2026, 10, 30),
+                    "note": "On holiday until Friday (synthetic).",
+                },
+            ),
+            (
+                30,
+                "talked",
+                {"said": "plans_to_leave", "note": "The price is too high (synthetic)."},
+            ),
+        ),
+    ),
+    _Example(
+        "renewal_readiness",
+        26,
+        _november(5),
+        (
+            (27, _APPROVED, {}),
+            (30, "no_answer", {"next_call_on": _november(2)}),
+        ),
+    ),
+    _Example(
+        "product_usage_investigation",
+        26,
+        _november(6),
+        (
+            (27, _APPROVED, {}),
+            (
+                29,
+                "call_back",
+                {"next_call_on": _november(5), "note": "Asked for a call on Thursday (synthetic)."},
+            ),
+        ),
+    ),
+    _Example(
+        "adoption_coverage_improvement",
+        27,
+        _november(9),
+        ((28, _APPROVED, {}), (30, _STARTED, {})),
+    ),
+    _Example("payment_resolution", 27, _november(4), ((28, _APPROVED, {}),)),
+    _Example("renewal_readiness", 27, _november(6), ((29, _APPROVED, {}),)),
+    _Example("customer_reengagement", 28, _november(10), ((29, _APPROVED, {}),)),
+    _Example("renewal_readiness", 28, _november(11), ((30, _APPROVED, {}),)),
+    _Example("payment_resolution", 29, _november(6)),
+    _Example("renewal_readiness", 29, _november(9)),
+    _Example("product_usage_investigation", 30, _november(12)),
+    _Example("adoption_coverage_improvement", 30, _november(13)),
+    _Example(
+        "renewal_readiness",
+        19,
+        _november(2),
+        ((20, "dismissed", {"note": "Duplicate of an existing account review (synthetic)."}),),
+    ),
+    _Example(
+        "product_usage_investigation",
+        20,
+        _november(3),
+        (
+            (21, _APPROVED, {}),
+            (23, "cancelled", {"note": "Support is already in touch (synthetic)."}),
+        ),
+    ),
 )
+#: No example's account renews before the last of their days: a due date and a next call
+#: stand before the renewal, as the days the page itself offers.
+_SCENARIO_LAST_DAY: Final = _november(14)
 
 
 def _snapshot_on(account: synthetic.Account, day: date) -> Snapshot:
@@ -2006,13 +2119,14 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
     * synthetic demo outcomes (``synthetic_demo``) of the window 1 to 31 October for
       every account paying on 1 October: ``_synthetic_fact`` reads each account's own
       31 October snapshot, never a signal, and leaves some records missing or unknown;
-    * six retention tasks proposed on 31 October from that day's assessment, with
-      their full audit trails, from proposed to completed.
+    * sixteen retention tasks made from 19 to 30 October on the 1 October assessment, the
+      newest there was, with their full audit trails: calls that nobody answered, a day a
+      customer named, and talks with what was said (``_SCENARIO_TASKS``).
 
     The pilot's windows end on 31 October, so its accounts can join another
     experiment from 1 November: the overlap rule shows on the first move forward.
     """
-    rng = random.Random(f"{SCENARIO_VERSION}/arms")
+    rng = random.Random(_ARMS_SEED)
     book = list(synthetic.iter_accounts())
     start, end = SCENARIO_OUTCOME_WINDOW
     principal = PRINCIPAL.member_id
@@ -2075,25 +2189,36 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
         )
         WorkflowService._insert_assignment(connection, assignment)
 
-    # Tasks on 31 October's assessment; the completed ones among accounts with an observed outcome.
-    with_playbook = []
+    # Each task's account is the first one free whose playbook applied on 1 October and still
+    # does on 31 October, so the task and the account's own page tell the same; a completed
+    # task's account has an observed outcome to link.
+    free: dict[str, list[tuple[synthetic.Account, playbooks.Match]]] = {}
     for account in book:
-        assessment = risk.assess(account.latest, account.snapshots[:-1])
-        matches = playbooks.applicable(assessment)
-        if matches:
-            with_playbook.append((account, matches[0]))
-    observed = [
-        p
-        for p in with_playbook
-        if (o := outcomes.get(p[0].account_id)) is not None and o.status in m4.OBSERVED_STATUSES
-    ]
-    others = [p for p in with_playbook if p not in observed]
-    chosen = observed[:2] + others[:4]
+        then = next(n for n, s in enumerate(account.snapshots) if s.as_of_date == start)
+        before = playbooks.applicable(
+            risk.assess(account.snapshots[then], account.snapshots[:then])
+        )
+        now = playbooks.applicable(risk.assess(account.latest, account.snapshots[:-1]))
+        renewal = account.latest.renewal_date
+        if (
+            before
+            and now
+            and before[0].playbook.playbook_id == now[0].playbook.playbook_id
+            and (renewal is None or renewal > _SCENARIO_LAST_DAY)
+        ):
+            free.setdefault(before[0].playbook.playbook_id, []).append((account, before[0]))
     last = SCENARIO_RECORDED
-    for n, ((account, match), (final, step)) in enumerate(
-        zip(chosen, _SCENARIO_TASKS, strict=True), start=1
-    ):
-        last = max(last, _seed_task(connection, n, account.account_id, match, final, step))
+    for n, example in enumerate(_SCENARIO_TASKS, start=1):
+        talked = any(what == "talked" for _, what, _ in example.steps)
+        offered = free[example.playbook_id]
+        account, match = next(
+            (a, m)
+            for a, m in offered
+            if not talked
+            or ((o := outcomes.get(a.account_id)) and o.status in m4.OBSERVED_STATUSES)
+        )
+        offered.remove((account, match))
+        last = max(last, _seed_task(connection, n, account.account_id, match, example))
 
     _set_meta(connection, _SCENARIO_KEY, SCENARIO_VERSION)
     _set_meta(connection, SIMULATED_DATE_KEY, SCENARIO_TODAY.isoformat())
@@ -2105,74 +2230,82 @@ def _seed_task(
     n: int,
     account_id: str,
     match: playbooks.Match,
-    final: str,
-    step: int,
+    example: _Example,
 ) -> datetime:
     """One scenario task and its audit trail; the time of its last event."""
     principal = PRINCIPAL.member_id
     p = match.playbook
     assignee = ASSIGNEES[n % len(ASSIGNEES)].member_id
-    created = SCENARIO_TASKS_FROM + timedelta(minutes=10 * n)
-    times = [created + timedelta(hours=step * k) for k in range(4)]
-    path = {
-        "proposed": [],
-        "approved": ["approved"],
-        "in_progress": ["approved", "in_progress"],
-        "completed": ["approved", "in_progress", "completed"],
-        "dismissed": ["dismissed"],
-    }[final]
+
+    def on(day: int, hour: int) -> datetime:
+        return datetime(2026, 10, day, hour, n, tzinfo=UTC)
+
+    created = on(example.made, 9)
+    status = "proposed"
     stamps: dict[str, object] = {}
-    for target, at in zip(path, times[1:], strict=False):
-        stamp = m3.Stamp(by=principal, at=at)
-        if target == "approved":
-            stamps["approved"] = stamp
-        elif target == "in_progress":
-            stamps["started"] = stamp
-        elif target == "completed":
-            stamps["completed"] = m3.Completion(
-                by=principal, at=at, note="Renewal discussion held; findings recorded (synthetic)."
-            )
-        else:
-            stamps["closed"] = m3.Closure(
-                by=principal, at=at, reason="Duplicate of an existing account review (synthetic)."
-            )
-    last = times[len(path)]
-    if last.date() != SCENARIO_TODAY:
-        raise ValueError("every scenario task happens on the scenario's day")
-    task = m3.RetentionTask(
-        task_id=_sid(f"task/{n}"),
-        account_id=account_id,
-        playbook=m3.PlaybookRef(playbook_id=p.playbook_id, version=p.version, title=p.title),
-        evidence=m3.task_evidence(match),
-        status=final,
-        assignee_id=assignee,
-        due_date=SCENARIO_TODAY + timedelta(days=21),
-        created=m3.Stamp(by=principal, at=created),
-        updated_at=last,
-        **stamps,
-    )
-    WorkflowService._insert_task(connection, task)
-    events = [
-        {"action": "task_proposed", "to_status": "proposed", "at": task.created.at},
-        {"action": "task_assigned", "assignee_id": str(assignee), "at": task.created.at},
+    events: list[dict[str, object]] = [
+        {"action": "task_proposed", "to_status": "proposed", "at": created},
+        {"action": "task_assigned", "assignee_id": str(assignee), "at": created},
     ]
-    previous = "proposed"
-    for target, at in zip(path, times[1:], strict=False):
-        reason = None
-        if target == "completed":
-            reason = "Renewal discussion held; findings recorded (synthetic)."
-        elif target == "dismissed":
-            reason = "Duplicate of an existing account review (synthetic)."
+
+    def move(target: str, at: datetime, reason: object = None) -> None:
+        nonlocal status
         events.append(
             {
                 "action": "status_changed",
-                "from_status": previous,
+                "from_status": status,
                 "to_status": target,
                 "reason": reason,
                 "at": at,
             }
         )
-        previous = target
+        status = target
+
+    for day, what, facts in example.steps:
+        note = facts.get("note")
+        if what == "approved":
+            stamps["approved"] = m3.Stamp(by=principal, at=on(day, 10))
+            move(what, on(day, 10))
+        elif what in {"dismissed", "cancelled"}:
+            stamps["closed"] = m3.Closure(by=principal, at=on(day, 16), reason=note)
+            move(what, on(day, 16), note)
+        else:
+            if status == "approved":  # work starts by hand, or by the first call
+                stamps["started"] = m3.Stamp(by=principal, at=on(day, 13))
+                move("in_progress", on(day, 13))
+            if what == "in_progress":
+                continue
+            said, stamps["next_call_on"] = facts.get("said"), facts.get("next_call_on")
+            events.append(
+                {
+                    "action": "contact_tried",
+                    "result": what,
+                    "said": said,
+                    "next_call_on": stamps["next_call_on"],
+                    "reason": note,
+                    "at": on(day, 14),
+                }
+            )
+            if what == "talked":
+                stamps["completed"] = m3.Completion(
+                    by=principal, at=on(day, 15), note=note, said=said
+                )
+                move("completed", on(day, 15))  # the call's own event has the words
+    last = events[-1]["at"]
+    assert isinstance(last, datetime)
+    task = m3.RetentionTask(
+        task_id=_sid(f"task/{n}"),
+        account_id=account_id,
+        playbook=m3.PlaybookRef(playbook_id=p.playbook_id, version=p.version, title=p.title),
+        evidence=m3.task_evidence(match),
+        status=status,
+        assignee_id=assignee,
+        due_date=example.due,
+        created=m3.Stamp(by=principal, at=created),
+        updated_at=last,
+        **stamps,
+    )
+    WorkflowService._insert_task(connection, task)
     for sequence, event in enumerate(events, start=1):
         at = event.pop("at")
         record = m3.TaskAuditEvent(

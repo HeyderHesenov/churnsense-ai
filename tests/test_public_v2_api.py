@@ -773,8 +773,8 @@ def test_a_linked_rollback_journal_is_refused_for_a_public_workspace(tmp_path):
 
 def test_a_full_workspace_answers_507_and_stays_whole_and_alone(tmp_path, cfg):
     root = tmpfs_root(tmp_path)
-    # The seeded scenario is 113 pages: a cap of 116 leaves room for a few writes only.
-    app, made = _app(cfg, root, dataclasses.replace(LIMITS, max_pages=116))
+    # The seeded scenario is 124 pages: a cap of 127 leaves room for a few writes only.
+    app, made = _app(cfg, root, dataclasses.replace(LIMITS, max_pages=127))
 
     async def main():
         async with running(app), client(app) as a, client(app) as b:
@@ -802,10 +802,10 @@ def test_a_full_workspace_answers_507_and_stays_whole_and_alone(tmp_path, cfg):
             for session in made[0]._sessions.values():
                 with session.service.store.connection() as connection:
                     assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-                    assert connection.execute("PRAGMA page_count").fetchone()[0] <= 116
+                    assert connection.execute("PRAGMA page_count").fetchone()[0] <= 127
                     assert connection.execute("PRAGMA page_size").fetchone()[0] == 4096
                 # The cap is a cap in bytes: the file never grew past its pages.
-                assert session.service.store.path.stat().st_size <= 116 * 4096
+                assert session.service.store.path.stat().st_size <= 127 * 4096
             assert (await b.post(f"{WORKFLOW}/clock/advance", json={"days": 1})).status_code == 200
             # Nothing but workspace folders and SQLite's own files anywhere in the root.
             for path in root.path.rglob("*"):

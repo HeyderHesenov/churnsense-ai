@@ -61,7 +61,7 @@ describe('Actions', () => {
     const table = await screen.findByRole('table', { name: 'Retention tasks' });
     expect(within(table).getAllByRole('row')).toHaveLength(1 + data.tasks.rows.length);
     expect(within(table).getByText(proposed.account_id)).toBeInTheDocument();
-    expect(screen.getByText('6 tasks in the workflow')).toBeInTheDocument();
+    expect(screen.getByText('16 tasks in the workflow')).toBeInTheDocument();
     expect(screen.getByText(/Simulated date/)).toHaveTextContent('October 31, 2026');
     expect(screen.getByText(/Acting as/)).toHaveTextContent('Local demo reviewer');
     await userEvent.click(screen.getByRole('button', { name: /^Completed/ }));
@@ -85,7 +85,7 @@ describe('Actions', () => {
     expect(within(card).getByRole('list', { name: 'Signals behind this task' })).toHaveTextContent(
       proposed.evidence.trigger_codes[0] ?? '',
     );
-    expect(within(card).getByText(/0 days old on the simulated date/)).toBeInTheDocument();
+    expect(within(card).getByText(/30 days old on the simulated date/)).toBeInTheDocument();
     expect(within(card).getAllByRole('listitem').length).toBeGreaterThan(3);
     expect(within(card).queryByRole('button', { name: 'Start work' })).toBeNull();
     expect(within(card).queryByRole('button', { name: 'Mark completed' })).toBeNull();
@@ -176,7 +176,7 @@ describe('an account’s tasks', () => {
     const card = await screen.findByRole('region', { name: 'Retention tasks' });
     const offered = await within(card).findByRole('list', { name: 'Playbooks that apply' });
     expect(offered).toHaveTextContent(option?.playbook.title ?? '');
-    expect(within(card).getByText(/0 days old on the simulated date/)).toBeInTheDocument();
+    expect(within(card).getByText(/\b0 days old on the simulated date/)).toBeInTheDocument();
     await userEvent.selectOptions(
       within(card).getByLabelText('Assignee (optional)'),
       data.status.assignees[0]?.member_id ?? '',
@@ -386,10 +386,8 @@ describe('focus after a move, and the age of the evidence', () => {
     server.use(...workflowApi([], monthLater()));
     renderAt(<Root />, `/v2/actions?task=${proposed.task_id}`);
     const card = await screen.findByRole('region', { name: proposed.account_id });
-    expect(within(card).getByText('31 days old: stale')).toBeInTheDocument();
-    expect(
-      within(card).getByText(/Evidence from the rules as of Oct 31, 2026/),
-    ).toBeInTheDocument();
+    expect(within(card).getByText('61 days old: stale')).toBeInTheDocument();
+    expect(within(card).getByText(/Evidence from the rules as of Oct 1, 2026/)).toBeInTheDocument();
   });
 
   it('an account on stale evidence keeps its playbooks readable and proposes nothing', async () => {

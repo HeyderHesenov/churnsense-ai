@@ -1021,7 +1021,7 @@ def test_a_new_database_gets_the_scenario_once_and_an_existing_one_is_left_alone
     assert status.scenario_version == workflow.SCENARIO_VERSION
     assert status.clock.today == workflow.SCENARIO_TODAY == synthetic.DEFAULT_AS_OF
     counts = service.task_counts()
-    assert (counts.total, counts.completed) == (6, 2)
+    assert (counts.total, counts.completed) == (16, 3)
     used = WorkflowService(Store(tmp_path / "b.sqlite3"))
     _propose(used)
     assert not used.ensure_scenario()
@@ -1073,8 +1073,81 @@ def test_the_scenario_happens_on_or_before_its_date_with_fresh_evidence(tmp_path
     assert stamps and max(datetime.fromisoformat(s).date() for s in stamps) <= today
     assert max(datetime.fromisoformat(s) for s in stamps) <= service.status().clock.now
     for task in service.tasks(m3.TaskListQuery(page_size=100)).rows:
-        assert task.evidence.assessment_as_of_date == today
+        assert not workflow.evidence_freshness(task.evidence.assessment_as_of_date, today).stale
         assert service.account_playbooks(task.account_id).evidence.stale is False
+
+
+def test_the_scenario_shows_a_week_of_work(tmp_path):
+    """S25: sixteen tasks, two of them to continue, and one of those on a day a customer named."""
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    today = service.status().clock.today
+    counts = service.task_counts()
+    assert counts.model_dump() == {
+        "total": 16,
+        "proposed": 4,
+        "approved": 4,
+        "in_progress": 3,
+        "completed": 3,
+        "dismissed": 1,
+        "cancelled": 1,
+        "agreed": 1,
+        "overdue": 0,
+    }
+    first = service.tasks(m3.TaskListQuery(to_continue=True)).rows
+    assert [(r.status, r.last_contact.result, r.agreed) for r in first] == [
+        ("in_progress", "no_answer", False),
+        ("in_progress", "call_back", True),
+    ]
+    rows = service.tasks(m3.TaskListQuery(page_size=100)).rows
+    assert len({r.account_id for r in rows}) == 16
+    week, before = [], []
+    for row in rows:
+        assert today <= row.due_date <= today + timedelta(days=14)
+        # No evidence is younger than its task, and no event older.
+        assert row.evidence.assessment_as_of_date == date(2026, 10, 1) <= row.created.at.date()
+        events = service.task_events(row.task_id, 1, 100).events
+        times = [e.occurred_at for e in events]
+        assert row.created.at == times[0] and times == sorted(times)
+        assert row.updated_at == times[-1]
+        for event in events:
+            ago = (today - event.occurred_at.date()).days
+            if event.action == "contact_tried" and ago < 7:
+                week.append((event.result, event.said))
+            if 7 <= ago < 14:
+                before.append(event.action)
+            # Every note and every reason says that it is made up.
+            assert event.reason is None or event.reason.endswith("(synthetic).")
+        # The signal the task began with is still there on the account's own page.
+        offered = service.account_playbooks(row.account_id).applicable
+        assert row.playbook.playbook_id in {a.playbook.playbook_id for a in offered}
+        for day in (row.due_date, row.next_call_on):
+            assert day is None or day.weekday() < 5
+            renewal = workflow._account(row.account_id).account.latest.renewal_date
+            assert day is None or renewal is None or day < renewal
+    assert {said for result, said in week if result == "talked"} == {
+        "plans_to_stay",
+        "not_sure",
+        "plans_to_leave",
+    }
+    assert before.count("contact_tried") >= 2
+
+
+def test_a_scenario_task_is_worked_on_like_any_other(tmp_path):
+    """Its record is what the service itself would have written: every next step works."""
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    day = workflow.SCENARIO_TODAY + timedelta(days=9)
+    for row in service.tasks(m3.TaskListQuery(page_size=100)).rows:
+        for target in service.task(row.task_id).next_statuses:
+            if target in {"approved", "in_progress"}:
+                service.transition(row.task_id, m3.TransitionTaskRequest(to_status=target))
+        task = service.task(row.task_id).task
+        if task.status == "approved" or task.status == "in_progress":
+            assert service.record_call(row.task_id, _call("talked", said="not_sure")).task.completed
+        if row.status == "completed" or task.status in {"approved", "in_progress"}:
+            planned = service.plan_next_call(row.task_id, _next(day))
+            assert (planned.task.status, planned.task.follows) == ("approved", row.task_id)
 
 
 def test_the_scenarios_outcomes_never_contradict_the_accounts_own_snapshots(tmp_path):

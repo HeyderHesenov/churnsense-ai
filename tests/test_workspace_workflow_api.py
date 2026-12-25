@@ -247,7 +247,7 @@ def test_a_body_with_a_server_derived_field_is_refused(client, field, value):
         f"{PREFIX}/tasks", json={"account_id": account, "playbook_id": playbook, field: value}
     )
     assert answer.status_code == 422
-    assert client.get(f"{PREFIX}/tasks/counts").json()["proposed"] == 1  # the scenario's own
+    assert client.get(f"{PREFIX}/tasks/counts").json()["proposed"] == 4  # the scenario's own
 
 
 def test_an_outcome_cannot_name_its_source_and_an_enrollment_cannot_name_an_arm(client):
@@ -310,8 +310,15 @@ def test_a_refusal_carries_its_rule_code_and_reason(client):
     assert client.get(f"{PREFIX}/tasks", params={"colour": "red"}).status_code == 422
 
 
+def _uncalled(client) -> dict:
+    """The scenario's task in progress that nobody has called about yet."""
+    rows = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"]
+    (task,) = [r for r in rows if r["last_contact"] is None]
+    return task
+
+
 def test_a_call_over_http_is_refused_with_a_sentence_or_changes_the_task(client):
-    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    task = _uncalled(client)
     path = f"{PREFIX}/tasks/{task['task_id']}"
     today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
     refused = client.post(f"{path}/calls", json={"result": "no_answer"})
@@ -356,7 +363,7 @@ def test_a_save_sent_again_over_http_writes_nothing_new(client):
 
 
 def test_a_next_call_is_planned_and_found_again_over_http(client):
-    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    task = _uncalled(client)
     path = f"{PREFIX}/tasks/{task['task_id']}"
     today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
     refused = client.post(f"{path}/next-call", json={"due_date": today})
@@ -374,14 +381,16 @@ def test_a_next_call_is_planned_and_found_again_over_http(client):
     )
     assert client.get(path).json()["followed_by"]["task_id"] == made["task_id"]
     agreed = client.get(f"{PREFIX}/tasks", params={"agreed": "true", "sort": "call_day_asc"})
-    assert [r["task_id"] for r in agreed.json()["rows"]] == [made["task_id"]]
+    # Its day is today: before the scenario's own agreed call, on Thursday.
+    assert agreed.json()["rows"][0]["task_id"] == made["task_id"]
+    assert agreed.json()["total"] == 2
     assert agreed.json()["rows"][0]["last_contact"] == {
         "on": today,
         "result": "talked",
         "said": "plans_to_leave",
     }
     counts = client.get(f"{PREFIX}/tasks/counts").json()
-    assert (counts["agreed"], counts["overdue"]) == (1, 0)
+    assert (counts["agreed"], counts["overdue"]) == (2, 0)
     assert client.get(f"{PREFIX}/tasks", params={"overdue": "maybe"}).status_code == 422
 
 

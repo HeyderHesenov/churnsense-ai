@@ -33,6 +33,9 @@ function workspace(
     status,
     due_date: due,
     assignee_id: data.status.assignees[n % 2]?.member_id ?? null,
+    next_call_on: null,
+    agreed: false,
+    last_contact: null,
     created: { ...first.created, at: `2026-10-${String(10 + n)}T09:00:00Z` },
   }));
   change(rows);

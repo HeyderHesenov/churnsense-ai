@@ -40,7 +40,7 @@ test('tasks due yesterday, today and next week stand in that order, and the firs
 }) => {
   await page.goto('/v2/actions');
   await settled(page);
-  await expect(rows(page)).toHaveCount(3); // the page has its session
+  await expect(rows(page)).toHaveCount(11); // the page has its session
   // Proposed in another order than they are due; a day later they are due yesterday, today, next week.
   const [nextWeek = '', yesterday = '', today = ''] = await propose(page, [8, 0, 1]);
   await page.reload();
@@ -54,14 +54,16 @@ test('tasks due yesterday, today and next week stand in that order, and the firs
   await expect(rows(page).nth(0)).toContainText(yesterday);
   await expect(rows(page).nth(1)).toContainText(today);
   await expect(rows(page).nth(1)).not.toContainText('overdue');
-  await expect(rows(page).nth(2)).toContainText(nextWeek);
-  await expect(rows(page).nth(2)).not.toContainText('overdue');
+  const later = rows(page).filter({ hasText: nextWeek });
+  await expect(later).toHaveCount(1);
+  await expect(later).not.toContainText('overdue');
 
   // A week on, the first is a week later still, and nothing changed its status.
   await move(page, 7);
   await expect(rows(page).nth(0)).toContainText('8 days overdue');
   await expect(rows(page).nth(1)).toContainText('7 days overdue');
-  await expect(rows(page).nth(2)).not.toContainText('overdue');
+  await expect(later).toHaveCount(1);
+  await expect(later).not.toContainText('overdue');
   expect(await statuses(page)).toEqual(before);
 });
 
@@ -71,26 +73,26 @@ test('one person’s tasks, the finished on demand and the newest first keep to 
   await page.goto('/v2/actions');
   await settled(page);
   await expect(page.getByText('Finished tasks come last.')).toBeVisible();
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(11);
 
-  await page.getByRole('button', { name: 'Show finished tasks (3)' }).press('Enter');
+  await page.getByRole('button', { name: 'Show finished tasks (5)' }).press('Enter');
   const finished = page.getByRole('table', { name: 'Finished tasks' });
-  await expect(finished.locator('tbody tr')).toHaveCount(3);
+  await expect(finished.locator('tbody tr')).toHaveCount(5);
   await expect(page.getByRole('button', { name: 'Hide finished tasks' })).toBeFocused();
 
   const person = 'Demo CSM 1 (fictional)';
   await page.getByLabel('Assignee').selectOption({ label: person });
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toContainText(person);
-  await expect(finished.locator('tbody tr')).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page).filter({ hasText: person })).toHaveCount(3);
+  await expect(finished.locator('tbody tr')).toHaveCount(2);
   await page.reload();
   await settled(page);
-  await expect(rows(page)).toHaveCount(1);
-  await expect(finished.locator('tbody tr')).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(finished.locator('tbody tr')).toHaveCount(2);
 
   await page.getByLabel('Assignee').selectOption({ label: 'Everyone' });
   await page.getByRole('button', { name: 'Newest first' }).click();
-  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page)).toHaveCount(16);
   await expect(finished).toHaveCount(0);
 });
 
@@ -131,7 +133,7 @@ test('changing the language keeps the order, the person, the statuses and the op
 
 /** The first task in progress, called back tomorrow by the customer's wish. */
 async function agree(page: Page): Promise<Schemas['RetentionTask']> {
-  await expect(page.locator('main table tbody tr')).toHaveCount(3); // the page has its session
+  await expect(page.locator('main table tbody tr')).toHaveCount(11); // the page has its session
   const working = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=in_progress`);
   const { clock } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
   const { task } = await ask<Schemas['TaskDetail']>(
@@ -141,6 +143,25 @@ async function agree(page: Page): Promise<Schemas['RetentionTask']> {
   );
   return task;
 }
+
+test('whoever only opens Actions sees two calls to continue, one of them agreed', async ({
+  page,
+}) => {
+  await page.goto('/v2/actions');
+  await settled(page);
+  const first = page.getByRole('list', { name: 'Continue these first' }).getByRole('listitem');
+  await expect(first).toHaveCount(2);
+  await expect(first.nth(0)).toContainText('No answer, Oct 30, 2026');
+  await expect(first.nth(0)).toContainText('Nov 2, 2026');
+  await expect(first.nth(1)).toContainText('Asked to call back, Oct 29, 2026');
+  await expect(first.nth(1)).toContainText('Nov 5, 2026');
+  await expect(page.getByRole('button', { name: /^Agreed calls/ })).toContainText('1');
+  const { rows: found } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?to_continue=true`);
+  expect(found.map(({ agreed }) => agreed)).toEqual([false, true]);
+  // Looking opened no workspace: the examples are everybody's until something changes.
+  const { total } = await ask<Schemas['TaskStatusCounts']>(page, `${W}/tasks/counts`);
+  expect(total).toBe(16);
+});
 
 test('what to continue and its counts are the API’s: another answer, another page', async ({
   page,
@@ -173,10 +194,10 @@ test('what to continue and its counts are the API’s: another answer, another p
   await page.reload();
   await settled(page);
   const first = page.getByRole('list', { name: 'Continue these first' }).getByRole('listitem');
-  await expect(first).toHaveCount(1);
-  await expect(first).toContainText(task.account_id);
-  await expect(first).toContainText('We talked · Plans to leave, Oct 7, 2026');
-  await expect(first).toContainText('Oct 8, 2026, overdue');
+  await expect(first).toHaveCount(2);
+  await expect(first.first()).toContainText(task.account_id);
+  await expect(first.first()).toContainText('We talked · Plans to leave, Oct 7, 2026');
+  await expect(first.first()).toContainText('Oct 8, 2026, overdue');
   await expect(page.getByRole('button', { name: /^Agreed calls/ })).toContainText('41');
   await expect(page.getByRole('button', { name: /^Overdue/ })).toContainText('17');
 });
@@ -196,7 +217,9 @@ for (const lang of LANGS) {
       if (days > 0) await ask(page, `${W}/clock/advance`, { days });
       await page.reload();
       await settled(page);
-      await expect(page.locator('ul[aria-labelledby="continue-title"] li')).toHaveCount(1);
+      const { total } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?to_continue=true`);
+      expect(total).toBeGreaterThan(1);
+      await expect(page.locator('ul[aria-labelledby="continue-title"] li')).toHaveCount(total);
       for (const width of [1440, 768, 375, 320] as const) {
         await page.setViewportSize({ width, height: 900 });
         const where = `${String(days)} days on, ${lang}, ${String(width)} px`;
@@ -210,7 +233,8 @@ for (const lang of LANGS) {
         const tall = await name.evaluateAll((all) =>
           all.map((one) => one.getBoundingClientRect().height),
         );
-        expect.soft([...lines, ...tall.map((h) => (h < 30 ? 1 : 2))], where).toEqual([1, 1]);
+        expect.soft(lines, where).toEqual(lines.map(() => 1));
+        expect.soft(Math.max(...tall), where).toBeLessThan(30);
       }
       if (lang === 'ru') expect(await latinWords(page)).toEqual([]);
       if (lang === 'az') expect(await englishInAzerbaijani(page)).toEqual([]);
