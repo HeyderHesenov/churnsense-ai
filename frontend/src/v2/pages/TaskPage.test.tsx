@@ -904,8 +904,10 @@ describe('the next call after a talk', () => {
     expect(back).toHaveAttribute('href', `${TASK}?id=${completed.task_id}`);
     expect(await screen.findByText('Qiymət barədə.')).toHaveAttribute('translate', 'no');
     const history = screen.getByRole('list', { name: 'Task history' });
-    expect(within(history).getAllByRole('listitem')).toHaveLength(1);
-    expect(history).toHaveTextContent('planned the next call and approved it');
+    const [approved, proposed, ...more] = within(history).getAllByRole('listitem');
+    expect(approved).toHaveTextContent('moved it from Proposed to Approved');
+    expect(proposed).toHaveTextContent('planned the next call');
+    expect(more).toEqual([]);
   });
 
   it.each(['az', 'ru'] as const)('every word of it is in %s', async (lang) => {

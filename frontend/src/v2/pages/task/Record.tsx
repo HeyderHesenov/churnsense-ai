@@ -129,9 +129,7 @@ function eventLine(
   const who = name(event.actor_id);
   switch (event.action) {
     case 'task_proposed':
-      return planned
-        ? t('{0} planned the next call and approved it', who)
-        : t('{0} proposed the task', who);
+      return planned ? t('{0} planned the next call', who) : t('{0} proposed the task', who);
     case 'task_assigned':
       return t('{0} assigned it to {1}', who, name(event.assignee_id));
     case 'task_unassigned':
@@ -167,7 +165,7 @@ export function History({
   people,
 }: {
   taskId: string;
-  /** Planned after a talk: whoever chose the day approved it by the same act, in one line. */
+  /** Planned after a talk: whoever chose the day approved it too, and each has its own line. */
   planned: boolean;
   people: ReadonlyMap<string, string>;
 }) {
@@ -183,25 +181,20 @@ export function History({
         </ErrorState>
       ) : (
         <ol reversed aria-labelledby="history-title" className={styles.history}>
-          {events.data.events
-            .filter((event) => !(planned && event.to_status === 'approved'))
-            .toReversed()
-            .map((event) => (
-              <li key={event.event_id}>
-                <time dateTime={event.occurred_at}>
-                  {shortDate(event.occurred_at.slice(0, 10))}
-                </time>
-                <div>
-                  {eventLine(event, people, planned)}
-                  <Try event={event} />
-                  {event.reason && (
-                    <span className={styles.quote} translate="no">
-                      {event.reason}
-                    </span>
-                  )}
-                </div>
-              </li>
-            ))}
+          {events.data.events.toReversed().map((event) => (
+            <li key={event.event_id}>
+              <time dateTime={event.occurred_at}>{shortDate(event.occurred_at.slice(0, 10))}</time>
+              <div>
+                {eventLine(event, people, planned)}
+                <Try event={event} />
+                {event.reason && (
+                  <span className={styles.quote} translate="no">
+                    {event.reason}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
         </ol>
       )}
     </Card>

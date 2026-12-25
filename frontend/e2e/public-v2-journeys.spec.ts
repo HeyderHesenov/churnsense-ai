@@ -190,9 +190,10 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   await expect(step(page).getByRole('heading')).toHaveText('Approved, ready to call');
   await expect(page.locator('main')).toContainText(`Next call ${written(monday)}`);
   const history = page.locator('ol[aria-labelledby="history-title"] > li');
-  await expect(history).toHaveCount(2);
-  await expect(history.first()).toContainText('assigned it to Demo CSM 1');
-  await expect(history.last()).toContainText('planned the next call and approved it');
+  await expect(history).toHaveCount(3);
+  await expect(history.first()).toContainText('moved it from Proposed to Approved');
+  await expect(history.nth(1)).toContainText('assigned it to Demo CSM 1');
+  await expect(history.last()).toContainText('planned the next call');
   await page.getByRole('link', { name: `Last time, ${on}: We talked · Not sure yet` }).click();
   await expect(page).toHaveURL(`/v2/actions/task?id=${taskA}`);
   await expect(step(page)).toContainText('We talked · Not sure yet');

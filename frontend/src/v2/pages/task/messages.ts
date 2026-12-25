@@ -156,9 +156,9 @@ export const TASK: Messages = {
     'Она начинается с разговора, поэтому старые данные ей не мешают.',
   ],
   'Last time, {0}: {1}': ['Əvvəlki dəfə, {0}: {1}', 'В прошлый раз, {0}: {1}'],
-  '{0} planned the next call and approved it': [
-    '{0} növbəti zəngi planlaşdırdı və təsdiqlədi',
-    '{0}: следующий звонок запланирован и утверждён',
+  '{0} planned the next call': [
+    '{0} növbəti zəngi planlaşdırdı',
+    '{0}: следующий звонок запланирован',
   ],
   'The call was due {0}, {1} {1|day|days} ago': [
     'Zəng {0} üçün nəzərdə tutulmuşdu, üstündən {1} gün keçib',

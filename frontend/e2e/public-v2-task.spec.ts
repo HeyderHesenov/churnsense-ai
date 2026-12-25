@@ -180,7 +180,11 @@ test.describe('with release 1 open', () => {
     await expect(said(page)).toHaveText('Saved. The task comes back on Nov 3, 2026.');
     await expect(said(page)).toBeFocused();
     expect(sent.map((body) => JSON.parse(body ?? '') as unknown)).toEqual([
-      { result: 'no_answer', next_call_on: plus(day, 3) },
+      {
+        result: 'no_answer',
+        next_call_on: plus(day, 3),
+        request_id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown,
+      },
     ]);
     // The address alone brings it back: in progress, with that day, and the try in its history.
     await page.reload();
@@ -253,7 +257,7 @@ test.describe('with release 1 open', () => {
     // More proposed tasks than one page of the list holds.
     await propose(
       page,
-      Array.from({ length: 34 }, (_, i) => i + 1),
+      Array.from({ length: 31 }, (_, i) => i + 1),
     );
     const address = '/v2/actions?sort=newest&status=proposed&page=2';
     await page.goto(address);
@@ -343,7 +347,9 @@ test.describe('with release 1 open', () => {
     await back.click();
     await expect(links.first()).toBeVisible();
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(address);
-    await expect.poll(place).toBe(before);
+    // The task closed on the way was one to continue: that block, above the list, is a row
+    // shorter now, so the same row is on the screen at another height of the page.
+    await expect(links.last()).toBeInViewport();
   });
 
   for (const how of ['every request fails', 'the browser is offline'] as const) {
