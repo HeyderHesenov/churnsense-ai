@@ -86,6 +86,7 @@ def capture(folder: Path) -> dict[str, Any]:
         "status": status,
         "counts": get("/tasks/counts"),
         "tasks": tasks,
+        "week": get("/events", calls_only=True),
         "completedDetail": get(f"/tasks/{completed['task_id']}"),
         "proposedDetail": get(f"/tasks/{proposed['task_id']}"),
         "proposedEvents": get(f"/tasks/{proposed['task_id']}/events"),

@@ -187,6 +187,7 @@ class TaskStatusCounts(_Model):
     dismissed: int = Field(ge=0)
     cancelled: int = Field(ge=0)
     agreed: int = Field(ge=0, description="Open tasks whose day was agreed with the customer.")
+    agreed_overdue: int = Field(ge=0, description="Agreed calls whose day has passed.")
     overdue: int = Field(ge=0, description="Open tasks whose day has passed.")
 
     @model_validator(mode="after")

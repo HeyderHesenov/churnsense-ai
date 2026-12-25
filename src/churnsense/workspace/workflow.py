@@ -334,6 +334,18 @@ _AGREED: Final = (
     f"ELSE {_LAST_RESULT} = 'call_back' END)"
 )
 _OVERDUE: Final = f"({_IS_OPEN} AND COALESCE({_CALL_DAY} < :today, 0))"
+#: SQL over ``task_events AS e``. The day of an event, as its stamp in UTC keeps it.
+_EVENT_DAY: Final = "substr(json_extract(e.record, '$.occurred_at'), 1, 10)"
+_RESULT: Final = "json_extract(e.record, '$.result')"
+#: Whom the event's task was assigned to at that moment, from the task's own history.
+_ASSIGNED_THEN: Final = (
+    "(SELECT json_extract(a.record, '$.assignee_id') FROM task_events AS a "
+    "WHERE a.task_id = e.task_id AND a.sequence <= e.sequence "
+    "AND json_extract(a.record, '$.action') IN ('task_assigned', 'task_unassigned') "
+    "ORDER BY a.sequence DESC LIMIT 1)"
+)
+#: The days a period of events covers when the request names none: today and the six before it.
+EVENT_DAYS: Final = 7
 _NEXT_CALL: Final = "(tasks.next_call_on IS NOT NULL OR tasks.follows IS NOT NULL)"
 _TO_CONTINUE: Final = f"({_OVERDUE} OR ({_IS_OPEN} AND {_NEXT_CALL} AND {_CALL_DAY} <= :friday))"
 _ORDER: Final[dict[m3.TaskSortKey, str]] = {
@@ -835,6 +847,69 @@ class WorkflowService:
 
         return self.store.read(work)
 
+    def events(self, query: m3.EventQuery) -> m3.PeriodEventPage:
+        """The events of every task in a period, newest first, and its calls counted whole."""
+
+        def work(connection: sqlite3.Connection) -> m3.PeriodEventPage:
+            last = query.last_day or self._today(connection)
+            first = query.first_day or last - timedelta(days=EVENT_DAYS - 1)
+            source = (
+                "FROM task_events AS e JOIN tasks ON tasks.task_id = e.task_id "
+                f"WHERE {_EVENT_DAY} BETWEEN :first AND :last"
+            )
+            period = {"first": first.isoformat(), "last": last.isoformat()}
+            found: Counter[tuple[str, str | None]] = Counter()
+            for row in connection.execute(
+                f"SELECT {_RESULT} AS result, json_extract(e.record, '$.said') AS said, "
+                f"COUNT(*) AS n {source} AND {_RESULT} IS NOT NULL GROUP BY result, said",
+                period,
+            ):
+                found[row["result"], row["said"]] = row["n"]
+            accounts = connection.execute(
+                f"SELECT COUNT(DISTINCT tasks.account_id) {source} AND {_RESULT} = 'talked'",
+                period,
+            ).fetchone()[0]
+            by_result = {
+                r: sum(n for (result, _), n in found.items() if result == r)
+                for r in m3.CallResultCounts.model_fields
+            }
+            listed = f"{source} AND {_RESULT} IS NOT NULL" if query.calls_only else source
+            total = connection.execute(f"SELECT COUNT(*) {listed}", period).fetchone()[0]
+            pages, page = _pages(total, query.page, query.page_size)
+            rows = connection.execute(
+                f"SELECT e.record, tasks.account_id, {_ASSIGNED_THEN} AS assigned_to {listed} "
+                "ORDER BY json_extract(e.record, '$.occurred_at') DESC, e.task_id, "
+                "e.sequence DESC LIMIT :limit OFFSET :offset",
+                {**period, "limit": query.page_size, "offset": (page - 1) * query.page_size},
+            ).fetchall()
+            return m3.PeriodEventPage(
+                first_day=first,
+                last_day=last,
+                calls_only=query.calls_only,
+                calls=m3.CallCounts(
+                    total=sum(by_result.values()),
+                    accounts_talked_to=accounts,
+                    by_result=m3.CallResultCounts(**by_result),
+                    by_said=m3.CustomerSaidCounts(
+                        **{s: found["talked", s] for s in m3.CustomerSaidCounts.model_fields}
+                    ),
+                ),
+                total=total,
+                page=page,
+                page_size=query.page_size,
+                pages=pages,
+                rows=tuple(
+                    m3.PeriodEvent(
+                        account_id=r["account_id"],
+                        assigned_to=None if r["assigned_to"] is None else UUID(r["assigned_to"]),
+                        event=_load(m3.TaskAuditEvent, r["record"]),
+                    )
+                    for r in rows
+                ),
+            )
+
+        return self.store.read(work)
+
     def tasks(self, query: m3.TaskListQuery) -> m3.TaskPage:
         where: list[str] = ["1 = 1"]
         values: dict[str, object] = {}
@@ -907,12 +982,14 @@ class WorkflowService:
                 counts[row["status"]] = row["n"]
             calls = connection.execute(
                 f"SELECT COALESCE(SUM({_AGREED}), 0) AS agreed, "
+                f"COALESCE(SUM({_AGREED} AND {_OVERDUE}), 0) AS agreed_overdue, "
                 f"COALESCE(SUM({_OVERDUE}), 0) AS overdue FROM tasks",
                 _days(self._today(connection)),
             ).fetchone()
             return wf.TaskStatusCounts(
                 total=sum(counts.values()),
                 agreed=calls["agreed"],
+                agreed_overdue=calls["agreed_overdue"],
                 overdue=calls["overdue"],
                 **counts,
             )

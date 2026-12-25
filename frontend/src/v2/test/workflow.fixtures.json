@@ -57,6 +57,7 @@
     "dismissed": 1,
     "cancelled": 1,
     "agreed": 1,
+    "agreed_overdue": 0,
     "overdue": 0
   },
   "tasks": {
@@ -1053,6 +1054,131 @@
     "notes": [
       "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
       "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task."
+    ]
+  },
+  "week": {
+    "first_day": "2026-10-25",
+    "last_day": "2026-10-31",
+    "calls_only": true,
+    "calls": {
+      "total": 5,
+      "accounts_talked_to": 3,
+      "by_result": {
+        "talked": 3,
+        "call_back": 1,
+        "no_answer": 1
+      },
+      "by_said": {
+        "plans_to_stay": 1,
+        "not_sure": 1,
+        "plans_to_leave": 1
+      }
+    },
+    "total": 5,
+    "page": 1,
+    "page_size": 25,
+    "pages": 1,
+    "rows": [
+      {
+        "account_id": "DEMO-ACC-000048",
+        "assigned_to": "bd817c01-b88f-587b-aaba-3be22dd24132",
+        "event": {
+          "event_id": "35d69511-9ba6-50cf-8c81-eedb54817974",
+          "task_id": "f5f93dad-b759-531b-9322-82186a56b883",
+          "sequence": 5,
+          "action": "contact_tried",
+          "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "occurred_at": "2026-10-30T14:04:00Z",
+          "from_status": null,
+          "to_status": null,
+          "assignee_id": null,
+          "previous_assignee_id": null,
+          "reason": null,
+          "result": "no_answer",
+          "said": null,
+          "next_call_on": "2026-11-02"
+        }
+      },
+      {
+        "account_id": "DEMO-ACC-000107",
+        "assigned_to": "1fffb8af-b46e-5722-a6bc-c797d1863812",
+        "event": {
+          "event_id": "25bc03b3-b60c-5cef-b2d5-cc2dcc2d0fe4",
+          "task_id": "d5a704d8-34fd-5f12-a293-97430f5880fe",
+          "sequence": 6,
+          "action": "contact_tried",
+          "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "occurred_at": "2026-10-30T14:03:00Z",
+          "from_status": null,
+          "to_status": null,
+          "assignee_id": null,
+          "previous_assignee_id": null,
+          "reason": "The price is too high (synthetic).",
+          "result": "talked",
+          "said": "plans_to_leave",
+          "next_call_on": null
+        }
+      },
+      {
+        "account_id": "DEMO-ACC-000014",
+        "assigned_to": "df2386d4-3ccf-52c8-b974-35c989671658",
+        "event": {
+          "event_id": "f3984840-44af-5539-b956-3961f0d49fed",
+          "task_id": "36b66211-5e1b-5180-8fd9-b4b6dd117c9b",
+          "sequence": 5,
+          "action": "contact_tried",
+          "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "occurred_at": "2026-10-29T14:05:00Z",
+          "from_status": null,
+          "to_status": null,
+          "assignee_id": null,
+          "previous_assignee_id": null,
+          "reason": "Asked for a call on Thursday (synthetic).",
+          "result": "call_back",
+          "said": null,
+          "next_call_on": "2026-11-05"
+        }
+      },
+      {
+        "account_id": "DEMO-ACC-000015",
+        "assigned_to": "df2386d4-3ccf-52c8-b974-35c989671658",
+        "event": {
+          "event_id": "c9be879a-0748-53d0-a4dc-70523f0569a9",
+          "task_id": "04fd6b54-25de-5483-8465-ab7fcb1ab395",
+          "sequence": 6,
+          "action": "contact_tried",
+          "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "occurred_at": "2026-10-29T14:02:00Z",
+          "from_status": null,
+          "to_status": null,
+          "assignee_id": null,
+          "previous_assignee_id": null,
+          "reason": "Waiting for next year's budget (synthetic).",
+          "result": "talked",
+          "said": "not_sure",
+          "next_call_on": null
+        }
+      },
+      {
+        "account_id": "DEMO-ACC-000024",
+        "assigned_to": "bd817c01-b88f-587b-aaba-3be22dd24132",
+        "event": {
+          "event_id": "f9cc62aa-cd7d-5a8c-818d-1854b1f6d5e6",
+          "task_id": "38a54e59-eaef-559c-8475-8eff48d481ff",
+          "sequence": 5,
+          "action": "contact_tried",
+          "actor_id": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
+          "occurred_at": "2026-10-28T14:01:00Z",
+          "from_status": null,
+          "to_status": null,
+          "assignee_id": null,
+          "previous_assignee_id": null,
+          "reason": "They want to renew (synthetic).",
+          "result": "talked",
+          "said": "plans_to_stay",
+          "next_call_on": null
+        }
+      }
     ]
   },
   "completedDetail": {

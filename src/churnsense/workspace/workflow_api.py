@@ -85,7 +85,14 @@ STORAGE_BUSY: Final = "The local workflow database is busy. Try again in a momen
 #: The GET routes that read a whole table or the whole synthetic book: the ``query`` budget.
 QUERY_PATHS: Final = frozenset(
     f"{PREFIX}{p}"
-    for p in ("/tasks", "/outcomes", "/outcome-windows", "/coverage", "/retention-metrics")
+    for p in (
+        "/tasks",
+        "/events",
+        "/outcomes",
+        "/outcome-windows",
+        "/coverage",
+        "/retention-metrics",
+    )
 )
 
 
@@ -328,6 +335,38 @@ def tasks(
 def task_counts(svc: Service) -> wf.TaskStatusCounts:
     """How many tasks are in each status, and how many calls are agreed or overdue."""
     return svc.task_counts()
+
+
+@routes.get(
+    "/events",
+    response_model=m3.PeriodEventPage,
+    responses=_ERRORS,
+    dependencies=[Depends(_known_parameters(frozenset(m3.EventQuery.model_fields)))],
+)
+def events(
+    svc: Service,
+    first_day: m3.IsoDate | None = None,
+    last_day: m3.IsoDate | None = None,
+    calls_only: bool = False,
+    page: _PAGE = 1,
+    page_size: _PAGE_SIZE = m3.DEFAULT_PAGE_SIZE,
+) -> m3.PeriodEventPage:
+    """What happened in every task between two days, both included, newest first, and its calls
+    counted over the whole period: by result, and by what the customer said about staying.
+
+    Without the two days: the 7 days that end on the simulated date. ``calls_only`` lists only
+    the events that record how a call went. What a customer said is not an outcome."""
+    query = _validated(
+        m3.EventQuery,
+        {
+            "first_day": first_day,
+            "last_day": last_day,
+            "calls_only": calls_only,
+            "page": page,
+            "page_size": page_size,
+        },
+    )
+    return svc.events(query)
 
 
 @routes.post("/tasks", response_model=m3.TaskDetail, status_code=201, responses=_ERRORS)

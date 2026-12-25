@@ -381,8 +381,8 @@ there, the V1 pages list that dataset's customers, exactly as `make api` does.
   reviewer, fictional assignees, a local file, a simulated date. Nothing is sent to a
   customer, no integration exists, and the synthetic outcomes are illustrative only, not
   real customer results. Experiment results are descriptive, never causal.
-- Of the workflow's routes, only the five reads of a whole table or of the whole book
-  (`/tasks`, `/outcomes`, `/outcome-windows`, `/coverage`, `/retention-metrics`) spend
+- Of the workflow's routes, only the six reads of a whole table or of the whole book
+  (`/tasks`, `/events`, `/outcomes`, `/outcome-windows`, `/coverage`, `/retention-metrics`) spend
   the API's `query` budget. The writes (tasks, outcomes, experiments, assignments, the
   date) have no per-route budget of their own: they answer only on the loopback, and
   the API's body-size limit and its cap on requests in flight still hold for them.

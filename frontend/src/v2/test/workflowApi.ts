@@ -14,6 +14,7 @@ import type {
   FactPage,
   FactWindows,
   LinkCandidates,
+  PeriodEventPage,
   RetentionMeasures,
   TaskCounts,
   TaskDetail,
@@ -30,6 +31,7 @@ interface Fixtures {
   status: WorkflowStatus;
   counts: TaskCounts;
   tasks: TaskPage;
+  week: PeriodEventPage;
   completedDetail: TaskDetail;
   proposedDetail: TaskDetail;
   /** The task a planned next call is answered with. */
@@ -80,6 +82,7 @@ export function workflowApi(sent: Sent[] = [], data: Fixtures = fx()) {
     http.get(`${W}/status`, () => json(data.status)),
     http.get(`${W}/tasks/counts`, () => json(data.counts)),
     http.get(`${W}/tasks`, () => json(data.tasks)),
+    http.get(`${W}/events`, () => json(data.week)),
     http.get(`${W}/tasks/:id/events`, ({ params }) =>
       json(
         params.id === data.completedDetail.task.task_id
