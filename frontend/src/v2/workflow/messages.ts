@@ -5,6 +5,7 @@
  * notes of its responses. A server sentence is translated only when the API
  * sent exactly this English; anything else is shown as sent, marked as English.
  */
+import { V25_WORDS } from '../../app/words';
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
 import { V2_SHARED } from '../messages';
@@ -19,7 +20,9 @@ export const WORKFLOW: Messages = {
   ],
   'The synthetic snapshot of {0} is {1} {1|day|days} old on the simulated date, past the {2}-day limit, so nothing new can be proposed or enrolled here. Everything already recorded stays readable.':
     [
-      '{0} tarixli sintetik vəziyyət simulyasiya tarixində {1} gün köhnədir və {2} günlük həddi keçib, ona görə burada yeni heç nə təklif edilə və ya qeydiyyata alına bilməz. Artıq qeyd olunanların hamısı oxunaqlı qalır.',
+      V25_WORDS
+        ? '{0} tarixli sintetik vəziyyət simulyasiya tarixində {1} gün köhnədir və {2} günlük həddi keçib, ona görə burada yeni heç nə təklif etmək və heç bir hesabı qoşmaq olmur. Artıq qeyd olunanların hamısı oxunaqlı qalır.'
+        : '{0} tarixli sintetik vəziyyət simulyasiya tarixində {1} gün köhnədir və {2} günlük həddi keçib, ona görə burada yeni heç nə təklif edilə və ya qeydiyyata alına bilməz. Artıq qeyd olunanların hamısı oxunaqlı qalır.',
       'Синтетическому срезу от {0} на моделируемую дату {1} {1|день|дня|дней}, это больше предела в {2} {2|день|дня|дней}, поэтому здесь ничего нового нельзя предложить или включить. Всё уже записанное остаётся доступным для чтения.',
     ],
   'Simulated date {0}': ['Simulyasiya tarixi {0}', 'Моделируемая дата {0}'],
@@ -44,7 +47,7 @@ export const WORKFLOW: Messages = {
       'Плейбук — подсказка для человека. Клиенту ничего не отправляется, скидки и кампании не применяются, и работа не начинается, пока человек не одобрит задачу.',
     ],
   'An order in time, not an effect.': [
-    'Zamanda ardıcıllıq, təsir deyil.',
+    V25_WORDS ? 'Bu, təsir yox, zaman ardıcıllığıdır.' : 'Zamanda ardıcıllıq, təsir deyil.',
     'Порядок во времени, а не эффект.',
   ],
   'A link records that a completed task came before an observed outcome of the same account. It does not show that the task changed the outcome, and it is not revenue saved or churn avoided.':
@@ -160,21 +163,37 @@ export const WORKFLOW: Messages = {
     'Это противоречит уже существующей записи.',
   ],
   'Enrollment must start on or after the workflow’s date.': [
-    'Qeydiyyat iş axınının tarixində və ya ondan sonra başlamalıdır.',
-    'Включение должно начинаться в дату процесса или позже.',
+    V25_WORDS
+      ? 'Hesabların qoşulması iş axınının tarixində və ya ondan sonra başlamalıdır.'
+      : 'Qeydiyyat iş axınının tarixində və ya ondan sonra başlamalıdır.',
+    V25_WORDS
+      ? 'Набор должен начинаться в дату процесса или позже.'
+      : 'Включение должно начинаться в дату процесса или позже.',
   ],
   'No account was enrolled: some are not eligible. Each reason is listed below.': [
-    'Heç bir hesab qeydiyyata alınmadı: bəziləri uyğun deyil. Hər səbəb aşağıda göstərilib.',
+    V25_WORDS
+      ? 'Heç bir hesab qoşulmadı: bəziləri uyğun deyil. Hər səbəb aşağıda göstərilib.'
+      : 'Heç bir hesab qeydiyyata alınmadı: bəziləri uyğun deyil. Hər səbəb aşağıda göstərilib.',
     'Ни один аккаунт не включён: некоторые не подходят. Каждая причина указана ниже.',
   ],
   'No account was enrolled: some are already in this experiment version.': [
-    'Heç bir hesab qeydiyyata alınmadı: bəziləri artıq bu eksperiment versiyasındadır.',
+    V25_WORDS
+      ? 'Heç bir hesab qoşulmadı: bəziləri artıq bu eksperiment versiyasındadır.'
+      : 'Heç bir hesab qeydiyyata alınmadı: bəziləri artıq bu eksperiment versiyasındadır.',
     'Ни один аккаунт не включён: некоторые уже есть в этой версии эксперимента.',
   ],
-  'Enrollment has not started yet.': ['Qeydiyyat hələ başlamayıb.', 'Включение ещё не началось.'],
-  'Enrollment has ended.': ['Qeydiyyat bitib.', 'Включение завершено.'],
+  'Enrollment has not started yet.': [
+    V25_WORDS ? 'Hesabların qoşulması hələ başlamayıb.' : 'Qeydiyyat hələ başlamayıb.',
+    V25_WORDS ? 'Набор ещё не начался.' : 'Включение ещё не началось.',
+  ],
+  'Enrollment has ended.': [
+    V25_WORDS ? 'Hesabların qoşulması bitib.' : 'Qeydiyyat bitib.',
+    V25_WORDS ? 'Набор завершён.' : 'Включение завершено.',
+  ],
   'Only the newest version of an experiment enrolls accounts.': [
-    'Hesabları yalnız eksperimentin ən yeni versiyası qeydiyyata alır.',
+    V25_WORDS
+      ? 'Hesabları yalnız eksperimentin ən yeni versiyası qoşur.'
+      : 'Hesabları yalnız eksperimentin ən yeni versiyası qeydiyyata alır.',
     'Аккаунты включает только самая новая версия эксперимента.',
   ],
   'The analysis date is before the assignments.': [
@@ -411,8 +430,12 @@ export const WORKFLOW: Messages = {
   'How these are measured': ['Bunlar necə ölçülür', 'Как это измеряется'],
   Experiments: ['Eksperimentlər', 'Эксперименты'],
   'Declared before enrollment · arms assigned by the server · descriptive': [
-    'Qeydiyyatdan əvvəl elan olunur · qrupları server təyin edir · təsviri',
-    'Объявлены до включения · группы назначает сервер · описательно',
+    V25_WORDS
+      ? 'Hesablar qoşulmazdan əvvəl elan olunur · qrupları server təyin edir · təsviri'
+      : 'Qeydiyyatdan əvvəl elan olunur · qrupları server təyin edir · təsviri',
+    V25_WORDS
+      ? 'Объявлены до набора · группы назначает сервер · описательно'
+      : 'Объявлены до включения · группы назначает сервер · описательно',
   ],
   Experiment: ['Eksperiment', 'Эксперимент'],
   'Loading the experiments…': ['Eksperimentlər yüklənir…', 'Загрузка экспериментов…'],
@@ -422,7 +445,7 @@ export const WORKFLOW: Messages = {
   ],
   Objective: ['Məqsəd', 'Цель'],
   Hypothesis: ['Fərziyyə', 'Гипотеза'],
-  Enrollment: ['Qeydiyyat', 'Включение'],
+  Enrollment: V25_WORDS ? ['Hesabların qoşulması', 'Набор'] : ['Qeydiyyat', 'Включение'],
   '{0} {0|day|days} after assignment': [
     'Təyinatdan {0} gün sonra',
     'Через {0} {0|день|дня|дней} после назначения',
@@ -432,18 +455,23 @@ export const WORKFLOW: Messages = {
     '{0} · kontrol {1}, müdaxilə {2}',
     '{0} · контроль {1}, воздействие {2}',
   ],
-  'Accounts to enroll': ['Qeydiyyata alınacaq hesablar', 'Аккаунтов для включения'],
+  'Accounts to enroll': [
+    V25_WORDS ? 'Qoşulacaq hesablar' : 'Qeydiyyata alınacaq hesablar',
+    V25_WORDS ? 'Сколько аккаунтов включить' : 'Аккаунтов для включения',
+  ],
   'Enroll the next eligible accounts': [
-    'Növbəti uyğun hesabları qeydiyyata al',
+    V25_WORDS ? 'Növbəti uyğun hesabları qoş' : 'Növbəti uyğun hesabları qeydiyyata al',
     'Включить следующие подходящие аккаунты',
   ],
   'Generate synthetic outcomes': ['Sintetik nəticələr yarat', 'Создать синтетические исходы'],
   '{0} eligible {0|account|accounts} not yet enrolled.': [
-    '{0} uyğun hesab hələ qeydiyyata alınmayıb.',
+    V25_WORDS ? '{0} uyğun hesab hələ qoşulmayıb.' : '{0} uyğun hesab hələ qeydiyyata alınmayıb.',
     '{0} {0|подходящий аккаунт|подходящих аккаунта|подходящих аккаунтов} ещё не включено.',
   ],
   '{0} {0|account|accounts} enrolled; the server assigned each arm at random.': [
-    '{0} hesab qeydiyyata alındı; server hər birinin qrupunu təsadüfi təyin etdi.',
+    V25_WORDS
+      ? '{0} hesab qoşuldu; server hər birinin qrupunu təsadüfi təyin etdi.'
+      : '{0} hesab qeydiyyata alındı; server hər birinin qrupunu təsadüfi təyin etdi.',
     'Включено {0} {0|аккаунт|аккаунта|аккаунтов}; сервер назначил каждому группу случайно.',
   ],
   '{0} recorded, {1} left missing on purpose, {2} not yet matured, {3} already recorded.': [
@@ -480,9 +508,18 @@ export const WORKFLOW: Messages = {
     'Встреча-проверка, которую проводит человек (моделируется; ничего не отправляется).',
   ],
   Name: ['Ad', 'Название'],
-  'Enrollment starts': ['Qeydiyyat başlayır', 'Начало включения'],
-  'Enrollment ends': ['Qeydiyyat bitir', 'Конец включения'],
-  'Outcome window, days': ['Nəticə pəncərəsi, gün', 'Окно исхода, дней'],
+  'Enrollment starts': [
+    V25_WORDS ? 'Qoşulma başlayır' : 'Qeydiyyat başlayır',
+    V25_WORDS ? 'Начало набора' : 'Начало включения',
+  ],
+  'Enrollment ends': [
+    V25_WORDS ? 'Qoşulma bitir' : 'Qeydiyyat bitir',
+    V25_WORDS ? 'Конец набора' : 'Конец включения',
+  ],
+  'Outcome window, days': [
+    V25_WORDS ? 'Nəticə neçə gün gözlənilir' : 'Nəticə pəncərəsi, gün',
+    V25_WORDS ? 'Сколько дней ждать исхода' : 'Окно исхода, дней',
+  ],
   'Control share': ['Kontrol payı', 'Доля контроля'],
   '{0}% control': ['{0}% kontrol', '{0}% контроль'],
   'Declare the experiment': ['Eksperimenti elan et', 'Объявить эксперимент'],
@@ -515,7 +552,9 @@ export const WORKFLOW: Messages = {
   Window: ['Pəncərə', 'Окно'],
   Source: ['Mənbə', 'Источник'],
   'Tasks and outcomes, in time': [
-    'Tapşırıqlar və nəticələr, zamanda',
+    V25_WORDS
+      ? 'Tapşırıqlar və nəticələr, zaman ardıcıllığı ilə'
+      : 'Tapşırıqlar və nəticələr, zamanda',
     'Задачи и исходы во времени',
   ],
   '{0} {0|link|links}': ['{0} əlaqə', '{0} {0|связь|связи|связей}'],
@@ -555,12 +594,16 @@ export const WORKFLOW: Messages = {
     ],
   'Moved to {0}.': ['Status dəyişdi: {0}.', 'Статус изменён: {0}.'],
   'Newest version: the one that enrolls': [
-    'Ən yeni versiya: hesabları bu qeydiyyata alır',
+    V25_WORDS
+      ? 'Ən yeni versiya: hesabları bu versiya qoşur'
+      : 'Ən yeni versiya: hesabları bu qeydiyyata alır',
     'Новейшая версия: включает аккаунты именно она',
   ],
   'No account was enrolled: some already have an experiment assignment whose outcome window overlaps this one.':
     [
-      'Heç bir hesab qeydiyyata alınmadı: bəzilərinin nəticə pəncərəsi bununla üst-üstə düşən başqa eksperiment təyinatı var.',
+      V25_WORDS
+        ? 'Heç bir hesab qoşulmadı: bəzilərinin nəticə pəncərəsi bununla üst-üstə düşən başqa eksperiment təyinatı var.'
+        : 'Heç bir hesab qeydiyyata alınmadı: bəzilərinin nəticə pəncərəsi bununla üst-üstə düşən başqa eksperiment təyinatı var.',
       'Ни один аккаунт не включён: у некоторых уже есть назначение в эксперимент, окно исхода которого пересекается с этим.',
     ],
   'No assignment in this arm has matured yet.': [
@@ -587,7 +630,9 @@ export const WORKFLOW: Messages = {
     ],
   'Only the newest version enrolls accounts. This one is kept exactly as it was declared, with its assignments and outcomes.':
     [
-      'Hesabları yalnız ən yeni versiya qeydiyyata alır. Bu versiya təyinatları və nəticələri ilə birlikdə elan olunduğu kimi saxlanılır.',
+      V25_WORDS
+        ? 'Hesabları yalnız ən yeni versiya qoşur. Bu versiya təyinatları və nəticələri ilə birlikdə elan olunduğu kimi saxlanılır.'
+        : 'Hesabları yalnız ən yeni versiya qeydiyyata alır. Bu versiya təyinatları və nəticələri ilə birlikdə elan olunduğu kimi saxlanılır.',
       'Аккаунты включает только новейшая версия. Эта сохранена в точности такой, какой была объявлена, со своими назначениями и исходами.',
     ],
   'Outcome records that match no assignment’s account and outcome window, and are not in this analysis: {0}.':
@@ -633,12 +678,20 @@ export const WORKFLOW: Messages = {
       'Окно исхода не совпадает с окном исхода назначения. Верные даты указаны в причине ниже.',
     ],
   'The outcome’s currency is not the currency of the account’s baseline when it was enrolled.': [
-    'Nəticənin valyutası hesabın qeydiyyat anındakı baza valyutası deyil.',
-    'Валюта исхода не совпадает с базовой валютой аккаунта на момент включения.',
+    V25_WORDS
+      ? 'Nəticənin valyutası hesabın qoşulduğu andakı baza valyutası deyil.'
+      : 'Nəticənin valyutası hesabın qeydiyyat anındakı baza valyutası deyil.',
+    V25_WORDS
+      ? 'Валюта исхода не совпадает с базовой валютой аккаунта на тот момент, когда его включили.'
+      : 'Валюта исхода не совпадает с базовой валютой аккаунта на момент включения.',
   ],
   'The outcome’s starting MRR is not the account’s baseline MRR from when it was enrolled.': [
-    'Nəticənin başlanğıc MRR-i hesabın qeydiyyat anındakı baza MRR-i deyil.',
-    'Начальный MRR исхода не совпадает с базовым MRR аккаунта на момент включения.',
+    V25_WORDS
+      ? 'Nəticənin başlanğıc MRR-i hesabın qoşulduğu andakı baza MRR-i deyil.'
+      : 'Nəticənin başlanğıc MRR-i hesabın qeydiyyat anındakı baza MRR-i deyil.',
+    V25_WORDS
+      ? 'Начальный MRR исхода не совпадает с базовым MRR аккаунта на тот момент, когда его включили.'
+      : 'Начальный MRR исхода не совпадает с базовым MRR аккаунта на момент включения.',
   ],
   'That playbook is not in the catalog. Reload the page to see the playbooks that apply now.': [
     'Bu iş planı kataloqda yoxdur. İndi uyğun gələn iş planlarını görmək üçün səhifəni yeniləyin.',
@@ -676,7 +729,9 @@ export const WORKFLOW: Messages = {
   ],
   'The new version enrolls from now on. Version {0} and those before it stay readable exactly as they were, with their assignments and outcomes, and enroll no one.':
     [
-      'Bundan sonra hesabları yeni versiya qeydiyyata alır. Versiya {0} və ondan əvvəlkilər təyinatları və nəticələri ilə olduğu kimi oxunaqlı qalır və heç kimi qeydiyyata almır.',
+      V25_WORDS
+        ? 'Bundan sonra hesabları yeni versiya qoşur. Versiya {0} və ondan əvvəlkilər təyinatları və nəticələri ilə olduğu kimi oxunaqlı qalır və heç bir hesabı qoşmur.'
+        : 'Bundan sonra hesabları yeni versiya qeydiyyata alır. Versiya {0} və ondan əvvəlkilər təyinatları və nəticələri ilə olduğu kimi oxunaqlı qalır və heç kimi qeydiyyata almır.',
       'Отныне аккаунты включает новая версия. Версия {0} и предыдущие остаются доступными для чтения в точности такими, какими были, со своими назначениями и исходами, и никого не включают.',
     ],
   'The outcome window ended on or before the measurement date, and the outcome was observed on or before it.':
@@ -694,11 +749,16 @@ export const WORKFLOW: Messages = {
   ],
   'This evidence is more than {0} {0|day|days} old on the simulated date. It stays readable, but no new task is proposed and no account is enrolled on it.':
     [
-      'Bu sübut simulyasiya tarixində {0} gündən köhnədir. O, oxunaqlı qalır, lakin ona əsasən yeni tapşırıq təklif olunmur və heç bir hesab qeydiyyata alınmır.',
+      V25_WORDS
+        ? 'Bu sübut simulyasiya tarixində {0} gündən köhnədir. O, oxunaqlı qalır, lakin ona əsasən yeni tapşırıq təklif olunmur və heç bir hesab qoşulmur.'
+        : 'Bu sübut simulyasiya tarixində {0} gündən köhnədir. O, oxunaqlı qalır, lakin ona əsasən yeni tapşırıq təklif olunmur və heç bir hesab qeydiyyata alınmır.',
       'На моделируемую дату этим данным больше {0} {0|дня|дней|дней}. Они остаются доступными для чтения, но по ним не предлагаются новые задачи и не включаются аккаунты.',
     ],
   Version: ['Versiya', 'Версия'],
-  'Version {0} · enrolls': ['Versiya {0} · qeydiyyata alır', 'Версия {0} · включает'],
+  'Version {0} · enrolls': [
+    V25_WORDS ? 'Versiya {0} · hesabları qoşur' : 'Versiya {0} · qeydiyyata alır',
+    'Версия {0} · включает',
+  ],
   'Version {0} · superseded': ['Versiya {0} · əvəz olunub', 'Версия {0} · заменена'],
   'Version {0}: intention-to-treat description as of {1}': [
     'Versiya {0}: {1} tarixinə ITT prinsipi ilə təsvir',
@@ -870,7 +930,9 @@ export const WORKFLOW_SERVER: Messages = {
   // --- notes the workflow's responses carry ----------------------------------------------
   'Rule evidence and baseline snapshots older than 30 days on the simulated date are stale: they stay visible, but no new task is proposed and no account is enrolled on them.':
     [
-      'Simulyasiya tarixində 30 gündən köhnə qayda sübutları və baza vəziyyətləri köhnəlmiş sayılır: onlar görünür qalır, lakin onlara əsasən yeni tapşırıq təklif olunmur və heç bir hesab qeydiyyata alınmır.',
+      V25_WORDS
+        ? 'Simulyasiya tarixində 30 gündən köhnə qayda sübutları və baza vəziyyətləri köhnəlmiş sayılır: onlar görünür qalır, lakin onlara əsasən yeni tapşırıq təklif olunmur və heç bir hesab qoşulmur.'
+        : 'Simulyasiya tarixində 30 gündən köhnə qayda sübutları və baza vəziyyətləri köhnəlmiş sayılır: onlar görünür qalır, lakin onlara əsasən yeni tapşırıq təklif olunmur və heç bir hesab qeydiyyata alınmır.',
       'Данные правил и базовые срезы старше 30 дней на моделируемую дату считаются устаревшими: они остаются видны, но по ним не предлагаются новые задачи и не включаются аккаунты.',
     ],
   'A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.':

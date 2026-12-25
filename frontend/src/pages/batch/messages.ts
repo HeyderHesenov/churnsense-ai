@@ -7,6 +7,7 @@
  * API; the prototype's in-browser wording is never used. Endpoints, paths,
  * file and column names are placeholders, written as they are.
  */
+import { V25_WORDS } from '../../app/words';
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
 
@@ -71,10 +72,13 @@ export const BATCH: Messages = {
     'Xidmətdəki modelin müqaviləsini yükləmək mümkün olmadı. Onsuz heç nə qiymətləndirilə bilməz.',
     'Не удалось загрузить контракт рабочей модели. Без него ничего нельзя оценить.',
   ],
-  'Choose a CSV file': ['CSV faylı seçin', 'Выберите CSV-файл'],
+  'Choose a CSV file': [
+    V25_WORDS ? 'CSV faylı seç' : 'CSV faylı seçin',
+    V25_WORDS ? 'Выбрать CSV-файл' : 'Выберите CSV-файл',
+  ],
   'Choose a CSV file to score': [
-    'Qiymətləndirmək üçün CSV faylı seçin',
-    'Выберите CSV-файл для оценки',
+    V25_WORDS ? 'Qiymətləndirmək üçün CSV faylı seç' : 'Qiymətləndirmək üçün CSV faylı seçin',
+    V25_WORDS ? 'Выбрать CSV-файл для оценки' : 'Выберите CSV-файл для оценки',
   ],
   'Up to {0} rows, {1} columns and {2}. Columns outside the contract are ignored.': [
     '{0} sətrə, {1} sütuna və {2} həcmə qədər. Müqavilədən kənar sütunlar nəzərə alınmır.',

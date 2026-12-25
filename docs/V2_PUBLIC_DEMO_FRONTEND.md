@@ -56,6 +56,11 @@ apart, with the status filter. An open task whose due date is before the workspa
 how many days it is overdue. The list can be kept to one assignee; the API counts the tasks of
 everybody, so the counts by status are not shown then. "Newest first" is the one list of before.
 
+Release 1 also changes some **words** in Azerbaijani and Russian, for example "Набор" and not
+"Включение" for enrollment. English does not change. A dictionary holds both words side by side
+(`V25_WORDS`, `src/app/words.ts`); `vite.config.ts` writes the choice into the build, so the files
+of a build hold one of the two. `src/test/words.ts` lists what a search must not find.
+
 ## What the public demo says
 
 The home page lists how the demo works, in English, Azerbaijani and Russian:

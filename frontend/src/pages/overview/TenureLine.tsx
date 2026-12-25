@@ -12,7 +12,7 @@ import { Card, CardHeader, Tag } from '../../components/ui/Surface';
 import { ServerText } from '../../components/ui/ServerText';
 import { hiddenText, MIN_CUSTOMERS } from '../../lib/cells';
 import { pct } from '../../lib/format';
-import { level } from '../../lib/labels';
+import { level, tenureLevel } from '../../lib/labels';
 import { wholeMonths } from './copy';
 import { t } from './messages';
 import { scaleTop } from './scale';
@@ -46,7 +46,7 @@ export function tenurePath(buckets: readonly Bucket[], y: (rate: number) => numb
 }
 
 function months(cell: Bucket): string {
-  return t('{0} months', level('tenure', cell.row));
+  return t('{0} months', tenureLevel(cell.row));
 }
 
 function bucketText(cell: Bucket): string {
