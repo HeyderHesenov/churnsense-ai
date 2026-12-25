@@ -3,8 +3,8 @@
  * many calls ended without a talk, and how each call went, newest first. The API counts over
  * the whole period (``GET /workflow/events``), whichever page of the list is shown.
  *
- * What a customer said is not an outcome: it is never made into a rate here, and the page
- * leads to Measure for who really stayed.
+ * What a customer said is not an outcome: it is never made into a rate here, and a link opens
+ * Measure for who really stayed.
  */
 import type { ReactNode } from 'react';
 import { Link } from '../../../app/router';

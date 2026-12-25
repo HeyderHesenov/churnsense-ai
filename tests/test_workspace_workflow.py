@@ -1092,6 +1092,7 @@ def test_the_scenario_shows_a_week_of_work(tmp_path):
         "dismissed": 1,
         "cancelled": 1,
         "agreed": 1,
+        "agreed_overdue": 0,
         "overdue": 0,
     }
     first = service.tasks(m3.TaskListQuery(to_continue=True)).rows
