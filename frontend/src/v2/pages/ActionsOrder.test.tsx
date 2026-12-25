@@ -4,10 +4,10 @@
  * and "Newest first" as before. The API here filters, orders and pages as the real one does
  * (``workflow.py``), so a test sees the rows a wrong request would bring.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import type { JsonBodyType } from 'msw';
+import { delay, type JsonBodyType } from 'msw';
 import { renderAt } from '../../test/render';
 import { recordRequests, server } from '../../test/server';
 import { fx, W, workflowApi } from '../test/workflowApi';
@@ -328,6 +328,27 @@ describe('Actions in the order of work', () => {
       'Demo CSM 1 (fictional)',
     );
     expect(screen.queryByRole('list', { name: 'Continue these first' })).toBeNull();
+  });
+
+  it('comes with the rows below it, never after them, and is asked for beside them', async () => {
+    workspace('2026-11-10', MIXED, called);
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.get(`${W}/tasks`, async ({ request }) => {
+        if (new URL(request.url).searchParams.has('to_continue')) await held;
+      }),
+    );
+    const seen = recordRequests();
+    await actions('1');
+    await waitFor(() => expect(listRequests(seen)).toHaveLength(1));
+    await act(() => delay(200)); // the rows' own answer is in by now
+    expect(screen.queryByRole('table')).toBeNull();
+    answer();
+    await list();
+    expect(screen.getByRole('list', { name: 'Continue these first' })).toBeInTheDocument();
   });
 
   it('is not there when nothing is to be continued', async () => {

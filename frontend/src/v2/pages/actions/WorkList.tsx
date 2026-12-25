@@ -51,11 +51,14 @@ export function WorkList({
   onChoose,
   status,
   people,
+  waiting,
 }: {
   choice: ListChoice;
   onChoose: (change: Partial<ListChoice>) => void;
   status: WorkflowStatus;
   people: Map<string, string>;
+  /** What stands above the list is still loading: the rows come with it. */
+  waiting: boolean;
 }) {
   const counts = useTaskCounts();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -88,6 +91,7 @@ export function WorkList({
       ...(isOpen(value) ? {} : { calls: null }),
     });
   const shared = {
+    waiting,
     people,
     selected: choice.task,
     today: status.clock.today,
@@ -247,6 +251,7 @@ function Tasks({
   selected,
   today,
   filtered,
+  waiting,
 }: {
   caption: string;
   statuses: readonly TaskStatus[];
@@ -259,6 +264,7 @@ function Tasks({
   selected: string;
   today: string;
   filtered: boolean;
+  waiting: boolean;
 }) {
   const tasks = useTasks({
     status: [...statuses],
@@ -268,7 +274,7 @@ function Tasks({
     ...(assignee === undefined ? {} : { assignee_id: assignee }),
     ...(calls === null ? {} : { [calls]: true }),
   });
-  if (tasks.isPending) return <Skeleton label={t('Loading the tasks…')} rows={4} />;
+  if (tasks.isPending || waiting) return <Skeleton label={t('Loading the tasks…')} rows={4} />;
   if (tasks.isError) {
     return (
       <div className={styles.inset}>

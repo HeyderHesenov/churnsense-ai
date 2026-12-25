@@ -7,7 +7,8 @@ import { Link } from '../../../app/router';
 import { ErrorState } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import { shortDate } from '../../format';
-import { useTasks, type TaskRow } from '../../workflow/api';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { TaskPage, TaskRow } from '../../workflow/api';
 import { RESULT, SAID } from '../../workflow/copy';
 import { t } from '../../workflow/messages';
 import { WorkflowRefusal } from '../../workflow/parts';
@@ -15,11 +16,15 @@ import { taskAddress } from '../../workflow/taskAddress';
 import f from '../../workflow/Workflow.module.css';
 import { callDay } from './list';
 
-/** The API's largest page: more calls than this at once are found in the list below. */
-const MOST = 100;
-
-export function ContinueFirst({ people, today }: { people: Map<string, string>; today: string }) {
-  const tasks = useTasks({ to_continue: true, sort: 'call_day_asc', page_size: MOST });
+export function ContinueFirst({
+  tasks,
+  people,
+  today,
+}: {
+  tasks: UseQueryResult<TaskPage>;
+  people: Map<string, string>;
+  today: string;
+}) {
   if (tasks.isError) {
     return (
       <Card titleId="continue-title">

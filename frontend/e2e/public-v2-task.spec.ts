@@ -260,9 +260,19 @@ test.describe('with release 1 open', () => {
       Array.from({ length: 31 }, (_, i) => i + 1),
     );
     const address = '/v2/actions?sort=newest&status=proposed&page=2';
+    // The block above the list answers last: the rows come with it, never before it.
+    await page.route(
+      (url) => url.searchParams.has('to_continue'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.fallback();
+      },
+    );
     await page.goto(address);
     await settled(page);
     const links = page.getByRole('table', { name: 'Retention tasks' }).getByRole('link');
+    const above = page.getByRole('list', { name: 'Continue these first' });
+    await expect(above).toBeVisible();
     await expect(links).toHaveCount(10);
     const place = () => page.evaluate(() => Math.round(window.scrollY));
 
@@ -283,6 +293,7 @@ test.describe('with release 1 open', () => {
         }
         await page.goBack();
       }
+      await expect(above).toBeVisible();
       await expect(links).toHaveCount(10);
       expect(new URL(page.url()).pathname + new URL(page.url()).search, way).toBe(address);
       await expect.poll(place, way).toBe(before);

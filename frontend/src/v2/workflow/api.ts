@@ -168,8 +168,9 @@ export function useWorkflowStatus(): UseQueryResult<WorkflowStatus> {
   });
 }
 
-export function useTasks(query: TaskQuery): UseQueryResult<TaskPage> {
+export function useTasks(query: TaskQuery, enabled = true): UseQueryResult<TaskPage> {
   return useQuery({
+    enabled,
     queryKey: workflowKeys.tasks(query),
     queryFn: ({ signal }) => request<TaskPage>(P.tasks, { query, signal }),
     placeholderData: keepPreviousData,
