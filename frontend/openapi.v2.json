@@ -6492,6 +6492,19 @@
             "format": "date",
             "title": "Due Date",
             "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "description": "Optional: the client's own ID for this one save. Sent again with the same content, after an answer that was lost, it writes nothing new and is answered with the task as it is now. With other content it is refused.",
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
           }
         },
         "required": [
@@ -7005,6 +7018,19 @@
             ],
             "description": "An optional note, as written.",
             "title": "Note"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "description": "Optional: the client's own ID for this one save. Sent again with the same content, after an answer that was lost, it writes nothing new and is answered with the task as it is now. With other content it is refused.",
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
           },
           "result": {
             "enum": [

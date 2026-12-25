@@ -19,6 +19,8 @@ type Data = ReturnType<typeof fx>;
 const { task: proposed } = fx().proposedDetail;
 const { task: completed } = fx().completedDetail;
 const TASK = '/v2/actions/task';
+/** Each save of a call has an ID of its own. */
+const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
 
 const account = () => ({ ...accountDetail(), account_id: proposed.account_id });
 
@@ -469,7 +471,7 @@ describe('how the call went', () => {
     const back = 'Saved. The task comes back on Nov 5, 2026.';
     await waitFor(() => expect(screen.getByText(back)).toHaveFocus());
     expect(bodies(sent)).toEqual([
-      [calls, { result, next_call_on: '2026-11-05', note: 'Line busy.' }],
+      [calls, { result, next_call_on: '2026-11-05', note: 'Line busy.', request_id: ID }],
     ]);
     // Still in progress, waiting for that day; and the next try starts afresh.
     expect(step()).toHaveTextContent(
@@ -505,7 +507,7 @@ describe('how the call went', () => {
     await userEvent.click(button('No next call'));
     await userEvent.click(button('Save and finish the task'));
     await waitFor(() => expect(screen.getByText('Moved to Completed.')).toHaveFocus());
-    expect(bodies(sent)).toEqual([[calls, { result: 'talked', said: 'not_sure' }]]);
+    expect(bodies(sent)).toEqual([[calls, { result: 'talked', said: 'not_sure', request_id: ID }]]);
     expect(step()).toHaveTextContent('We talked · Not sure yet');
     expect(within(step()).getByText('Öz sözü.')).toHaveAttribute('translate', 'no');
     await screen.findByRole('link', { name: /^Next/ });
@@ -574,7 +576,7 @@ describe('how the call went', () => {
     await userEvent.click(button('Save this try'));
     // The customer named the day: it is saved, also on or after the renewal.
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body).toEqual({ result: 'no_answer', next_call_on: value });
+    expect(sent[0]?.body).toEqual({ result: 'no_answer', next_call_on: value, request_id: ID });
     await screen.findByText(/^Saved\. The task comes back/);
   });
 
@@ -698,8 +700,8 @@ describe('the next call after a talk', () => {
     await userEvent.click(button('Save and plan the next call'));
     await waitFor(() => expect(screen.getByText('Moved to Completed.')).toHaveFocus());
     expect(sent.map(({ path, body }) => [path, body])).toEqual([
-      [calls, { result: 'talked', said: 'not_sure' }],
-      [planned, { due_date: '2026-11-16', assignee_id: people[0] }],
+      [calls, { result: 'talked', said: 'not_sure', request_id: ID }],
+      [planned, { due_date: '2026-11-16', assignee_id: people[0], request_id: ID }],
     ]);
     const next = await screen.findByRole('link', { name: /^Next call: Nov 16, 2026 · Demo CSM 1/ });
     expect(next).toHaveAttribute('href', `${TASK}?id=${NEW}`);
@@ -804,7 +806,7 @@ describe('the next call after a talk', () => {
     await userEvent.click(button('No next call'));
     await userEvent.click(button('Save and finish the task'));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body).toEqual({ result: 'talked', said: 'plans_to_stay' });
+    expect(sent[0]?.body).toEqual({ result: 'talked', said: 'plans_to_stay', request_id: ID });
   });
 
   it('waits as chosen when only the talk could be saved', async () => {
@@ -823,7 +825,11 @@ describe('the next call after a talk', () => {
     server.use(...workflowApi(sent, fx()));
     await userEvent.click(button('Plan the next call'));
     await waitFor(() => expect(sent.at(-1)?.path).toBe(planned));
-    expect(sent.at(-1)?.body).toEqual({ due_date: '2026-12-02', assignee_id: people[1] });
+    expect(sent.at(-1)?.body).toEqual({
+      due_date: '2026-12-02',
+      assignee_id: people[1],
+      request_id: ID,
+    });
   });
 
   it('can be planned later from the finished talk, and never from a task without one', async () => {
@@ -848,7 +854,7 @@ describe('the next call after a talk', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({
       path: planned,
-      body: { due_date: '2026-11-13', assignee_id: null },
+      body: { due_date: '2026-11-13', assignee_id: null, request_id: ID },
     });
   });
 
@@ -920,7 +926,7 @@ describe('when the network fails while a person writes', () => {
     const alert = await screen.findByText(/The workflow could not be reached/);
     await waitFor(() => expect(alert.closest('[role=alert]')).toHaveFocus());
     // The reads after it fail too, their one retry included; the form is still there.
-    await screen.findByText('The task could not be loaded. Nothing was changed.', undefined, {
+    await screen.findByText('The task could not be loaded.', undefined, {
       timeout: 4000,
     });
     expect(screen.getByLabelText('Reason (required)')).toHaveValue('Əvvəl yazılan söz');
@@ -945,8 +951,8 @@ describe('when the network fails while a person writes', () => {
     fireEvent.change(screen.getByLabelText('Next call'), { target: { value: '2026-11-20' } });
     const mend = cut();
     await userEvent.click(button('Save this try'));
-    await screen.findByText(/The workflow could not be reached/);
-    await screen.findByText('The task could not be loaded. Nothing was changed.', undefined, {
+    await screen.findByText(/No answer came back, so this may already be saved/);
+    await screen.findByText('The task could not be loaded.', undefined, {
       timeout: 4000,
     });
     expect(screen.getByLabelText('Note (optional)')).toHaveValue('After lunch');
@@ -956,8 +962,205 @@ describe('when the network fails while a person writes', () => {
     await userEvent.click(button('Save this try'));
     await screen.findByText('Saved. The task comes back on Nov 20, 2026.');
     expect(sent.map(({ body }) => body)).toEqual([
-      { result: 'call_back', next_call_on: '2026-11-20', note: 'After lunch' },
+      { result: 'call_back', next_call_on: '2026-11-20', note: 'After lunch', request_id: ID },
     ]);
+  });
+});
+
+describe('when a save is written and its answer is lost', () => {
+  const LOST =
+    'No answer came back, so this may already be saved. Save it again: the same call is never written twice.';
+  const NEW = '767ea225-afe1-45c5-8b89-8784fcc5c675';
+  const step = () => within(screen.getByRole('region', { name: /did the call go|Completed/ }));
+  type Body = { request_id?: string; [field: string]: unknown };
+
+  /**
+   * A task in progress behind an API that keeps its promise about ``request_id``: a request
+   * whose ID it has seen writes nothing. ``lose`` names the requests whose answer is lost.
+   */
+  async function losing(lose: { calls?: number; next?: number; reads?: boolean }) {
+    const page = await proposal((data) => {
+      data.status.clock.today = '2026-11-02';
+      data.proposedDetail.task.status = 'in_progress';
+      data.proposedDetail.next_statuses = ['completed', 'cancelled'];
+    });
+    const { data } = page;
+    const detail = data.proposedDetail;
+    const left = { calls: lose.calls ?? 0, next: lose.next ?? 0 };
+    const got = { calls: [] as Body[], next: [] as Body[] };
+    const written = { calls: [] as Body[], next: [] as Body[] };
+    const stamp = { by: data.status.principal.member_id, at: '2026-11-02T09:00:00Z' };
+    let readable = !(lose.reads ?? false);
+    const take = (to: 'calls' | 'next', body: Body) => {
+      got[to].push(body);
+      if (!written[to].some(({ request_id: id }) => id !== undefined && id === body.request_id))
+        written[to].push(body);
+      left[to] -= 1;
+      return left[to] >= 0;
+    };
+    server.use(
+      http.get(`${W}/*`, () => (readable ? undefined : HttpResponse.error())),
+      http.post(`${W}/tasks/${proposed.task_id}/calls`, async ({ request }) => {
+        const lost = take('calls', (await request.json()) as Body);
+        const last = written.calls.at(-1);
+        detail.tries = {
+          count: written.calls.length,
+          last: { on: '2026-11-02', result: last?.['result'], said: last?.['said'] ?? null },
+        } as typeof detail.tries;
+        if (last?.['result'] === 'talked') {
+          detail.task.status = 'completed';
+          detail.next_statuses = [];
+          detail.task.completed = { ...stamp, said: 'not_sure', note: null };
+        }
+        return lost ? HttpResponse.error() : HttpResponse.json(detail);
+      }),
+      http.post(`${W}/tasks/${proposed.task_id}/next-call`, async ({ request }) => {
+        const body = (await request.json()) as Body;
+        const lost = take('next', body);
+        const day = String(body['due_date']);
+        const who = (body['assignee_id'] ?? null) as string | null;
+        detail.followed_by = { task_id: NEW, status: 'approved', on: day, assignee_id: who };
+        const task = { ...detail.task, task_id: NEW, due_date: day, assignee_id: who };
+        const made = { ...detail, followed_by: null, task: { ...task, status: 'approved' } };
+        return lost ? HttpResponse.error() : HttpResponse.json(made, { status: 201 });
+      }),
+    );
+    const mend = () => {
+      readable = true;
+    };
+    return { ...page, got, written, mend };
+  }
+
+  it.each([
+    ['No answer', 'no_answer'],
+    ['Asked to call back', 'call_back'],
+  ])('%s: pressed again, it is the same save', async (name, result) => {
+    const { got, written } = await losing({ calls: 1 });
+    await userEvent.click(button(name));
+    await userEvent.type(screen.getByLabelText('Note (optional)'), 'After lunch');
+    await userEvent.click(button('Save this try'));
+    const alert = await screen.findByText(LOST);
+    await waitFor(() => expect(alert).toHaveFocus());
+    // The page read the task again: the try is there, and the form still holds its words.
+    expect(await screen.findByText(/1 try so far\./)).toBeInTheDocument();
+    expect(screen.getByLabelText('Note (optional)')).toHaveValue('After lunch');
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(/^Saved\. The task comes back on /);
+    expect(screen.queryByText(LOST)).toBeNull();
+    expect(screen.getByText(/1 try so far\./)).toBeInTheDocument();
+    expect(got.calls).toHaveLength(2);
+    expect(got.calls[1]).toEqual(got.calls[0]);
+    expect(got.calls[0]).toMatchObject({ result, note: 'After lunch' });
+    expect(got.calls[0]?.request_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(written.calls).toHaveLength(1);
+  });
+
+  it('a changed form is another save, and the same words later are another too', async () => {
+    const { got } = await losing({ calls: 1 });
+    const save = async (note: string) => {
+      await userEvent.click(button('No answer'));
+      await userEvent.type(screen.getByLabelText('Note (optional)'), note);
+      await userEvent.click(button('Save this try'));
+    };
+    await save('One');
+    await screen.findByText(LOST);
+    await userEvent.type(screen.getByLabelText('Note (optional)'), ' more');
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(/^Saved\./);
+    await waitFor(() => expect(button('No answer')).toHaveAttribute('aria-pressed', 'false'));
+    await save('One more');
+    await waitFor(() => expect(got.calls).toHaveLength(3));
+    expect(got.calls.map(({ note }) => note)).toEqual(['One', 'One more', 'One more']);
+    expect(new Set(got.calls.map(({ request_id: id }) => id)).size).toBe(3);
+  });
+
+  it('a talk found saved is told as saved, without an error beside it', async () => {
+    const { got } = await losing({ calls: 1 });
+    await userEvent.click(button('We talked'));
+    await userEvent.click(button('Not sure yet'));
+    await userEvent.click(button('No next call'));
+    await userEvent.click(button('Save and finish the task'));
+    await waitFor(() => expect(screen.getByText('Moved to Completed.')).toHaveFocus());
+    expect(step().queryByRole('alert')).toBeNull();
+    expect(got.calls).toHaveLength(1);
+    expect(got.next).toHaveLength(0);
+  });
+
+  it('a talk found saved keeps the next call that was chosen with it, to be sent', async () => {
+    const { got, written } = await losing({ calls: 1 });
+    await userEvent.click(button('We talked'));
+    await userEvent.click(button('Not sure yet'));
+    fireEvent.change(screen.getByLabelText(/^Next call/), { target: { value: '2026-11-19' } });
+    await userEvent.click(button('Save and plan the next call'));
+    const told = await screen.findByText('The talk is saved. Its next call is not planned yet.');
+    await waitFor(() => expect(told).toHaveFocus());
+    expect(step().queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('Next call')).toHaveValue('2026-11-19');
+    await userEvent.click(button('Plan the next call'));
+    expect(await screen.findByRole('link', { name: /^Next call: Nov 19, 2026/ })).toHaveAttribute(
+      'href',
+      `${TASK}?id=${NEW}`,
+    );
+    expect(got.calls).toHaveLength(1);
+    expect(written.next).toMatchObject([{ due_date: '2026-11-19' }]);
+  });
+
+  it('both are sent again as they were when the page could not read either', async () => {
+    const { got, written, mend } = await losing({ calls: 1, next: 1, reads: true });
+    await userEvent.click(button('We talked'));
+    await userEvent.click(button('Not sure yet'));
+    await userEvent.click(button('Save and plan the next call'));
+    await screen.findByText(LOST);
+    await screen.findAllByText('The task could not be loaded.', undefined, { timeout: 4000 });
+    await userEvent.click(button('Save and plan the next call'));
+    // Now the talk is answered and the next call is not.
+    await waitFor(() => expect(got.next).toHaveLength(1));
+    await userEvent.click(await screen.findByRole('button', { name: 'Plan the next call' }));
+    await screen.findByRole('link', { name: /^Next call: Nov 16, 2026/ });
+    mend();
+    expect(got.calls).toHaveLength(2);
+    expect(got.calls[1]).toEqual(got.calls[0]);
+    expect(got.next).toHaveLength(2);
+    expect(got.next[1]).toEqual(got.next[0]);
+    expect(got.next[0]?.request_id).not.toBe(got.calls[0]?.request_id);
+    expect([written.calls.length, written.next.length]).toEqual([1, 1]);
+  });
+
+  it('a next call found planned is shown, without an error beside it', async () => {
+    const { got } = await losing({ next: 1 });
+    await userEvent.click(button('We talked'));
+    await userEvent.click(button('Not sure yet'));
+    await userEvent.click(button('Save and plan the next call'));
+    await screen.findByRole('link', { name: /^Next call: Nov 16, 2026/ });
+    await waitFor(() => expect(step().queryByRole('alert')).toBeNull());
+    await waitFor(() => expect(screen.getByText('Moved to Completed.')).toHaveFocus());
+    expect(got.next).toHaveLength(1);
+  });
+
+  it('half an answer is no answer: the page does not call it refused', async () => {
+    await losing({});
+    server.use(
+      http.post(
+        `${W}/tasks/${proposed.task_id}/calls`,
+        () => new HttpResponse('{"task":', { headers: { 'Content-Type': 'application/json' } }),
+      ),
+    );
+    await userEvent.click(button('No answer'));
+    await userEvent.click(button('Save this try'));
+    expect(await screen.findByText(LOST)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['az', 'Cavab gəlmədi, ona görə bu artıq yazılmış ola bilər.'],
+    ['ru', 'Ответ не пришёл, поэтому запись, возможно, уже сделана.'],
+  ] as const)('is said in %s', async (lang, words) => {
+    const { speak, missing } = await losing({ calls: 1 });
+    await userEvent.click(button('No answer'));
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(LOST);
+    speak(lang);
+    expect(await screen.findByText((text) => text.startsWith(words))).toBeInTheDocument();
+    expect(missing()).toEqual([]);
   });
 });
 
@@ -1004,9 +1207,7 @@ describe('without a task to show', () => {
       ...workflowApi(),
     );
     await open(`${TASK}?id=${proposed.task_id}`);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The task could not be loaded. Nothing was changed.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('The task could not be loaded.');
     expect(screen.getByRole('main').textContent).not.toMatch(figures);
     down = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

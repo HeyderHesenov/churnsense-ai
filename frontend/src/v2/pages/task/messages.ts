@@ -17,9 +17,19 @@ export const TASK: Messages = {
     'Tapşırığı açın: zəngə hazırlaşın, zəng edin və necə keçdiyini yazın.',
     'Откройте задачу, чтобы подготовиться к звонку, позвонить и записать, что из этого вышло.',
   ],
-  'The task could not be loaded. Nothing was changed.': [
-    'Tapşırığı yükləmək mümkün olmadı. Heç nə dəyişməyib.',
-    'Не удалось загрузить задачу. Ничего не изменено.',
+  // Not "nothing was changed": a save whose answer was lost may stand before the failed read.
+  'The task could not be loaded.': [
+    'Tapşırığı yükləmək mümkün olmadı.',
+    'Не удалось загрузить задачу.',
+  ],
+  'No answer came back, so this may already be saved. Save it again: the same call is never written twice.':
+    [
+      'Cavab gəlmədi, ona görə bu artıq yazılmış ola bilər. Yenidən yadda saxlayın: eyni zəng iki dəfə yazılmır.',
+      'Ответ не пришёл, поэтому запись, возможно, уже сделана. Сохраните ещё раз: один и тот же звонок не записывается дважды.',
+    ],
+  'The talk is saved. Its next call is not planned yet.': [
+    'Danışıq yazılıb. Növbəti zəng hələ planlaşdırılmayıb.',
+    'Разговор записан. Следующий звонок ещё не запланирован.',
   ],
   'There is no such task': ['Belə tapşırıq yoxdur', 'Такой задачи нет'],
   // --- the heading ---

@@ -129,6 +129,8 @@ export const REFUSAL: Readonly<Record<string, string>> = {
   talk_required: 'A next call is planned only after a talk.',
   account_left: 'The account has left, so no next call is planned.',
   duplicate_open_task: 'This account already has an open task from this playbook.',
+  request_id_reused:
+    'This was already sent once with other content, so nothing was saved now. Reload the page and look before you save again.',
   playbook_version_gone: 'The task’s playbook version is no longer served.',
   not_found: 'It no longer exists, or never did.',
   unknown_account: 'There is no demo account with that ID.',

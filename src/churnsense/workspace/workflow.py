@@ -182,6 +182,14 @@ def _not_found(what: str) -> WorkflowError:
     return WorkflowError(404, "not_found", f"No {what} with that ID.")
 
 
+def _reused() -> WorkflowError:
+    return WorkflowError(
+        409,
+        "request_id_reused",
+        "This request_id was already used to save something else.",
+    )
+
+
 def _refused(error: ActionRefused) -> WorkflowError:
     return WorkflowError(422, error.code, str(error))
 
@@ -686,6 +694,7 @@ class WorkflowService:
         previous: UUID | None = None,
         reason: str | None = None,
         call: m3.RecordCallRequest | None = None,
+        request_id: UUID | None = None,
     ) -> m3.TaskAuditEvent:
         sequence = (
             connection.execute(
@@ -695,7 +704,7 @@ class WorkflowService:
             + 1
         )
         event = m3.TaskAuditEvent(
-            event_id=self._new_id(),
+            event_id=request_id or self._new_id(),
             task_id=task.task_id,
             sequence=sequence,
             action=action,
@@ -719,6 +728,17 @@ class WorkflowService:
             "INSERT INTO task_events (event_id, task_id, sequence, record) VALUES (?, ?, ?, ?)",
             (str(event.event_id), str(event.task_id), event.sequence, _dump(event)),
         )
+
+    @staticmethod
+    def _seen(connection: sqlite3.Connection, request_id: UUID | None) -> m3.TaskAuditEvent | None:
+        """What an earlier request with this ID wrote: its ID is the event's own, so the
+        table's key admits it once."""
+        if request_id is None:
+            return None
+        row = connection.execute(
+            "SELECT record FROM task_events WHERE event_id = ?", (str(request_id),)
+        ).fetchone()
+        return None if row is None else _load(m3.TaskAuditEvent, row["record"])
 
     @staticmethod
     def _task(connection: sqlite3.Connection, task_id: UUID) -> m3.RetentionTask:
@@ -985,10 +1005,21 @@ class WorkflowService:
     def record_call(self, task_id: UUID, request: m3.RecordCallRequest) -> m3.TaskDetail:
         """Write down how a call went, in one transaction: the try, an event of its own, and
         what follows from it. An approved task starts by it; a talk completes the task;
-        without a talk it stays in progress and keeps the day of the next call."""
+        without a talk it stays in progress and keeps the day of the next call. A request sent
+        again under its own ID writes nothing, whatever has happened to the task since."""
 
         def work(connection: sqlite3.Connection) -> m3.TaskDetail:
             task = self._task(connection, task_id)
+            if (seen := self._seen(connection, request.request_id)) is not None:
+                asked = (request.result, request.said, request.next_call_on, request.note)
+                if (seen.task_id, seen.action) != (task_id, "contact_tried") or asked != (
+                    seen.result,
+                    seen.said,
+                    seen.next_call_on,
+                    seen.reason,
+                ):
+                    raise _reused()
+                return self._detail(connection, task)
             try:
                 lifecycle.validate_call_status(task.status)
                 lifecycle.validate_call(
@@ -1008,7 +1039,15 @@ class WorkflowService:
                     }
                 )
                 self._update_task(connection, task)
-            self._event(connection, task, "contact_tried", now, reason=request.note, call=request)
+            self._event(
+                connection,
+                task,
+                "contact_tried",
+                now,
+                reason=request.note,
+                call=request,
+                request_id=request.request_id,
+            )
             if request.result == "talked":
                 task = self._move(
                     connection, task, "completed", self._stamp(connection), call=request
@@ -1019,11 +1058,27 @@ class WorkflowService:
 
     def plan_next_call(self, task_id: UUID, request: m3.PlanNextCallRequest) -> m3.TaskDetail:
         """The next call after the talk that completed ``task_id``: a task of its own that
-        follows it, with its playbook and its evidence as recorded, already approved."""
+        follows it, with its playbook and its evidence as recorded, already approved. Sent
+        again under its own ID, the answer is the task it made the first time."""
         self._check_assignee(request.assignee_id)
 
         def work(connection: sqlite3.Connection) -> m3.TaskDetail:
             talk = self._task(connection, task_id)
+            if (seen := self._seen(connection, request.request_id)) is not None:
+                made = self._task(connection, seen.task_id)
+                if (
+                    seen.action,
+                    made.follows,
+                    made.due_date,
+                    self._first_assignee(connection, made),
+                ) != (
+                    "task_proposed",
+                    task_id,
+                    request.due_date,
+                    request.assignee_id,
+                ):
+                    raise _reused()
+                return self._detail(connection, made)
             said = None if talk.completed is None else talk.completed.said
             account = _account(talk.account_id).account.latest
             try:
@@ -1048,7 +1103,14 @@ class WorkflowService:
                 updated_at=approved,
             )
             self._insert_task(connection, task)
-            self._event(connection, task, "task_proposed", created, to_status="proposed")
+            self._event(
+                connection,
+                task,
+                "task_proposed",
+                created,
+                to_status="proposed",
+                request_id=request.request_id,
+            )
             if task.assignee_id is not None:
                 self._event(connection, task, "task_assigned", created, assignee=task.assignee_id)
             self._event(
@@ -1062,6 +1124,15 @@ class WorkflowService:
             return self._detail(connection, task)
 
         return self._write(work)
+
+    @staticmethod
+    def _first_assignee(connection: sqlite3.Connection, task: m3.RetentionTask) -> UUID | None:
+        """Who a planned call was given to when it was made: its second event, if that names one."""
+        row = connection.execute(
+            "SELECT record FROM task_events WHERE task_id = ? AND sequence = 2",
+            (str(task.task_id),),
+        ).fetchone()
+        return None if row is None else _load(m3.TaskAuditEvent, row["record"]).assignee_id
 
     def _write[R](self, work: Callable[[sqlite3.Connection], R]) -> R:
         """A write whose contract violations are refusals, never a 500 or a half-written change."""

@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import uuid
 from collections.abc import Iterator
 
 import pytest
@@ -333,6 +334,25 @@ def test_a_call_over_http_is_refused_with_a_sentence_or_changes_the_task(client)
     talked = client.post(f"{path}/calls", json={"result": "talked", "said": "not_sure"})
     assert talked.json()["task"]["completed"]["said"] == "not_sure"
     assert client.get(path).json() == talked.json()
+
+
+def test_a_save_sent_again_over_http_writes_nothing_new(client):
+    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    path = f"{PREFIX}/tasks/{task['task_id']}"
+    today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
+    call = {"result": "talked", "said": "not_sure", "request_id": str(uuid.uuid4())}
+    first = client.post(f"{path}/calls", json=call)
+    # An ID is an ID in either case of its letters.
+    again = client.post(f"{path}/calls", json={**call, "request_id": call["request_id"].upper()})
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.json() == first.json()
+    plan = {"due_date": today, "request_id": str(uuid.uuid4())}
+    made = [client.post(f"{path}/next-call", json=plan) for _ in range(2)]
+    assert [m.status_code for m in made] == [201, 201]
+    assert made[0].json() == made[1].json()
+    other = client.post(f"{path}/next-call", json={**plan, "request_id": call["request_id"]})
+    assert (other.status_code, other.json()["error"]) == (409, "request_id_reused")
+    assert client.post(f"{path}/calls", json={**call, "request_id": "x"}).status_code == 422
 
 
 def test_a_next_call_is_planned_and_found_again_over_http(client):

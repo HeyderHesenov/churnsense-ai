@@ -30,7 +30,9 @@ async function examples(page: Page): Promise<Record<string, Task>> {
   await settled(page);
   await expect(page.locator('main table tbody tr').first()).toBeVisible();
   const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?page_size=25`);
-  return Object.fromEntries(rows.map((task) => [task.status, task]));
+  // Of the open ones, those nobody has called about yet.
+  const fresh = rows.filter((task) => task.status === 'completed' || task.last_contact === null);
+  return Object.fromEntries(fresh.map((task) => [task.status, task]));
 }
 
 /** The workspace's own date. */
@@ -380,7 +382,7 @@ test.describe('with release 1 open', () => {
       mend = await lose();
       const save = step(page).getByRole('button', { name: 'Save this try' });
       await save.click();
-      await expect(alert).toContainText('The workflow could not be reached.');
+      await expect(alert).toContainText('No answer came back, so this may already be saved.');
       await page.waitForTimeout(2_000);
       await expect(words(page)).toHaveValue('After lunch');
       await expect(step(page).getByLabel('Next call')).toHaveValue(day);
@@ -390,6 +392,126 @@ test.describe('with release 1 open', () => {
       await expect(history(page).first()).toContainText('After lunch');
       // Sent once: nothing waited unseen for the network.
       await expect(step(page)).toContainText('1 try so far.');
+    });
+  }
+
+  /**
+   * The server does what ``to`` asks and its answer is lost, ``times`` times; with ``reads``,
+   * every read fails meanwhile. The returned function lets the reads through again.
+   */
+  async function loseAnswers(
+    page: Page,
+    guard: Guard,
+    to: RegExp,
+    { times = 1, reads = false } = {},
+  ): Promise<() => void> {
+    guard.allowConsole(/ERR_FAILED/, /^\/api\/v2\//);
+    guard.allowFailedRequest(/\/api\/v2\//);
+    let left = times;
+    let down = reads;
+    await page.route(
+      (url) => url.pathname.startsWith(W),
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'POST' && to.test(request.url()) && left > 0) {
+          left -= 1;
+          expect((await route.fetch()).ok()).toBe(true); // the server has written it
+          await route.abort('failed');
+        } else if (request.method() === 'GET' && down) await route.abort('failed');
+        else await route.fallback();
+      },
+    );
+    return () => {
+      down = false;
+    };
+  }
+  const LOST = 'No answer came back, so this may already be saved.';
+  const tries = (page: Page) =>
+    history(page).filter({ hasText: /We talked|No answer|Asked to call back/ });
+  const total = async (page: Page) =>
+    (await ask<Schemas['TaskStatusCounts']>(page, `${W}/tasks/counts`)).total;
+
+  for (const answer of ['No answer', 'Asked to call back']) {
+    for (const reads of [false, true]) {
+      test(`"${answer}" is written once when its answer is lost${reads ? ', and the reads fail too' : ''}`, async ({
+        page,
+        guard,
+      }) => {
+        const { in_progress: working } = await examples(page);
+        const before = await total(page);
+        await visit(page, working);
+        await step(page).getByRole('button', { name: answer }).click();
+        await words(page).fill('After lunch');
+        const restore = await loseAnswers(page, guard, /\/calls$/, { reads });
+        const save = step(page).getByRole('button', { name: 'Save this try' });
+        await save.click();
+        const alert = step(page).getByRole('alert');
+        await expect(alert).toContainText(LOST);
+        await expect(alert).toBeFocused();
+        await expect(page.locator('main')).not.toContainText('Nothing was changed');
+        await expect(words(page)).toHaveValue('After lunch');
+        if (reads)
+          await page.waitForTimeout(2_000); // the reads' own retry fails too
+        else await expect(tries(page)).toHaveCount(1); // read again: it is there
+        restore();
+        await save.click();
+        await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
+        await expect(alert).toHaveCount(0);
+        await expect(step(page)).toContainText('1 try so far.');
+        await page.reload();
+        await expect(tries(page)).toHaveCount(1);
+        await expect(tries(page)).toContainText(answer);
+        expect(await total(page)).toBe(before);
+      });
+    }
+  }
+
+  for (const reads of [false, true]) {
+    test(`a talk and its next call are written once when both answers are lost${reads ? ', and the reads fail too' : ''}`, async ({
+      page,
+      guard,
+    }) => {
+      const { in_progress: working } = await examples(page);
+      const before = await total(page);
+      const chosen = plus(await today(page), 12);
+      await visit(page, working);
+      await step(page).getByRole('button', { name: 'We talked' }).click();
+      await step(page).getByRole('button', { name: 'Not sure yet' }).click();
+      await step(page).getByLabel('Next call').fill(chosen);
+      const restore = await loseAnswers(page, guard, /\/(calls|next-call)$/, { times: 2, reads });
+      const save = step(page).getByRole('button', { name: 'Save and plan the next call' });
+      const plan = step(page).getByRole('button', { name: 'Plan the next call' });
+      const alert = step(page).getByRole('alert');
+      await save.click();
+      if (reads) {
+        // Nothing can be read, so the whole of it is sent again: the talk is known, and the
+        // next call is planned, its answer lost in its turn.
+        await expect(alert).toContainText(LOST);
+        await page.waitForTimeout(2_000);
+        await save.click();
+        await expect(alert).toContainText(LOST);
+        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        restore();
+        await plan.click();
+      } else {
+        // The page reads the task again: the talk is there, its next call is not.
+        await expect(said(page)).toHaveText('The talk is saved. Its next call is not planned yet.');
+        await expect(alert).toHaveCount(0);
+        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        await expect(tries(page)).toHaveCount(1);
+        await plan.click();
+      }
+      await expect(step(page).getByRole('link', { name: /^Next call: / })).toBeVisible();
+      await expect(alert).toHaveCount(0);
+      await page.reload();
+      await expect(tries(page)).toHaveCount(1);
+      await expect(page.getByRole('heading', { level: 2, name: 'Completed' })).toBeVisible();
+      expect(await total(page)).toBe(before + 1);
+      const { followed_by: next } = await ask<Schemas['TaskDetail']>(
+        page,
+        `${W}/tasks/${working?.task_id ?? ''}`,
+      );
+      expect(next?.on).toBe(chosen);
     });
   }
 

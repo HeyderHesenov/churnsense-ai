@@ -3758,6 +3758,8 @@ export interface components {
        * @description The agreed day: from today to 366 days ahead, also on or after the renewal.
        */
       due_date: string;
+      /** Request Id */
+      request_id?: string | null;
     };
     /**
      * Playbook
@@ -4004,6 +4006,8 @@ export interface components {
        * @description An optional note, as written.
        */
       note?: string | null;
+      /** Request Id */
+      request_id?: string | null;
       /**
        * Result
        * @enum {string}

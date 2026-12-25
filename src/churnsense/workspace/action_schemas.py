@@ -230,6 +230,16 @@ class TransitionTaskRequest(_Model):
         return self
 
 
+RequestId = Annotated[
+    UUID,
+    Field(
+        description="Optional: the client's own ID for this one save. Sent again with the same "
+        "content, after an answer that was lost, it writes nothing new and is answered with the "
+        "task as it is now. With other content it is refused."
+    ),
+]
+
+
 class RecordCallRequest(_Model):
     """Write down how a call went. The day of the call is the service's own date.
 
@@ -249,6 +259,7 @@ class RecordCallRequest(_Model):
         "then. From today to 366 days ahead, also on or after the renewal.",
     )
     note: Reason | None = Field(default=None, description="An optional note, as written.")
+    request_id: RequestId | None = None
 
 
 class PlanNextCallRequest(_Model):
@@ -260,6 +271,7 @@ class PlanNextCallRequest(_Model):
     assignee_id: UUID | None = Field(
         default=None, description="Who calls: a member of the caller's organization, or none."
     )
+    request_id: RequestId | None = None
 
 
 class TaskFilters(_Model):

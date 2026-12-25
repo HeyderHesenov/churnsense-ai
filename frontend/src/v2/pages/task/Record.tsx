@@ -179,7 +179,7 @@ export function History({
         <Skeleton label={t('Loading the task')} rows={3} />
       ) : events.isError ? (
         <ErrorState inline onRetry={() => void events.refetch()} focusTo="history-title">
-          {t('The task could not be loaded. Nothing was changed.')}
+          {t('The task could not be loaded.')}
         </ErrorState>
       ) : (
         <ol reversed aria-labelledby="history-title" className={styles.history}>

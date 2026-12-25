@@ -16,12 +16,13 @@ import {
   type CallAnswer,
   type CallResult,
   type DemoPerson,
+  type NextCallPlan,
   type TaskDetail,
   type TaskStatus,
   type TaskTarget,
 } from '../../workflow/api';
 import { MOVE_LABEL, RESULT, SAID, STATUS_LABEL } from '../../workflow/copy';
-import { personName, WorkflowRefusal } from '../../workflow/parts';
+import { personName, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { isOpen, OPEN_STATUSES } from '../actions/list';
 import { Call, Tries } from './Call';
@@ -72,7 +73,33 @@ export function NextStep({
   const call = useRecordCall();
   const plan = usePlanNextCall();
   const pending = move.isPending || call.isPending || plan.isPending;
-  const error = move.error ?? call.error ?? plan.error ?? call.data?.refused;
+  /**
+   * The ID of each save that has not been answered yet, by its content: sent again as it was,
+   * it is the same save, which the API writes once; with anything changed it is another.
+   */
+  const unsettled = useRef(new Map<string, string>());
+  const keyOf = (content: CallAnswer | NextCallPlan) => JSON.stringify([task.task_id, content]);
+  const withId = <C extends CallAnswer | NextCallPlan>(content: C): C => {
+    const key = keyOf(content);
+    const id = unsettled.current.get(key) ?? crypto.randomUUID();
+    unsettled.current.set(key, id);
+    return { ...content, request_id: id };
+  };
+  const settled = (content: CallAnswer | NextCallPlan) => unsettled.current.delete(keyOf(content));
+
+  // A save whose answer was lost, and which the task as read again shows to be done.
+  const nextError = plan.error ?? call.data?.refused;
+  const wanted = plan.variables?.next ?? call.variables?.next;
+  const talkFound =
+    unanswered(call.error) &&
+    Boolean(task.completed?.said) &&
+    task.completed?.said === call.variables?.call.said;
+  const nextFound =
+    unanswered(nextError) &&
+    detail.followed_by !== null &&
+    detail.followed_by.on === wanted?.due_date &&
+    detail.followed_by.assignee_id === wanted.assignee_id;
+  const error = move.error ?? (talkFound ? null : call.error) ?? (nextFound ? null : nextError);
   const [answer, setAnswer] = useState<CallResult | null>(null);
   /** How many tries were saved here: each starts the next one's form empty. */
   const [saved, setSaved] = useState(0);
@@ -90,6 +117,11 @@ export function NextStep({
   useEffect(() => {
     if (focus) ({ title, message, problem })[focus.on].current?.focus();
   }, [focus]);
+  // The error that had focus is gone: what was found instead takes it.
+  const found = talkFound || nextFound;
+  useEffect(() => {
+    if (found) message.current?.focus();
+  }, [found]);
   const send = (on: Place) => setFocus((last) => ({ on, n: (last?.n ?? 0) + 1 }));
 
   /** Before another step: what the last one answered no longer stands here. */
@@ -124,9 +156,10 @@ export function NextStep({
     clear();
     setPlanning(next); // as chosen, to be sent again if it is refused
     plan.mutate(
-      { talk: detail, next: asked(next) },
+      { talk: detail, next: withId(asked(next)) },
       {
         onSuccess: () => {
+          settled(asked(next));
           setPlanning(null);
           send('message');
         },
@@ -137,17 +170,23 @@ export function NextStep({
   const record = (made: CallAnswer, next: Plan | null) => {
     clear();
     call.mutate(
-      { taskId: task.task_id, call: made, next: next && asked(next) },
+      { taskId: task.task_id, call: withId(made), next: next && withId(asked(next)) },
       {
         onSuccess: ({ refused }) => {
+          settled(made);
+          if (next && !refused) settled(asked(next));
           setDone(made.result === 'talked' ? 'completed' : { back: made.next_call_on ?? '' });
           setAnswer(null);
           setSaved((n) => n + 1);
           // The talk is saved: its next call waits here, as chosen, to be sent again.
-          if (refused) setPlanning(next);
+          setPlanning(refused ? next : null);
           send(refused ? 'problem' : 'message');
         },
-        onError: () => send('problem'),
+        onError: () => {
+          // Should the talk turn out to be saved, the next call was never asked for: it waits.
+          setPlanning(next);
+          send('problem');
+        },
       },
     );
   };
@@ -182,11 +221,15 @@ export function NextStep({
         )}
       </h2>
       <p ref={message} role="status" tabIndex={-1} className={styles.said}>
-        {done !== null && typeof done === 'object'
-          ? t('Saved. The task comes back on {0}.', shortDate(done.back))
-          : done === 'approved'
-            ? t('Approved.')
-            : done && t('Moved to {0}.', t(STATUS_LABEL[done]))}
+        {talkFound
+          ? plans
+            ? t('The talk is saved. Its next call is not planned yet.')
+            : t('Moved to {0}.', t(STATUS_LABEL.completed))
+          : done !== null && typeof done === 'object'
+            ? t('Saved. The task comes back on {0}.', shortDate(done.back))
+            : done === 'approved'
+              ? t('Approved.')
+              : done && t('Moved to {0}.', t(STATUS_LABEL[done]))}
       </p>
       {why ? (
         <Why
@@ -277,7 +320,13 @@ export function NextStep({
       )}
       {Boolean(error) && (
         <div ref={problem} role="alert" tabIndex={-1} className={styles.say}>
-          <WorkflowRefusal error={error} />
+          {move.error === null && unanswered(error) ? (
+            t(
+              'No answer came back, so this may already be saved. Save it again: the same call is never written twice.',
+            )
+          ) : (
+            <WorkflowRefusal error={error} />
+          )}
         </div>
       )}
     </Card>

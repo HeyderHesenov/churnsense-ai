@@ -150,6 +150,11 @@ export const WORKFLOW: Messages = {
     'Hesab ayrılıb, ona görə növbəti zəng planlanmır.',
     'Аккаунт ушёл, поэтому следующий звонок не планируется.',
   ],
+  'This was already sent once with other content, so nothing was saved now. Reload the page and look before you save again.':
+    [
+      'Bu, bir dəfə başqa məzmunla göndərilib, ona görə indi heç nə yazılmadı. Səhifəni yeniləyin və yenidən yadda saxlamazdan əvvəl baxın.',
+      'Это уже отправляли с другим содержанием, поэтому сейчас ничего не сохранено. Обновите страницу и посмотрите, прежде чем сохранять снова.',
+    ],
   // --- how a call went, and what the customer said (V2.5, release 1) ---
   'We talked': ['Danışdıq', 'Поговорили'],
   'Asked to call back': ['Sonra zəng istədi', 'Просили перезвонить'],

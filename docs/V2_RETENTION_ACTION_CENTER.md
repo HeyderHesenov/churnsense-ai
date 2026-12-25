@@ -326,6 +326,20 @@ nobody agreed to the day. A call is **overdue** when the task is open and its da
 (`next_call_on`, else `due_date`) is before the workspace's date. Both are derived by
 the server from the records, over all tasks, and never stored.
 
+### A save sent again
+
+An answer can be lost after the service has written what was asked. So `RecordCallRequest`
+and `PlanNextCallRequest` take an optional `request_id`, the client's own ID for one save.
+It becomes the `event_id` of the event the save writes (`contact_tried`, or the new task's
+`task_proposed`), so no column is added and the table's primary key admits it once.
+
+- The same ID with the same content writes nothing, and the answer is the task as it is
+  now - for a next call, the task made the first time. This holds also when the task has
+  since been closed or the day has passed.
+- The same ID with other content, on another task or talk, or already the ID of any other
+  event, is refused: 409 `request_id_reused`.
+- A request without an ID is written each time, as before.
+
 `ActionRefused` is a `SchemaValidationError`. The service's existing handler
 already answers that as a 422 `invalid_input` in the standard `ErrorResponse`
 shape, with the reason in `problems`. The `code` attribute names the rule. No

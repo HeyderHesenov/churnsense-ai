@@ -21,7 +21,7 @@ export function Afterwards({ task }: { task: Task }) {
         <Skeleton label={t('Loading the task')} rows={2} />
       ) : found.isError ? (
         <ErrorState inline onRetry={() => void found.refetch()} focusTo="after-title">
-          {t('The task could not be loaded. Nothing was changed.')}
+          {t('The task could not be loaded.')}
         </ErrorState>
       ) : (
         <Outcomes task={task} found={found.data} />

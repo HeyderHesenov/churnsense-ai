@@ -20,6 +20,7 @@ import random
 import sqlite3
 import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -1689,6 +1690,130 @@ def test_an_unknown_assignee_plans_nothing(svc):
     error = _refusal(lambda: svc.plan_next_call(talk.task_id, _next(TODAY, uuid.uuid4())))
     assert error.code == "unknown_assignee"
     assert _list(svc) == [talk.task_id]
+
+
+# --- M3: a save sent again after its answer was lost ------------------------------------------------
+
+
+def _again(request, **changes):
+    """The same request with some of its content changed, under the same ID."""
+    return request.model_copy(update=changes)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"result": "no_answer", "next_call_on": TODAY + timedelta(days=2), "note": " Line busy. "},
+        {"result": "call_back", "next_call_on": TODAY + timedelta(days=7)},
+        {"result": "talked", "said": "not_sure", "note": "Asked for a quote."},
+    ],
+    ids=lambda f: f["result"],
+)
+@pytest.mark.parametrize("steps", [("approved",), ("approved", "in_progress")])
+def test_a_call_sent_again_under_its_id_is_written_once(svc, fields, steps):
+    task = _started(svc, *steps)
+    call = m3.RecordCallRequest(**fields, request_id=uuid.uuid4())
+    first = svc.record_call(task.task_id, call)
+    events, clock = svc.task_events(task.task_id, 1, 100), svc.status().clock
+    assert svc.record_call(task.task_id, call) == first
+    assert svc.task_events(task.task_id, 1, 100) == events
+    assert svc.status().clock == clock
+    assert first.tries.count == 1
+    assert [e.event_id for e in events.events if e.action == "contact_tried"] == [call.request_id]
+
+
+def test_a_call_sent_again_later_answers_with_the_task_as_it_is_now(svc):
+    task = _started(svc, "approved", "in_progress")
+    day = TODAY + timedelta(days=1)
+    call = _call("no_answer", next_call_on=day, request_id=uuid.uuid4())
+    svc.record_call(task.task_id, call)
+    _advance(svc, 5)  # the day it named has passed: a new request could not name it
+    done = svc.record_call(task.task_id, _call("talked", said="plans_to_stay"))
+    assert svc.record_call(task.task_id, call) == done
+    assert done.tries.count == 2
+
+
+def test_two_calls_that_say_the_same_are_two_tries_unless_they_share_an_id(svc):
+    task = _started(svc, "approved", "in_progress")
+    same = {"next_call_on": TODAY + timedelta(days=2)}
+    for request_id in (None, None, uuid.uuid4(), uuid.uuid4()):
+        detail = svc.record_call(task.task_id, _call("no_answer", **same, request_id=request_id))
+    assert detail.tries.count == 4
+
+
+def test_an_id_already_used_for_something_else_is_refused_and_writes_nothing(svc):
+    one, other = _several(svc, 2)
+    day = TODAY + timedelta(days=2)
+    call = _call("no_answer", next_call_on=day, note="Line busy.", request_id=uuid.uuid4())
+    svc.record_call(one.task_id, call)
+    talk = _call("talked", said="not_sure", request_id=uuid.uuid4())
+    before = [svc.task_events(t.task_id, 1, 100) for t in (one, other)]
+    proposed = before[0].events[0].event_id
+    for task_id, request in (
+        (one.task_id, _again(call, result="call_back")),
+        (one.task_id, _again(call, next_call_on=day + timedelta(days=1))),
+        (one.task_id, _again(call, note=None)),
+        (one.task_id, _again(talk, request_id=call.request_id)),
+        (other.task_id, call),
+        (one.task_id, _again(call, request_id=proposed)),
+    ):
+        error = _refusal(lambda t=task_id, r=request: svc.record_call(t, r))
+        assert (error.status_code, error.code) == (409, "request_id_reused")
+    assert [svc.task_events(t.task_id, 1, 100) for t in (one, other)] == before
+
+
+@pytest.mark.parametrize("who", [None, workflow.ASSIGNEES[1].member_id], ids=["nobody", "someone"])
+def test_a_next_call_sent_again_under_its_id_is_planned_once(svc, who):
+    talk = _talked(svc)
+    asked = _again(_next(TODAY + timedelta(days=14), who), request_id=uuid.uuid4())
+    first = svc.plan_next_call(talk.task_id, asked)
+    assert svc.plan_next_call(talk.task_id, asked) == first
+    assert svc.task_events(first.task.task_id, 1, 100).events[0].event_id == asked.request_id
+    assert svc.task_counts().total == 2
+    # Also after the task went on: given to another person, and closed.
+    task_id = first.task.task_id
+    svc.assign(task_id, m3.AssignTaskRequest(assignee_id=workflow.ASSIGNEES[2].member_id))
+    now = svc.transition(task_id, m3.TransitionTaskRequest(to_status="cancelled", reason="Left."))
+    assert svc.plan_next_call(talk.task_id, asked) == now
+    assert svc.task_counts().total == 2
+
+
+def test_the_id_of_a_next_call_names_one_day_one_person_and_one_talk(svc):
+    first, second = _several(svc, 2)
+    call = _call("talked", said="not_sure", request_id=uuid.uuid4())
+    svc.record_call(first.task_id, call)
+    svc.record_call(second.task_id, _call("talked", said="not_sure"))
+    day = TODAY + timedelta(days=14)
+    asked = _again(_next(day), request_id=uuid.uuid4())
+    svc.plan_next_call(first.task_id, asked)
+    total = svc.task_counts().total
+    for task_id, request in (
+        (first.task_id, _again(asked, due_date=day + timedelta(days=1))),
+        (first.task_id, _again(asked, assignee_id=workflow.ASSIGNEES[0].member_id)),
+        (second.task_id, asked),
+        (second.task_id, _again(asked, request_id=call.request_id)),
+    ):
+        error = _refusal(lambda t=task_id, r=request: svc.plan_next_call(t, r))
+        assert (error.status_code, error.code) == (409, "request_id_reused")
+    assert svc.task_counts().total == total
+
+
+def test_the_same_save_sent_at_once_from_several_threads_is_written_once(tmp_path):
+    svc = WorkflowService(Store(tmp_path / "db.sqlite3"))
+    task = _started(svc, "approved", "in_progress")
+    call = _call("talked", said="not_sure", request_id=uuid.uuid4())
+    asked = _again(_next(TODAY + timedelta(days=14)), request_id=uuid.uuid4())
+    barrier = threading.Barrier(8)
+
+    def save(_):
+        barrier.wait()
+        talk = svc.record_call(task.task_id, call)
+        return talk.tries.count, svc.plan_next_call(task.task_id, asked).task.task_id
+
+    with ThreadPoolExecutor(8) as pool:
+        answers = set(pool.map(save, range(8)))
+    assert len(answers) == 1
+    assert svc.task_counts().total == 2
 
 
 def _several(svc, count: int) -> list[m3.RetentionTask]:

@@ -172,7 +172,7 @@ function Failed({ error }: { error: Error }) {
   return error instanceof ApiError && error.status >= 400 && error.status < 500 ? (
     <WorkflowRefusal error={error} />
   ) : (
-    <>{t('The task could not be loaded. Nothing was changed.')}</>
+    <>{t('The task could not be loaded.')}</>
   );
 }
 

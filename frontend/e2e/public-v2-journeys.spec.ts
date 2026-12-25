@@ -63,7 +63,15 @@ async function free(page: Page, wanted: (row: Row) => boolean, count: number): P
 async function work(page: Page, task: string): Promise<void> {
   await page.goto(`/v2/actions/task?id=${task}`);
   await settled(page);
+  // The task is read again after the move. A person's next press comes long after that; this
+  // one's would make the page cancel the read and send it anew.
+  const read = page.waitForResponse(
+    (answer) =>
+      answer.request().method() === 'GET' &&
+      new URL(answer.url()).pathname === `${W}/tasks/${task}`,
+  );
   await press(page, 'Start work');
+  await (await read).finished();
   await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
 }
 
