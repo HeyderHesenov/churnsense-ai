@@ -326,10 +326,43 @@ def test_a_call_over_http_is_refused_with_a_sentence_or_changes_the_task(client)
     tried = client.post(f"{path}/calls", json={"result": "no_answer", "next_call_on": today})
     assert tried.status_code == 200
     assert tried.json()["task"]["next_call_on"] == today
-    assert tried.json()["tries"] == {"count": 1, "last": {"on": today, "result": "no_answer"}}
+    assert tried.json()["tries"] == {
+        "count": 1,
+        "last": {"on": today, "result": "no_answer", "said": None},
+    }
     talked = client.post(f"{path}/calls", json={"result": "talked", "said": "not_sure"})
     assert talked.json()["task"]["completed"]["said"] == "not_sure"
     assert client.get(path).json() == talked.json()
+
+
+def test_a_next_call_is_planned_and_found_again_over_http(client):
+    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    path = f"{PREFIX}/tasks/{task['task_id']}"
+    today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
+    refused = client.post(f"{path}/next-call", json={"due_date": today})
+    assert (refused.status_code, refused.json()["error"]) == (422, "talk_required")
+    client.post(f"{path}/calls", json={"result": "talked", "said": "plans_to_leave"})
+    for body in ({}, {"due_date": None}, {"due_date": today, "follows": task["task_id"]}):
+        assert client.post(f"{path}/next-call", json=body).status_code == 422
+    planned = client.post(f"{path}/next-call", json={"due_date": today})
+    assert planned.status_code == 201
+    made = planned.json()["task"]
+    assert (made["status"], made["follows"], made["due_date"]) == (
+        "approved",
+        task["task_id"],
+        today,
+    )
+    assert client.get(path).json()["followed_by"]["task_id"] == made["task_id"]
+    agreed = client.get(f"{PREFIX}/tasks", params={"agreed": "true", "sort": "call_day_asc"})
+    assert [r["task_id"] for r in agreed.json()["rows"]] == [made["task_id"]]
+    assert agreed.json()["rows"][0]["last_contact"] == {
+        "on": today,
+        "result": "talked",
+        "said": "plans_to_leave",
+    }
+    counts = client.get(f"{PREFIX}/tasks/counts").json()
+    assert (counts["agreed"], counts["overdue"]) == (1, 0)
+    assert client.get(f"{PREFIX}/tasks", params={"overdue": "maybe"}).status_code == 422
 
 
 def test_a_body_over_the_json_limit_is_refused_unread(client):

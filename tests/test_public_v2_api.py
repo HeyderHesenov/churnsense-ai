@@ -180,6 +180,7 @@ def test_a_gate_shut_after_start_refuses_every_public_route_and_makes_nothing(
                 ("GET", f"{WORKFLOW}/status"),
                 ("POST", f"{WORKFLOW}/clock/advance"),
                 ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
+                ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/next-call"),
                 *STATELESS,
             ):
                 answer = await visitor.request(method, path, json={"days": 1})
@@ -320,6 +321,7 @@ def test_the_workflow_needs_a_valid_session_and_makes_none(tmp_path, cfg, cookie
                 ("GET", f"{WORKFLOW}/status"),
                 ("POST", f"{WORKFLOW}/tasks"),
                 ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
+                ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/next-call"),
             ):
                 answer = await visitor.request(
                     method,
@@ -456,6 +458,10 @@ def test_two_visitors_never_see_or_change_each_others_workspace(tmp_path, cfg, l
                 f"{WORKFLOW}/tasks/{task_a}/calls", json={"result": "talked", "said": "not_sure"}
             )
             assert called.status_code == 404
+            planned = await b.post(
+                f"{WORKFLOW}/tasks/{task_a}/next-call", json={"due_date": "2026-11-02"}
+            )
+            assert planned.status_code == 404
             task_b = await _task(b)  # the same account and playbook: no clash with A's
             assert (await a.get(f"{WORKFLOW}/tasks/{task_b}")).status_code == 404
             assert (await a.get(f"{WORKFLOW}/tasks/{task_a}")).status_code == 200

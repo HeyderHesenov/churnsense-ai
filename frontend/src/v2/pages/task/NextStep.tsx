@@ -4,26 +4,30 @@
  * ways to close it, each with a reason. A closed task has no step: it says so, and names the
  * next open task.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Surface';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import {
+  usePlanNextCall,
   useRecordCall,
   useTaskMove,
   useTasks,
   type CallAnswer,
   type CallResult,
+  type DemoPerson,
   type TaskDetail,
   type TaskStatus,
   type TaskTarget,
 } from '../../workflow/api';
-import { MOVE_LABEL, STATUS_LABEL } from '../../workflow/copy';
-import { WorkflowRefusal } from '../../workflow/parts';
+import { MOVE_LABEL, RESULT, SAID, STATUS_LABEL } from '../../workflow/copy';
+import { personName, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { isOpen, OPEN_STATUSES } from '../actions/list';
-import { Call, RESULT, SAID, Tries } from './Call';
+import { Call, Tries } from './Call';
 import { t } from './messages';
+import { PlanNextCall, type Plan } from './NextCall';
+import { shortDate } from '../../format';
 import { AccountLink } from './Prepare';
 import styles from './Task.module.css';
 
@@ -56,21 +60,26 @@ export function NextStep({
   detail,
   today,
   renewal,
+  assignees,
 }: {
   detail: TaskDetail;
   today: string;
   renewal: string | null;
+  assignees: readonly DemoPerson[];
 }) {
   const { task, next_statuses: next } = detail;
   const move = useTaskMove();
   const call = useRecordCall();
-  const pending = move.isPending || call.isPending;
-  const error = move.error ?? call.error;
+  const plan = usePlanNextCall();
+  const pending = move.isPending || call.isPending || plan.isPending;
+  const error = move.error ?? call.error ?? plan.error ?? call.data?.refused;
   const [answer, setAnswer] = useState<CallResult | null>(null);
   /** How many tries were saved here: each starts the next one's form empty. */
   const [saved, setSaved] = useState(0);
   const [closing, setClosing] = useState<Closing | null>(null);
-  const [done, setDone] = useState<TaskTarget | 'tried' | null>(null);
+  const [done, setDone] = useState<TaskTarget | { back: string } | null>(null);
+  /** The next call being planned after a saved talk; with what was chosen, if it was not sent. */
+  const [planning, setPlanning] = useState<{ day: string | null; who: string | null } | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
   const problem = useRef<HTMLDivElement>(null);
@@ -87,6 +96,7 @@ export function NextStep({
   const clear = () => {
     move.reset();
     call.reset();
+    plan.reset();
     setDone(null);
   };
   const ask = (to: Closing | null) => {
@@ -109,16 +119,33 @@ export function NextStep({
       },
     );
   };
-  const record = (made: CallAnswer) => {
+  const asked = ({ day, who }: Plan) => ({ due_date: day, assignee_id: who });
+  const planNext = (next: Plan) => {
     clear();
-    call.mutate(
-      { taskId: task.task_id, call: made },
+    setPlanning(next); // as chosen, to be sent again if it is refused
+    plan.mutate(
+      { talk: detail, next: asked(next) },
       {
         onSuccess: () => {
-          setDone(made.result === 'talked' ? 'completed' : 'tried');
+          setPlanning(null);
+          send('message');
+        },
+        onError: () => send('problem'),
+      },
+    );
+  };
+  const record = (made: CallAnswer, next: Plan | null) => {
+    clear();
+    call.mutate(
+      { taskId: task.task_id, call: made, next: next && asked(next) },
+      {
+        onSuccess: ({ refused }) => {
+          setDone(made.result === 'talked' ? 'completed' : { back: made.next_call_on ?? '' });
           setAnswer(null);
           setSaved((n) => n + 1);
-          send('message');
+          // The talk is saved: its next call waits here, as chosen, to be sent again.
+          if (refused) setPlanning(next);
+          send(refused ? 'problem' : 'message');
         },
         onError: () => send('problem'),
       },
@@ -131,13 +158,20 @@ export function NextStep({
   // A task in progress asks how the call went, not only whether it is done.
   const calls = why === null && task.status === 'in_progress' && next.includes('completed');
   const answered = calls ? answer : null;
+  // Only a talk has a next call, and only one: the API names it once it is planned.
+  const canPlan = Boolean(task.completed?.said) && detail.followed_by === null;
+  const plans = canPlan && planning !== null;
   // On a phone the card leaves the bottom edge for its own place, and the reader goes with it.
   const narrow = useMediaQuery('(max-width: 860px)');
   useEffect(() => {
     if (narrow && answered) title.current?.closest('section')?.scrollIntoView({ block: 'start' });
   }, [narrow, answered]);
   return (
-    <Card titleId="step-title" className={styles.step} stick={why === null && answered === null}>
+    <Card
+      titleId="step-title"
+      className={styles.step}
+      stick={why === null && answered === null && !plans}
+    >
       <h2 id="step-title" ref={title} tabIndex={-1}>
         {t(
           why
@@ -148,8 +182,8 @@ export function NextStep({
         )}
       </h2>
       <p ref={message} role="status" tabIndex={-1} className={styles.said}>
-        {done === 'tried'
-          ? t('Saved in the history.')
+        {done !== null && typeof done === 'object'
+          ? t('Saved. The task comes back on {0}.', shortDate(done.back))
           : done === 'approved'
             ? t('Approved.')
             : done && t('Moved to {0}.', t(STATUS_LABEL[done]))}
@@ -184,6 +218,8 @@ export function NextStep({
                 }}
                 today={today}
                 renewal={renewal}
+                assignees={assignees}
+                assignee={task.assignee_id}
                 pending={pending}
                 onSave={record}
               />
@@ -211,10 +247,35 @@ export function NextStep({
               ))}
             </div>
           )}
-          {ended && <Ended detail={detail} />}
+          {ended && (
+            <Ended detail={detail} assignees={assignees}>
+              {plans ? (
+                <PlanNextCall
+                  start={planning}
+                  today={today}
+                  renewal={renewal}
+                  assignees={assignees}
+                  pending={pending}
+                  onPlan={planNext}
+                />
+              ) : (
+                canPlan && (
+                  <Button
+                    onClick={() => {
+                      clear();
+                      setPlanning({ day: null, who: task.assignee_id });
+                      send('title');
+                    }}
+                  >
+                    {t('Plan the next call')}
+                  </Button>
+                )
+              )}
+            </Ended>
+          )}
         </>
       )}
-      {error && (
+      {Boolean(error) && (
         <div ref={problem} role="alert" tabIndex={-1} className={styles.say}>
           <WorkflowRefusal error={error} />
         </div>
@@ -300,7 +361,16 @@ function Why({
   );
 }
 
-function Ended({ detail: { task } }: { detail: TaskDetail }) {
+function Ended({
+  detail: { task, followed_by: next },
+  assignees,
+  children,
+}: {
+  detail: TaskDetail;
+  assignees: readonly DemoPerson[];
+  children: ReactNode;
+}) {
+  const caller = assignees.find((p) => p.member_id === next?.assignee_id);
   return (
     <>
       <p className={styles.say}>{t('This task is closed. Its record no longer changes.')}</p>
@@ -325,17 +395,30 @@ function Ended({ detail: { task } }: { detail: TaskDetail }) {
           </p>
         </div>
       )}
-      <NextTask />
+      {next && (
+        <ButtonLink to={taskAddress(next.task_id)} through className={styles.planned}>
+          <span>
+            {t('Next call: {0}', shortDate(next.on))} ·{' '}
+            {caller ? personName(caller) : t('Nobody yet')}
+          </span>
+          <span aria-hidden="true">→</span>
+        </ButtonLink>
+      )}
+      {children}
+      <NextTask planned={next?.task_id} />
       <AccountLink accountId={task.account_id} />
     </>
   );
 }
 
-/** The first open task in the order of work, or the way back to the list. */
-function NextTask() {
-  const open = useTasks({ status: [...OPEN_STATUSES], page_size: 1, sort: 'due_date_asc' });
+/**
+ * The first open task in the order of work, or the way back to the list. Not ``planned``, the
+ * next call of this very talk: it has a link of its own, and waits for its day.
+ */
+function NextTask({ planned }: { planned: string | undefined }) {
+  const open = useTasks({ status: [...OPEN_STATUSES], page_size: 2, sort: 'call_day_asc' });
   if (!open.data) return null;
-  const [task] = open.data.rows;
+  const task = open.data.rows.find(({ task_id }) => task_id !== planned);
   if (!task) {
     return (
       <ButtonLink to="/v2/actions" variant="primary" className={styles.go}>

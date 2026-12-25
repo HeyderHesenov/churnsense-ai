@@ -29,6 +29,7 @@ from churnsense.workspace.workflow_store import (
     StoreError,
 )
 from tests.workflow_v2 import version_2_file
+from tests.workflow_v3 import version_3_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -251,14 +252,14 @@ def test_an_empty_version_1_file_gets_no_date_until_the_scenario_gives_it_one(tm
 
 
 def _everything(path: Path) -> dict[str, list[tuple]]:
-    """Every row of the file, by table; the tasks without version 3's own column."""
+    """Every row of the file, by table; the tasks without the columns of versions 3 and 4."""
     with contextlib.closing(sqlite3.connect(path)) as connection:
         found = {}
         for table in ("tasks", "task_events", "workspace_meta"):
             columns = [
                 c[1]
                 for c in connection.execute(f"PRAGMA table_info({table})")
-                if c[1] != "next_call_on"
+                if c[1] not in {"next_call_on", "follows"}
             ]
             found[table] = connection.execute(
                 f"SELECT {', '.join(columns)} FROM {table} ORDER BY rowid"
@@ -273,7 +274,7 @@ def test_a_file_made_before_a_call_had_a_result_opens_and_shows_none(tmp_path):
     store = Store(path)
     service = workflow.WorkflowService(store)
     assert not service.ensure_scenario()
-    assert store.schema_version() == SCHEMA_VERSION == 3
+    assert store.schema_version() == SCHEMA_VERSION == 4
     assert _everything(path) == before  # not one old row is written again
     notes = set()
     for task in service.tasks(m3.TaskListQuery()).rows:
@@ -308,6 +309,45 @@ def test_only_a_task_in_progress_can_hold_the_day_of_a_next_call(tmp_path):
             connection.execute(
                 "UPDATE tasks SET next_call_on = '2026-11-05' WHERE status = 'completed'"
             )
+
+
+def test_a_file_made_before_a_talk_had_a_next_call_opens_and_follows_nothing(tmp_path):
+    path = version_3_file(tmp_path / "wf" / "db.sqlite3")
+    before = _everything(path)
+    store = Store(path)
+    service = workflow.WorkflowService(store)
+    assert not service.ensure_scenario()
+    assert store.schema_version() == SCHEMA_VERSION
+    assert _everything(path) == before  # not one old row is written again
+    rows = service.tasks(m3.TaskListQuery(page_size=100)).rows
+    assert {row.follows for row in rows} == {None}
+    # The calls recorded by the old code are read as they are: one asked to be called back.
+    counts = service.task_counts()
+    assert (counts.agreed, counts.overdue) == (1, 0)
+    assert sorted(r.last_contact.result for r in rows if r.last_contact is not None) == [
+        "call_back",
+        "no_answer",
+        "talked",
+    ]
+
+
+def test_a_talk_recorded_by_the_old_code_gets_a_next_call(tmp_path):
+    path = version_3_file(tmp_path / "wf" / "db.sqlite3")
+    service = workflow.WorkflowService(Store(path))
+    talk = next(
+        r
+        for r in service.tasks(m3.TaskListQuery(status=("completed",))).rows
+        if r.completed.said is not None
+    )
+    request = m3.PlanNextCallRequest(due_date=workflow.SCENARIO_TODAY)
+    planned = service.plan_next_call(talk.task_id, request).task
+    assert planned.follows == talk.task_id
+    with (
+        contextlib.closing(sqlite3.connect(path)) as connection,
+        pytest.raises(sqlite3.IntegrityError),
+    ):
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("UPDATE tasks SET follows = 'no-such-task'")
 
 
 def test_recorded_facts_are_append_only_and_foreign_keys_hold(tmp_path):

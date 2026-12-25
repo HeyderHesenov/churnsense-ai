@@ -176,7 +176,8 @@ class AdvanceClockRequest(_Model):
 
 
 class TaskStatusCounts(_Model):
-    """How many tasks are in each status, counted by the server."""
+    """How many tasks are in each status, and how many calls are agreed or overdue: counted by
+    the server over every task."""
 
     total: int = Field(ge=0)
     proposed: int = Field(ge=0)
@@ -185,6 +186,8 @@ class TaskStatusCounts(_Model):
     completed: int = Field(ge=0)
     dismissed: int = Field(ge=0)
     cancelled: int = Field(ge=0)
+    agreed: int = Field(ge=0, description="Open tasks whose day was agreed with the customer.")
+    overdue: int = Field(ge=0, description="Open tasks whose day has passed.")
 
     @model_validator(mode="after")
     def _adds_up(self) -> TaskStatusCounts:

@@ -28,6 +28,9 @@ task stays ``in_progress`` and needs the day of the next call; ``talked`` needs 
 customer said about staying, and completes the task. Moving a task to ``completed``
 without any of this stays allowed: the record then holds no result.
 
+**A next call after a talk is a task of its own.** The talk's task stays closed. The new one
+follows it and starts ``approved``: whoever agreed the day with the customer approved it.
+
 No function here takes the identity of whoever acts. A future service takes it
 from the authenticated principal, never from a request.
 """
@@ -203,7 +206,12 @@ def validate_call(result: str, said: str | None, next_call_on: date | None, toda
         raise ActionRefused(
             "next_call_required", "a call without a talk needs the day of the next call"
         )
-    days = (next_call_on - today).days
+    validate_next_day(next_call_on, today)
+
+
+def validate_next_day(day: date, today: date) -> None:
+    """Refuse a next call before ``today`` or more than ``MAX_NEXT_CALL_DAYS`` after it."""
+    days = (day - today).days
     if days < 0:
         raise ActionRefused("next_call_in_past", "the next call's day is before today")
     if days > MAX_NEXT_CALL_DAYS:
@@ -211,6 +219,21 @@ def validate_call(result: str, said: str | None, next_call_on: date | None, toda
             "next_call_too_far",
             f"the next call's day is more than {MAX_NEXT_CALL_DAYS} days from today",
         )
+
+
+def validate_next_call(status: str, said: str | None, account_status: str) -> None:
+    """Refuse to plan the next call from anything but a talk, or for an account that left.
+
+    ``said`` is the completion's: only a talk has it. The age of the evidence, the signals of
+    today and the renewal are not asked about: the call comes from the talk, not from them.
+    """
+    _known(status, "the current")
+    if status != "completed" or said is None:
+        raise ActionRefused(
+            "talk_required", "a next call is planned only from a task that a talk completed"
+        )
+    if account_status == "canceled":
+        raise ActionRefused("account_left", "the account has left: no next call is planned")
 
 
 def validate_call_status(status: str) -> None:

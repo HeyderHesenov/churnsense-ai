@@ -55,7 +55,9 @@
     "in_progress": 1,
     "completed": 2,
     "dismissed": 1,
-    "cancelled": 0
+    "cancelled": 0,
+    "agreed": 0,
+    "overdue": 0
   },
   "tasks": {
     "total": 6,
@@ -67,7 +69,10 @@
       "status": [],
       "account_id": null,
       "assignee_id": null,
-      "playbook_id": null
+      "playbook_id": null,
+      "agreed": null,
+      "overdue": null,
+      "to_continue": null
     },
     "rows": [
       {
@@ -128,7 +133,10 @@
           "note": "Renewal discussion held; findings recorded (synthetic).",
           "said": null
         },
-        "closed": null
+        "closed": null,
+        "follows": null,
+        "agreed": false,
+        "last_contact": null
       },
       {
         "task_id": "b0b3ab5b-32d9-5ea2-b709-583a60626f6c",
@@ -216,7 +224,10 @@
           "note": "Renewal discussion held; findings recorded (synthetic).",
           "said": null
         },
-        "closed": null
+        "closed": null,
+        "follows": null,
+        "agreed": false,
+        "last_contact": null
       },
       {
         "task_id": "9085d07f-5aa8-5698-8526-0030423f40d4",
@@ -276,7 +287,10 @@
           "at": "2026-10-31T16:00:00Z"
         },
         "completed": null,
-        "closed": null
+        "closed": null,
+        "follows": null,
+        "agreed": false,
+        "last_contact": null
       },
       {
         "task_id": "91dcf4a2-deb0-5fe8-a2ac-73df84a2f3c9",
@@ -328,7 +342,10 @@
         },
         "started": null,
         "completed": null,
-        "closed": null
+        "closed": null,
+        "follows": null,
+        "agreed": false,
+        "last_contact": null
       },
       {
         "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",
@@ -377,7 +394,10 @@
         "approved": null,
         "started": null,
         "completed": null,
-        "closed": null
+        "closed": null,
+        "follows": null,
+        "agreed": false,
+        "last_contact": null
       },
       {
         "task_id": "2c993806-53f0-5297-ac0c-8561d227d5db",
@@ -430,7 +450,10 @@
           "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
           "at": "2026-10-31T16:30:00Z",
           "reason": "Duplicate of an existing account review (synthetic)."
-        }
+        },
+        "follows": null,
+        "agreed": false,
+        "last_contact": null
       }
     ],
     "notes": [
@@ -497,7 +520,8 @@
         "note": "Renewal discussion held; findings recorded (synthetic).",
         "said": null
       },
-      "closed": null
+      "closed": null,
+      "follows": null
     },
     "playbook": {
       "playbook_id": "renewal_readiness",
@@ -538,7 +562,9 @@
     "notes": [
       "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
       "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task."
-    ]
+    ],
+    "last_contact": null,
+    "followed_by": null
   },
   "proposedDetail": {
     "task": {
@@ -588,7 +614,8 @@
       "approved": null,
       "started": null,
       "completed": null,
-      "closed": null
+      "closed": null,
+      "follows": null
     },
     "playbook": {
       "playbook_id": "payment_resolution",
@@ -629,7 +656,9 @@
     "notes": [
       "A playbook is guidance for a human-led review. It is not evidence that any action will keep an account or recover revenue.",
       "Every playbook is manual: nothing is sent to a customer or run automatically, and no work starts before a person approves the task."
-    ]
+    ],
+    "last_contact": null,
+    "followed_by": null
   },
   "proposedEvents": {
     "task_id": "767ea225-afe1-55c5-8b89-8784fcc5c675",

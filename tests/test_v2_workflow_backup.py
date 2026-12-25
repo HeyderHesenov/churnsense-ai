@@ -514,8 +514,8 @@ def test_a_restored_version_1_copy_changes_only_the_clock_and_never_freshens_evi
         workflow_store.restore(copy, database, now=lambda at=restored_at: at)
         restored = _rows(database)
         for table in workflow_store._TABLES:
-            if table == "tasks":  # version 3's one column, empty on every old task
-                assert restored[table] == [(*row, None) for row in copied[table]]
+            if table == "tasks":  # one column each of versions 3 and 4, empty on every old task
+                assert restored[table] == [(*row, None, None) for row in copied[table]]
             elif table != "workspace_meta":
                 assert restored[table] == copied[table], table
         meta_before = dict(copied["workspace_meta"])
@@ -622,17 +622,40 @@ def test_a_reset_whose_copy_fails_drops_nothing_even_inside_its_transaction(data
     assert _rows(database) == before
 
 
-def test_a_version_2_copy_is_kept_as_it_is_and_restored_as_version_3(tmp_path):
+@pytest.mark.parametrize("version", [2, 3])
+def test_an_older_copy_is_kept_as_it_is_and_restored_as_todays_version(tmp_path, version):
     """The way back that is made before the new code opens a file (make v2-preview-backup)."""
     from tests.workflow_v2 import version_2_file
+    from tests.workflow_v3 import version_3_file
 
-    path = version_2_file(tmp_path / "wf" / "workflow.sqlite3")
+    make = {2: version_2_file, 3: version_3_file}[version]
+    path = make(tmp_path / "wf" / "workflow.sqlite3")
     copy, held = workflow_store.backup(path)
-    assert workflow_store.inspect(copy).schema_version == held.header.schema_version == 2
+    assert workflow_store.inspect(copy).schema_version == held.header.schema_version == version
     workflow_store.Store(path)
-    assert workflow_store.inspect(path).schema_version == 3
-    assert workflow_store.inspect(copy).schema_version == 2
+    assert workflow_store.inspect(path).schema_version == workflow_store.SCHEMA_VERSION
+    assert workflow_store.inspect(copy).schema_version == version
     workflow_store.restore(copy, path)
     restored = workflow_store.holdings(path)
-    assert restored.header.schema_version == 3
+    assert restored.header.schema_version == workflow_store.SCHEMA_VERSION
     assert (restored.tasks, restored.events) == (held.tasks, held.events)
+
+
+def test_a_restored_file_keeps_which_talk_a_task_follows(tmp_path):
+    from churnsense.workspace import action_schemas as m3
+    from tests.workflow_v3 import version_3_file
+
+    path = version_3_file(tmp_path / "wf" / "workflow.sqlite3")
+    service = _service(path)
+    talk = next(
+        r
+        for r in service.tasks(m3.TaskListQuery(status=("completed",))).rows
+        if r.completed.said is not None
+    )
+    planned = service.plan_next_call(
+        talk.task_id, m3.PlanNextCallRequest(due_date=service.status().clock.today)
+    ).task
+    copy, _ = workflow_store.backup(path)
+    service.reset_scenario()
+    workflow_store.restore(copy, path)
+    assert _service(path).task(planned.task_id).task == planned

@@ -57,6 +57,7 @@ import {
 import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
 import { PAGE_SIZE, STATUSES } from './actions/list';
+import { ContinueFirst } from './actions/ContinueFirst';
 import { TaskTable } from './actions/TaskTable';
 import { WorkList } from './actions/WorkList';
 import { signalTitle } from './workbench/signals';
@@ -70,6 +71,7 @@ const ACTIONS_PARAMS = {
   sort: param.choice(['due', 'newest'], 'due'),
   assignee: param.text({ pattern: ID, maxLength: 36 }),
   finished: param.optional(['shown']),
+  calls: param.optional(['agreed', 'overdue']),
   fpage: param.int({ min: 1, max: 10_000, fallback: 1 }),
 };
 
@@ -126,7 +128,13 @@ function Body({ status }: { status: WorkflowStatus }) {
         />
       )}
       {releaseOpen(1) ? (
-        <WorkList choice={state} onChoose={set} status={status} people={people} />
+        <>
+          {/* Beside one person's tasks the block of everybody would only confuse. */}
+          {!status.assignees.some((p) => p.member_id === state.assignee) && (
+            <ContinueFirst people={people} today={status.clock.today} />
+          )}
+          <WorkList choice={state} onChoose={set} status={status} people={people} />
+        </>
       ) : (
         <TaskList
           statuses={state.status}

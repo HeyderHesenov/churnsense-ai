@@ -4926,6 +4926,23 @@
             ],
             "title": "Result",
             "type": "string"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plans_to_stay",
+                  "not_sure",
+                  "plans_to_leave"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the customer said about staying: only after a talk.",
+            "title": "Said"
           }
         },
         "required": [
@@ -5493,6 +5510,55 @@
           "mrr"
         ],
         "title": "MrrTotal",
+        "type": "object"
+      },
+      "NextCall": {
+        "additionalProperties": false,
+        "description": "The task planned after this one's talk, as it is now.",
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "on": {
+            "description": "The day of its next call, else its due date.",
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "approved",
+              "in_progress",
+              "completed",
+              "dismissed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "status",
+          "on",
+          "assignee_id"
+        ],
+        "title": "NextCall",
         "type": "object"
       },
       "NotAssessedCounts": {
@@ -6404,6 +6470,36 @@
         "title": "PerformanceResponse",
         "type": "object"
       },
+      "PlanNextCallRequest": {
+        "additionalProperties": false,
+        "description": "Plan the next call after a talk: a new task, approved by whoever agreed the day.",
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who calls: a member of the caller's organization, or none.",
+            "title": "Assignee Id"
+          },
+          "due_date": {
+            "description": "The agreed day: from today to 366 days ahead, also on or after the renewal.",
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "due_date"
+        ],
+        "title": "PlanNextCallRequest",
+        "type": "object"
+      },
       "Playbook": {
         "additionalProperties": false,
         "description": "One built-in playbook: guidance a person follows, never run automatically.",
@@ -7233,6 +7329,19 @@
           },
           "evidence": {
             "$ref": "#/components/schemas/TaskEvidence"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The completed task whose talk this call was planned after. Its evidence is that task's, with its own date.",
+            "title": "Follows"
           },
           "next_call_on": {
             "anyOf": [
@@ -8799,6 +8908,28 @@
         "additionalProperties": false,
         "description": "One task, the playbook version it follows, and the statuses it may move to next.",
         "properties": {
+          "followed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextCall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest task planned after this one's talk that was not cancelled."
+          },
+          "last_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastTry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task's last try; without one, the talk it follows."
+          },
           "next_statuses": {
             "description": "The lifecycle's allowed moves from the task's status; empty when final.",
             "items": {
@@ -8836,6 +8967,8 @@
           "playbook",
           "next_statuses",
           "tries",
+          "last_contact",
+          "followed_by",
           "notes"
         ],
         "title": "TaskDetail",
@@ -8958,6 +9091,7 @@
       },
       "TaskFilters": {
         "additionalProperties": false,
+        "description": "``agreed``, ``overdue`` and ``to_continue`` are the server's own answers about a task\non the workspace's date; ``None`` does not ask.",
         "properties": {
           "account_id": {
             "anyOf": [
@@ -8973,6 +9107,18 @@
             ],
             "title": "Account Id"
           },
+          "agreed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Open, and its day was given by the customer or in a talk: a next call planned after a talk, or one set by call_back. A day after no_answer is not agreed.",
+            "title": "Agreed"
+          },
           "assignee_id": {
             "anyOf": [
               {
@@ -8984,6 +9130,18 @@
               }
             ],
             "title": "Assignee Id"
+          },
+          "overdue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Open, and the day of its next call, else its due date, has passed.",
+            "title": "Overdue"
           },
           "playbook_id": {
             "anyOf": [
@@ -9018,6 +9176,18 @@
             },
             "title": "Status",
             "type": "array"
+          },
+          "to_continue": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Overdue, or a next call whose day is no later than this week's Friday. Next calls come first in the list.",
+            "title": "To Continue"
           }
         },
         "title": "TaskFilters",
@@ -9187,7 +9357,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/RetentionTask"
+              "$ref": "#/components/schemas/TaskRow"
             },
             "maxItems": 100,
             "title": "Rows",
@@ -9196,7 +9366,8 @@
           "sort": {
             "enum": [
               "due_date_asc",
-              "created_desc"
+              "created_desc",
+              "call_day_asc"
             ],
             "title": "Sort",
             "type": "string"
@@ -9220,10 +9391,181 @@
         "title": "TaskPage",
         "type": "object"
       },
+      "TaskRow": {
+        "additionalProperties": false,
+        "description": "A task in a list, with what the server derives from its calls.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "agreed": {
+            "description": "As the filter of the same name.",
+            "title": "Agreed",
+            "type": "boolean"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "closed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Closure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Completion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "$ref": "#/components/schemas/Stamp"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/TaskEvidence"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The completed task whose talk this call was planned after. Its evidence is that task's, with its own date.",
+            "title": "Follows"
+          },
+          "last_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastTry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task's last try; without one, the talk it follows."
+          },
+          "next_call_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day of the next call, set by the last try; only while the task is in progress. The due date never changes with it.",
+            "title": "Next Call On"
+          },
+          "playbook": {
+            "$ref": "#/components/schemas/PlaybookRef"
+          },
+          "started": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "proposed",
+              "approved",
+              "in_progress",
+              "completed",
+              "dismissed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "account_id",
+          "playbook",
+          "evidence",
+          "status",
+          "assignee_id",
+          "due_date",
+          "created",
+          "updated_at",
+          "agreed",
+          "last_contact"
+        ],
+        "title": "TaskRow",
+        "type": "object"
+      },
       "TaskStatusCounts": {
         "additionalProperties": false,
-        "description": "How many tasks are in each status, counted by the server.",
+        "description": "How many tasks are in each status, and how many calls are agreed or overdue: counted by\nthe server over every task.",
         "properties": {
+          "agreed": {
+            "description": "Open tasks whose day was agreed with the customer.",
+            "minimum": 0.0,
+            "title": "Agreed",
+            "type": "integer"
+          },
           "approved": {
             "minimum": 0.0,
             "title": "Approved",
@@ -9249,6 +9591,12 @@
             "title": "In Progress",
             "type": "integer"
           },
+          "overdue": {
+            "description": "Open tasks whose day has passed.",
+            "minimum": 0.0,
+            "title": "Overdue",
+            "type": "integer"
+          },
           "proposed": {
             "minimum": 0.0,
             "title": "Proposed",
@@ -9267,7 +9615,9 @@
           "in_progress",
           "completed",
           "dismissed",
-          "cancelled"
+          "cancelled",
+          "agreed",
+          "overdue"
         ],
         "title": "TaskStatusCounts",
         "type": "object"
@@ -14817,7 +15167,7 @@
     },
     "/api/v2/workflow/tasks": {
       "get": {
-        "description": "Tasks, filtered by status, account, assignee and playbook; by due date or newest first.",
+        "description": "Tasks, filtered by status, account, assignee and playbook, and by whether their call is\nagreed, overdue or to be continued; by due date, by the next call's day or newest first.",
         "operationId": "tasks_api_v2_workflow_tasks_get",
         "parameters": [
           {
@@ -14907,13 +15257,62 @@
           },
           {
             "in": "query",
+            "name": "agreed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agreed"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Overdue"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to_continue",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Continue"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "due_date_asc",
               "enum": [
                 "due_date_asc",
-                "created_desc"
+                "created_desc",
+                "call_day_asc"
               ],
               "title": "Sort",
               "type": "string"
@@ -15154,7 +15553,7 @@
     },
     "/api/v2/workflow/tasks/counts": {
       "get": {
-        "description": "How many tasks are in each status.",
+        "description": "How many tasks are in each status, and how many calls are agreed or overdue.",
         "operationId": "task_counts_api_v2_workflow_tasks_counts_get",
         "responses": {
           "200": {
@@ -15748,6 +16147,130 @@
           }
         },
         "summary": "Task Events",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      }
+    },
+    "/api/v2/workflow/tasks/{task_id}/next-call": {
+      "post": {
+        "description": "Plan the next call after the talk that completed this task: a new task, approved, due on\nthe agreed day, with this one's playbook and evidence. The answer is the new task.",
+        "operationId": "plan_next_call_api_v2_workflow_tasks__task_id__next_call_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanNextCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Plan Next Call",
         "tags": [
           "v2 workflow preview"
         ]

@@ -616,22 +616,18 @@ def test_task_detail_shows_the_lifecycle_moves_and_the_playbook_version():
         playbook=playbook,
         next_statuses=("in_progress", "cancelled"),
         tries=NO_TRIES,
+        last_contact=None,
+        followed_by=None,
         notes=(),
     )
     assert detail.next_statuses == ("in_progress", "cancelled")
-    with pytest.raises(ValidationError):
-        contracts.TaskDetail(
-            task=task, playbook=playbook, next_statuses=("completed",), tries=NO_TRIES, notes=()
+    with pytest.raises(ValidationError, match="next_statuses must be"):
+        contracts.TaskDetail.model_validate(
+            {**detail.model_dump(), "next_statuses": ("completed",)}
         )
     other = contracts.playbook_out(playbooks.BY_ID["renewal_readiness"])
-    with pytest.raises(ValidationError):
-        contracts.TaskDetail(
-            task=task,
-            playbook=other,
-            next_statuses=("in_progress", "cancelled"),
-            tries=NO_TRIES,
-            notes=(),
-        )
+    with pytest.raises(ValidationError, match="must be the task's playbook version"):
+        contracts.TaskDetail.model_validate({**detail.model_dump(), "playbook": other})
     for wrong in (
         {"count": 1, "last": None},
         {"count": 0, "last": {"on": "2026-11-02", "result": "talked"}},
@@ -641,7 +637,9 @@ def test_task_detail_shows_the_lifecycle_moves_and_the_playbook_version():
 
 
 def test_a_task_page_is_bounded():
-    task = contracts.RetentionTask.model_validate(_task("proposed"))
+    task = contracts.TaskRow.model_validate(
+        {**_task("proposed"), "agreed": False, "last_contact": None}
+    )
     page = {
         "total": 2,
         "page": 1,

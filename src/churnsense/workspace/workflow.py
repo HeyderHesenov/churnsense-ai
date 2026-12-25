@@ -310,6 +310,44 @@ _OPEN_STATUSES: Final = tuple(s for s in lifecycle.STATUSES if s not in lifecycl
 _OPEN_PLACEHOLDERS: Final = ", ".join("?" * len(_OPEN_STATUSES))
 
 
+#: SQL over ``tasks``. The day a task is worked on: its next call's, else its due date.
+_CALL_DAY: Final = "COALESCE(tasks.next_call_on, tasks.due_date)"
+_IS_OPEN: Final = "tasks.status IN ('proposed', 'approved', 'in_progress')"
+_LAST_RESULT: Final = (
+    "(SELECT json_extract(e.record, '$.result') FROM task_events AS e "
+    "WHERE e.task_id = tasks.task_id AND json_extract(e.record, '$.action') = 'contact_tried' "
+    "ORDER BY e.sequence DESC LIMIT 1)"
+)
+#: Whoever set the day decides. The last try did when there is one: a day after "no answer" is
+#: the caller's own, also on a task that was planned after a talk.
+_AGREED: Final = (
+    f"({_IS_OPEN} AND CASE WHEN tasks.next_call_on IS NULL THEN tasks.follows IS NOT NULL "
+    f"ELSE {_LAST_RESULT} = 'call_back' END)"
+)
+_OVERDUE: Final = f"({_IS_OPEN} AND COALESCE({_CALL_DAY} < :today, 0))"
+_NEXT_CALL: Final = "(tasks.next_call_on IS NOT NULL OR tasks.follows IS NOT NULL)"
+_TO_CONTINUE: Final = f"({_OVERDUE} OR ({_IS_OPEN} AND {_NEXT_CALL} AND {_CALL_DAY} <= :friday))"
+_ORDER: Final[dict[m3.TaskSortKey, str]] = {
+    "due_date_asc": "due_date IS NULL, due_date, created_at, task_id",
+    "created_desc": "created_at DESC, task_id",
+    "call_day_asc": f"{_CALL_DAY} IS NULL, {_CALL_DAY}, renewal_of(account_id) IS NULL, "
+    "renewal_of(account_id), created_at, task_id",
+}
+
+
+def _days(today: date) -> dict[str, str]:
+    """The two days the expressions above compare with: today, and this week's Friday (on a
+    Saturday or a Sunday, the next one)."""
+    friday = today + timedelta(days=(4 - today.weekday()) % 7)
+    return {"today": today.isoformat(), "friday": friday.isoformat()}
+
+
+def _renewal_of(account_id: str) -> str | None:
+    found = synthetic.find(account_id)
+    day = None if found is None else found.latest.renewal_date
+    return None if day is None else day.isoformat()
+
+
 def _account(account_id: str) -> _Account:
     found = synthetic.find(account_id)
     if found is None:
@@ -558,16 +596,7 @@ class WorkflowService:
                 proposal = m3.check_proposal(request, found.assessment, now.date())
             except ActionRefused as refused:
                 raise _refused(refused) from None
-            if connection.execute(
-                "SELECT 1 FROM tasks WHERE account_id = ? AND playbook_id = ? AND status IN "
-                "('proposed', 'approved', 'in_progress')",
-                (proposal.account_id, proposal.playbook.playbook_id),
-            ).fetchone():
-                raise WorkflowError(
-                    409,
-                    "duplicate_open_task",
-                    "This account already has an open task from this playbook.",
-                )
+            self._refuse_duplicate(connection, proposal.account_id, proposal.playbook.playbook_id)
             stamp = m3.Stamp(by=PRINCIPAL.member_id, at=now)
             task = m3.RetentionTask(
                 task_id=self._new_id(),
@@ -588,6 +617,20 @@ class WorkflowService:
 
         return self._write(work)
 
+    @staticmethod
+    def _refuse_duplicate(
+        connection: sqlite3.Connection, account_id: str, playbook_id: str
+    ) -> None:
+        if connection.execute(
+            f"SELECT 1 FROM tasks WHERE account_id = ? AND playbook_id = ? AND {_IS_OPEN}",
+            (account_id, playbook_id),
+        ).fetchone():
+            raise WorkflowError(
+                409,
+                "duplicate_open_task",
+                "This account already has an open task from this playbook.",
+            )
+
     def _check_assignee(self, assignee: UUID | None) -> None:
         if assignee is not None and assignee not in _ASSIGNEE_IDS:
             raise WorkflowError(
@@ -598,7 +641,8 @@ class WorkflowService:
     def _insert_task(connection: sqlite3.Connection, task: m3.RetentionTask) -> None:
         connection.execute(
             "INSERT INTO tasks (task_id, account_id, playbook_id, status, assignee_id, due_date, "
-            "next_call_on, created_at, updated_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "next_call_on, follows, created_at, updated_at, record) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 str(task.task_id),
                 task.account_id,
@@ -607,6 +651,7 @@ class WorkflowService:
                 None if task.assignee_id is None else str(task.assignee_id),
                 None if task.due_date is None else task.due_date.isoformat(),
                 None if task.next_call_on is None else task.next_call_on.isoformat(),
+                None if task.follows is None else str(task.follows),
                 _iso(task.created.at),
                 _iso(task.updated_at),
                 _dump(task),
@@ -696,7 +741,34 @@ class WorkflowService:
             return m3.Tries(count=0, last=None)
         last = _load(m3.TaskAuditEvent, rows[-1]["record"])
         return m3.Tries(
-            count=len(rows), last=m3.LastTry(on=last.occurred_at.date(), result=last.result)
+            count=len(rows),
+            last=m3.LastTry(on=last.occurred_at.date(), result=last.result, said=last.said),
+        )
+
+    @classmethod
+    def _last_contact(
+        cls, connection: sqlite3.Connection, task: m3.RetentionTask
+    ) -> m3.LastTry | None:
+        """What happened last time: the task's own last try, else the talk it follows."""
+        own = cls._tries(connection, task.task_id).last
+        if own is not None or task.follows is None:
+            return own
+        return cls._tries(connection, task.follows).last
+
+    @staticmethod
+    def _followed_by(connection: sqlite3.Connection, task_id: UUID) -> m3.NextCall | None:
+        row = connection.execute(
+            "SELECT record FROM tasks WHERE follows = ? AND status <> 'cancelled' "
+            "ORDER BY created_at DESC, task_id LIMIT 1",
+            (str(task_id),),
+        ).fetchone()
+        if row is None:
+            return None
+        task = _load(m3.RetentionTask, row["record"])
+        day = task.next_call_on or task.due_date
+        assert day is not None  # a call planned after a talk always has its day
+        return m3.NextCall(
+            task_id=task.task_id, status=task.status, on=day, assignee_id=task.assignee_id
         )
 
     @classmethod
@@ -711,6 +783,8 @@ class WorkflowService:
             playbook=m3.playbook_out(current),
             next_statuses=lifecycle.next_statuses(task.status),
             tries=cls._tries(connection, task.task_id),
+            last_contact=cls._last_contact(connection, task),
+            followed_by=cls._followed_by(connection, task.task_id),
             notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL),
         )
 
@@ -741,33 +815,43 @@ class WorkflowService:
         return self.store.read(work)
 
     def tasks(self, query: m3.TaskListQuery) -> m3.TaskPage:
-        where, params = ["1 = 1"], []
+        where: list[str] = ["1 = 1"]
+        values: dict[str, object] = {}
         if query.status:
-            where.append(f"status IN ({', '.join('?' * len(query.status))})")
-            params.extend(query.status)
+            names = [f"status_{n}" for n in range(len(query.status))]
+            where.append(f"status IN ({', '.join(f':{n}' for n in names)})")
+            values.update(zip(names, query.status, strict=True))
         for column, value in (
             ("account_id", query.account_id),
             ("assignee_id", None if query.assignee_id is None else str(query.assignee_id)),
             ("playbook_id", query.playbook_id),
         ):
             if value is not None:
-                where.append(f"{column} = ?")
-                params.append(value)
-        order = (
-            "due_date IS NULL, due_date, created_at, task_id"
-            if query.sort == "due_date_asc"
-            else "created_at DESC, task_id"
-        )
+                where.append(f"{column} = :{column}")
+                values[column] = value
+        for expression, wanted in (
+            (_AGREED, query.agreed),
+            (_OVERDUE, query.overdue),
+            (_TO_CONTINUE, query.to_continue),
+        ):
+            if wanted is not None:
+                where.append(expression if wanted else f"NOT {expression}")
+        order = _ORDER[query.sort]
+        if query.to_continue:
+            order = f"{_NEXT_CALL} DESC, {order}"
         clause = " AND ".join(where)
 
         def work(connection: sqlite3.Connection) -> m3.TaskPage:
+            connection.create_function("renewal_of", 1, _renewal_of, deterministic=True)
+            params = {**values, **_days(self._today(connection))}
             total = connection.execute(
                 f"SELECT COUNT(*) FROM tasks WHERE {clause}", params
             ).fetchone()[0]
             pages, page = _pages(total, query.page, query.page_size)
             rows = connection.execute(
-                f"SELECT record FROM tasks WHERE {clause} ORDER BY {order} LIMIT ? OFFSET ?",
-                [*params, query.page_size, (page - 1) * query.page_size],
+                f"SELECT record, {_AGREED} AS agreed FROM tasks WHERE {clause} ORDER BY {order} "
+                "LIMIT :limit OFFSET :offset",
+                {**params, "limit": query.page_size, "offset": (page - 1) * query.page_size},
             ).fetchall()
             return m3.TaskPage(
                 total=total,
@@ -776,16 +860,22 @@ class WorkflowService:
                 pages=pages,
                 sort=query.sort,
                 filters=m3.TaskFilters(
-                    status=query.status,
-                    account_id=query.account_id,
-                    assignee_id=query.assignee_id,
-                    playbook_id=query.playbook_id,
+                    **query.model_dump(include=set(m3.TaskFilters.model_fields))
                 ),
-                rows=tuple(_load(m3.RetentionTask, r["record"]) for r in rows),
+                rows=tuple(self._row(connection, r) for r in rows),
                 notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL),
             )
 
         return self.store.read(work)
+
+    @classmethod
+    def _row(cls, connection: sqlite3.Connection, row: sqlite3.Row) -> m3.TaskRow:
+        task = _load(m3.RetentionTask, row["record"])
+        return m3.TaskRow(
+            **task.model_dump(),
+            agreed=bool(row["agreed"]),
+            last_contact=cls._last_contact(connection, task),
+        )
 
     def task_counts(self) -> wf.TaskStatusCounts:
         def work(connection: sqlite3.Connection) -> wf.TaskStatusCounts:
@@ -794,7 +884,17 @@ class WorkflowService:
                 "SELECT status, COUNT(*) AS n FROM tasks GROUP BY status"
             ):
                 counts[row["status"]] = row["n"]
-            return wf.TaskStatusCounts(total=sum(counts.values()), **counts)
+            calls = connection.execute(
+                f"SELECT COALESCE(SUM({_AGREED}), 0) AS agreed, "
+                f"COALESCE(SUM({_OVERDUE}), 0) AS overdue FROM tasks",
+                _days(self._today(connection)),
+            ).fetchone()
+            return wf.TaskStatusCounts(
+                total=sum(counts.values()),
+                agreed=calls["agreed"],
+                overdue=calls["overdue"],
+                **counts,
+            )
 
         return self.store.read(work)
 
@@ -913,6 +1013,52 @@ class WorkflowService:
                 task = self._move(
                     connection, task, "completed", self._stamp(connection), call=request
                 )
+            return self._detail(connection, task)
+
+        return self._write(work)
+
+    def plan_next_call(self, task_id: UUID, request: m3.PlanNextCallRequest) -> m3.TaskDetail:
+        """The next call after the talk that completed ``task_id``: a task of its own that
+        follows it, with its playbook and its evidence as recorded, already approved."""
+        self._check_assignee(request.assignee_id)
+
+        def work(connection: sqlite3.Connection) -> m3.TaskDetail:
+            talk = self._task(connection, task_id)
+            said = None if talk.completed is None else talk.completed.said
+            account = _account(talk.account_id).account.latest
+            try:
+                lifecycle.validate_next_call(talk.status, said, account.status)
+                lifecycle.validate_next_day(request.due_date, self._today(connection))
+            except ActionRefused as refused:
+                raise _refused(refused) from None
+            self._refuse_duplicate(connection, talk.account_id, talk.playbook.playbook_id)
+            by = PRINCIPAL.member_id
+            created, approved = self._stamp(connection), self._stamp(connection)
+            task = m3.RetentionTask(
+                task_id=self._new_id(),
+                account_id=talk.account_id,
+                playbook=talk.playbook,
+                evidence=talk.evidence,
+                status="approved",
+                assignee_id=request.assignee_id,
+                due_date=request.due_date,
+                follows=talk.task_id,
+                created=m3.Stamp(by=by, at=created),
+                approved=m3.Stamp(by=by, at=approved),
+                updated_at=approved,
+            )
+            self._insert_task(connection, task)
+            self._event(connection, task, "task_proposed", created, to_status="proposed")
+            if task.assignee_id is not None:
+                self._event(connection, task, "task_assigned", created, assignee=task.assignee_id)
+            self._event(
+                connection,
+                task,
+                "status_changed",
+                approved,
+                from_status="proposed",
+                to_status="approved",
+            )
             return self._detail(connection, task)
 
         return self._write(work)

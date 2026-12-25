@@ -836,7 +836,8 @@ export interface paths {
     };
     /**
      * Tasks
-     * @description Tasks, filtered by status, account, assignee and playbook; by due date or newest first.
+     * @description Tasks, filtered by status, account, assignee and playbook, and by whether their call is
+     *     agreed, overdue or to be continued; by due date, by the next call's day or newest first.
      */
     get: operations['tasks_api_v2_workflow_tasks_get'];
     put?: never;
@@ -865,7 +866,7 @@ export interface paths {
     };
     /**
      * Task Counts
-     * @description How many tasks are in each status.
+     * @description How many tasks are in each status, and how many calls are agreed or overdue.
      */
     get: operations['task_counts_api_v2_workflow_tasks_counts_get'];
     put?: never;
@@ -948,6 +949,27 @@ export interface paths {
     get: operations['task_events_api_v2_workflow_tasks__task_id__events_get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/tasks/{task_id}/next-call': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Plan Next Call
+     * @description Plan the next call after the talk that completed this task: a new task, approved, due on
+     *     the agreed day, with this one's playbook and evidence. The answer is the new task.
+     */
+    post: operations['plan_next_call_api_v2_workflow_tasks__task_id__next_call_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3168,6 +3190,11 @@ export interface components {
        * @enum {string}
        */
       result: 'talked' | 'call_back' | 'no_answer';
+      /**
+       * Said
+       * @description What the customer said about staying: only after a talk.
+       */
+      said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
     };
     /** LevelCounts */
     LevelCounts: {
@@ -3368,6 +3395,30 @@ export interface components {
       currency: string;
       /** Mrr */
       mrr: string;
+    };
+    /**
+     * NextCall
+     * @description The task planned after this one's talk, as it is now.
+     */
+    NextCall: {
+      /** Assignee Id */
+      assignee_id: string | null;
+      /**
+       * On
+       * Format: date
+       * @description The day of its next call, else its due date.
+       */
+      on: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled';
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
     };
     /** NotAssessedCounts */
     NotAssessedCounts: {
@@ -3690,6 +3741,23 @@ export interface components {
       validation_evaluation: components['schemas']['ValidationEvaluation'] | null;
       /** Withheld Reason */
       withheld_reason: string | null;
+    };
+    /**
+     * PlanNextCallRequest
+     * @description Plan the next call after a talk: a new task, approved by whoever agreed the day.
+     */
+    PlanNextCallRequest: {
+      /**
+       * Assignee Id
+       * @description Who calls: a member of the caller's organization, or none.
+       */
+      assignee_id?: string | null;
+      /**
+       * Due Date
+       * Format: date
+       * @description The agreed day: from today to 366 days ahead, also on or after the renewal.
+       */
+      due_date: string;
     };
     /**
      * Playbook
@@ -4047,6 +4115,11 @@ export interface components {
       /** Due Date */
       due_date: string | null;
       evidence: components['schemas']['TaskEvidence'];
+      /**
+       * Follows
+       * @description The completed task whose talk this call was planned after. Its evidence is that task's, with its own date.
+       */
+      follows?: string | null;
       /**
        * Next Call On
        * @description The day of the next call, set by the last try; only while the task is in progress. The due date never changes with it.
@@ -4618,6 +4691,10 @@ export interface components {
      * @description One task, the playbook version it follows, and the statuses it may move to next.
      */
     TaskDetail: {
+      /** @description The newest task planned after this one's talk that was not cancelled. */
+      followed_by: components['schemas']['NextCall'] | null;
+      /** @description The task's last try; without one, the talk it follows. */
+      last_contact: components['schemas']['LastTry'] | null;
       /**
        * Next Statuses
        * @description The lifecycle's allowed moves from the task's status; empty when final.
@@ -4691,12 +4768,26 @@ export interface components {
         | 'low_active_user_coverage'
       )[];
     };
-    /** TaskFilters */
+    /**
+     * TaskFilters
+     * @description ``agreed``, ``overdue`` and ``to_continue`` are the server's own answers about a task
+     *     on the workspace's date; ``None`` does not ask.
+     */
     TaskFilters: {
       /** Account Id */
       account_id?: string | null;
+      /**
+       * Agreed
+       * @description Open, and its day was given by the customer or in a talk: a next call planned after a talk, or one set by call_back. A day after no_answer is not agreed.
+       */
+      agreed?: boolean | null;
       /** Assignee Id */
       assignee_id?: string | null;
+      /**
+       * Overdue
+       * @description Open, and the day of its next call, else its due date, has passed.
+       */
+      overdue?: boolean | null;
       /** Playbook Id */
       playbook_id?:
         | (
@@ -4712,6 +4803,11 @@ export interface components {
        * @default []
        */
       status: ('proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled')[];
+      /**
+       * To Continue
+       * @description Overdue, or a next call whose day is no later than this week's Friday. Next calls come first in the list.
+       */
+      to_continue?: boolean | null;
     };
     /**
      * TaskLinkCandidates
@@ -4803,20 +4899,77 @@ export interface components {
       /** Pages */
       pages: number;
       /** Rows */
-      rows: components['schemas']['RetentionTask'][];
+      rows: components['schemas']['TaskRow'][];
       /**
        * Sort
        * @enum {string}
        */
-      sort: 'due_date_asc' | 'created_desc';
+      sort: 'due_date_asc' | 'created_desc' | 'call_day_asc';
       /** Total */
       total: number;
     };
     /**
+     * TaskRow
+     * @description A task in a list, with what the server derives from its calls.
+     */
+    TaskRow: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Agreed
+       * @description As the filter of the same name.
+       */
+      agreed: boolean;
+      approved?: components['schemas']['Stamp'] | null;
+      /** Assignee Id */
+      assignee_id: string | null;
+      closed?: components['schemas']['Closure'] | null;
+      completed?: components['schemas']['Completion'] | null;
+      created: components['schemas']['Stamp'];
+      /** Due Date */
+      due_date: string | null;
+      evidence: components['schemas']['TaskEvidence'];
+      /**
+       * Follows
+       * @description The completed task whose talk this call was planned after. Its evidence is that task's, with its own date.
+       */
+      follows?: string | null;
+      /** @description The task's last try; without one, the talk it follows. */
+      last_contact: components['schemas']['LastTry'] | null;
+      /**
+       * Next Call On
+       * @description The day of the next call, set by the last try; only while the task is in progress. The due date never changes with it.
+       */
+      next_call_on?: string | null;
+      playbook: components['schemas']['PlaybookRef'];
+      started?: components['schemas']['Stamp'] | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'proposed' | 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled';
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /**
      * TaskStatusCounts
-     * @description How many tasks are in each status, counted by the server.
+     * @description How many tasks are in each status, and how many calls are agreed or overdue: counted by
+     *     the server over every task.
      */
     TaskStatusCounts: {
+      /**
+       * Agreed
+       * @description Open tasks whose day was agreed with the customer.
+       */
+      agreed: number;
       /** Approved */
       approved: number;
       /** Cancelled */
@@ -4827,6 +4980,11 @@ export interface components {
       dismissed: number;
       /** In Progress */
       in_progress: number;
+      /**
+       * Overdue
+       * @description Open tasks whose day has passed.
+       */
+      overdue: number;
       /** Proposed */
       proposed: number;
       /** Total */
@@ -8499,7 +8657,10 @@ export interface operations {
               | 'adoption_coverage_improvement'
             )
           | null;
-        sort?: 'due_date_asc' | 'created_desc';
+        agreed?: boolean | null;
+        overdue?: boolean | null;
+        to_continue?: boolean | null;
+        sort?: 'due_date_asc' | 'created_desc' | 'call_day_asc';
         page?: number;
         page_size?: number;
       };
@@ -9091,6 +9252,104 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['TaskEventPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  plan_next_call_api_v2_workflow_tasks__task_id__next_call_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanNextCallRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TaskDetail'];
         };
       };
       /** @description Bad Request */

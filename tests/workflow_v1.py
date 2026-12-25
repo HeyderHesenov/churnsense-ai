@@ -23,6 +23,8 @@ def version_1_from_the_scenario(path: Path, offset_seconds: int) -> dict[str, in
             "INSERT INTO workspace_meta (key, value) VALUES ('clock_offset_seconds', ?)",
             (str(offset_seconds),),
         )
+        connection.execute("DROP INDEX tasks_by_follows")  # version 4's, and its column
+        connection.execute("ALTER TABLE tasks DROP COLUMN follows")
         connection.execute("ALTER TABLE tasks DROP COLUMN next_call_on")  # version 3's
         connection.execute("PRAGMA application_id = 0")
         connection.execute("PRAGMA user_version = 1")

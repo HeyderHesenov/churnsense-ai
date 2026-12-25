@@ -142,6 +142,31 @@ export const WORKFLOW: Messages = {
     'Bir il ərzində bir gün seçin.',
     'Выберите день в пределах года.',
   ],
+  'A next call is planned only after a talk.': [
+    'Növbəti zəng yalnız danışıqdan sonra planlanır.',
+    'Следующий звонок планируется только после разговора.',
+  ],
+  'The account has left, so no next call is planned.': [
+    'Hesab ayrılıb, ona görə növbəti zəng planlanmır.',
+    'Аккаунт ушёл, поэтому следующий звонок не планируется.',
+  ],
+  // --- how a call went, and what the customer said (V2.5, release 1) ---
+  'We talked': ['Danışdıq', 'Поговорили'],
+  'Asked to call back': ['Sonra zəng istədi', 'Просили перезвонить'],
+  'No answer': ['Cavab vermədi', 'Не ответили'],
+  'Plans to stay': ['Qalmağı planlaşdırır', 'Планирует остаться'],
+  'Not sure yet': ['Hələ qərar verməyib', 'Пока не решили'],
+  'Plans to leave': ['Ayrılmağı planlaşdırır', 'Планирует уйти'],
+  // --- agreed calls, and what to continue first (V2.5, release 1) ---
+  'Continue these first': ['Əvvəlcə bunları davam etdirin', 'Сначала продолжите эти'],
+  '{0} {0|task|tasks}': ['{0} tapşırıq', '{0} {0|задача|задачи|задач}'],
+  'Not called yet': ['Hələ zəng edilməyib', 'Ещё не звонили'],
+  Today: ['Bu gün', 'Сегодня'],
+  '{0}, overdue': ['{0}, vaxtı keçib', '{0}, просрочено'],
+  'Agreed calls': ['Razılaşdırılmış zənglər', 'Согласованные звонки'],
+  Overdue: ['Vaxtı keçib', 'Просрочено'],
+  'agreed with the customer': ['müştəri ilə razılaşdırılıb', 'согласовано с клиентом'],
+  'to try again': ['yenidən cəhd', 'повторная попытка'],
   '{0} recorded a try': ['{0} cəhdi qeyd etdi', '{0}: записана попытка'],
   'This account already has an open task from this playbook.': [
     'Bu hesabın bu iş planı üzrə artıq açıq tapşırığı var.',

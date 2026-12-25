@@ -264,7 +264,17 @@ def account_playbooks(account_id: _ACCOUNT, svc: Service) -> wf.AccountPlaybooks
 
 
 _TASK_SCALARS: Final = frozenset(
-    {"account_id", "assignee_id", "playbook_id", "sort", "page", "page_size"}
+    {
+        "account_id",
+        "assignee_id",
+        "playbook_id",
+        "agreed",
+        "overdue",
+        "to_continue",
+        "sort",
+        "page",
+        "page_size",
+    }
 )
 
 
@@ -282,11 +292,15 @@ def tasks(
     ] = None,
     assignee_id: UUID | None = None,
     playbook_id: PlaybookId | None = None,
+    agreed: bool | None = None,
+    overdue: bool | None = None,
+    to_continue: bool | None = None,
     sort: m3.TaskSortKey = "due_date_asc",
     page: _PAGE = 1,
     page_size: _PAGE_SIZE = m3.DEFAULT_PAGE_SIZE,
 ) -> m3.TaskPage:
-    """Tasks, filtered by status, account, assignee and playbook; by due date or newest first."""
+    """Tasks, filtered by status, account, assignee and playbook, and by whether their call is
+    agreed, overdue or to be continued; by due date, by the next call's day or newest first."""
     query = _validated(
         m3.TaskListQuery,
         {
@@ -294,6 +308,9 @@ def tasks(
             "account_id": account_id,
             "assignee_id": assignee_id,
             "playbook_id": playbook_id,
+            "agreed": agreed,
+            "overdue": overdue,
+            "to_continue": to_continue,
             "sort": sort,
             "page": page,
             "page_size": page_size,
@@ -309,7 +326,7 @@ def tasks(
     dependencies=[Depends(_no_parameters)],
 )
 def task_counts(svc: Service) -> wf.TaskStatusCounts:
-    """How many tasks are in each status."""
+    """How many tasks are in each status, and how many calls are agreed or overdue."""
     return svc.task_counts()
 
 
@@ -365,6 +382,18 @@ def record_call(task_id: UUID, body: m3.RecordCallRequest, svc: Service) -> m3.T
     """Write down how a call went. Without a talk the task stays in progress until the next
     call's day; a talk completes it. An approved task starts by the same request."""
     return svc.record_call(task_id, body)
+
+
+@routes.post(
+    "/tasks/{task_id}/next-call",
+    response_model=m3.TaskDetail,
+    status_code=201,
+    responses=_ERRORS,
+)
+def plan_next_call(task_id: UUID, body: m3.PlanNextCallRequest, svc: Service) -> m3.TaskDetail:
+    """Plan the next call after the talk that completed this task: a new task, approved, due on
+    the agreed day, with this one's playbook and evidence. The answer is the new task."""
+    return svc.plan_next_call(task_id, body)
 
 
 @routes.get(

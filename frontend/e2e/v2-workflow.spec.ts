@@ -155,6 +155,8 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   if (OPEN) {
     await task.getByRole('button', { name: 'We talked' }).click();
     await task.getByRole('button', { name: 'Not sure yet' }).click();
+    // A next call is offered; Journey A ends with this talk.
+    await task.getByRole('button', { name: 'No next call' }).click();
     await task.getByRole('button', { name: 'Save and finish the task' }).click();
   } else await task.getByRole('button', { name: 'Mark completed' }).click();
   await expect(task.getByText('Moved to Completed.')).toBeFocused();

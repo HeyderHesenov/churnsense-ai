@@ -112,9 +112,6 @@ export const TASK: Messages = {
   'Approved.': ['Təsdiqləndi.', 'Одобрено.'],
   // --- how the call went ---
   'How did the call go?': ['Zəng necə keçdi?', 'Как прошёл звонок?'],
-  'We talked': ['Danışdıq', 'Поговорили'],
-  'Asked to call back': ['Sonra zəng istədi', 'Просили перезвонить'],
-  'No answer': ['Cavab vermədi', 'Не ответили'],
   '{0} {0|try|tries} so far.': ['İndiyədək cəhd sayı: {0}.', 'Попыток пока: {0}.'],
   // A Russian date ends with its own full stop ("31 окт. 2026 г."): the sentence adds none.
   'Last: {0}, {1}.': ['Sonuncusu: {0}, {1}.', 'Последняя: {0}, {1}'],
@@ -122,6 +119,37 @@ export const TASK: Messages = {
   'Next call {0}': ['Növbəti zəng: {0}', 'Следующий звонок: {0}'],
   'next call {0}': ['növbəti zəng: {0}', 'следующий звонок: {0}'],
   'Next call': ['Növbəti zəng', 'Следующий звонок'],
+  'Next call: {0}': ['Növbəti zəng: {0}', 'Следующий звонок: {0}'],
+  'Next call (optional)': ['Növbəti zəng (istəyə bağlı)', 'Следующий звонок (необязательно)'],
+  'Quick choice of the day': ['Günün sürətli seçimi', 'Быстрый выбор дня'],
+  'No next call': ['Növbəti zəng yoxdur', 'Без следующего звонка'],
+  'Next working day': ['Növbəti iş günü', 'На следующий рабочий день'],
+  'In a week': ['Bir həftəyə', 'Через неделю'],
+  'In two weeks': ['İki həftəyə', 'Через две недели'],
+  'In a month': ['Bir aya', 'Через месяц'],
+  'Who calls': ['Kim zəng edir', 'Кто звонит'],
+  'An account that plans to leave goes to the account manager, who can talk about the terms.': [
+    'Ayrılmağı planlaşdıran hesab, şərtləri müzakirə edə bilən hesab menecerinə ötürülür.',
+    'Аккаунт, который планирует уйти, переходит к аккаунт-менеджеру: он может обсудить условия.',
+  ],
+  'The renewal is on {0}, the day of this call.': [
+    'Yenilənmə bu zəngin günündədir: {0}.',
+    'Продление в день этого звонка: {0}',
+  ],
+  'Save and plan the next call': [
+    'Yadda saxla və növbəti zəngi planla',
+    'Сохранить и запланировать следующий звонок',
+  ],
+  'Plan the next call': ['Növbəti zəngi planla', 'Запланировать следующий звонок'],
+  'It starts from the talk, so old data does not stop it.': [
+    'O, danışıqdan başlayır, ona görə köhnə məlumat ona mane olmur.',
+    'Она начинается с разговора, поэтому старые данные ей не мешают.',
+  ],
+  'Last time, {0}: {1}': ['Əvvəlki dəfə, {0}: {1}', 'В прошлый раз, {0}: {1}'],
+  '{0} planned the next call and approved it': [
+    '{0} növbəti zəngi planlaşdırdı və təsdiqlədi',
+    '{0}: следующий звонок запланирован и утверждён',
+  ],
   'The call was due {0}, {1} {1|day|days} ago': [
     'Zəng {0} üçün nəzərdə tutulmuşdu, üstündən {1} gün keçib',
     'Звонок был назначен на {0}, {1} {1|день|дня|дней} назад',
@@ -130,9 +158,6 @@ export const TASK: Messages = {
     'Qalmaq barədə nə dedilər?',
     'Что сказали о том, останутся ли?',
   ],
-  'Plans to stay': ['Qalmağı planlaşdırır', 'Планирует остаться'],
-  'Not sure yet': ['Hələ qərar verməyib', 'Пока не решили'],
-  'Plans to leave': ['Ayrılmağı planlaşdırır', 'Планирует уйти'],
   'What was said and agreed? (optional)': [
     'Nə deyildi, nə razılaşdırıldı? (istəyə bağlı)',
     'Что сказали и о чём договорились? (необязательно)',
@@ -152,8 +177,14 @@ export const TASK: Messages = {
     'Hesabın qalıb-qalmadığı sonra görünəcək.',
     'Останется ли аккаунт, будет видно позже.',
   ],
-  'The task stays in progress.': ['Tapşırıq icrada qalır.', 'Задача остаётся в работе.'],
-  'Saved in the history.': ['Tarixçədə saxlanıldı.', 'Сохранено в истории.'],
+  'The task stays in progress and comes back on that day.': [
+    'Tapşırıq icrada qalır və həmin gün siyahıya qayıdır.',
+    'Задача остаётся в работе и вернётся в список в этот день.',
+  ],
+  'Saved. The task comes back on {0}.': [
+    'Yadda saxlanıldı. Tapşırıq siyahıya qayıdacaq: {0}.',
+    'Сохранено. Задача вернётся в список {0}',
+  ],
   'No answer after several tries': [
     'Bir neçə cəhdə cavab verilmədi',
     'Не ответили после нескольких попыток',

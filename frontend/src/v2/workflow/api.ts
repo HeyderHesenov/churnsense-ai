@@ -49,10 +49,13 @@ export type Playbook = Schemas['Playbook'];
 export type PlaybookId = Playbook['playbook_id'];
 export type TaskPage = Schemas['TaskPage'];
 export type Task = Schemas['RetentionTask'];
+/** A task in a list, with what the API derives from its calls. */
+export type TaskRow = Schemas['TaskRow'];
 export type TaskStatus = Task['status'];
 export type TaskTarget = Schemas['TransitionTaskRequest']['to_status'];
 export type TaskDetail = Schemas['TaskDetail'];
 export type CallAnswer = Schemas['RecordCallRequest'];
+export type NextCallPlan = Schemas['PlanNextCallRequest'];
 export type CallResult = CallAnswer['result'];
 export type CustomerSaid = NonNullable<CallAnswer['said']>;
 export type TaskEventPage = Schemas['TaskEventPage'];
@@ -407,10 +410,61 @@ export function useTaskMove() {
   return useTaskChange(move);
 }
 
+/** What a saved call left: the task, and why its next call was not planned, if it was not. */
+export interface Recorded {
+  detail: TaskDetail;
+  refused?: unknown;
+}
+
+const planNext = (taskId: string, next: NextCallPlan) =>
+  request<TaskDetail>(`${P.tasks}/${id(taskId)}/next-call`, { method: 'POST', json: next });
+
+/** The talk with the next call the API just planned after it, as its own next read names it. */
+function followed(talk: TaskDetail, { task }: TaskDetail): TaskDetail {
+  const { task_id, status, due_date: on, assignee_id } = task;
+  return on === null ? talk : { ...talk, followed_by: { task_id, status, on, assignee_id } };
+}
+
+/**
+ * Write down a call and, after a talk, plan the next one: one act of the person, so the page
+ * reads again once, after both, and the next call is planned also when they have left the page.
+ * A talk that was saved stays saved when its next call is refused.
+ */
 export function useRecordCall() {
-  return useTaskChange(({ taskId, call }: { taskId: string; call: CallAnswer }) =>
-    request<TaskDetail>(`${P.tasks}/${id(taskId)}/calls`, { method: 'POST', json: call }),
-  );
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      taskId,
+      call,
+      next,
+    }: {
+      taskId: string;
+      call: CallAnswer;
+      next: NextCallPlan | null;
+    }): Promise<Recorded> => {
+      const path = `${P.tasks}/${id(taskId)}/calls`;
+      const detail = await request<TaskDetail>(path, { method: 'POST', json: call });
+      if (next === null) return { detail };
+      try {
+        return { detail: followed(detail, await planNext(taskId, next)) };
+      } catch (refused) {
+        return { detail, refused };
+      }
+    },
+    networkMode: 'always',
+    onSuccess: ({ detail }) => client.setQueryData(workflowKeys.task(detail.task.task_id), detail),
+    onSettled: () => void client.invalidateQueries({ queryKey: workflowKeys.all }),
+  });
+}
+
+/** The next call of a talk that is already saved: a new task, which the talk then names. */
+export function usePlanNextCall() {
+  const client = useQueryClient();
+  return useTaskChange(async ({ talk, next }: { talk: TaskDetail; next: NextCallPlan }) => {
+    const planned = await planNext(talk.task.task_id, next);
+    client.setQueryData(workflowKeys.task(talk.task.task_id), followed(talk, planned));
+    return planned;
+  });
 }
 
 export function useLink() {

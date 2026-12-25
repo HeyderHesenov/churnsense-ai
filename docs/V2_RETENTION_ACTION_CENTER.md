@@ -168,6 +168,7 @@ quotes the value it refused.
 | `assignee_id` | A member UUID, or null |
 | `due_date` | A calendar date, or null. Set when the task is proposed, and never changed |
 | `next_call_on` | The day of the next call, set by the last try; only while the task is in progress, else null |
+| `follows` | The task whose talk this one is the next call of, set by the server; else null |
 | `created` | `{by, at}`: the creator and the time, set by the server |
 | `updated_at` | The time of the latest change |
 | `approved` | `{by, at}` once a person approved the task |
@@ -303,6 +304,28 @@ due date never changes. Moving a task to `completed` without a result stays
 allowed; such a task, and every task from before this rule, shows no result,
 and none is read out of its note.
 
+### The next call after a talk
+
+A talk completes its task, so its next call is a task of its own.
+`PlanNextCallRequest` (`due_date`, `assignee_id`) makes it in one transaction: a task
+that `follows` the talk, `approved` by the person who chose the day, with the talk's
+playbook and its evidence as recorded, under the date it was assessed. It starts from
+what the customer said, so the age of that evidence does not stop it; every other new
+task still needs fresh evidence. It is refused with:
+
+| Code | When |
+|---|---|
+| `talk_required` | The task was not completed by a talk |
+| `account_left` | The account's latest snapshot says `canceled` |
+| `duplicate_open_task` (409) | The account has an open task from the same playbook, as when the next call is already planned |
+| `next_call_in_past` / `next_call_too_far` | As for the day of a try |
+
+A call is **agreed** when the customer or a talk gave its day: the last try is
+`call_back`, or no try has been made on a task that follows a talk. After `no_answer`
+nobody agreed to the day. A call is **overdue** when the task is open and its day
+(`next_call_on`, else `due_date`) is before the workspace's date. Both are derived by
+the server from the records, over all tasks, and never stored.
+
 `ActionRefused` is a `SchemaValidationError`. The service's existing handler
 already answers that as a 422 `invalid_input` in the standard `ErrorResponse`
 shape, with the reason in `problems`. The `code` attribute names the rule. No
@@ -333,6 +356,7 @@ whatever its environment says. They sit behind the service's own layers
 | Assign or unassign | `POST /api/v2/workflow/tasks/{task_id}/assignee` with `AssignTaskRequest` | `TaskDetail` |
 | Approve, start, complete, dismiss, cancel | `POST /api/v2/workflow/tasks/{task_id}/transitions` with `TransitionTaskRequest` | `TaskDetail` |
 | Write down how a call went | `POST /api/v2/workflow/tasks/{task_id}/calls` with `RecordCallRequest` | `TaskDetail` |
+| Plan the next call after a talk | `POST /api/v2/workflow/tasks/{task_id}/next-call` with `PlanNextCallRequest` | `TaskDetail` of the new task (201) |
 
 A refusal is the service's `ErrorResponse`: `error` is the rule's stable code
 (`approval_required`, `terminal_status`, `duplicate_open_task`,
@@ -376,7 +400,11 @@ exist); a background refresh never takes focus.
   - The request has no actor field.
 - **`TaskListQuery`** filters by `status`, `account_id`, `assignee_id` and
   `playbook_id`.
-  - `sort` is `due_date_asc` or `created_desc`.
+  - `agreed`, `overdue` and `to_continue` (true or false) keep the calls the server
+    says are so. To continue are the overdue ones, and the next calls due by the end of
+    this working week.
+  - `sort` is `due_date_asc`, `call_day_asc` (`next_call_on`, else `due_date`) or
+    `created_desc`.
   - Pages work like the M2 list: `page` from 1, `page_size` from 1 to 100,
     default 25.
 
@@ -385,9 +413,11 @@ exist); a background refresh never takes focus.
 - **`TaskDetail`** holds the task and the full playbook version it follows.
   It also holds `next_statuses`, the lifecycle's allowed moves from the
   current status, and `tries`: how many calls were recorded, and the day and
-  result of the last. They are computed by the server, not by a browser.
+  result of the last. `last_contact` is what happened last time, also in the talk the
+  task follows, and `followed_by` is the next call planned after this talk. They are
+  computed by the server, not by a browser.
 - **`TaskPage`** holds the total, the page, the pages, the sort, the applied
-  filters and at most `page_size` rows.
+  filters and at most `page_size` rows, each a task with `agreed` and `last_contact`.
 - **`TaskEventPage`** holds one task's audit events in increasing sequence.
 
 ### Checking a proposal
@@ -457,7 +487,8 @@ produced.
 - the Actions page (`/v2/actions`) and a task card on each account page
   (`/v2/account`), in English, Azerbaijani and Russian. In a
   build with V2.5 release 1 open a task has a page of its own
-  (`/v2/actions/task?id=`), where a person writes how the call went; without it
+  (`/v2/actions/task?id=`), where a person writes how the call went and
+  plans the next one, and the list begins with the calls to continue; without it
   the task opens above the list;
 - tests: contracts, service, storage, routes and gate, front-end components,
   and browser journeys (`frontend/e2e/v2-workflow.spec.ts`, Journey A).
