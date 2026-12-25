@@ -108,7 +108,7 @@ export function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
   ) as Promise<T>;
 }
 
-const plus = (day: string, days: number) =>
+export const plus = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Tasks due ``days`` after the workspace's date, on accounts that have none open; their accounts. */

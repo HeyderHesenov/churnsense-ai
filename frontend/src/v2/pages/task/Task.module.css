@@ -256,6 +256,15 @@
   box-shadow: inset 0 0 0 1.5px var(--accent);
   color: var(--chosen-ink);
 }
+/* How the call went: one under the other; in one row while the card waits on a phone. */
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.answers .reason {
+  min-height: 48px;
+}
 .form {
   display: flex;
   flex-direction: column;
@@ -280,6 +289,29 @@
   line-height: 1.45;
   color: var(--ink);
   resize: vertical;
+}
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line-input);
+  border-radius: 12px;
+  background: var(--well);
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  color-scheme: dark;
+}
+.next .small:empty {
+  position: absolute;
 }
 .error {
   font-size: 14px;
@@ -347,6 +379,11 @@
 .history li:first-child {
   padding-top: 0;
   border-top: 0;
+}
+/* How a call went, on a line of its own. */
+.result {
+  display: block;
+  font-weight: 600;
 }
 .history time {
   color: var(--muted);
@@ -438,5 +475,14 @@
   }
   .history li {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .step[data-stick='yes'] .answers {
+    flex-direction: row;
+  }
+  .step[data-stick='yes'] .answers .reason {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 8px;
+    text-align: center;
   }
 }

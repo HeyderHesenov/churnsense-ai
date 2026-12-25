@@ -18,7 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from churnsense.workspace import workflow_store
+from churnsense.workspace import action_schemas as m3
+from churnsense.workspace import workflow, workflow_store
 from churnsense.workspace.workflow_store import (
     APPLICATION_ID,
     DB_ENV,
@@ -27,6 +28,7 @@ from churnsense.workspace.workflow_store import (
     Store,
     StoreError,
 )
+from tests.workflow_v2 import version_2_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -246,6 +248,66 @@ def test_an_empty_version_1_file_gets_no_date_until_the_scenario_gives_it_one(tm
     store = Store(path)
     with store.connection() as connection:
         assert connection.execute("SELECT COUNT(*) FROM workspace_meta").fetchone()[0] == 0
+
+
+def _everything(path: Path) -> dict[str, list[tuple]]:
+    """Every row of the file, by table; the tasks without version 3's own column."""
+    with contextlib.closing(sqlite3.connect(path)) as connection:
+        found = {}
+        for table in ("tasks", "task_events", "workspace_meta"):
+            columns = [
+                c[1]
+                for c in connection.execute(f"PRAGMA table_info({table})")
+                if c[1] != "next_call_on"
+            ]
+            found[table] = connection.execute(
+                f"SELECT {', '.join(columns)} FROM {table} ORDER BY rowid"
+            ).fetchall()
+    return found
+
+
+def test_a_file_made_before_a_call_had_a_result_opens_and_shows_none(tmp_path):
+    path = version_2_file(tmp_path / "wf" / "db.sqlite3")
+    before = _everything(path)
+    assert len(before["tasks"]) == 6 and len(before["task_events"]) > 6
+    store = Store(path)
+    service = workflow.WorkflowService(store)
+    assert not service.ensure_scenario()
+    assert store.schema_version() == SCHEMA_VERSION == 3
+    assert _everything(path) == before  # not one old row is written again
+    notes = set()
+    for task in service.tasks(m3.TaskListQuery()).rows:
+        detail = service.task(task.task_id)
+        assert (task.next_call_on, detail.tries.count, detail.tries.last) == (None, 0, None)
+        if task.completed is not None:
+            assert task.completed.said is None
+        for event in service.task_events(task.task_id, 1, 100).events:
+            assert (event.result, event.said, event.next_call_on) == (None, None, None)
+            notes.add(event.reason)
+    # The notes that say how a call went are still notes, and nothing more.
+    assert {"No answer. Call again on Thursday.", "We talked. They plan to stay."} <= notes
+
+
+def test_an_old_task_in_progress_goes_on_with_a_call(tmp_path):
+    service = workflow.WorkflowService(Store(version_2_file(tmp_path / "wf" / "db.sqlite3")))
+    old = service.tasks(m3.TaskListQuery(status=("in_progress",))).rows[0]
+    today = workflow.SCENARIO_TODAY
+    call = m3.RecordCallRequest(result="no_answer", next_call_on=today)
+    assert service.record_call(old.task_id, call).task.next_call_on == today
+    talk = m3.RecordCallRequest(result="talked", said="plans_to_stay")
+    assert service.record_call(old.task_id, talk).task.completed.said == "plans_to_stay"
+
+
+def test_only_a_task_in_progress_can_hold_the_day_of_a_next_call(tmp_path):
+    store = Store(version_2_file(tmp_path / "wf" / "db.sqlite3"))
+    with store.connection() as connection:
+        connection.execute(
+            "UPDATE tasks SET next_call_on = '2026-11-05' WHERE status = 'in_progress'"
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+            connection.execute(
+                "UPDATE tasks SET next_call_on = '2026-11-05' WHERE status = 'completed'"
+            )
 
 
 def test_recorded_facts_are_append_only_and_foreign_keys_hold(tmp_path):

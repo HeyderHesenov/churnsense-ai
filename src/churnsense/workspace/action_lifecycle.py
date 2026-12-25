@@ -23,6 +23,11 @@ A move to the status a task already has is refused, not ignored. Dismissing or
 cancelling needs a reason. A terminal task is never reopened. There are no
 custom statuses and no configurable workflow.
 
+**A call has a result.** ``talked``, ``call_back`` or ``no_answer``. After the last two the
+task stays ``in_progress`` and needs the day of the next call; ``talked`` needs what the
+customer said about staying, and completes the task. Moving a task to ``completed``
+without any of this stays allowed: the record then holds no result.
+
 No function here takes the identity of whoever acts. A future service takes it
 from the authenticated principal, never from a request.
 """
@@ -38,6 +43,12 @@ from churnsense.exceptions import SchemaValidationError
 TaskStatus = Literal["proposed", "approved", "in_progress", "completed", "dismissed", "cancelled"]
 #: The statuses a transition may move a task to: nothing moves a task back to proposed.
 TransitionTarget = Literal["approved", "in_progress", "completed", "dismissed", "cancelled"]
+
+#: How a call went: "we talked", "asked to call back", "no answer".
+CallResult = Literal["talked", "call_back", "no_answer"]
+#: What the customer said about staying. It is not an outcome: whether the account stayed is
+#: recorded, and measured, apart (``outcome_schemas``).
+CustomerSaid = Literal["plans_to_stay", "not_sure", "plans_to_leave"]
 
 STATUSES: Final[tuple[str, ...]] = (
     "proposed",
@@ -67,6 +78,8 @@ APPROVED_STATUSES: Final = frozenset({"approved", "in_progress", "completed"})
 STARTED_STATUSES: Final = frozenset({"in_progress", "completed"})
 #: A due date is at most this many days after the day it is set.
 MAX_DUE_DAYS: Final = 366
+#: The next call is at most this many days after the day it is set.
+MAX_NEXT_CALL_DAYS: Final = 366
 
 
 class ActionRefused(SchemaValidationError):
@@ -160,4 +173,54 @@ def validate_due_date(due: date, today: date) -> None:
     if days > MAX_DUE_DAYS:
         raise ActionRefused(
             "due_date_too_far", f"the due date is more than {MAX_DUE_DAYS} days from today"
+        )
+
+
+def validate_call(result: str, said: str | None, next_call_on: date | None, today: date) -> None:
+    """Refuse a call's record that says too little, or something that does not belong to it.
+
+    ``talked`` needs what the customer said and takes no next call: the talk completes the
+    task. The other two need the next call's day, from ``today`` to ``MAX_NEXT_CALL_DAYS``
+    ahead, and nothing was said. A day on or after the renewal is accepted: the customer
+    may have named it.
+    """
+    if result == "talked":
+        if said is None:
+            raise ActionRefused(
+                "said_required", "a talk needs what the customer said about staying"
+            )
+        if next_call_on is not None:
+            raise ActionRefused(
+                "next_call_not_allowed",
+                "a talk completes the task, so it takes no day for a next call",
+            )
+        return
+    if said is not None:
+        raise ActionRefused(
+            "said_not_allowed", "only a talk records what the customer said about staying"
+        )
+    if next_call_on is None:
+        raise ActionRefused(
+            "next_call_required", "a call without a talk needs the day of the next call"
+        )
+    days = (next_call_on - today).days
+    if days < 0:
+        raise ActionRefused("next_call_in_past", "the next call's day is before today")
+    if days > MAX_NEXT_CALL_DAYS:
+        raise ActionRefused(
+            "next_call_too_far",
+            f"the next call's day is more than {MAX_NEXT_CALL_DAYS} days from today",
+        )
+
+
+def validate_call_status(status: str) -> None:
+    """Refuse a call on a task nobody approved, or on a closed one."""
+    _known(status, "the current")
+    if status in TERMINAL:
+        raise ActionRefused(
+            "terminal_status", f"the task is {status}, a final status: no call is recorded on it"
+        )
+    if status == "proposed":
+        raise ActionRefused(
+            "approval_required", "a proposed task must be approved before a call is recorded on it"
         )

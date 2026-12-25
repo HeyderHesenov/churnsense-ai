@@ -514,7 +514,9 @@ def test_a_restored_version_1_copy_changes_only_the_clock_and_never_freshens_evi
         workflow_store.restore(copy, database, now=lambda at=restored_at: at)
         restored = _rows(database)
         for table in workflow_store._TABLES:
-            if table != "workspace_meta":
+            if table == "tasks":  # version 3's one column, empty on every old task
+                assert restored[table] == [(*row, None) for row in copied[table]]
+            elif table != "workspace_meta":
                 assert restored[table] == copied[table], table
         meta_before = dict(copied["workspace_meta"])
         meta_after = dict(restored["workspace_meta"])
@@ -618,3 +620,19 @@ def test_a_reset_whose_copy_fails_drops_nothing_even_inside_its_transaction(data
     with pytest.raises(workflow_store.StoreError, match="the disk is full"):
         _service(database).reset_scenario(lambda: workflow_store.backup(database))
     assert _rows(database) == before
+
+
+def test_a_version_2_copy_is_kept_as_it_is_and_restored_as_version_3(tmp_path):
+    """The way back that is made before the new code opens a file (make v2-preview-backup)."""
+    from tests.workflow_v2 import version_2_file
+
+    path = version_2_file(tmp_path / "wf" / "workflow.sqlite3")
+    copy, held = workflow_store.backup(path)
+    assert workflow_store.inspect(copy).schema_version == held.header.schema_version == 2
+    workflow_store.Store(path)
+    assert workflow_store.inspect(path).schema_version == 3
+    assert workflow_store.inspect(copy).schema_version == 2
+    workflow_store.restore(copy, path)
+    restored = workflow_store.holdings(path)
+    assert restored.header.schema_version == 3
+    assert (restored.tasks, restored.events) == (held.tasks, held.events)

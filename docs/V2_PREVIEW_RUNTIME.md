@@ -234,7 +234,10 @@ on this machine ([V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md),
   first opened read-only, with no setting applied, and must carry the workflow's
   `PRAGMA application_id` (`0x43535746`, "CSWF") and a schema version this code knows
   (`PRAGMA user_version`). A new, empty file is made one; a version 1 file (made before
-  the application ID existed, with exactly the workflow's tables) is migrated. Any other
+  the application ID existed, with exactly the workflow's tables) and a version 2 file
+  (made before a call had a result) are migrated, their records as they were. The version
+  is now 3, and code from before it refuses the file: `make v2-preview-backup`, run before
+  the new code opens the file, keeps a copy the old code can still open. Any other
   file - another application's database, a damaged file, one from a newer version - is
   refused and left byte for byte as it was: no write-ahead log is switched on and no
   permission is changed first. Every later connection checks this again on the file it

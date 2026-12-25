@@ -166,12 +166,13 @@ quotes the value it refused.
 | `evidence` | Why the task exists (see below) |
 | `status` | One of the six lifecycle statuses |
 | `assignee_id` | A member UUID, or null |
-| `due_date` | A calendar date, or null |
+| `due_date` | A calendar date, or null. Set when the task is proposed, and never changed |
+| `next_call_on` | The day of the next call, set by the last try; only while the task is in progress, else null |
 | `created` | `{by, at}`: the creator and the time, set by the server |
 | `updated_at` | The time of the latest change |
 | `approved` | `{by, at}` once a person approved the task |
 | `started` | `{by, at}` once work started |
-| `completed` | `{by, at, note}` for a completed task |
+| `completed` | `{by, at, note, said}` for a completed task. `said` is what the customer said about staying, when a talk completed it; null when it was completed without a result. It is not an outcome |
 | `closed` | `{by, at, reason}` for a dismissed or cancelled task |
 
 The contract checks that a task agrees with its status:
@@ -232,6 +233,11 @@ The contract checks that the evidence is consistent:
   change.
 - `status_changed`: both statuses. The move must pass the lifecycle check,
   including its reason rule.
+- `contact_tried`: how a call went. `result` is `talked`, `call_back` or
+  `no_answer`; `said` (`plans_to_stay`, `not_sure`, `plans_to_leave`) comes with
+  `talked` only, `next_call_on` with the other two only, and `reason` holds the
+  optional note. The day of the try is `occurred_at`. It carries no status: a
+  status that changes with it is an event of its own beside it.
 
 The server writes the events. No request creates one.
 
@@ -271,6 +277,32 @@ Two other checks are also pure:
   (`due_date_in_past`) or more than 366 days after it (`due_date_too_far`).
   `today` is passed in, so nothing reads a clock.
 
+### How a call went
+
+One request (`RecordCallRequest`: `result`, `said`, `next_call_on`, `note`)
+records a try and does what follows from it, in one transaction:
+
+| Result | Needs | The task |
+|---|---|---|
+| `no_answer`, `call_back` | `next_call_on` | stays `in_progress` and waits for that day |
+| `talked` | `said` | is completed; the note and `said` are kept in `completed` |
+
+An `approved` task becomes `in_progress` by the same request. `validate_call`
+and `validate_call_status` are pure, as the checks above are, and refuse with:
+
+| Code | When |
+|---|---|
+| `next_call_required` | No day after `no_answer` or `call_back` |
+| `next_call_in_past` / `next_call_too_far` | The day is before `today`, or more than 366 days after it |
+| `next_call_not_allowed` | A day after `talked` |
+| `said_required` / `said_not_allowed` | `talked` without `said`, or another result with it |
+| `approval_required` / `terminal_status` | The task is `proposed`, or closed |
+
+A day after the renewal is accepted: the page says so before it is saved. The
+due date never changes. Moving a task to `completed` without a result stays
+allowed; such a task, and every task from before this rule, shows no result,
+and none is read out of its note.
+
 `ActionRefused` is a `SchemaValidationError`. The service's existing handler
 already answers that as a 422 `invalid_input` in the standard `ErrorResponse`
 shape, with the reason in `problems`. The `code` attribute names the rule. No
@@ -300,6 +332,7 @@ whatever its environment says. They sit behind the service's own layers
 | Task audit trail | `GET /api/v2/workflow/tasks/{task_id}/events` | `TaskEventPage` |
 | Assign or unassign | `POST /api/v2/workflow/tasks/{task_id}/assignee` with `AssignTaskRequest` | `TaskDetail` |
 | Approve, start, complete, dismiss, cancel | `POST /api/v2/workflow/tasks/{task_id}/transitions` with `TransitionTaskRequest` | `TaskDetail` |
+| Write down how a call went | `POST /api/v2/workflow/tasks/{task_id}/calls` with `RecordCallRequest` | `TaskDetail` |
 
 A refusal is the service's `ErrorResponse`: `error` is the rule's stable code
 (`approval_required`, `terminal_status`, `duplicate_open_task`,
@@ -351,7 +384,8 @@ exist); a background refresh never takes focus.
 
 - **`TaskDetail`** holds the task and the full playbook version it follows.
   It also holds `next_statuses`, the lifecycle's allowed moves from the
-  current status. They are computed by the server, not by a browser.
+  current status, and `tries`: how many calls were recorded, and the day and
+  result of the last. They are computed by the server, not by a browser.
 - **`TaskPage`** holds the total, the page, the pages, the sort, the applied
   filters and at most `page_size` rows.
 - **`TaskEventPage`** holds one task's audit events in increasing sequence.
@@ -423,7 +457,8 @@ produced.
 - the Actions page (`/v2/actions`) and a task card on each account page
   (`/v2/account`), in English, Azerbaijani and Russian. In a
   build with V2.5 release 1 open a task has a page of its own
-  (`/v2/actions/task?id=`); without it the task opens above the list;
+  (`/v2/actions/task?id=`), where a person writes how the call went; without it
+  the task opens above the list;
 - tests: contracts, service, storage, routes and gate, front-end components,
   and browser journeys (`frontend/e2e/v2-workflow.spec.ts`, Journey A).
 

@@ -45,6 +45,7 @@ ROOMY = RateLimit(burst=1000, per_seconds=1.0)
 LIMITS = Limits(creations=ROOMY, writes=ROOMY)
 #: An account the synthetic scenario offers a playbook for, found through public routes only.
 ACCOUNT, PLAYBOOK = "DEMO-ACC-000002", "renewal_readiness"
+NO_TASK = "00000000-0000-4000-8000-000000000000"
 #: The public routes that need no session: the Workbench's reads and the Data Hub check.
 STATELESS = (
     ("GET", "/api/v2/portfolio/summary"),
@@ -178,6 +179,7 @@ def test_a_gate_shut_after_start_refuses_every_public_route_and_makes_nothing(
                 ("DELETE", "/api/v2/session"),
                 ("GET", f"{WORKFLOW}/status"),
                 ("POST", f"{WORKFLOW}/clock/advance"),
+                ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
                 *STATELESS,
             ):
                 answer = await visitor.request(method, path, json={"days": 1})
@@ -314,7 +316,11 @@ def test_the_workflow_needs_a_valid_session_and_makes_none(tmp_path, cfg, cookie
     async def main():
         async with running(app), client(app) as visitor:
             sent = {} if cookie is None else {"Cookie": f"{COOKIE}={cookie}"}
-            for method, path in (("GET", f"{WORKFLOW}/status"), ("POST", f"{WORKFLOW}/tasks")):
+            for method, path in (
+                ("GET", f"{WORKFLOW}/status"),
+                ("POST", f"{WORKFLOW}/tasks"),
+                ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
+            ):
                 answer = await visitor.request(
                     method,
                     path,
@@ -446,6 +452,10 @@ def test_two_visitors_never_see_or_change_each_others_workspace(tmp_path, cfg, l
                 f"{WORKFLOW}/tasks/{task_a}/transitions", json={"to_status": "approved"}
             )
             assert moved.status_code == 404
+            called = await b.post(
+                f"{WORKFLOW}/tasks/{task_a}/calls", json={"result": "talked", "said": "not_sure"}
+            )
+            assert called.status_code == 404
             task_b = await _task(b)  # the same account and playbook: no clash with A's
             assert (await a.get(f"{WORKFLOW}/tasks/{task_b}")).status_code == 404
             assert (await a.get(f"{WORKFLOW}/tasks/{task_a}")).status_code == 200

@@ -123,7 +123,7 @@ def public_profile(max_pages: int) -> StoreProfile:
     return StoreProfile(max_page_count=max_pages)
 
 
-SCHEMA_VERSION: Final = 2
+SCHEMA_VERSION: Final = 3
 #: ``PRAGMA application_id`` of a workflow database: "CSWF", ChurnSense workflow.
 APPLICATION_ID: Final = 0x43535746
 
@@ -279,10 +279,23 @@ def _v2_keep_the_simulated_date(connection: sqlite3.Connection, now: Now) -> Non
     connection.execute("DELETE FROM workspace_meta WHERE key = ?", (_LEGACY_OFFSET_KEY,))
 
 
+#: Version 3: how a call went. A try is one more event, whose record says it; the task keeps
+#: the day of its next call beside its due date, and only while it is in progress. Old rows
+#: are left as they are: no day, and no result read out of an old note.
+_V3_NEXT_CALL: Final = """
+ALTER TABLE tasks ADD COLUMN next_call_on TEXT
+    CHECK (next_call_on IS NULL OR status = 'in_progress');
+"""
+
+
 Migration = str | Callable[[sqlite3.Connection, Now], None]
 
 #: ``MIGRATIONS[n]`` brings a file at version ``n`` to ``n + 1``.
-MIGRATIONS: Final[tuple[Migration, ...]] = (_SCHEMA_V1, _v2_keep_the_simulated_date)
+MIGRATIONS: Final[tuple[Migration, ...]] = (
+    _SCHEMA_V1,
+    _v2_keep_the_simulated_date,
+    _V3_NEXT_CALL,
+)
 assert len(MIGRATIONS) == SCHEMA_VERSION
 
 
@@ -850,7 +863,7 @@ class Store:
     ) -> None:
         self.path = Path(path)
         self.profile = profile
-        self._settled = False  # until migrated, the file may still be new or version 1
+        self._settled = False  # until migrated, the file may still be new or an older version
         _private_folder(self.path.parent)
         _no_links(self.path, journal=profile.public)
         with contextlib.suppress(FileExistsError):

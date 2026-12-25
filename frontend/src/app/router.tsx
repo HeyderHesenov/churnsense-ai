@@ -93,12 +93,14 @@ function canonical(url: URL): string {
 
 /**
  * What an entry of the history remembers, from release 1 of V2.5 on: how far the page was
- * scrolled when the reader left it for another, and the address they came to it from. Both
+ * scrolled when the reader left it for another, and the address they came to it from. They
  * live in the browser's own entry, so Back, Forward and a reload find them again.
  */
 interface Entry {
   y?: number;
   from?: string;
+  /** How many entries back that address is, when more than one: see ``through``. */
+  back?: number;
 }
 const REMEMBERS = releaseOpen(1);
 
@@ -118,22 +120,46 @@ function cameFrom(): string | null {
   return typeof from === 'string' ? from : null;
 }
 
-/** The address in this app the reader came here from: the entry before this one, or ``null``. */
+function stepsBack(): number {
+  const { back } = entry();
+  return typeof back === 'number' ? back : 1;
+}
+
+/** Return to the entry ``useCameFrom`` names, as the reader left it. */
+export function goBack(): void {
+  window.history.go(-stepsBack());
+}
+
+/** The address in this app the reader came here from (see ``goBack``), or ``null``. */
 export function useCameFrom(): string | null {
   return useSyncExternalStore(onNavigate, cameFrom);
 }
 
+interface NavigateOptions {
+  replace?: boolean;
+  /**
+   * This page is only passed through, one of a row (a task, then the next task): the new one
+   * is told where the reader came to the row from, not this page.
+   */
+  through?: boolean;
+}
+
 /** Go to ``to`` (a path in this app, with an optional query and fragment). */
-export function navigate(to: string, options: { replace?: boolean } = {}): void {
+export function navigate(to: string, options: NavigateOptions = {}): void {
   const url = appUrl(to);
   writeDrafts();
   if (canonical(url) === canonical(new URL(window.location.href))) return;
   // Whole, for the same reason: a bare path beginning "//" would not be this origin.
   const from = cameFrom();
-  if (options.replace) window.history.replaceState(from === null ? null : { from }, '', url.href);
-  else {
+  const back = stepsBack();
+  if (options.replace) {
+    const kept: Entry | null = from === null ? null : back > 1 ? { from, back } : { from };
+    window.history.replaceState(kept, '', url.href);
+  } else {
+    let next: Entry | null = REMEMBERS ? { from: snapshot() } : null;
+    if (REMEMBERS && options.through) next = from === null ? null : { from, back: back + 1 };
     if (REMEMBERS) window.history.replaceState({ ...entry(), y: window.scrollY }, '');
-    window.history.pushState(REMEMBERS ? { from: snapshot() } : null, '', url.href);
+    window.history.pushState(next, '', url.href);
   }
   window.dispatchEvent(new Event(NAVIGATE));
 }
@@ -205,16 +231,20 @@ export function opensHere(event: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
-type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { to: string };
+type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
+  to: string;
+  /** See ``navigate``. */
+  through?: boolean | undefined;
+};
 
 /** A link that changes page without a reload, and is still a link. */
-export function Link({ to, onClick, children, ...props }: LinkProps) {
+export function Link({ to, through = false, onClick, children, ...props }: LinkProps) {
   appUrl(to);
   const handle = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
     if (!opensHere(event) || props.target === '_blank') return;
     event.preventDefault();
-    navigate(to);
+    navigate(to, { through });
   };
   return (
     <a href={to} onClick={handle} {...props}>

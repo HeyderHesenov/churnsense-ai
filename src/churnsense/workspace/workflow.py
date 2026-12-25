@@ -584,7 +584,7 @@ class WorkflowService:
             self._event(connection, task, "task_proposed", now, to_status="proposed")
             if task.assignee_id is not None:
                 self._event(connection, task, "task_assigned", now, assignee=task.assignee_id)
-            return self._detail(task)
+            return self._detail(connection, task)
 
         return self._write(work)
 
@@ -598,7 +598,7 @@ class WorkflowService:
     def _insert_task(connection: sqlite3.Connection, task: m3.RetentionTask) -> None:
         connection.execute(
             "INSERT INTO tasks (task_id, account_id, playbook_id, status, assignee_id, due_date, "
-            "created_at, updated_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "next_call_on, created_at, updated_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 str(task.task_id),
                 task.account_id,
@@ -606,6 +606,7 @@ class WorkflowService:
                 task.status,
                 None if task.assignee_id is None else str(task.assignee_id),
                 None if task.due_date is None else task.due_date.isoformat(),
+                None if task.next_call_on is None else task.next_call_on.isoformat(),
                 _iso(task.created.at),
                 _iso(task.updated_at),
                 _dump(task),
@@ -615,11 +616,12 @@ class WorkflowService:
     @staticmethod
     def _update_task(connection: sqlite3.Connection, task: m3.RetentionTask) -> None:
         connection.execute(
-            "UPDATE tasks SET status = ?, assignee_id = ?, updated_at = ?, record = ? "
-            "WHERE task_id = ?",
+            "UPDATE tasks SET status = ?, assignee_id = ?, next_call_on = ?, updated_at = ?, "
+            "record = ? WHERE task_id = ?",
             (
                 task.status,
                 None if task.assignee_id is None else str(task.assignee_id),
+                None if task.next_call_on is None else task.next_call_on.isoformat(),
                 _iso(task.updated_at),
                 _dump(task),
                 str(task.task_id),
@@ -638,6 +640,7 @@ class WorkflowService:
         assignee: UUID | None = None,
         previous: UUID | None = None,
         reason: str | None = None,
+        call: m3.RecordCallRequest | None = None,
     ) -> m3.TaskAuditEvent:
         sequence = (
             connection.execute(
@@ -658,6 +661,9 @@ class WorkflowService:
             assignee_id=assignee,
             previous_assignee_id=previous,
             reason=reason,
+            result=None if call is None else call.result,
+            said=None if call is None else call.said,
+            next_call_on=None if call is None else call.next_call_on,
         )
         self._insert_event(connection, event)
         return event
@@ -679,7 +685,22 @@ class WorkflowService:
         return _load(m3.RetentionTask, row["record"])
 
     @staticmethod
-    def _detail(task: m3.RetentionTask) -> m3.TaskDetail:
+    def _tries(connection: sqlite3.Connection, task_id: UUID) -> m3.Tries:
+        """How many calls were recorded on the task, and the last one, from its own events."""
+        rows = connection.execute(
+            "SELECT record FROM task_events WHERE task_id = ? "
+            "AND json_extract(record, '$.action') = 'contact_tried' ORDER BY sequence",
+            (str(task_id),),
+        ).fetchall()
+        if not rows:
+            return m3.Tries(count=0, last=None)
+        last = _load(m3.TaskAuditEvent, rows[-1]["record"])
+        return m3.Tries(
+            count=len(rows), last=m3.LastTry(on=last.occurred_at.date(), result=last.result)
+        )
+
+    @classmethod
+    def _detail(cls, connection: sqlite3.Connection, task: m3.RetentionTask) -> m3.TaskDetail:
         current = playbooks.BY_ID[task.playbook.playbook_id]
         if current.version != task.playbook.version:
             raise WorkflowError(
@@ -689,11 +710,12 @@ class WorkflowService:
             task=task,
             playbook=m3.playbook_out(current),
             next_statuses=lifecycle.next_statuses(task.status),
+            tries=cls._tries(connection, task.task_id),
             notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL),
         )
 
     def task(self, task_id: UUID) -> m3.TaskDetail:
-        return self._detail(self.store.read(lambda c: self._task(c, task_id)))
+        return self.store.read(lambda c: self._detail(c, self._task(c, task_id)))
 
     def task_events(self, task_id: UUID, page: int, page_size: int) -> m3.TaskEventPage:
         def work(connection: sqlite3.Connection) -> m3.TaskEventPage:
@@ -804,42 +826,94 @@ class WorkflowService:
                     assignee=request.assignee_id,
                     previous=task.assignee_id,
                 )
-            return self._detail(changed)
+            return self._detail(connection, changed)
 
         return self._write(work)
 
     def transition(self, task_id: UUID, request: m3.TransitionTaskRequest) -> m3.TaskDetail:
         def work(connection: sqlite3.Connection) -> m3.TaskDetail:
             task = self._task(connection, task_id)
-            target = request.to_status
             try:
-                lifecycle.validate_transition(task.status, target, request.reason)
+                lifecycle.validate_transition(task.status, request.to_status, request.reason)
             except ActionRefused as refused:
                 raise _refused(refused) from None
             now = self._stamp(connection)
-            stamp = m3.Stamp(by=PRINCIPAL.member_id, at=now)
-            update: dict[str, object] = {"status": target, "updated_at": now}
-            if target == "approved":
-                update["approved"] = stamp
-            elif target == "in_progress":
-                update["started"] = stamp
-            elif target == "completed":
-                update["completed"] = m3.Completion(by=stamp.by, at=now, note=request.reason)
-            else:
-                assert request.reason is not None  # the request contract requires it
-                update["closed"] = m3.Closure(by=stamp.by, at=now, reason=request.reason)
-            changed = m3.RetentionTask.model_validate({**task.model_dump(), **_plain(update)})
-            self._update_task(connection, changed)
-            self._event(
-                connection,
-                changed,
-                "status_changed",
-                now,
-                from_status=task.status,
-                to_status=target,
-                reason=request.reason,
-            )
-            return self._detail(changed)
+            changed = self._move(connection, task, request.to_status, now, reason=request.reason)
+            return self._detail(connection, changed)
+
+        return self._write(work)
+
+    def _move(
+        self,
+        connection: sqlite3.Connection,
+        task: m3.RetentionTask,
+        target: lifecycle.TransitionTarget,
+        now: datetime,
+        *,
+        reason: str | None = None,
+        call: m3.RecordCallRequest | None = None,
+    ) -> m3.RetentionTask:
+        """Write one move the lifecycle has allowed, and its event. ``call`` is the talk that
+        completes the task: its note and what was said are the completion's."""
+        by = PRINCIPAL.member_id
+        stamp = m3.Stamp(by=by, at=now)
+        # A next call belongs to a task in progress: closing the task leaves it to the history.
+        update: dict[str, object] = {"status": target, "updated_at": now, "next_call_on": None}
+        if target == "approved":
+            update["approved"] = stamp
+        elif target == "in_progress":
+            update["started"] = stamp
+        elif target == "completed":
+            note, said = (reason, None) if call is None else (call.note, call.said)
+            update["completed"] = m3.Completion(by=by, at=now, note=note, said=said)
+        else:
+            assert reason is not None  # the request contract requires it
+            update["closed"] = m3.Closure(by=by, at=now, reason=reason)
+        changed = m3.RetentionTask.model_validate({**task.model_dump(), **_plain(update)})
+        self._update_task(connection, changed)
+        self._event(
+            connection,
+            changed,
+            "status_changed",
+            now,
+            from_status=task.status,
+            to_status=target,
+            reason=reason,
+        )
+        return changed
+
+    def record_call(self, task_id: UUID, request: m3.RecordCallRequest) -> m3.TaskDetail:
+        """Write down how a call went, in one transaction: the try, an event of its own, and
+        what follows from it. An approved task starts by it; a talk completes the task;
+        without a talk it stays in progress and keeps the day of the next call."""
+
+        def work(connection: sqlite3.Connection) -> m3.TaskDetail:
+            task = self._task(connection, task_id)
+            try:
+                lifecycle.validate_call_status(task.status)
+                lifecycle.validate_call(
+                    request.result, request.said, request.next_call_on, self._today(connection)
+                )
+            except ActionRefused as refused:
+                raise _refused(refused) from None
+            if task.status == "approved":
+                task = self._move(connection, task, "in_progress", self._stamp(connection))
+            now = self._stamp(connection)
+            if request.result != "talked":
+                task = m3.RetentionTask.model_validate(
+                    {
+                        **task.model_dump(),
+                        "next_call_on": request.next_call_on,
+                        "updated_at": now,
+                    }
+                )
+                self._update_task(connection, task)
+            self._event(connection, task, "contact_tried", now, reason=request.note, call=request)
+            if request.result == "talked":
+                task = self._move(
+                    connection, task, "completed", self._stamp(connection), call=request
+                )
+            return self._detail(connection, task)
 
         return self._write(work)
 

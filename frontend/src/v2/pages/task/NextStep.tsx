@@ -1,14 +1,19 @@
 /**
  * The one card that changes a task: the step its lifecycle allows next, as the API lists
- * them (``next_statuses``), and the ways to close it, each with a reason. A closed task has
- * no step: it says so, and names the next open task.
+ * them (``next_statuses``) - for a task in progress, how the call went (``Call``) - and the
+ * ways to close it, each with a reason. A closed task has no step: it says so, and names the
+ * next open task.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Surface';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import {
-  useMove,
+  useRecordCall,
+  useTaskMove,
   useTasks,
+  type CallAnswer,
+  type CallResult,
   type TaskDetail,
   type TaskStatus,
   type TaskTarget,
@@ -17,6 +22,7 @@ import { MOVE_LABEL, STATUS_LABEL } from '../../workflow/copy';
 import { WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { isOpen, OPEN_STATUSES } from '../actions/list';
+import { Call, RESULT, SAID, Tries } from './Call';
 import { t } from './messages';
 import { AccountLink } from './Prepare';
 import styles from './Task.module.css';
@@ -38,44 +44,83 @@ const TITLE: Partial<Record<TaskStatus, string>> = {
   approved: 'Approved, ready to call',
 };
 
-/** Reasons given often, by whether anybody has agreed to the task yet. */
-function commonReasons(status: TaskStatus): readonly string[] {
-  return status === 'proposed'
-    ? ['Planned by mistake', 'Somebody is already in touch']
+/** Reasons given often: before anybody agreed to the task, after several calls, and between. */
+function commonReasons({ task, tries }: TaskDetail): readonly string[] {
+  if (task.status === 'proposed') return ['Planned by mistake', 'Somebody is already in touch'];
+  return tries.count > 1
+    ? ['No answer after several tries', 'Somebody is already in touch']
     : ['Somebody is already in touch', 'The account asked for no calls'];
 }
 
-export function NextStep({ detail }: { detail: TaskDetail }) {
+export function NextStep({
+  detail,
+  today,
+  renewal,
+}: {
+  detail: TaskDetail;
+  today: string;
+  renewal: string | null;
+}) {
   const { task, next_statuses: next } = detail;
-  const move = useMove();
+  const move = useTaskMove();
+  const call = useRecordCall();
+  const pending = move.isPending || call.isPending;
+  const error = move.error ?? call.error;
+  const [answer, setAnswer] = useState<CallResult | null>(null);
+  /** How many tries were saved here: each starts the next one's form empty. */
+  const [saved, setSaved] = useState(0);
   const [closing, setClosing] = useState<Closing | null>(null);
-  const [moved, setMoved] = useState<TaskTarget | null>(null);
+  const [done, setDone] = useState<TaskTarget | 'tried' | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
-  // The button a person pressed goes away with what it did, so focus is given a place:
-  // the answer once there is one, else the card's heading.
-  const [focus, setFocus] = useState<{ on: 'title' | 'message'; n: number } | null>(null);
+  const problem = useRef<HTMLDivElement>(null);
+  // The button a person pressed goes away with what it did (or stands disabled until the
+  // answer), so focus is given a place: the answer once there is one, else the heading.
+  type Place = 'title' | 'message' | 'problem';
+  const [focus, setFocus] = useState<{ on: Place; n: number } | null>(null);
   useEffect(() => {
-    if (focus) (focus.on === 'title' ? title : message).current?.focus();
+    if (focus) ({ title, message, problem })[focus.on].current?.focus();
   }, [focus]);
-  const send = (on: 'title' | 'message') => setFocus((last) => ({ on, n: (last?.n ?? 0) + 1 }));
+  const send = (on: Place) => setFocus((last) => ({ on, n: (last?.n ?? 0) + 1 }));
 
-  const ask = (to: Closing | null) => {
+  /** Before another step: what the last one answered no longer stands here. */
+  const clear = () => {
     move.reset();
-    setMoved(null);
+    call.reset();
+    setDone(null);
+  };
+  const ask = (to: Closing | null) => {
+    if (pending) return;
+    clear();
     setClosing(to);
     send('title');
   };
   const go = (to: TaskTarget, reason?: string) => {
-    setMoved(null);
+    clear();
     move.mutate(
       { taskId: task.task_id, to, reason },
       {
         onSuccess: () => {
-          setMoved(to);
+          setDone(to);
           setClosing(null);
           send('message');
         },
+        onError: () => send('problem'),
+      },
+    );
+  };
+  const record = (made: CallAnswer) => {
+    clear();
+    call.mutate(
+      { taskId: task.task_id, call: made },
+      {
+        onSuccess: () => {
+          setDone(made.result === 'talked' ? 'completed' : 'tried');
+          setAnswer(null);
+          setSaved((n) => n + 1);
+          send('message');
+        },
+        onError: () => send('problem'),
       },
     );
   };
@@ -83,21 +128,38 @@ export function NextStep({ detail }: { detail: TaskDetail }) {
   const ended = !isOpen(task.status);
   // A task closed meanwhile (in another tab, say) has nothing left to give a reason for.
   const why = closing !== null && next.includes(closing) ? closing : null;
+  // A task in progress asks how the call went, not only whether it is done.
+  const calls = why === null && task.status === 'in_progress' && next.includes('completed');
+  const answered = calls ? answer : null;
+  // On a phone the card leaves the bottom edge for its own place, and the reader goes with it.
+  const narrow = useMediaQuery('(max-width: 860px)');
+  useEffect(() => {
+    if (narrow && answered) title.current?.closest('section')?.scrollIntoView({ block: 'start' });
+  }, [narrow, answered]);
   return (
-    <Card titleId="step-title" className={styles.step} stick={why === null}>
+    <Card titleId="step-title" className={styles.step} stick={why === null && answered === null}>
       <h2 id="step-title" ref={title} tabIndex={-1}>
-        {t(why ? QUESTION[why] : (TITLE[task.status] ?? STATUS_LABEL[task.status]))}
+        {t(
+          why
+            ? QUESTION[why]
+            : calls
+              ? 'How did the call go?'
+              : (TITLE[task.status] ?? STATUS_LABEL[task.status]),
+        )}
       </h2>
       <p ref={message} role="status" tabIndex={-1} className={styles.said}>
-        {moved &&
-          (moved === 'approved' ? t('Approved.') : t('Moved to {0}.', t(STATUS_LABEL[moved])))}
+        {done === 'tried'
+          ? t('Saved in the history.')
+          : done === 'approved'
+            ? t('Approved.')
+            : done && t('Moved to {0}.', t(STATUS_LABEL[done]))}
       </p>
       {why ? (
         <Why
           key={why}
           to={why}
-          reasons={commonReasons(task.status)}
-          pending={move.isPending}
+          reasons={commonReasons(detail)}
+          pending={pending}
           onSend={(reason) => go(why, reason)}
           onKeep={() => ask(null)}
         />
@@ -110,20 +172,37 @@ export function NextStep({ detail }: { detail: TaskDetail }) {
               )}
             </p>
           )}
+          {calls && (
+            <>
+              <Tries detail={detail} />
+              <Call
+                key={saved}
+                answer={answer}
+                onAnswer={(to) => {
+                  clear();
+                  setAnswer(to);
+                }}
+                today={today}
+                renewal={renewal}
+                pending={pending}
+                onSave={record}
+              />
+            </>
+          )}
           {next
-            .filter((to) => !closes(to))
+            .filter((to) => !closes(to) && !(calls && to === 'completed'))
             .map((to) => (
               <Button
                 key={to}
                 variant="primary"
                 className={styles.go}
-                disabled={move.isPending}
+                disabled={pending}
                 onClick={() => go(to)}
               >
                 {t(MOVE_LABEL[to])}
               </Button>
             ))}
-          {next.some(closes) && (
+          {answered === null && next.some(closes) && (
             <div className={styles.closes}>
               {next.filter(closes).map((to) => (
                 <button key={to} type="button" className={styles.link} onClick={() => ask(to)}>
@@ -135,9 +214,9 @@ export function NextStep({ detail }: { detail: TaskDetail }) {
           {ended && <Ended detail={detail} />}
         </>
       )}
-      {move.isError && (
-        <div role="alert" className={styles.say}>
-          <WorkflowRefusal error={move.error} />
+      {error && (
+        <div ref={problem} role="alert" tabIndex={-1} className={styles.say}>
+          <WorkflowRefusal error={error} />
         </div>
       )}
     </Card>
@@ -225,6 +304,19 @@ function Ended({ detail: { task } }: { detail: TaskDetail }) {
   return (
     <>
       <p className={styles.say}>{t('This task is closed. Its record no longer changes.')}</p>
+      {/* Only what a call's own record says: a task completed without one shows no result. */}
+      {task.completed?.said && (
+        <div>
+          <p className={styles.legend}>
+            {t(RESULT.talked)} · {t(SAID[task.completed.said])}
+          </p>
+          {task.completed.note && (
+            <p className={styles.quote} translate="no">
+              {task.completed.note}
+            </p>
+          )}
+        </div>
+      )}
       {task.closed && (
         <div>
           <p className={styles.legend}>{t('Reason')}</p>
@@ -252,7 +344,7 @@ function NextTask() {
     );
   }
   return (
-    <ButtonLink to={taskAddress(task.task_id)} variant="primary" className={styles.go}>
+    <ButtonLink to={taskAddress(task.task_id)} through variant="primary" className={styles.go}>
       <span>
         {t.rich(
           'Next: {0}',

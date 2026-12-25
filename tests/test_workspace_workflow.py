@@ -1418,3 +1418,171 @@ def test_a_window_that_has_not_matured_is_immature_never_missing(svc):
     assert _refusal(lambda: svc.analyze(definition.experiment_id, 1, far)).code == (
         "as_of_after_today"
     )
+
+
+# --- M3: how a call went -------------------------------------------------------------------------
+
+
+def _started(svc, *steps: str) -> m3.RetentionTask:
+    task = _propose(svc, due_date=TODAY + timedelta(days=21)).task
+    for target in steps:
+        task = svc.transition(task.task_id, m3.TransitionTaskRequest(to_status=target)).task
+    return task
+
+
+def _call(result: str, **fields) -> m3.RecordCallRequest:
+    return m3.RecordCallRequest(result=result, **fields)
+
+
+@pytest.mark.parametrize("result", ["no_answer", "call_back"])
+def test_a_call_without_a_talk_keeps_the_task_in_progress_until_its_next_day(svc, result):
+    task = _started(svc, "approved", "in_progress")
+    day = TODAY + timedelta(days=4)
+    detail = svc.record_call(task.task_id, _call(result, next_call_on=day, note="Line busy."))
+    assert (detail.task.status, detail.task.next_call_on) == ("in_progress", day)
+    assert detail.task.due_date == task.due_date  # never changes with it
+    assert detail.next_statuses == ("completed", "cancelled")
+    assert detail.tries == m3.Tries(count=1, last=m3.LastTry(on=TODAY, result=result))
+    event = svc.task_events(task.task_id, 1, 100).events[-1]
+    assert (event.action, event.result, event.next_call_on, event.reason, event.said) == (
+        "contact_tried",
+        result,
+        day,
+        "Line busy.",
+        None,
+    )
+    # Read again from the file, and in the list.
+    assert svc.task(task.task_id) == detail
+    assert svc.tasks(m3.TaskListQuery()).rows == (detail.task,)
+
+
+def test_each_try_is_an_event_of_its_own_and_only_the_day_is_replaced(svc):
+    task = _started(svc, "approved", "in_progress")
+    svc.record_call(task.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=2)))
+    first = svc.task_events(task.task_id, 1, 100).events
+    _advance(svc, 7)
+    detail = svc.record_call(
+        task.task_id, _call("call_back", next_call_on=TODAY + timedelta(days=8))
+    )
+    assert detail.task.next_call_on == TODAY + timedelta(days=8)
+    assert detail.tries == m3.Tries(
+        count=2, last=m3.LastTry(on=TODAY + timedelta(days=7), result="call_back")
+    )
+    assert svc.task_events(task.task_id, 1, 100).events[:-1] == first
+
+
+def test_an_approved_task_starts_by_the_call(svc):
+    task = _started(svc, "approved")
+    detail = svc.record_call(task.task_id, _call("no_answer", next_call_on=TODAY))
+    assert detail.task.status == "in_progress" and detail.task.started is not None
+    events = svc.task_events(task.task_id, 1, 100).events
+    assert [(e.action, e.to_status) for e in events][-2:] == [
+        ("status_changed", "in_progress"),
+        ("contact_tried", None),
+    ]
+
+
+@pytest.mark.parametrize("said", ["plans_to_stay", "not_sure", "plans_to_leave"])
+@pytest.mark.parametrize("steps", [("approved",), ("approved", "in_progress")])
+def test_a_talk_completes_the_task_and_keeps_what_was_said(svc, said, steps):
+    task = _started(svc, *steps)
+    if len(steps) == 2:  # a promised day goes with the task's end; the history keeps it
+        svc.record_call(task.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=1)))
+    detail = svc.record_call(task.task_id, _call("talked", said=said, note="A new price first."))
+    done = detail.task
+    assert (done.status, done.next_call_on, detail.next_statuses) == ("completed", None, ())
+    assert (done.completed.said, done.completed.note) == (said, "A new price first.")
+    assert detail.tries.last == m3.LastTry(on=TODAY, result="talked")
+    tried, moved = svc.task_events(task.task_id, 1, 100).events[-2:]
+    assert (tried.action, tried.result, tried.said, tried.reason) == (
+        "contact_tried",
+        "talked",
+        said,
+        "A new price first.",
+    )
+    assert (moved.action, moved.from_status, moved.to_status) == (
+        "status_changed",
+        "in_progress",
+        "completed",
+    )
+    assert svc.outcomes(wf.OutcomeFilters(), 1, 25).total == 0  # what was said is no outcome
+
+
+@pytest.mark.parametrize(
+    ("fields", "code"),
+    [
+        ({"result": "no_answer"}, "next_call_required"),
+        ({"result": "call_back"}, "next_call_required"),
+        ({"result": "no_answer", "next_call_on": TODAY - timedelta(days=1)}, "next_call_in_past"),
+        ({"result": "no_answer", "next_call_on": TODAY + timedelta(days=367)}, "next_call_too_far"),
+        ({"result": "talked"}, "said_required"),
+        ({"result": "no_answer", "next_call_on": TODAY, "said": "not_sure"}, "said_not_allowed"),
+        ({"result": "talked", "said": "not_sure", "next_call_on": TODAY}, "next_call_not_allowed"),
+    ],
+)
+def test_a_call_that_says_too_little_or_too_much_changes_nothing(svc, fields, code):
+    task = _started(svc, "approved")
+    events = svc.task_events(task.task_id, 1, 100)
+    refused = _refusal(lambda: svc.record_call(task.task_id, m3.RecordCallRequest(**fields)))
+    assert (refused.status, refused.code) == (422, code)
+    assert svc.task(task.task_id).task == task  # not started either
+    assert svc.task_events(task.task_id, 1, 100) == events
+
+
+@pytest.mark.parametrize("days", [0, 366])
+def test_the_first_and_the_last_day_a_next_call_may_have(svc, days):
+    """Also far past the renewal: the customer may have named the day."""
+    task = _started(svc, "approved", "in_progress")
+    day = TODAY + timedelta(days=days)
+    detail = svc.record_call(task.task_id, _call("call_back", next_call_on=day))
+    assert detail.task.next_call_on == day
+
+
+def test_no_call_is_recorded_on_a_task_nobody_approved_or_on_a_closed_one(svc):
+    task = _propose(svc).task
+    call = _call("talked", said="not_sure")
+    assert _refusal(lambda: svc.record_call(task.task_id, call)).code == "approval_required"
+    svc.transition(task.task_id, m3.TransitionTaskRequest(to_status="approved"))
+    svc.record_call(task.task_id, call)
+    assert _refusal(lambda: svc.record_call(task.task_id, call)).code == "terminal_status"
+    assert _refusal(lambda: svc.record_call(workflow._NAMESPACE, call)).status == 404
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        {"to_status": "completed"},
+        {"to_status": "completed", "reason": "Findings recorded."},
+        {"to_status": "cancelled", "reason": "Stop."},
+    ],
+)
+def test_a_move_without_a_result_is_still_allowed_and_shows_none(svc, request_):
+    """The page of before asks for no result: what was allowed stays allowed."""
+    task = _started(svc, "approved", "in_progress")
+    svc.record_call(task.task_id, _call("no_answer", next_call_on=TODAY))
+    done = svc.transition(task.task_id, m3.TransitionTaskRequest(**request_)).task
+    assert (done.status, done.next_call_on) == (request_["to_status"], None)
+    if done.completed is not None:
+        assert (done.completed.said, done.completed.note) == (None, request_.get("reason"))
+    last = svc.task_events(task.task_id, 1, 100).events[-1]
+    assert (last.action, last.result, last.said) == ("status_changed", None, None)
+
+
+def test_a_failed_part_of_a_call_leaves_nothing_of_it(svc, monkeypatch):
+    task = _started(svc, "approved")
+    events = svc.task_events(task.task_id, 1, 100)
+    real, calls = WorkflowService._event, []
+
+    def third_fails(self, *args, **kwargs):
+        calls.append(args[2])
+        if len(calls) == 3:
+            raise RuntimeError("the audit write failed")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(WorkflowService, "_event", third_fails)
+    with pytest.raises(RuntimeError):
+        svc.record_call(task.task_id, _call("talked", said="not_sure"))
+    monkeypatch.undo()
+    assert calls == ["status_changed", "contact_tried", "status_changed"]
+    assert svc.task(task.task_id).task == task
+    assert svc.task_events(task.task_id, 1, 100) == events

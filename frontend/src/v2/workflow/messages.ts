@@ -130,6 +130,19 @@ export const WORKFLOW: Messages = {
     'Son tarix iş axınının tarixindən bir ildən çox sonradır.',
     'Срок более чем через год после даты процесса.',
   ],
+  'Choose what they said about staying.': [
+    'Qalmaq barədə nə dediklərini seçin.',
+    'Выберите, что сказали о том, останутся ли.',
+  ],
+  'Choose a day, today or later.': [
+    'Bu günü və ya sonrakı bir günü seçin.',
+    'Выберите день: сегодня или позже.',
+  ],
+  'Choose a day within a year.': [
+    'Bir il ərzində bir gün seçin.',
+    'Выберите день в пределах года.',
+  ],
+  '{0} recorded a try': ['{0} cəhdi qeyd etdi', '{0}: записана попытка'],
   'This account already has an open task from this playbook.': [
     'Bu hesabın bu iş planı üzrə artıq açıq tapşırığı var.',
     'У этого аккаунта уже есть открытая задача по этому плейбуку.',

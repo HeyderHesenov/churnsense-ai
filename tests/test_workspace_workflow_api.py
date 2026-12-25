@@ -309,6 +309,29 @@ def test_a_refusal_carries_its_rule_code_and_reason(client):
     assert client.get(f"{PREFIX}/tasks", params={"colour": "red"}).status_code == 422
 
 
+def test_a_call_over_http_is_refused_with_a_sentence_or_changes_the_task(client):
+    task = client.get(f"{PREFIX}/tasks", params={"status": "in_progress"}).json()["rows"][0]
+    path = f"{PREFIX}/tasks/{task['task_id']}"
+    today = client.get(f"{PREFIX}/status").json()["clock"]["today"]
+    refused = client.post(f"{path}/calls", json={"result": "no_answer"})
+    assert (refused.status_code, refused.json()["error"]) == (422, "next_call_required")
+    assert refused.json()["problems"] == [
+        "a call without a talk needs the day of the next call",
+    ]
+    # Nothing the service decides can be sent, and no other result.
+    for extra in ({"actor_id": task["task_id"]}, {"on": today}, {"result": "voicemail"}):
+        body = {"result": "no_answer", "next_call_on": today, **extra}
+        assert client.post(f"{path}/calls", json=body).status_code == 422
+    assert client.get(path).json()["tries"] == {"count": 0, "last": None}
+    tried = client.post(f"{path}/calls", json={"result": "no_answer", "next_call_on": today})
+    assert tried.status_code == 200
+    assert tried.json()["task"]["next_call_on"] == today
+    assert tried.json()["tries"] == {"count": 1, "last": {"on": today, "result": "no_answer"}}
+    talked = client.post(f"{path}/calls", json={"result": "talked", "said": "not_sure"})
+    assert talked.json()["task"]["completed"]["said"] == "not_sure"
+    assert client.get(path).json() == talked.json()
+
+
 def test_a_body_over_the_json_limit_is_refused_unread(client):
     from churnsense.api import middleware
 

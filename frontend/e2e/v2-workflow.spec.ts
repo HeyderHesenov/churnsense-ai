@@ -149,13 +149,15 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
     'focus stays in the task after Tab',
   ).toBe(OPEN ? 'step-title' : 'task-title');
 
-  for (const [button, status] of [
-    ['Start work', 'In progress'],
-    ['Mark completed', 'Completed'],
-  ] as const) {
-    await task.getByRole('button', { name: button }).click();
-    await expect(task.getByText(`Moved to ${status}.`)).toBeFocused();
-  }
+  await task.getByRole('button', { name: 'Start work' }).click();
+  await expect(task.getByText('Moved to In progress.')).toBeFocused();
+  // The task's own page completes a task by what was said on the call.
+  if (OPEN) {
+    await task.getByRole('button', { name: 'We talked' }).click();
+    await task.getByRole('button', { name: 'Not sure yet' }).click();
+    await task.getByRole('button', { name: 'Save and finish the task' }).click();
+  } else await task.getByRole('button', { name: 'Mark completed' }).click();
+  await expect(task.getByText('Moved to Completed.')).toBeFocused();
   await expect(task.getByText('This task is closed. Its record no longer changes.')).toBeVisible();
 
   // State is the server's: a reload reads the same task and its whole history.
@@ -164,14 +166,15 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   const again = shown();
   await expect(again.getByText('Completed', { exact: true }).first()).toBeVisible();
   const history = again.getByRole('list', { name: 'Task history' }).getByRole('listitem');
-  await expect(history).toHaveCount(5);
   const told = [
     'Local demo reviewer proposed the task',
     'Local demo reviewer assigned it to Demo',
     'from Proposed to Approved',
     'from Approved to In progress',
+    ...(OPEN ? ['We talked · Not sure yet'] : []),
     'from In progress to Completed',
   ];
+  await expect(history).toHaveCount(told.length);
   // The task's own page tells the newest first.
   for (const [i, line] of (OPEN ? told.toReversed() : told).entries()) {
     await expect(history.nth(i)).toContainText(line);
@@ -184,7 +187,7 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
     `${W}/tasks/{id}/assignee`,
     `${W}/tasks/{id}/transitions`,
     `${W}/tasks/{id}/transitions`,
-    `${W}/tasks/{id}/transitions`,
+    `${W}/tasks/{id}/${OPEN ? 'calls' : 'transitions'}`,
   ]);
 
   // On a phone: no sideways scroll, on the task or the list.

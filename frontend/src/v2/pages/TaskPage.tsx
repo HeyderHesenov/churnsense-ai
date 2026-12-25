@@ -8,7 +8,7 @@
 import { useEffect, useRef } from 'react';
 import { ApiError } from '../../api/client';
 import { param, useParams } from '../../app/params';
-import { Link, opensHere, useCameFrom } from '../../app/router';
+import { goBack, Link, opensHere, useCameFrom } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
 import { Page } from '../../components/ui/Page';
@@ -24,6 +24,7 @@ import { REFUSAL } from '../workflow/copy';
 import {
   daysBetween,
   ExpiredWorkspace,
+  isGone,
   personName,
   ServerSentence,
   StatusBadge,
@@ -92,7 +93,8 @@ export default function TaskPage() {
           </h1>
           {ready && <Facts detail={task.data} status={status.data} account={account.data} />}
         </section>
-        <WithWorkflow>
+        {/* Kept while its data is known: a lost network never takes what is typed on it. */}
+        <WithWorkflow keep>
           {(workspace) =>
             id === '' ? (
               <Nothing title={t('No task chosen')}>
@@ -100,7 +102,7 @@ export default function TaskPage() {
               </Nothing>
             ) : !ID.test(id) || (task.error instanceof ApiError && task.error.status === 404) ? (
               <Nothing title={t('There is no such task')}>{t(REFUSAL['not_found'] ?? '')}</Nothing>
-            ) : task.isError ? (
+            ) : task.isError && (!task.data || isGone(task.error)) ? (
               <ErrorState onRetry={() => void task.refetch()} focusTo={TITLE_ID}>
                 <Failed error={task.error} />
               </ErrorState>
@@ -128,8 +130,9 @@ const ORIGINS = [
 ];
 
 /**
- * The way back. When the page before this one is the one it names, it is the browser's own
- * Back, so a list is found as it was left: its filters, its page and its place.
+ * The way back. When the reader came from the page it names, by one task or by several, it is
+ * the browser's own Back, so a list is found as it was left: its filters, its page and its
+ * place.
  */
 function BackLink() {
   const from = useCameFrom();
@@ -142,7 +145,7 @@ function BackLink() {
       onClick={(event) => {
         if (!origin || !opensHere(event)) return;
         event.preventDefault();
-        window.history.back();
+        goBack();
       }}
     >
       <span aria-hidden="true">←</span> {t(label)}
@@ -172,10 +175,25 @@ function Failed({ error }: { error: Error }) {
   );
 }
 
-/** Days an open task is past its due date; 0 for any other. */
+/** Days an open task is past its day - of the next call, else its due date; 0 for any other. */
 function lateBy({ task }: TaskDetail, status: WorkflowStatus): number {
-  if (!task.due_date || !isOpen(task.status)) return 0;
-  return Math.max(0, daysBetween(task.due_date, status.clock.today));
+  const day = task.next_call_on ?? task.due_date;
+  if (!day || !isOpen(task.status)) return 0;
+  return Math.max(0, daysBetween(day, status.clock.today));
+}
+
+/** The day an open task waits for: its next call once a try set one, else its due date. */
+function dayLine(detail: TaskDetail, status: WorkflowStatus): string {
+  const { next_call_on: next, due_date: due } = detail.task;
+  const late = lateBy(detail, status);
+  if (next) {
+    return late > 0
+      ? t('The call was due {0}, {1} {1|day|days} ago', shortDate(next), late)
+      : t('Next call {0}', shortDate(next));
+  }
+  return late > 0
+    ? t('Was due {0}, {1} {1|day|days} ago', shortDate(due ?? ''), late)
+    : t('Due {0}', due ? shortDate(due) : '—');
 }
 
 function Facts({
@@ -188,8 +206,6 @@ function Facts({
   account: AccountDetail | undefined;
 }) {
   const { task, playbook } = detail;
-  const due = task.due_date ? shortDate(task.due_date) : '—';
-  const late = lateBy(detail, status);
   const profile = [account?.latest.segment, account?.latest.industry].filter(Boolean);
   return (
     <>
@@ -202,9 +218,7 @@ function Facts({
         <span>
           <ServerSentence text={playbook.title} />
         </span>
-        <span>
-          {late > 0 ? t('Was due {0}, {1} {1|day|days} ago', due, late) : t('Due {0}', due)}
-        </span>
+        <span>{dayLine(detail, status)}</span>
       </div>
       {isExample(task.task_id) && (
         <p className={`${f.small} ${f.example}`}>
@@ -240,7 +254,11 @@ function Body({
           onRetry={() => void account.refetch()}
         />
       )}
-      <NextStep detail={detail} />
+      <NextStep
+        detail={detail}
+        today={status.clock.today}
+        renewal={account.data?.subscription.renewal_date ?? null}
+      />
       <div className={f.more}>
         {task.status === 'completed' && <Afterwards task={task} />}
         {open && (
