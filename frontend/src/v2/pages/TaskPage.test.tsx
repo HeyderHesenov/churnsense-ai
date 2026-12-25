@@ -1087,6 +1087,30 @@ describe('when a save is written and its answer is lost', () => {
     expect(new Set(got.calls.map(({ request_id: id }) => id)).size).toBe(3);
   });
 
+  it.each([
+    ['taken back and opened again', ['No answer', 'No answer']],
+    ['left for another answer and opened again', ['We talked', 'No answer']],
+  ])('a form %s is another save, also with the same words', async (_, presses) => {
+    const { got, written } = await losing({ calls: 1 });
+    await userEvent.click(button('No answer'));
+    await userEvent.type(screen.getByLabelText('Note (optional)'), 'After lunch');
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(LOST);
+    expect(await screen.findByText(/1 try so far\./)).toBeInTheDocument();
+    for (const name of presses) await userEvent.click(button(name));
+    expect(screen.queryByText(LOST)).toBeNull();
+    const note = screen.getByLabelText('Note (optional)');
+    await userEvent.clear(note);
+    await userEvent.type(note, 'After lunch');
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(/^Saved\. The task comes back on /);
+    expect(await screen.findByText(/2 tries so far\./)).toBeInTheDocument();
+    const [first, second] = got.calls.map(({ request_id: id, ...content }) => ({ id, content }));
+    expect(second?.content).toEqual(first?.content);
+    expect(second?.id).not.toBe(first?.id);
+    expect(written.calls).toHaveLength(2);
+  });
+
   it('a talk found saved is told as saved, without an error beside it', async () => {
     const { got } = await losing({ calls: 1 });
     await userEvent.click(button('We talked'));
