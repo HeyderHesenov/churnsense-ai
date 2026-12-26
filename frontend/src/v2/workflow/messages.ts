@@ -196,17 +196,30 @@ export const WORKFLOW: Messages = {
     'Звонки, записанные в задачах, включая вымышленные примеры.',
   ],
   'Loading the calls…': ['Zənglər yüklənir…', 'Загрузка звонков…'],
-  'customers talked to': ['müştəri ilə danışılıb', 'клиентов, с кем поговорили'],
-  'calls without a talk': ['zəngdə söhbət alınmayıb', 'звонков без разговора'],
-  'agreed next calls': ['razılaşdırılmış növbəti zəng', 'согласованных следующих звонков'],
-  'agreed next calls, {0} overdue': [
-    'razılaşdırılmış növbəti zəng, vaxtı keçən: {0}',
-    'согласованных следующих звонков, просрочено: {0}',
+  // The figure stands above its words, so they agree with it: one is not said as many.
+  '{0|customer|customers} talked to': [
+    'müştəri ilə danışılıb',
+    '{0|клиент|клиента|клиентов}, с кем поговорили',
   ],
-  'tasks still open': ['tapşırıq hələ açıqdır', 'задач ещё открыто'],
-  'tasks still open, {0} overdue': [
-    'tapşırıq hələ açıqdır, vaxtı keçən: {0}',
-    'задач ещё открыто, просрочено: {0}',
+  '{0|call|calls} without a talk': [
+    'zəngdə söhbət alınmayıb',
+    '{0|звонок|звонка|звонков} без разговора',
+  ],
+  'agreed next {0|call|calls}': [
+    'razılaşdırılmış növbəti zəng',
+    '{0|согласованный следующий звонок|согласованных следующих звонка|согласованных следующих звонков}',
+  ],
+  'agreed next {0|call|calls}, {1} overdue': [
+    'razılaşdırılmış növbəti zəng, vaxtı keçən: {1}',
+    '{0|согласованный следующий звонок|согласованных следующих звонка|согласованных следующих звонков}, просрочено: {1}',
+  ],
+  '{0|task|tasks} still open': [
+    'tapşırıq hələ açıqdır',
+    '{0|задача ещё открыта|задачи ещё открыты|задач ещё открыто}',
+  ],
+  '{0|task|tasks} still open, {1} overdue': [
+    'tapşırıq hələ açıqdır, vaxtı keçən: {1}',
+    '{0|задача ещё открыта|задачи ещё открыты|задач ещё открыто}, просрочено: {1}',
   ],
   'Earlier 7 days': ['Əvvəlki 7 gün', 'Предыдущие 7 дней'],
   'Later 7 days': ['Sonrakı 7 gün', 'Следующие 7 дней'],

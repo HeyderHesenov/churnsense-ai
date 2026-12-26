@@ -63,10 +63,10 @@ async function history(
 async function agreesWithTheTasks(page: Page, last: string): Promise<Event[]> {
   const calls = (await history(page, plus(last, -6), last)).filter(({ result }) => result);
   const talks = calls.filter(({ result }) => result === 'talked');
-  await expect(number(page, /^customers talked to$/)).toHaveText(
+  await expect(number(page, /^customers? talked to$/)).toHaveText(
     String(new Set(talks.map(({ account }) => account)).size),
   );
-  await expect(number(page, /^calls without a talk$/)).toHaveText(
+  await expect(number(page, /^calls? without a talk$/)).toHaveText(
     String(calls.length - talks.length),
   );
   await expect(lines(page)).toHaveCount(calls.length);

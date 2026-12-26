@@ -129,13 +129,51 @@ describe('the last 7 days', () => {
     expect(figures()).toEqual([
       '3 customers talked to',
       '2 calls without a talk',
-      '1 agreed next calls',
+      '1 agreed next call',
       '11 tasks still open',
     ]);
     expect(window.location.search).toBe('?tab=week');
     expect(asked(seen, '/events').map((url) => url.search)).toEqual(['?calls_only=true&page=1']);
     expect(asked(seen, '/tasks')).toHaveLength(0);
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it.each([
+    ['en', 1, ['1 customer talked to', '1 call without a talk']],
+    ['ru', 1, ['1 клиент, с кем поговорили', '1 звонок без разговора']],
+    ['ru', 2, ['2 клиента, с кем поговорили', '2 звонка без разговора']],
+    ['ru', 5, ['5 клиентов, с кем поговорили', '5 звонков без разговора']],
+    ['az', 1, ['1 müştəri ilə danışılıb', '1 zəngdə söhbət alınmayıb']],
+    ['az', 5, ['5 müştəri ilə danışılıb', '5 zəngdə söhbət alınmayıb']],
+  ] as const)('in %s the words of a figure agree with %i', async (lang, n, words) => {
+    const { counts, week } = fx();
+    week.calls.accounts_talked_to = n;
+    week.calls.by_result = { talked: n, call_back: 0, no_answer: n };
+    Object.assign(counts, { agreed: n, agreed_overdue: 0, overdue: 0 });
+    Object.assign(counts, { proposed: n, approved: 0, in_progress: 0 });
+    server.use(...workflowApi());
+    server.use(
+      http.get(`${W}/events`, () => HttpResponse.json(week as JsonBodyType)),
+      http.get(`${W}/tasks/counts`, () => HttpResponse.json(counts as JsonBodyType)),
+    );
+    await open();
+    const { setLanguage } = await import('../../i18n/lang');
+    setLanguage(lang);
+    await waitFor(() => expect(figures().slice(0, 2)).toEqual(words));
+    const [, , agreed, still] = figures();
+    const today = {
+      en: { 1: ['1 agreed next call', '1 task still open'] },
+      ru: {
+        1: ['1 согласованный следующий звонок', '1 задача ещё открыта'],
+        2: ['2 согласованных следующих звонка', '2 задачи ещё открыты'],
+        5: ['5 согласованных следующих звонков', '5 задач ещё открыто'],
+      },
+      az: {
+        1: ['1 razılaşdırılmış növbəti zəng', '1 tapşırıq hələ açıqdır'],
+        5: ['5 razılaşdırılmış növbəti zəng', '5 tapşırıq hələ açıqdır'],
+      },
+    } as Record<string, Record<number, string[]>>;
+    expect([agreed, still]).toEqual(today[lang]?.[n]);
   });
 
   it('tells of each call who made it, how it went, the note and the day', async () => {
@@ -183,7 +221,7 @@ describe('the last 7 days', () => {
     await userEvent.click(button('Earlier 7 days'));
     await heading('Oct 18, 2026 to Oct 24, 2026');
     expect(window.location.search).toBe('?tab=week&back=1');
-    expect(figures()).toEqual(['1 customers talked to', '1 calls without a talk']);
+    expect(figures()).toEqual(['1 customer talked to', '1 call without a talk']);
     expect(lines()).toHaveLength(3);
     expect(screen.queryByRole('button', { name: 'Show the agreed calls' })).toBeNull();
     expect(button('Earlier 7 days')).toHaveFocus();
@@ -294,7 +332,7 @@ describe('the last 7 days', () => {
     calls({ earlier: [call(20)] });
     await userEvent.click(again);
     await heading('How each one went');
-    expect(figures()).toEqual(['0 customers talked to', '1 calls without a talk']);
+    expect(figures()).toEqual(['0 customers talked to', '1 call without a talk']);
   });
 
   it('when only today’s figures cannot be read, the calls stand', async () => {
