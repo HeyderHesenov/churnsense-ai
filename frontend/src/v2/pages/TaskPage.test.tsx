@@ -363,7 +363,9 @@ describe('a closed task', () => {
   it('names the next open task by due date, or the way back when there is none', async () => {
     const seen = recordRequests();
     const { data } = await closed();
-    const [next] = data.tasks.rows;
+    // The list read before the task was closed still has it first: it is not the next one.
+    const [itself, next] = data.tasks.rows;
+    expect(itself?.task_id).toBe(data.completedDetail.task.task_id);
     expect(screen.getByRole('link', { name: `Next: ${next?.account_id ?? ''}` })).toHaveAttribute(
       'href',
       `${TASK}?id=${next?.task_id ?? ''}`,

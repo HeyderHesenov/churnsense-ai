@@ -479,7 +479,7 @@ function Ended({
         </ButtonLink>
       )}
       {children}
-      <NextTask planned={next?.task_id} />
+      <NextTask closed={task.task_id} planned={next?.task_id} />
       <AccountLink accountId={task.account_id} />
     </>
   );
@@ -487,12 +487,13 @@ function Ended({
 
 /**
  * The first open task in the order of work, or the way back to the list. Not ``planned``, the
- * next call of this very talk: it has a link of its own, and waits for its day.
+ * next call of this very talk: it has a link of its own, and waits for its day. Nor the task
+ * just ``closed``, which the list of before still holds until it is read again.
  */
-function NextTask({ planned }: { planned: string | undefined }) {
-  const open = useTasks({ status: [...OPEN_STATUSES], page_size: 2, sort: 'call_day_asc' });
+function NextTask({ closed, planned }: { closed: string; planned: string | undefined }) {
+  const open = useTasks({ status: [...OPEN_STATUSES], page_size: 3, sort: 'call_day_asc' });
   if (!open.data) return null;
-  const task = open.data.rows.find(({ task_id }) => task_id !== planned);
+  const task = open.data.rows.find(({ task_id: id }) => id !== planned && id !== closed);
   if (!task) {
     return (
       <ButtonLink to="/v2/actions" variant="primary" className={styles.go}>

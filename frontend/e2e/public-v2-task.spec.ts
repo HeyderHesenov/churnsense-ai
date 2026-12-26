@@ -347,6 +347,12 @@ test.describe('with release 1 open', () => {
       .getByRole('button', { name: /^(Dismiss|Cancel task)$/ })
       .click();
     await step(page).getByRole('button', { name: 'Somebody is already in touch' }).click();
+    // The list is read again after the task is closed. Until then the page has the list of
+    // before, with this very task in it: "Next" never leads back to it.
+    await page.route(/\/tasks\?.*sort=call_day_asc/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.fallback();
+    });
     await step(page)
       .getByRole('button', { name: /^(Dismiss|Cancel) the task$/ })
       .click();
