@@ -30,6 +30,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, readEnded, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
+import type { Schemas } from './publicV2';
 
 /** Release 1 of V2.5 changes some words (src/app/words.ts); the run is told as its servers are. */
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
@@ -394,20 +395,31 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
   page,
 }) => {
   test.setTimeout(90_000);
+  // The list comes late: counted before it is there, it has no rows and no task to link.
+  await page.route(
+    (url) => url.pathname === `${W}/tasks`,
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.fallback();
+    },
+  );
   await page.goto('/v2/actions?status=completed');
   await settled(page);
   // With release 1 open the finished tasks are a list of their own.
   const rows = page.getByRole('table', { name: /^(Retention|Finished) tasks$/ }).getByRole('row');
+  await expect(rows.nth(1)).toBeVisible(); // the list has come: row 0 is its head
   const count = await rows.count();
   let linked = false;
   for (let i = 1; i < count && !linked; i += 1) {
+    // Whether the task has an outcome to link is the API's to say, not a button's not yet drawn.
+    const answer = page.waitForResponse((r) => r.url().endsWith('/outcome-candidates'));
     await rows.nth(i).getByRole('link').click();
+    const { candidates } = (await (await answer).json()) as Schemas['TaskLinkCandidates'];
     await settled(page);
     const button = page.getByRole('button', { name: 'Link as an order in time' }).first();
     if (OPEN) {
       await expect(page.getByRole('region', { name: 'What happened afterwards' })).toBeVisible();
-      await settled(page);
-      if ((await button.count()) === 0) {
+      if (candidates.length === 0) {
         // Back finds the list with its filter.
         await page.goBack();
         await expect(page).toHaveURL(/\/v2\/actions\?status=completed$/);
@@ -420,7 +432,7 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
       // The filter stays as it was, and the task's outcomes have been read.
       await expect(page).toHaveURL(/status=completed/);
       await expect(page.getByText('Observed outcomes after this task')).toBeVisible();
-      if ((await button.count()) === 0) continue;
+      if (candidates.length === 0) continue;
       await expect(page.getByText('An order in time, not an effect.').first()).toBeVisible();
     }
     await button.click();
