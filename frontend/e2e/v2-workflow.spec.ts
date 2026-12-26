@@ -206,14 +206,12 @@ async function declare(page: Page, trials: Locator, name: string, days: string):
   if (!(await form.evaluate((details) => (details as HTMLDetailsElement).open))) {
     await form.getByText('Declare a new experiment').click();
   }
-  await form.getByLabel('Name', { exact: true }).fill(name);
-  await form
-    .getByLabel('Objective', { exact: true })
-    .fill('Describe logo retention by assigned arm.');
-  await form
-    .getByLabel('Hypothesis', { exact: true })
-    .fill('The arms show different logo retention.');
-  await form.getByLabel('Outcome window, days', { exact: true }).fill(days);
+  // By role: the label's text holds what was typed before, and the field's name does not.
+  const field = (label: string) => form.getByRole('textbox', { name: label, exact: true });
+  await field('Name').fill(name);
+  await field('Objective').fill('Describe logo retention by assigned arm.');
+  await field('Hypothesis').fill('The arms show different logo retention.');
+  await field('Outcome window, days').fill(days);
   const before = page.url();
   await form.getByRole('button', { name: 'Declare the experiment' }).click();
   await expect(trials.locator('span[translate="no"]', { hasText: name })).toBeVisible();

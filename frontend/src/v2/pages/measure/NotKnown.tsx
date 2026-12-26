@@ -147,60 +147,64 @@ export function NotKnown({
         </p>
       )}
       {gone && refusal}
-      {open &&
-        (list.isPending ? (
-          <Skeleton
-            label={t('Loading the accounts…')}
-            rows={Math.min(due, NOT_KNOWN_SHOWN)}
-            className={styles.wait}
-          />
-        ) : list.data === undefined ? (
-          <ErrorState inline onRetry={() => void list.refetch()} focusTo="trials-title">
-            <WorkflowRefusal error={list.error} />
-          </ErrorState>
-        ) : (
-          list.data.rows.length > 0 && (
-            <ul id={listId} aria-label={t('Accounts without a known outcome')}>
-              {list.data.rows.map((account) => {
-                const status =
-                  asked?.account.account_id === account.account_id ? asked.status : null;
-                return (
-                  <li key={account.account_id}>
-                    <span className={styles.who} translate="no">
-                      <strong>{nameOf(account)}</strong>
-                      <small>{account.account_id}</small>
-                    </span>
-                    <span className={styles.answers}>
-                      {ANSWERS.map((value) => (
-                        <Button
-                          key={value}
-                          variant="secondary"
-                          aria-label={`${t(FACT_STATUS_LABEL[value])}: ${nameOf(account)}`}
-                          aria-expanded={status === value}
-                          onClick={() => ask(account, value)}
+      {open && (
+        // There before the list is: the button above says that it controls it.
+        <div id={listId} className={styles.list}>
+          {list.isPending ? (
+            <Skeleton
+              label={t('Loading the accounts…')}
+              rows={Math.min(due, NOT_KNOWN_SHOWN)}
+              className={styles.wait}
+            />
+          ) : list.data === undefined ? (
+            <ErrorState inline onRetry={() => void list.refetch()} focusTo="trials-title">
+              <WorkflowRefusal error={list.error} />
+            </ErrorState>
+          ) : (
+            list.data.rows.length > 0 && (
+              <ul aria-label={t('Accounts without a known outcome')}>
+                {list.data.rows.map((account) => {
+                  const status =
+                    asked?.account.account_id === account.account_id ? asked.status : null;
+                  return (
+                    <li key={account.account_id}>
+                      <span className={styles.who} translate="no">
+                        <strong>{nameOf(account)}</strong>
+                        <small>{account.account_id}</small>
+                      </span>
+                      <span className={styles.answers}>
+                        {ANSWERS.map((value) => (
+                          <Button
+                            key={value}
+                            variant="secondary"
+                            aria-label={`${t(FACT_STATUS_LABEL[value])}: ${nameOf(account)}`}
+                            aria-expanded={status === value}
+                            onClick={() => ask(account, value)}
+                          >
+                            {t(FACT_STATUS_LABEL[value])}
+                          </Button>
+                        ))}
+                      </span>
+                      {status !== null && (
+                        <Answer
+                          key={status}
+                          account={account}
+                          status={status}
+                          pending={record.isPending}
+                          onSave={(ending) => save(account, status, ending)}
+                          onCancel={() => ask(account, status)}
                         >
-                          {t(FACT_STATUS_LABEL[value])}
-                        </Button>
-                      ))}
-                    </span>
-                    {status !== null && (
-                      <Answer
-                        key={status}
-                        account={account}
-                        status={status}
-                        pending={record.isPending}
-                        onSave={(ending) => save(account, status, ending)}
-                        onCancel={() => ask(account, status)}
-                      >
-                        {refusal}
-                      </Answer>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )
-        ))}
+                          {refusal}
+                        </Answer>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          )}
+        </div>
+      )}
     </div>
   );
 }

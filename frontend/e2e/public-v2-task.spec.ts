@@ -547,7 +547,7 @@ test.describe('with release 1 open', () => {
       await visit(page, working);
       await step(page).getByRole('button', { name: 'We talked' }).click();
       await step(page).getByRole('button', { name: 'Not sure yet' }).click();
-      await step(page).getByLabel('Next call', { exact: true }).fill(chosen);
+      await step(page).getByLabel('Next call (optional)', { exact: true }).fill(chosen);
       const restore = await loseAnswers(page, guard, /\/(calls|next-call)$/, { times: 2, reads });
       const save = step(page).getByRole('button', { name: 'Save and plan the next call' });
       const plan = step(page).getByRole('button', { name: 'Plan the next call' });
@@ -560,7 +560,7 @@ test.describe('with release 1 open', () => {
         await page.waitForTimeout(2_000);
         await save.click();
         await expect(alert).toContainText(LOST);
-        await expect(step(page).getByLabel('Next call', { exact: true })).toHaveValue(chosen);
+        await expect(step(page).getByLabel('Next call (optional)', { exact: true })).toHaveValue(chosen);
         restore();
         await plan.click();
       } else {

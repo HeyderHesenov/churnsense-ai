@@ -1,8 +1,10 @@
 /**
  * Answers that come late. What a page already shows may not move when the rest of it
  * arrives: a hand is on its way to a button by then. ``lateAnswers`` finds the page's own
- * reads by itself, so a request added to a page is checked without a word in any test.
+ * reads by itself, so a request added to a page is checked without a word in any test. While
+ * an answer is awaited, what a control says it controls has to be there too.
  */
+import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { expect, settled, type Match } from './fixtures';
 
@@ -79,10 +81,19 @@ function reads(page: Page) {
   return { open, sent };
 }
 
-/** One of a page's reads, and what moved when its answer came. */
+/** One of a page's reads, what moved when its answer came, and what pointed nowhere before. */
 export interface Late {
   read: string;
   moved: string[];
+  nowhere: string[];
+}
+
+/** The controls whose ``aria-controls`` and the like name nothing on the page as it stands. */
+async function nowhere(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page })
+    .withRules(['aria-valid-attr-value'])
+    .analyze();
+  return violations.flatMap(({ nodes }) => nodes.map(({ html }) => html.slice(0, 160)));
 }
 
 /**
@@ -145,9 +156,10 @@ export async function lateAnswers(
     await quiet(held);
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(mark), 'something stands while it waits').toBeGreaterThan(0);
+    const lost = await nowhere(page);
     release();
     await stands();
-    found.push({ read, moved: await page.evaluate(moved) });
+    found.push({ read, moved: await page.evaluate(moved), nowhere: lost });
     await page.unroute(url, hold);
   }
   return found;

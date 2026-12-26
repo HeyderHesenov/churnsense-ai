@@ -87,20 +87,24 @@ export async function localWords(page: Page): Promise<string[]> {
 
 export type Schemas = components['schemas'];
 
-/** ``path``'s answer, asked by the page itself: with its visitor's session. */
-export function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
+/**
+ * ``path``'s answer, with the visitor's session. A read is not one of the page's requests: right
+ * after a save the page may be asking the same, and the guard would call one of them a repeat.
+ */
+export async function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
+  if (body === undefined) {
+    // Playwright's own message may name the request's headers, and the cookie is one of them.
+    const answer = await page.request.get(path).catch(() => null);
+    if (!answer?.ok()) throw new Error(`${String(answer?.status() ?? 'no answer')} for ${path}`);
+    return (await answer.json()) as T;
+  }
   return page.evaluate(
     async ([path, body]) => {
-      const answer = await fetch(
-        path,
-        body === undefined
-          ? {}
-          : {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(body),
-            },
-      );
+      const answer = await fetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
       if (!answer.ok) throw new Error(`${String(answer.status)} for ${path}`);
       return (await answer.json()) as unknown;
     },

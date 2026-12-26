@@ -72,7 +72,8 @@ for (const [name, { address, then, moves }] of Object.entries(PAGES)) {
       await expect(page.locator('main table tbody tr').first()).toBeVisible();
       await settled(page);
       const to = typeof address === 'string' ? address : await address(page);
-      for (const { read, moved } of await lateAnswers(page, to, then)) {
+      for (const { read, moved, nowhere } of await lateAnswers(page, to, then)) {
+        expect.soft(nowhere, `what points nowhere while ${read} is awaited`).toEqual([]);
         const found = moved.filter((what) => !FOOT.test(what));
         if (moves?.reads.test(read) && (moves.at ?? [width]).includes(width)) {
           const still = `${read} moves nothing now: take it out of the list (step ${String(moves.step)})`;

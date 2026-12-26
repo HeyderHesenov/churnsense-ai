@@ -87,7 +87,8 @@ export default defineConfig(
           // A part of a name finds the section named after the field too.
           selector:
             "CallExpression[callee.property.name='getByLabel'][arguments.0.type='Literal'][arguments.1=undefined]:not([arguments.0.regex])",
-          message: "Name the whole label: getByLabel('…', { exact: true }).",
+          message:
+            "Name the whole label: getByLabel('…', { exact: true }), or by role when the label holds the field.",
         },
         {
           // The next field of the form is a field too.
