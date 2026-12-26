@@ -90,3 +90,44 @@ export const PUBLIC_ABOUT = {
     'There is no sign-in, account, organization or tenant.',
   ],
 } as const;
+
+/**
+ * When the server erases a workspace nobody uses, in minutes, and the "four hours" of the
+ * sentence below: the server's own limits (``workspace.public_sessions.Limits``), held to them
+ * by ``tests/test_public_v2_frontend_build.py``. The page starts no session to ask for them.
+ */
+export const IDLE_MINUTES = 30;
+
+/** About this demo, V2.5 release 1 (``About``). */
+export const ABOUT = {
+  title: 'A working demo with made-up customers',
+  lede: 'ChurnSense shows a SaaS team which accounts need a call, and why. No company here is real: every account is synthetic data.',
+  call: 'See whom to call',
+  file: 'If you upload a file, it is checked and then deleted.',
+  fileOnly: 'Use a synthetic or test file only.',
+  fileNote: '{0} The demo cannot tell whether a file holds real customers.',
+  openDataHub: 'Open Data Hub',
+  steps: [
+    {
+      drawn: 'chosen',
+      title: 'You choose a CSV file',
+      body: 'Its rows are read in memory, not saved.',
+    },
+    { drawn: 'checked', title: 'Data Hub checks it', body: 'You see what is missing or wrong.' },
+    {
+      drawn: 'deleted',
+      title: 'The file is deleted',
+      body: 'It never becomes part of Portfolio or any other page.',
+    },
+  ],
+  signIn: { title: 'No sign-in', body: 'There is no account to create.' },
+  space: {
+    title: 'A temporary space of your own',
+    body: 'What you do in Actions and Measure is kept apart from other visitors. It is erased after {0} minutes without use, after four hours at most, or if the service restarts.',
+  },
+  telecom: {
+    title: 'Telecom sample is separate',
+    body: 'It is another example. Its numbers never mix with the SaaS ones.',
+  },
+  openTelecom: 'Open Telecom sample',
+} as const;

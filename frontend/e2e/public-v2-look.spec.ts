@@ -137,11 +137,8 @@ for (const width of [1440, 375] as const) {
     await page.goto('/v2/accounts?q=nobody-has-this-name');
     await expect(page.getByText('No account matches')).toBeVisible();
     await wearsTheLook(page, 'Accounts, no match');
-    await page.locator('[aria-haspopup="listbox"]').first().click();
-    await wearsTheLook(page, 'the language list open');
     if (width === 375) {
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await page.getByRole('button', { name: 'Open menu' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await wearsTheLook(page, 'the menu open');
     }

@@ -49,7 +49,16 @@ image or deployed file sets it.
 look of `src/styles/v25.css` (`data-look="v25"` on the shell): the same tokens with other
 values, and at the end of a module the few rules a value cannot say.
 
-With release 1 open, **Actions** is in the order of the work (`src/v2/pages/actions/`). The open
+With release 1 open the workspace has a **menu and a frame** of its own (`src/v2/menu/`): its
+five pages in the order of the work, and at the foot the three languages, the menu's width, the
+way to the telecom pages and "About this demo". Its pages draw no header: `Header` keeps only the
+browser's title there, and on a phone a bar above the page opens the menu. The telecom pages keep
+their sidebar and header; instead of the V2 pages they list "Back to SaaS workspace", which opens
+the page that `/` opens, and "About this demo". That page (`src/v2/public/About.tsx`) says what is
+made up, what happens to a file and where a visitor's work is kept, and names the data as the API
+does. The local preview has the same menu; there `/` stays the overview and `/v2` its own home.
+
+**Actions** is in the order of the work (`src/v2/pages/actions/`). The open
 tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after
 them, on demand. The API orders by due date whatever the status, so the page asks for the two
 apart, with the status filter. An open task whose due date is before the workspace's date says

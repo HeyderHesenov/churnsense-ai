@@ -1,0 +1,240 @@
+/* The SaaS workspace's menu and the phone's bar (V2.5, release 1): one ground with the page,
+   one line between them. Colours are the look's own (styles/v25.css). */
+.side {
+  flex: 0 0 208px;
+  min-width: 0;
+  box-sizing: border-box;
+  border-right: 1px solid var(--line-soft);
+  background: var(--sidebar);
+}
+.side[data-collapsed='true'] {
+  flex-basis: 72px;
+}
+/* Stays in the window while the page scrolls; in a low window it scrolls by itself. */
+.inner {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 16px 20px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* The longest Azerbaijani names need a little more room. */
+.side:not([data-collapsed='true']) .inner:lang(az) {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0 10px;
+  margin-bottom: 26px;
+}
+.names {
+  display: flex;
+  flex-direction: column;
+}
+.logo {
+  align-self: flex-start;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.3;
+  background: linear-gradient(100deg, #5cd6ea, #8a7cf2 48%, #ef6fb0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.space {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.item:lang(az) {
+  gap: 8px;
+}
+.item svg {
+  flex: none;
+}
+.item:hover {
+  background: var(--nav-hover);
+  color: var(--ink);
+}
+.item[aria-current] {
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 550;
+}
+.side[data-collapsed='true'] .item {
+  justify-content: center;
+  padding: 0;
+}
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 20px;
+}
+.foot .item {
+  color: var(--muted);
+}
+.foot .item:hover {
+  color: var(--ink);
+}
+/* Quieter than the link to the other workspace above it. */
+.foot .about {
+  font-size: 12px;
+}
+.about svg {
+  margin: 0 2px;
+}
+.foot .about[aria-current] {
+  background: none;
+  color: var(--ink);
+}
+
+.languages {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 0 4px;
+}
+.language {
+  flex: 1;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+.language:hover {
+  background: var(--nav-hover);
+  color: var(--ink);
+}
+.language[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 600;
+}
+.side[data-collapsed='true'] .languages {
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+}
+.side[data-collapsed='true'] .language {
+  flex: none;
+  width: 40px;
+}
+
+.bar {
+  display: none;
+}
+.openMenu,
+.close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.openMenu:hover,
+.close:hover {
+  background: var(--nav-hover);
+  color: var(--ink);
+}
+.close {
+  margin: -10px -10px 0 0;
+}
+
+/* --- a phone: the bar above the page, the menu a drawer over it ------------------------ */
+@media (max-width: 860px) {
+  .bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px 0 8px;
+  }
+  .bar .logo {
+    align-self: center;
+  }
+  .side {
+    position: fixed;
+    z-index: 60;
+    inset: 0 auto 0 0;
+    width: 264px;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+  .side[data-open='true'] {
+    visibility: visible;
+    transform: none;
+    box-shadow: 0 0 60px #000;
+  }
+  .inner {
+    height: 100%;
+  }
+  .language {
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side,
+  .item {
+    transition: none;
+  }
+}

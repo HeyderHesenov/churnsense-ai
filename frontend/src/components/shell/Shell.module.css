@@ -7,6 +7,17 @@
   align-items: stretch;
 }
 
+/* An open V2.5 release: on a phone its bar stands above the page (v2/menu). */
+@media (max-width: 860px) {
+  .framed {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .framed .main {
+    flex: 1 0 auto;
+  }
+}
+
 /* --- sidebar ------------------------------------------------------------ */
 
 /* Fixed at 264px in every language: a longer label wraps, it never widens the sidebar. */

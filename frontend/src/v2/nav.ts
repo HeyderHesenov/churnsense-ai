@@ -3,6 +3,7 @@
  * apart from ``routes`` (which loads each page lazily) so the sidebar's entry
  * point imports no page: a default build leaves all of this out.
  */
+import { releaseOpen } from '../app/releases';
 import type { icons } from '../components/icons';
 
 export interface V2NavItem {
@@ -46,3 +47,9 @@ export const V2_NAV: readonly V2NavItem[] = [
     icon: 'performance',
   },
 ];
+
+/** The page a menu lights up: an account or a task lights up the list it came from. */
+export function litPath(pathname: string): string {
+  if (pathname === '/v2/actions/task' && releaseOpen(1)) return '/v2/actions';
+  return pathname === '/v2/account' ? '/v2/accounts' : pathname;
+}

@@ -116,15 +116,22 @@ EXPECTED_V2_PAGES = (
 _ROUTE_PATH = re.compile(r"""\bpath\s*:\s*(['"])([^'"\n]*)\1\s*,?""")
 
 
-def _front_end_v2_pages() -> tuple[str, ...]:
-    """Every ``path`` of ``V2_ROUTES`` in ``frontend/src/v2/routes.ts``, in order."""
-    source = (PROJECT_ROOT / "frontend" / "src" / "v2" / "routes.ts").read_text(encoding="utf-8")
-    start = source.index("export const V2_ROUTES")
+def _front_end_pages(file: str, name: str, *, constants: int = 0) -> tuple[str, ...]:
+    """Every ``path`` of the table ``name`` in ``frontend/src/<file>``, in order.
+
+    A path written any other way than quoted (a template string, a constant) is not skipped
+    silently: ``constants`` says how many the table has.
+    """
+    source = (PROJECT_ROOT / "frontend" / "src" / file).read_text(encoding="utf-8")
+    start = source.index(f"export const {name}")
     table = source[source.index("[", source.index("=", start)) : source.index("];", start)]
     paths = tuple(match.group(2) for match in _ROUTE_PATH.finditer(table))
-    # A path written any other way (a template string, a constant) is not skipped silently.
-    assert len(paths) == len(re.findall(r"\bpath\s*:", table)), table
+    assert len(paths) + constants == len(re.findall(r"\bpath\s*:", table)), table
     return paths
+
+
+def _front_end_v2_pages() -> tuple[str, ...]:
+    return _front_end_pages("v2/routes.ts", "V2_ROUTES")
 
 
 @pytest.mark.parametrize(
@@ -148,6 +155,15 @@ def test_the_nine_v2_pages_are_the_front_ends_and_the_local_previews():
     assert spa.V2_PAGES == EXPECTED_V2_PAGES == _script_v2_pages()
     assert not set(spa.V2_PAGES) & set(spa.PAGES)
     assert not set(spa.PUBLIC_V2_DASHBOARD_PAGES) & {*spa.PAGES, *spa.V2_PAGES}
+
+
+def test_the_dashboards_pages_are_the_front_ends():
+    """The overview's address is a constant there: ``/``, or ``/overview`` in the public demo."""
+    source = (PROJECT_ROOT / "frontend" / "src" / "app" / "routes.ts").read_text(encoding="utf-8")
+    assert source.count("path: OVERVIEW_PATH,") == 1
+    assert "'1' ? '/overview' : '/';" in source
+    assert ("/", *_front_end_pages("app/routes.ts", "ROUTES", constants=1)) == spa.PAGES
+    assert spa.PUBLIC_V2_DASHBOARD_PAGES == ("/overview",)
 
 
 @pytest.mark.parametrize(

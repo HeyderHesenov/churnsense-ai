@@ -6,10 +6,14 @@
  * the preview is v2-preview.spec.ts, which runs against this build as well.
  */
 import type { components } from '../src/api/v2.schema';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 
 type AccountPage = components['schemas']['AccountPage'];
 type PortfolioSummary = components['schemas']['PortfolioSummary'];
+
+/** V2.5, release 1: the workspace has a menu of its own (``public-v2-menu.spec.ts``). */
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 
 const PAGES = [
   { path: '/v2', heading: 'Retention workspace preview' },
@@ -61,8 +65,13 @@ test('the dashboard opens, and links to the preview', async ({ page }) => {
   await settled(page);
   const group = page
     .getByRole('navigation', { name: 'Sections' })
-    .getByRole('group', { name: 'V2 Prototype' });
-  await group.getByRole('link', { name: /^Data Hub/ }).click();
+    .getByRole('group', { name: OPEN ? 'SaaS workspace' : 'V2 Prototype' });
+  if (OPEN) {
+    await group.getByRole('link', { name: 'Back to SaaS workspace' }).click();
+    await settled(page);
+    await expect(page).toHaveURL('/v2/portfolio');
+    await page.getByRole('link', { name: 'Data Hub', exact: true }).click();
+  } else await group.getByRole('link', { name: /^Data Hub/ }).click();
   await settled(page);
   await expect(page).toHaveURL('/v2/data-hub');
   await page.getByRole('link', { name: 'About this preview' }).click();

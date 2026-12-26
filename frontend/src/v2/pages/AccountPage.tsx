@@ -7,6 +7,8 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { param, useParams } from '../../app/params';
+import { releaseOpen } from '../../app/releases';
+import { Link } from '../../app/router';
 import { icons } from '../../components/icons';
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
@@ -118,6 +120,12 @@ function Frame({
         </ButtonLink>
       </Header>
       <Page>
+        {/* Without a header (V2.5, release 1) the way back stands above the account. */}
+        {releaseOpen(1) && (
+          <Link to="/v2/accounts" className={w.back}>
+            <span aria-hidden="true">←</span> {t('Accounts')}
+          </Link>
+        )}
         {/* Where a retry leaves focus: here in every state, so it survives the reload. */}
         <h2 id={TITLE_ID} tabIndex={-1} className="sr">
           {t('Account')}

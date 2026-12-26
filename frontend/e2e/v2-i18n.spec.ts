@@ -6,6 +6,7 @@
  * the page's own in another language, axe; and on the dev server no message
  * the dictionaries lack (the translator warns of each in a development build).
  */
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 import {
   axe,
@@ -19,6 +20,9 @@ import {
   sidebarWidth,
   sidewaysInside,
 } from './languages';
+
+/** The menu's width, the same in every language; V2.5, release 1, has a menu of its own. */
+const MENU = parseReleases(process.env[RELEASES_SWITCH]).has(1) ? 208 : 264;
 
 const PAGES = [
   { path: '/v2', label: 'Preview home' },
@@ -47,7 +51,7 @@ for (const lang of LANGS) {
         await settled(page);
         await expect(page.locator('html'), label).toHaveAttribute('lang', lang);
         expect(await overflow(page), `${label}: wider than the window`).toBeLessThanOrEqual(0);
-        if (width === 1440) expect(await sidebarWidth(page), `${label}: sidebar`).toBe(264);
+        if (width === 1440) expect(await sidebarWidth(page), `${label}: menu`).toBe(MENU);
         expect(await cappedRowHeaders(page), `${label}: row headers`).toEqual([]);
         if (lang === 'ru') expect(await latinWords(page), `${label}: English`).toEqual([]);
         if (lang === 'az')

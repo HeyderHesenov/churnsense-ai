@@ -7,7 +7,11 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
+
+/** V2.5, release 1: the workspace has a menu of its own (``public-v2-menu.spec.ts``). */
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -152,27 +156,37 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
     'requests outside M1 and M2',
   ).toEqual([]);
 
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('link', { name: /^Executive overview:/ })
-    .click();
+  // The dashboard's overview keeps ``/`` here, and leads back to the workspace.
+  if (OPEN) await page.getByRole('link', { name: 'Go to Telecom sample' }).click();
+  else {
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: /^Executive overview:/ })
+      .click();
+  }
   await expect(page).toHaveURL(/\/$/);
   await settled(page);
+  if (OPEN) {
+    await page.getByRole('link', { name: 'Back to SaaS workspace' }).click();
+    await expect(page).toHaveURL(/\/v2\/portfolio$/);
+    await settled(page);
+  }
 });
 
 test('the preview on a phone: its navigation opens as a drawer', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/v2/portfolio');
   await settled(page);
-  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const button = page.getByRole('button', { name: OPEN ? 'Open menu' : 'Open navigation menu' });
+  await button.click();
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole('link', { name: /^Accounts/ })).toBeVisible();
   expect(await axe(page), 'drawer').toEqual([]);
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeFocused();
-  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  await expect(button).toBeFocused();
+  await button.click();
   await drawer.getByRole('link', { name: /^Accounts/ }).click();
   await settled(page);
   await expect(page).toHaveURL(/\/v2\/accounts$/);

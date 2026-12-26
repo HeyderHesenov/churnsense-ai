@@ -1,6 +1,6 @@
 /**
  * The interface languages, as a reader meets them: chosen in the header's
- * selector, remembered for the next visit, and leaving the page, its address
+ * selector or the menu, remembered for the next visit, and leaving the page, its address
  * and its figures where they were. Shared by ``i18n.spec.ts`` (the dashboard)
  * and ``v2-i18n.spec.ts`` (the V2 Prototype).
  */
@@ -26,10 +26,24 @@ export async function rememberLanguage(page: Page, lang: Lang): Promise<void> {
   );
 }
 
-/** Choose ``lang`` in the header's selector. */
+/**
+ * Choose ``lang`` where the page offers it: in the header's list, or, on a page of an open V2.5
+ * release, at the foot of the menu, which a phone opens first.
+ */
 export async function chooseLanguage(page: Page, lang: Lang): Promise<void> {
-  await page.locator('[aria-haspopup="listbox"]').first().click();
-  await page.getByRole('option', { name: NAMES[lang] }).click();
+  const list = page.locator('[aria-haspopup="listbox"]');
+  const press = page.locator(`#navigation button[lang="${lang}"]`);
+  await list.or(press).first().waitFor({ state: 'attached' });
+  if ((await list.count()) > 0) {
+    await list.first().click();
+    await page.getByRole('option', { name: NAMES[lang] }).click();
+    return;
+  }
+  const open = page.locator('header [aria-controls="navigation"]');
+  const phone = await open.isVisible();
+  if (phone) await open.click();
+  await press.click();
+  if (phone) await page.keyboard.press('Escape');
 }
 
 /**
