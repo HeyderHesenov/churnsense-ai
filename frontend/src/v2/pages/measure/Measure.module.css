@@ -1,0 +1,119 @@
+/* What an experiment can say (V2.5): the sentences around its table and the list of accounts
+   without a known outcome. Only a page of the open release shows these. */
+.say {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.say strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.say[aria-busy='true'] {
+  opacity: 0.6;
+}
+.say:focus-visible,
+.answer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-8);
+}
+.small {
+  margin: 0;
+  font-size: var(--type-12);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.rate {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.first {
+  display: block;
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+
+.notKnown {
+  display: grid;
+  gap: 14px;
+}
+.opener {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.notKnown ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notKnown li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 68px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.who {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.who strong {
+  font-weight: 600;
+}
+.who small {
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.answers {
+  display: flex;
+  gap: 10px;
+}
+.answer {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 10px;
+  max-width: 640px;
+  padding: 4px 0 8px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  max-width: 260px;
+  font-size: var(--type-12);
+  color: var(--muted);
+}
+.field input {
+  height: 44px;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-12);
+  background: var(--well);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+.field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.error {
+  margin: 0;
+  font-size: var(--type-12);
+  color: var(--critical-ink);
+}
+@media (max-width: 600px) {
+  .notKnown li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

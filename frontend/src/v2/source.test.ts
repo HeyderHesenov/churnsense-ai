@@ -31,6 +31,7 @@ const WORKFLOW_FILES = new Set([
   './pages/actions/TaskTable.tsx',
   './pages/actions/WorkList.tsx',
   './pages/actions/list.ts',
+  './pages/measure/SmallestDifference.tsx',
   './pages/task/Afterwards.tsx',
   './pages/task/NextStep.tsx',
   './pages/task/Prepare.tsx',

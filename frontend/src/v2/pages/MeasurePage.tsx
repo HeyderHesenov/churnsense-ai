@@ -43,6 +43,7 @@ import {
   type CountRatio,
   type EligiblePage,
   type FactSubmission,
+  type RecordedFact,
   type TrialAnalysis,
   type TrialDesign,
   type TrialVersion,
@@ -74,6 +75,11 @@ import {
 } from '../workflow/parts';
 import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
+import { t as tm } from './measure/messages';
+import m from './measure/Measure.module.css';
+import { NotKnown } from './measure/NotKnown';
+import { notKnownIn, RangeNotes, RangesMeet, rateOf } from './measure/Range';
+import { SmallestDifference } from './measure/SmallestDifference';
 
 const MEASURE_PARAMS = {
   window: param.text({ pattern: /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/, maxLength: 21 }),
@@ -491,13 +497,21 @@ function Trial({
         <Enrollment version={version} today={today} />
       ) : (
         <p className={styles.muted}>
-          {t(
-            'Only the newest version enrolls accounts. This one is kept exactly as it was declared, with its assignments and outcomes.',
-          )}
+          {releaseOpen(1)
+            ? tm('Read only. A newer version was declared, so this one changes no more.')
+            : t(
+                'Only the newest version enrolls accounts. This one is kept exactly as it was declared, with its assignments and outcomes.',
+              )}
         </p>
       )}
       {version.assigned > 0 && (
-        <Analysis key={d.version} trialId={d.experiment_id} version={d.version} asOf={today} />
+        <Analysis
+          key={d.version}
+          trialId={d.experiment_id}
+          version={d.version}
+          asOf={today}
+          active={active}
+        />
       )}
       {active && (
         <NewTrial
@@ -741,10 +755,24 @@ function ittRate(arm: ArmSummary): ReactNode {
   );
 }
 
-function Analysis({ trialId, version, asOf }: { trialId: string; version: number; asOf: string }) {
+function Analysis({
+  trialId,
+  version,
+  asOf,
+  active,
+}: {
+  trialId: string;
+  version: number;
+  asOf: string;
+  /** The newest version: an older one is only read. */
+  active: boolean;
+}) {
   const analysis = useTrialAnalysis(trialId, version, asOf);
+  const ranges = releaseOpen(1);
   if (analysis.isPending) return <Skeleton label={t('Loading the analysis…')} rows={2} />;
-  if (analysis.isError) return <WorkflowRefusal error={analysis.error} />;
+  // Read again after an answer below was lost, it may fail too: what is being written stays.
+  if (analysis.isError && !(ranges && analysis.data))
+    return <WorkflowRefusal error={analysis.error} />;
   const a = analysis.data;
   const arms: readonly ArmSummary[] = [a.control, a.treatment];
   const diff = a.itt_retention_rate_difference;
@@ -754,6 +782,8 @@ function Analysis({ trialId, version, asOf }: { trialId: string; version: number
       <p className={styles.legend}>
         {t('Version {0}: intention-to-treat description as of {1}', version, shortDate(a.as_of))}
       </p>
+      {analysis.isError && <WorkflowRefusal error={analysis.error} />}
+      {ranges && <RangesMeet analysis={a} />}
       <div className={styles.tableWrap}>
         <table className={`${styles.table} ${f.rowCards}`}>
           <caption className="sr">{t('Assigned accounts by arm')}</caption>
@@ -802,13 +832,19 @@ function Analysis({ trialId, version, asOf }: { trialId: string; version: number
                   </td>
                 ))}
                 <td className={f.cardWide} data-label={t('ITT retention')}>
-                  {ittRate(arm)}
+                  {ranges && rateOf(arm) !== null ? (
+                    <span className={m.rate}>{rateOf(arm)}</span>
+                  ) : (
+                    ittRate(arm)
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {ranges && <RangeNotes analysis={a} />}
+      {ranges && active && <NotKnown trialId={trialId} version={version} due={notKnownIn(a)} />}
       <dl className={styles.facts}>
         <div>
           <dt>{t('ITT difference, treatment minus control')}</dt>
@@ -886,13 +922,17 @@ function NewTrial({
   const [end, setEnd] = useState(addDays(today, 6));
   const [days, setDays] = useState(String(was?.outcome_window_days ?? 30));
   const [control, setControl] = useState<ControlShare>(shareOf(base));
+  const [shown, setShown] = useState(false);
   const describe = (arm: 'control' | 'treatment', fallback: string) =>
     was?.arms.find((a) => a.arm === arm)?.description ?? t(fallback);
   return (
-    <details className={f.option}>
+    <details className={f.option} onToggle={(event) => setShown(event.currentTarget.open)}>
       <summary className={styles.strong}>
         {was ? t('Revise as version {0}', was.version + 1) : t('Declare a new experiment')}
       </summary>
+      {releaseOpen(1) && shown && (
+        <SmallestDifference start={start} days={days} control={control} />
+      )}
       <form
         className={f.form}
         onSubmit={(event) => {
@@ -1124,6 +1164,7 @@ function Facts({ page, onPage }: { page: number; onPage: (page: number) => void 
           </thead>
           <tbody>
             {facts.data.rows.map((r) => (
+              // The outcome as it counts, with the record it corrects beside it.
               <tr key={r.outcome_id}>
                 <th scope="row" translate="no" className={f.cardLead}>
                   {r.account_id}
@@ -1131,7 +1172,15 @@ function Facts({ page, onPage }: { page: number; onPage: (page: number) => void 
                 <td className={f.cardWide} data-label={t('Window')}>
                   {t('{0} to {1}', shortDate(r.window_start), shortDate(r.window_end))}
                 </td>
-                <td className={f.cardAside}>{t(FACT_STATUS_LABEL[r.status])}</td>
+                <td className={f.cardAside}>
+                  {t(FACT_STATUS_LABEL[r.status])}
+                  {releaseOpen(1) && (
+                    <FirstRecord
+                      now={r}
+                      first={facts.data.first_records.find((o) => o.outcome_id === r.outcome_id)}
+                    />
+                  )}
+                </td>
                 <td className={`${styles.num} ${f.cardWide}`} data-label={t('Starting MRR')}>
                   {amount(r.starting_mrr, r.currency)}
                 </td>
@@ -1155,6 +1204,19 @@ function Facts({ page, onPage }: { page: number; onPage: (page: number) => void 
         />
       </div>
     </Card>
+  );
+}
+
+/** What was recorded first about an outcome that was corrected since, and both days. */
+function FirstRecord({ now, first }: { now: RecordedFact; first: RecordedFact | undefined }) {
+  if (!first) return null;
+  const day = (o: RecordedFact) => shortDate(o.provenance.recorded.at.slice(0, 10));
+  return (
+    <span className={m.first}>
+      {tm('First record: {0}, {1}', t(FACT_STATUS_LABEL[first.status]).toLowerCase(), day(first))}
+      <br />
+      {tm('Correction: {0}', day(now))}
+    </span>
   );
 }
 
