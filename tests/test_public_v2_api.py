@@ -319,6 +319,7 @@ def test_the_workflow_needs_a_valid_session_and_makes_none(tmp_path, cfg, cookie
             sent = {} if cookie is None else {"Cookie": f"{COOKIE}={cookie}"}
             for method, path in (
                 ("GET", f"{WORKFLOW}/status"),
+                ("GET", f"{WORKFLOW}/events"),
                 ("POST", f"{WORKFLOW}/tasks"),
                 ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/calls"),
                 ("POST", f"{WORKFLOW}/tasks/{NO_TASK}/next-call"),
@@ -450,6 +451,12 @@ def test_two_visitors_never_see_or_change_each_others_workspace(tmp_path, cfg, l
             assert task_a not in {t["task_id"] for t in listed_b["rows"]}
             assert (await b.get(f"{WORKFLOW}/tasks/{task_a}")).status_code == 404
             assert (await b.get(f"{WORKFLOW}/tasks/{task_a}/events")).status_code == 404
+            week_a, week_b = [
+                (await v.get(f"{WORKFLOW}/events", params={"page_size": 100})).json()["rows"]
+                for v in (a, b)
+            ]
+            assert task_a in {row["event"]["task_id"] for row in week_a}
+            assert task_a not in {row["event"]["task_id"] for row in week_b}
             moved = await b.post(
                 f"{WORKFLOW}/tasks/{task_a}/transitions", json={"to_status": "approved"}
             )

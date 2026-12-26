@@ -129,6 +129,7 @@ def test_the_workflow_lists_spend_the_query_budget(client, monkeypatch):
     assert client.get(f"{PREFIX}/tasks").status_code == 200
     answer = client.get(f"{PREFIX}/retention-metrics")
     assert answer.status_code == 429 and "Retry-After" in answer.headers
+    assert client.get(f"{PREFIX}/events").status_code == 429
     # The status is one small read, not budgeted.
     assert client.get(f"{PREFIX}/status").status_code == 200
 
@@ -392,6 +393,56 @@ def test_a_next_call_is_planned_and_found_again_over_http(client):
     counts = client.get(f"{PREFIX}/tasks/counts").json()
     assert (counts["agreed"], counts["overdue"]) == (2, 0)
     assert client.get(f"{PREFIX}/tasks", params={"overdue": "maybe"}).status_code == 422
+
+
+def test_the_last_seven_days_are_the_events_every_task_has_in_them(client):
+    from datetime import date, timedelta
+
+    today = _today(client)
+    first = (date.fromisoformat(today) - timedelta(days=6)).isoformat()
+    path = f"{PREFIX}/events"
+    week = client.get(path, params={"page_size": 100}).json()
+    assert (week["first_day"], week["last_day"], week["calls_only"]) == (first, today, False)
+    tasks = client.get(f"{PREFIX}/tasks", params={"page_size": 100}).json()["rows"]
+    accounts = {t["task_id"]: t["account_id"] for t in tasks}
+    expected = {
+        e["event_id"]: (t, e)
+        for t in accounts
+        for e in client.get(f"{PREFIX}/tasks/{t}/events").json()["events"]
+        if first <= e["occurred_at"][:10] <= today
+    }
+    assert len(expected) == week["total"] == len(week["rows"])
+    for row in week["rows"]:
+        task_id, event = expected[row["event"]["event_id"]]
+        assert (row["event"], row["account_id"]) == (event, accounts[task_id])
+    calls = [e for _, e in expected.values() if e["result"]]
+    assert calls  # the scenario has some
+    assert week["calls"]["total"] == len(calls)
+    for key, field in (("by_result", "result"), ("by_said", "said")):
+        assert week["calls"][key] == {
+            name: sum(e[field] == name for e in calls) for name in week["calls"][key]
+        }
+    listed = client.get(path, params={"calls_only": "true", "first_day": first, "last_day": today})
+    assert [r["event"]["event_id"] for r in listed.json()["rows"]] == [
+        r["event"]["event_id"] for r in week["rows"] if r["event"]["result"]
+    ]
+    assert listed.json()["calls"] == week["calls"]
+
+
+@pytest.mark.parametrize(
+    ("params", "status"),
+    [
+        ({"first_day": "2026-10-01"}, 422),
+        ({"first_day": "2026-10-02", "last_day": "2026-10-01"}, 422),
+        ({"first_day": "2025-01-01", "last_day": "2026-10-01"}, 422),
+        ({"first_day": "1790000000", "last_day": "2026-10-01"}, 422),
+        ({"calls_only": "maybe"}, 422),
+        ({"page_size": "101"}, 422),
+        ({"outcome": "kept"}, 422),
+    ],
+)
+def test_a_period_that_is_not_one_is_refused(client, params, status):
+    assert client.get(f"{PREFIX}/events", params=params).status_code == status
 
 
 def test_a_body_over_the_json_limit_is_refused_unread(client):

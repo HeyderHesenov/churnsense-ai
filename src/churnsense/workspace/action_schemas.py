@@ -124,6 +124,8 @@ Reason = Annotated[
     ),
 ]
 IsoDate = Annotated[date, BeforeValidator(_iso_date)]
+#: How many days a period of events may span, both ends included.
+MAX_EVENT_DAYS: Final = 366
 #: ``call_day_asc``: the day of the next call, else the due date; then the nearest renewal.
 TaskSortKey = Literal["due_date_asc", "created_desc", "call_day_asc"]
 AuditAction = Literal[
@@ -620,6 +622,105 @@ class TaskEventPage(_Model):
         if any(b <= a for a, b in pairwise(sequences)):
             raise ValueError("events must be in increasing sequence")
         if len(self.events) > self.page_size or self.page > self.pages:
+            raise ValueError("a page holds at most page_size events and is within pages")
+        return self
+
+
+class EventQuery(_Model):
+    """The events of every task between two days: both given, or neither."""
+
+    first_day: IsoDate | None = Field(
+        default=None, ge=contract.EARLIEST_DATE, le=contract.LATEST_DATE
+    )
+    last_day: IsoDate | None = Field(
+        default=None, ge=contract.EARLIEST_DATE, le=contract.LATEST_DATE
+    )
+    calls_only: bool = False
+    page: int = Field(default=1, ge=1, le=10_000)
+    page_size: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+
+    @model_validator(mode="after")
+    def _a_period(self) -> EventQuery:
+        if (self.first_day is None) != (self.last_day is None):
+            raise ValueError("first_day and last_day are given together")
+        if self.first_day is not None and self.last_day is not None:
+            if self.last_day < self.first_day:
+                raise ValueError("last_day is not before first_day")
+            if (self.last_day - self.first_day).days >= MAX_EVENT_DAYS:
+                raise ValueError(f"a period is at most {MAX_EVENT_DAYS} days")
+        return self
+
+
+class CallResultCounts(_Model):
+    talked: int = Field(ge=0)
+    call_back: int = Field(ge=0)
+    no_answer: int = Field(ge=0)
+
+
+class CustomerSaidCounts(_Model):
+    plans_to_stay: int = Field(ge=0)
+    not_sure: int = Field(ge=0)
+    plans_to_leave: int = Field(ge=0)
+
+
+class CallCounts(_Model):
+    """The calls recorded in a period, counted by the server over all of it, not over one page.
+
+    Only an event that records how a call went is counted; nothing is read from a note.
+    """
+
+    total: int = Field(ge=0, description="Every recorded try, however many on one task.")
+    accounts_talked_to: int = Field(
+        ge=0, description="Different accounts with a talk: two talks with one account are one."
+    )
+    by_result: CallResultCounts
+    by_said: CustomerSaidCounts = Field(
+        description="What customers said about staying, talk by talk. It is not an outcome."
+    )
+
+    @model_validator(mode="after")
+    def _adds_up(self) -> CallCounts:
+        results, said = self.by_result, self.by_said
+        if self.total != results.talked + results.call_back + results.no_answer:
+            raise ValueError("the results must add up to the calls")
+        if results.talked != said.plans_to_stay + said.not_sure + said.plans_to_leave:
+            raise ValueError("every talk records what the customer said")
+        if self.accounts_talked_to > results.talked:
+            raise ValueError("an account talked to has a talk")
+        return self
+
+
+class PeriodEvent(_Model):
+    """One event of any task, with the account and who had the task when it happened."""
+
+    account_id: AccountId
+    assigned_to: UUID | None = Field(
+        description="Who the task was assigned to at that moment; a later change is not shown."
+    )
+    event: TaskAuditEvent
+
+
+class PeriodEventPage(_Model):
+    """One page of the events of every task in a period, newest first."""
+
+    first_day: date
+    last_day: date = Field(description="The last day is part of the period.")
+    calls_only: bool
+    calls: CallCounts
+    total: int = Field(ge=0, description="The events listed, over every page.")
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1, le=MAX_PAGE_SIZE)
+    pages: int = Field(ge=1)
+    rows: tuple[PeriodEvent, ...] = Field(max_length=MAX_PAGE_SIZE)
+
+    @model_validator(mode="after")
+    def _in_the_period_newest_first(self) -> PeriodEventPage:
+        times = [r.event.occurred_at for r in self.rows]
+        if any(not self.first_day <= t.date() <= self.last_day for t in times):
+            raise ValueError("every event must be in the period")
+        if any(b > a for a, b in pairwise(times)):
+            raise ValueError("events must be newest first")
+        if len(self.rows) > self.page_size or self.page > self.pages:
             raise ValueError("a page holds at most page_size events and is within pages")
         return self
 

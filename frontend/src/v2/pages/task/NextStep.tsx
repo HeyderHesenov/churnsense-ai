@@ -76,6 +76,8 @@ export function NextStep({
   /**
    * The ID of each save that has not been answered yet, by its content: sent again as it was,
    * it is the same save, which the API writes once; with anything changed it is another.
+   * They last as long as the form they were sent from: opened again, it starts another save,
+   * also one that says the same.
    */
   const unsettled = useRef(new Map<string, string>());
   const keyOf = (content: CallAnswer | NextCallPlan) => JSON.stringify([task.task_id, content]);
@@ -257,6 +259,7 @@ export function NextStep({
                 answer={answer}
                 onAnswer={(to) => {
                   clear();
+                  unsettled.current.clear();
                   setAnswer(to);
                 }}
                 today={today}

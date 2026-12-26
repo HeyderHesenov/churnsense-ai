@@ -1092,6 +1092,7 @@ def test_the_scenario_shows_a_week_of_work(tmp_path):
         "dismissed": 1,
         "cancelled": 1,
         "agreed": 1,
+        "agreed_overdue": 0,
         "overdue": 0,
     }
     first = service.tasks(m3.TaskListQuery(to_continue=True)).rows
@@ -1984,3 +1985,130 @@ def test_the_new_filters_and_order_leave_an_old_request_as_it_was(svc):
         None,
     )
     assert page.sort == "due_date_asc"
+
+
+# --- the calls of a period -----------------------------------------------------------------------
+
+
+def _week(svc, back: int = 0, **query) -> m3.PeriodEventPage:
+    """The calls of the 7 days ending today, or of the 7 days ``back`` weeks before them."""
+    last = svc.status().clock.today - timedelta(days=7 * back)
+    return svc.events(
+        m3.EventQuery(
+            first_day=last - timedelta(days=6), last_day=last, **{"calls_only": True, **query}
+        )
+    )
+
+
+def test_a_period_holds_its_first_and_its_last_day_and_no_other(svc):
+    task = _started(svc, "approved", "in_progress")
+    # One call a day, on 9 days in a row.
+    for n in range(9):
+        svc.record_call(
+            task.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=40), note=f"{n}")
+        )
+        if n < 8:
+            _advance(svc, 1)
+    today = TODAY + timedelta(days=8)
+    week = svc.events(m3.EventQuery(calls_only=True))
+    assert (week.first_day, week.last_day) == (today - timedelta(days=6), today)
+    assert [r.event.reason for r in week.rows] == ["8", "7", "6", "5", "4", "3", "2"]
+    assert week == _week(svc)
+    before = _week(svc, back=1)
+    assert [r.event.reason for r in before.rows] == ["1", "0"]
+    assert (week.calls.total, before.calls.total) == (7, 2)
+    one_day = svc.events(m3.EventQuery(first_day=TODAY, last_day=TODAY, calls_only=True))
+    assert [r.event.reason for r in one_day.rows] == ["0"]
+
+
+def test_the_calls_of_a_period_are_counted_whole_when_they_fill_several_pages(svc):
+    tasks = _several(svc, 3)
+    day = TODAY + timedelta(days=30)
+    for task in tasks:
+        for result in ("no_answer", "call_back", "no_answer"):
+            svc.record_call(task.task_id, _call(result, next_call_on=day))
+    for task, said in zip(tasks, ("plans_to_stay", "not_sure", "not_sure"), strict=True):
+        svc.record_call(task.task_id, _call("talked", said=said))
+    pages = [_week(svc, page=n, page_size=5) for n in (1, 2, 3)]
+    assert {(p.total, p.pages) for p in pages} == {(12, 3)}
+    assert [len(p.rows) for p in pages] == [5, 5, 2]
+    assert len({r.event.event_id for p in pages for r in p.rows}) == 12
+    times = [r.event.occurred_at for p in pages for r in p.rows]
+    assert times == sorted(times, reverse=True)
+    for page in pages:
+        assert page.calls == m3.CallCounts(
+            total=12,
+            accounts_talked_to=3,
+            by_result=m3.CallResultCounts(talked=3, call_back=3, no_answer=6),
+            by_said=m3.CustomerSaidCounts(plans_to_stay=1, not_sure=2, plans_to_leave=0),
+        )
+    assert _week(svc, page=9, page_size=5).page == 3  # past the end: the last page
+
+
+def test_two_talks_with_one_account_are_one_customer_talked_to(svc):
+    talk = _talked(svc)
+    planned = svc.plan_next_call(talk.task_id, _next(TODAY + timedelta(days=3))).task
+    _advance(svc, 3)
+    svc.record_call(planned.task_id, _call("talked", said="plans_to_stay"))
+    week = _week(svc)
+    assert (week.calls.by_result.talked, week.calls.accounts_talked_to) == (2, 1)
+    assert {r.account_id for r in week.rows} == {talk.account_id}
+    assert {r.event.task_id for r in week.rows} == {talk.task_id, planned.task_id}
+
+
+def test_old_events_are_listed_and_never_read_as_calls(svc):
+    old, closed = _several(svc, 2)
+    svc.transition(
+        old.task_id,
+        m3.TransitionTaskRequest(to_status="completed", reason="We talked. Plans to stay."),
+    )
+    svc.transition(
+        closed.task_id, m3.TransitionTaskRequest(to_status="cancelled", reason="No answer.")
+    )
+    everything = _week(svc, calls_only=False)
+    history = [e for t in (old, closed) for e in svc.task_events(t.task_id, 1, 100).events]
+    assert {r.event.event_id for r in everything.rows} == {e.event_id for e in history}
+    assert everything.total == len(history) == 8
+    assert "We talked. Plans to stay." in {r.event.reason for r in everything.rows}
+    for page in (everything, _week(svc)):
+        assert (page.calls.total, page.calls.accounts_talked_to) == (0, 0)
+    assert _week(svc).rows == ()
+
+
+def test_a_call_names_who_had_the_task_when_it_was_made(svc):
+    first, second = (p.member_id for p in workflow.ASSIGNEES[:2])
+    task = _started(svc, "approved", "in_progress")
+    day = TODAY + timedelta(days=9)
+    for who in (None, first, second, None):
+        if who != svc.task(task.task_id).task.assignee_id:
+            svc.assign(task.task_id, m3.AssignTaskRequest(assignee_id=who))
+        svc.record_call(task.task_id, _call("no_answer", next_call_on=day))
+    assert [r.assigned_to for r in _week(svc).rows] == [None, second, first, None]
+
+
+@pytest.mark.parametrize(
+    "days",
+    [
+        {"first_day": "2026-10-01"},
+        {"last_day": "2026-10-01"},
+        {"first_day": "2026-10-02", "last_day": "2026-10-01"},
+        {"first_day": "2025-10-01", "last_day": "2026-10-02"},  # 367 days
+        {"first_day": "1899-12-31", "last_day": "1900-01-01"},
+        {"first_day": "2026-10-01T00:00:00Z", "last_day": "2026-10-02"},
+    ],
+)
+def test_a_period_needs_two_days_in_order_and_at_most_a_year_apart(days):
+    with pytest.raises(ValidationError):
+        m3.EventQuery.model_validate(days)
+    m3.EventQuery.model_validate({"first_day": "2025-10-01", "last_day": "2026-10-01"})
+
+
+def test_agreed_calls_whose_day_has_passed_are_counted_apart_from_other_late_tasks(svc):
+    agreed, tried, later = _several(svc, 3)
+    svc.record_call(agreed.task_id, _call("call_back", next_call_on=TODAY + timedelta(days=1)))
+    svc.record_call(tried.task_id, _call("no_answer", next_call_on=TODAY + timedelta(days=1)))
+    svc.record_call(later.task_id, _call("call_back", next_call_on=TODAY + timedelta(days=9)))
+    _advance(svc, 2)
+    counts = svc.task_counts()
+    assert (counts.agreed, counts.agreed_overdue, counts.overdue) == (2, 1, 2)
+    assert _list(svc, agreed=True, overdue=True) == [agreed.task_id]

@@ -989,6 +989,8 @@ def test_the_preview_installs_no_action_center_route(monkeypatch):
         contracts.TaskDetail,
         contracts.TaskPage,
         contracts.TaskEventPage,
+        contracts.EventQuery,
+        contracts.PeriodEventPage,
         contracts.TaskProposal,
     ],
     ids=lambda m: m.__name__,

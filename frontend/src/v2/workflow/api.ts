@@ -51,6 +51,8 @@ export type TaskPage = Schemas['TaskPage'];
 export type Task = Schemas['RetentionTask'];
 /** A task in a list, with what the API derives from its calls. */
 export type TaskRow = Schemas['TaskRow'];
+export type PeriodEvent = Schemas['PeriodEvent'];
+export type PeriodEventPage = Schemas['PeriodEventPage'];
 export type TaskStatus = Task['status'];
 export type TaskTarget = Schemas['TransitionTaskRequest']['to_status'];
 export type TaskDetail = Schemas['TaskDetail'];
@@ -101,6 +103,7 @@ const P = {
   clock: `${WORKFLOW_ROOT}/clock/advance`,
   tasks: `${WORKFLOW_ROOT}/tasks`,
   counts: `${WORKFLOW_ROOT}/tasks/counts`,
+  events: `${WORKFLOW_ROOT}/events`,
   accounts: `${WORKFLOW_ROOT}/accounts`,
   facts: `${WORKFLOW_ROOT}/outcomes`,
   windows: `${WORKFLOW_ROOT}/outcome-windows`,
@@ -115,6 +118,7 @@ export const WORKFLOW_API_PATHS = [
   P.clock,
   P.tasks,
   P.counts,
+  P.events,
   `${P.tasks}/{task_id}`,
   `${P.tasks}/{task_id}/events`,
   `${P.tasks}/{task_id}/assignee`,
@@ -142,6 +146,7 @@ export const workflowKeys = {
   status: ['v2', 'workflow', 'status'] as const,
   tasks: (query: TaskQuery) => ['v2', 'workflow', 'tasks', query] as const,
   counts: ['v2', 'workflow', 'task-counts'] as const,
+  week: (days: Days | null, page: number) => ['v2', 'workflow', 'week', days, page] as const,
   task: (taskId: string) => ['v2', 'workflow', 'task', taskId] as const,
   events: (taskId: string) => ['v2', 'workflow', 'events', taskId] as const,
   candidates: (taskId: string) => ['v2', 'workflow', 'candidates', taskId] as const,
@@ -177,10 +182,41 @@ export function useTasks(query: TaskQuery, enabled = true): UseQueryResult<TaskP
   });
 }
 
-export function useTaskCounts(): UseQueryResult<TaskCounts> {
+export function useTaskCounts(enabled = true): UseQueryResult<TaskCounts> {
   return useQuery({
+    enabled,
     queryKey: workflowKeys.counts,
     queryFn: ({ signal }) => request<TaskCounts>(P.counts, { signal }),
+  });
+}
+
+/** A period, both days included. */
+interface Days {
+  first: string;
+  last: string;
+}
+
+/**
+ * The calls recorded in 7 days, a page at a time; ``null`` is the 7 days that end on the
+ * workspace's date, which the API knows. ``current`` says which of the two an answer is, also
+ * while it still stands for the next one.
+ */
+export function useWeek(
+  days: Days | null,
+  page: number,
+): UseQueryResult<PeriodEventPage & { current: boolean }> {
+  return useQuery({
+    queryKey: workflowKeys.week(days, page),
+    queryFn: async ({ signal }) => {
+      const query = {
+        calls_only: true,
+        page,
+        ...(days && { first_day: days.first, last_day: days.last }),
+      };
+      const found = await request<PeriodEventPage>(P.events, { query, signal });
+      return { ...found, current: days === null };
+    },
+    placeholderData: keepPreviousData,
   });
 }
 

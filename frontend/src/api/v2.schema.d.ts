@@ -533,6 +533,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/workflow/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Events
+     * @description What happened in every task between two days, both included, newest first, and its calls
+     *     counted over the whole period: by result, and by what the customer said about staying.
+     *
+     *     Without the two days: the 7 days that end on the simulated date. ``calls_only`` lists only
+     *     the events that record how a call went. What a customer said is not an outcome.
+     */
+    get: operations['events_api_v2_workflow_events_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/workflow/experiments': {
     parameters: {
       query?: never;
@@ -1782,6 +1806,36 @@ export interface components {
       uncalibrated_ece: number | null;
     };
     /**
+     * CallCounts
+     * @description The calls recorded in a period, counted by the server over all of it, not over one page.
+     *
+     *     Only an event that records how a call went is counted; nothing is read from a note.
+     */
+    CallCounts: {
+      /**
+       * Accounts Talked To
+       * @description Different accounts with a talk: two talks with one account are one.
+       */
+      accounts_talked_to: number;
+      by_result: components['schemas']['CallResultCounts'];
+      /** @description What customers said about staying, talk by talk. It is not an outcome. */
+      by_said: components['schemas']['CustomerSaidCounts'];
+      /**
+       * Total
+       * @description Every recorded try, however many on one task.
+       */
+      total: number;
+    };
+    /** CallResultCounts */
+    CallResultCounts: {
+      /** Call Back */
+      call_back: number;
+      /** No Answer */
+      no_answer: number;
+      /** Talked */
+      talked: number;
+    };
+    /**
      * Campaign
      * @description The shipped threshold applied to the validation partition. SIMULATED.
      */
@@ -2284,6 +2338,15 @@ export interface components {
       status: 'active' | 'churned' | 'unknown';
       /** Tenure */
       tenure: number;
+    };
+    /** CustomerSaidCounts */
+    CustomerSaidCounts: {
+      /** Not Sure */
+      not_sure: number;
+      /** Plans To Leave */
+      plans_to_leave: number;
+      /** Plans To Stay */
+      plans_to_stay: number;
     };
     /**
      * DataSource
@@ -3743,6 +3806,53 @@ export interface components {
       withheld_reason: string | null;
     };
     /**
+     * PeriodEvent
+     * @description One event of any task, with the account and who had the task when it happened.
+     */
+    PeriodEvent: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Assigned To
+       * @description Who the task was assigned to at that moment; a later change is not shown.
+       */
+      assigned_to: string | null;
+      event: components['schemas']['TaskAuditEvent'];
+    };
+    /**
+     * PeriodEventPage
+     * @description One page of the events of every task in a period, newest first.
+     */
+    PeriodEventPage: {
+      calls: components['schemas']['CallCounts'];
+      /** Calls Only */
+      calls_only: boolean;
+      /**
+       * First Day
+       * Format: date
+       */
+      first_day: string;
+      /**
+       * Last Day
+       * Format: date
+       * @description The last day is part of the period.
+       */
+      last_day: string;
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['PeriodEvent'][];
+      /**
+       * Total
+       * @description The events listed, over every page.
+       */
+      total: number;
+    };
+    /**
      * PlanNextCallRequest
      * @description Plan the next call after a talk: a new task, approved by whoever agreed the day.
      */
@@ -4974,6 +5084,11 @@ export interface components {
        * @description Open tasks whose day was agreed with the customer.
        */
       agreed: number;
+      /**
+       * Agreed Overdue
+       * @description Agreed calls whose day has passed.
+       */
+      agreed_overdue: number;
       /** Approved */
       approved: number;
       /** Cancelled */
@@ -6851,6 +6966,104 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MeasurementCoverage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  events_api_v2_workflow_events_get: {
+    parameters: {
+      query?: {
+        first_day?: string | null;
+        last_day?: string | null;
+        calls_only?: boolean;
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PeriodEventPage'];
         };
       };
       /** @description Bad Request */

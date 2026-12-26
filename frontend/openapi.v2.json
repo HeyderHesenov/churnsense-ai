@@ -1804,6 +1804,66 @@
         "title": "Calibration",
         "type": "object"
       },
+      "CallCounts": {
+        "additionalProperties": false,
+        "description": "The calls recorded in a period, counted by the server over all of it, not over one page.\n\nOnly an event that records how a call went is counted; nothing is read from a note.",
+        "properties": {
+          "accounts_talked_to": {
+            "description": "Different accounts with a talk: two talks with one account are one.",
+            "minimum": 0.0,
+            "title": "Accounts Talked To",
+            "type": "integer"
+          },
+          "by_result": {
+            "$ref": "#/components/schemas/CallResultCounts"
+          },
+          "by_said": {
+            "$ref": "#/components/schemas/CustomerSaidCounts",
+            "description": "What customers said about staying, talk by talk. It is not an outcome."
+          },
+          "total": {
+            "description": "Every recorded try, however many on one task.",
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "accounts_talked_to",
+          "by_result",
+          "by_said"
+        ],
+        "title": "CallCounts",
+        "type": "object"
+      },
+      "CallResultCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "call_back": {
+            "minimum": 0.0,
+            "title": "Call Back",
+            "type": "integer"
+          },
+          "no_answer": {
+            "minimum": 0.0,
+            "title": "No Answer",
+            "type": "integer"
+          },
+          "talked": {
+            "minimum": 0.0,
+            "title": "Talked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "talked",
+          "call_back",
+          "no_answer"
+        ],
+        "title": "CallResultCounts",
+        "type": "object"
+      },
       "Campaign": {
         "additionalProperties": false,
         "description": "The shipped threshold applied to the validation partition. SIMULATED.",
@@ -2874,6 +2934,33 @@
           "at_risk"
         ],
         "title": "CustomerRow",
+        "type": "object"
+      },
+      "CustomerSaidCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "not_sure": {
+            "minimum": 0.0,
+            "title": "Not Sure",
+            "type": "integer"
+          },
+          "plans_to_leave": {
+            "minimum": 0.0,
+            "title": "Plans To Leave",
+            "type": "integer"
+          },
+          "plans_to_stay": {
+            "minimum": 0.0,
+            "title": "Plans To Stay",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plans_to_stay",
+          "not_sure",
+          "plans_to_leave"
+        ],
+        "title": "CustomerSaidCounts",
         "type": "object"
       },
       "DataSource": {
@@ -6470,6 +6557,109 @@
         "title": "PerformanceResponse",
         "type": "object"
       },
+      "PeriodEvent": {
+        "additionalProperties": false,
+        "description": "One event of any task, with the account and who had the task when it happened.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who the task was assigned to at that moment; a later change is not shown.",
+            "title": "Assigned To"
+          },
+          "event": {
+            "$ref": "#/components/schemas/TaskAuditEvent"
+          }
+        },
+        "required": [
+          "account_id",
+          "assigned_to",
+          "event"
+        ],
+        "title": "PeriodEvent",
+        "type": "object"
+      },
+      "PeriodEventPage": {
+        "additionalProperties": false,
+        "description": "One page of the events of every task in a period, newest first.",
+        "properties": {
+          "calls": {
+            "$ref": "#/components/schemas/CallCounts"
+          },
+          "calls_only": {
+            "title": "Calls Only",
+            "type": "boolean"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "description": "The last day is part of the period.",
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "pages": {
+            "minimum": 1.0,
+            "title": "Pages",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodEvent"
+            },
+            "maxItems": 100,
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "description": "The events listed, over every page.",
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first_day",
+          "last_day",
+          "calls_only",
+          "calls",
+          "total",
+          "page",
+          "page_size",
+          "pages",
+          "rows"
+        ],
+        "title": "PeriodEventPage",
+        "type": "object"
+      },
       "PlanNextCallRequest": {
         "additionalProperties": false,
         "description": "Plan the next call after a talk: a new task, approved by whoever agreed the day.",
@@ -9592,6 +9782,12 @@
             "title": "Agreed",
             "type": "integer"
           },
+          "agreed_overdue": {
+            "description": "Agreed calls whose day has passed.",
+            "minimum": 0.0,
+            "title": "Agreed Overdue",
+            "type": "integer"
+          },
           "approved": {
             "minimum": 0.0,
             "title": "Approved",
@@ -9643,6 +9839,7 @@
           "dismissed",
           "cancelled",
           "agreed",
+          "agreed_overdue",
           "overdue"
         ],
         "title": "TaskStatusCounts",
@@ -12961,6 +13158,178 @@
           }
         },
         "summary": "Coverage",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      }
+    },
+    "/api/v2/workflow/events": {
+      "get": {
+        "description": "What happened in every task between two days, both included, newest first, and its calls\ncounted over the whole period: by result, and by what the customer said about staying.\n\nWithout the two days: the 7 days that end on the simulated date. ``calls_only`` lists only\nthe events that record how a call went. What a customer said is not an outcome.",
+        "operationId": "events_api_v2_workflow_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "first_day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "last_day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "calls_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Calls Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodEventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Events",
         "tags": [
           "v2 workflow preview"
         ]

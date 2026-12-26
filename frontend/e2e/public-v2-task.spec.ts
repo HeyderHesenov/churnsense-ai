@@ -483,6 +483,30 @@ test.describe('with release 1 open', () => {
     }
   }
 
+  test('a form closed and opened again is another try, also with the same words', async ({
+    page,
+    guard,
+  }) => {
+    const { in_progress: working } = await examples(page);
+    await visit(page, working);
+    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await words(page).fill('After lunch');
+    await loseAnswers(page, guard, /\/calls$/);
+    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await expect(step(page).getByRole('alert')).toContainText(LOST);
+    await expect(tries(page)).toHaveCount(1);
+    // The try is there to be read. The answer is taken back, and given again.
+    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await expect(words(page)).toHaveCount(0);
+    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await words(page).fill('After lunch');
+    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
+    await expect(step(page)).toContainText('2 tries so far.');
+    await page.reload();
+    await expect(tries(page)).toHaveCount(2);
+  });
+
   for (const reads of [false, true]) {
     test(`a talk and its next call are written once when both answers are lost${reads ? ', and the reads fail too' : ''}`, async ({
       page,

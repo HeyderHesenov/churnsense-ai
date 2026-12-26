@@ -365,6 +365,7 @@ whatever its environment says. They sit behind the service's own layers
 | Propose a task | `POST /api/v2/workflow/tasks` with `CreateTaskRequest` | `TaskDetail` (201) |
 | List tasks | `GET /api/v2/workflow/tasks` with `TaskListQuery` | `TaskPage` |
 | Task counts by status | `GET /api/v2/workflow/tasks/counts` | `TaskStatusCounts` |
+| Events of every task in a period | `GET /api/v2/workflow/events` with `EventQuery` | `PeriodEventPage` |
 | Task detail | `GET /api/v2/workflow/tasks/{task_id}` | `TaskDetail` |
 | Task audit trail | `GET /api/v2/workflow/tasks/{task_id}/events` | `TaskEventPage` |
 | Assign or unassign | `POST /api/v2/workflow/tasks/{task_id}/assignee` with `AssignTaskRequest` | `TaskDetail` |
@@ -433,6 +434,15 @@ exist); a background refresh never takes focus.
 - **`TaskPage`** holds the total, the page, the pages, the sort, the applied
   filters and at most `page_size` rows, each a task with `agreed` and `last_contact`.
 - **`TaskEventPage`** holds one task's audit events in increasing sequence.
+- **`PeriodEventPage`** holds the events of every task between two days, both
+  included, newest first, each with its account and who had the task at that moment.
+  Without the two days it is the 7 days that end on the workspace's date.
+  `calls_only` lists only the events that record how a call went. `calls` counts them
+  over the whole period, whatever the page: every try by its result, what customers said
+  about staying, and the different accounts talked to. Only a recorded `result` counts;
+  nothing is read from a note, and what a customer said is not an outcome.
+- **`TaskStatusCounts`** holds how many tasks are in each status now, how many calls are
+  agreed (and of them overdue), and how many open tasks are overdue.
 
 ### Checking a proposal
 
