@@ -931,6 +931,17 @@
             "title": "Retained",
             "type": "integer"
           },
+          "retention_range": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetentionRange"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Given exactly when an outcome of a matured account is unknown or missing, so that there is no single rate."
+          },
           "unknown": {
             "description": "An outcome was recorded as unknown.",
             "minimum": 0.0,
@@ -3575,6 +3586,47 @@
         "title": "ExamplesResponse",
         "type": "object"
       },
+      "ExpectedLeavers": {
+        "additionalProperties": false,
+        "description": "The share of accounts that left in one measured window, all currencies counted alike.",
+        "properties": {
+          "churned": {
+            "minimum": 0.0,
+            "title": "Churned",
+            "type": "integer"
+          },
+          "observed": {
+            "description": "Accounts with a known outcome in that window.",
+            "minimum": 1.0,
+            "title": "Observed",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "churned / observed x 100, cut to one decimal place.",
+            "title": "Percent",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window_start",
+          "window_end",
+          "churned",
+          "observed",
+          "percent"
+        ],
+        "title": "ExpectedLeavers",
+        "type": "object"
+      },
       "ExperimentAnalysis": {
         "additionalProperties": false,
         "description": "A descriptive summary of one experiment version. Not a causal or statistical result.",
@@ -3636,6 +3688,18 @@
             "const": "logo_retention_rate",
             "title": "Primary Metric",
             "type": "string"
+          },
+          "ranges_overlap": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the arms' possible rates have a value in common, from the exact shares; an arm with every outcome known has its one rate. Null when neither arm has an unknown or missing outcome, or when an arm has no matured account.",
+            "title": "Ranges Overlap"
           },
           "statement": {
             "title": "Statement",
@@ -5672,6 +5736,103 @@
         "title": "NotAssessedCounts",
         "type": "object"
       },
+      "NotKnownAccount": {
+        "additionalProperties": false,
+        "description": "An account of an experiment version whose outcome is due and not known. Nothing here\nsays which arm it is in, or whether an outcome was recorded as unknown or not at all.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "starting_mrr": {
+            "description": "MRR on the window's first day.",
+            "title": "Starting Mrr",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "window_start",
+          "window_end",
+          "currency",
+          "starting_mrr"
+        ],
+        "title": "NotKnownAccount",
+        "type": "object"
+      },
+      "NotKnownPage": {
+        "additionalProperties": false,
+        "description": "The accounts without a known outcome, by account ID.",
+        "properties": {
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "pages": {
+            "minimum": 1.0,
+            "title": "Pages",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NotKnownAccount"
+            },
+            "maxItems": 100,
+            "title": "Rows",
+            "type": "array"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "page_size",
+          "pages",
+          "rows"
+        ],
+        "title": "NotKnownPage",
+        "type": "object"
+      },
       "NotLinkable": {
         "additionalProperties": false,
         "properties": {
@@ -6024,6 +6185,16 @@
           "filters": {
             "$ref": "#/components/schemas/OutcomeFilters"
           },
+          "first_records": {
+            "default": [],
+            "description": "Of the rows that were corrected, the record as it was first written.",
+            "items": {
+              "$ref": "#/components/schemas/AccountOutcome"
+            },
+            "maxItems": 100,
+            "title": "First Records",
+            "type": "array"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -6048,6 +6219,7 @@
             "type": "integer"
           },
           "rows": {
+            "description": "Each outcome as it counts today: its last correction, or its first record.",
             "items": {
               "$ref": "#/components/schemas/AccountOutcome"
             },
@@ -6703,6 +6875,36 @@
         "title": "PlanNextCallRequest",
         "type": "object"
       },
+      "PlanQuery": {
+        "additionalProperties": false,
+        "description": "The parts of a design that decide how small a difference it can show.",
+        "properties": {
+          "control_percent": {
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Control Percent",
+            "type": "integer"
+          },
+          "enrollment_start": {
+            "format": "date",
+            "title": "Enrollment Start",
+            "type": "string"
+          },
+          "outcome_window_days": {
+            "maximum": 366.0,
+            "minimum": 7.0,
+            "title": "Outcome Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enrollment_start",
+          "outcome_window_days",
+          "control_percent"
+        ],
+        "title": "PlanQuery",
+        "type": "object"
+      },
       "Playbook": {
         "additionalProperties": false,
         "description": "One built-in playbook: guidance a person follows, never run automatically.",
@@ -7255,6 +7457,96 @@
         "title": "RecordCallRequest",
         "type": "object"
       },
+      "RecordNotKnownRequest": {
+        "additionalProperties": false,
+        "description": "What a person found out about one account of that list. The window, the currency and\nthe starting MRR are the server's: they were settled when the account was enrolled.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "ending_mrr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "MRR on the window's last day: above zero when retained, zero when churned.",
+            "title": "Ending Mrr"
+          },
+          "request_id": {
+            "description": "Optional: the client's own ID for this one save. Sent again with the same content, after an answer that was lost, it writes nothing new and is answered with the task as it is now. With other content it is refused.",
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "retained",
+              "churned"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "account_id",
+          "status",
+          "ending_mrr"
+        ],
+        "title": "RecordNotKnownRequest",
+        "type": "object"
+      },
+      "RecordedNotKnown": {
+        "additionalProperties": false,
+        "description": "What was recorded, and how many accounts still have no known outcome.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "ending_mrr": {
+            "title": "Ending Mrr",
+            "type": "string"
+          },
+          "remaining": {
+            "minimum": 0.0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "retained",
+              "churned"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "status",
+          "ending_mrr",
+          "currency",
+          "remaining"
+        ],
+        "title": "RecordedNotKnown",
+        "type": "object"
+      },
       "ReliabilityBin": {
         "additionalProperties": false,
         "description": "Customers whose probability fell in ``(low, high]`` (the first bin holds 0 too).\n\n``churned`` and ``rate`` are null for fewer than 20 customers.",
@@ -7473,6 +7765,28 @@
           "notes"
         ],
         "title": "RetentionMetrics",
+        "type": "object"
+      },
+      "RetentionRange": {
+        "additionalProperties": false,
+        "description": "The arm's lowest and highest possible retention while some outcomes are not known.\n\nThe lowest counts every unknown or missing outcome as churned, the highest counts all of\nthem as retained. Nothing between the two is named, and it says nothing about chance.",
+        "properties": {
+          "highest_percent": {
+            "description": "(retained + unknown + missing) / matured x 100, cut the same way.",
+            "title": "Highest Percent",
+            "type": "string"
+          },
+          "lowest_percent": {
+            "description": "retained / matured x 100, cut toward zero to one decimal place.",
+            "title": "Lowest Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lowest_percent",
+          "highest_percent"
+        ],
+        "title": "RetentionRange",
         "type": "object"
       },
       "RetentionTask": {
@@ -8356,6 +8670,62 @@
           "net_benefit"
         ],
         "title": "Sensitivity",
+        "type": "object"
+      },
+      "SmallestDifference": {
+        "additionalProperties": false,
+        "description": "How small a difference an experiment of this design can show, before it is declared.",
+        "properties": {
+          "accounts": {
+            "description": "Accounts that could be enrolled on enrollment_start, by the rules of enrollment itself: every one of them, so a smaller experiment shows less.",
+            "minimum": 0.0,
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpectedLeavers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the last ended window of the same length; null when there is none, or when none of its outcomes is known."
+          },
+          "level_percent": {
+            "title": "Level Percent",
+            "type": "integer"
+          },
+          "power_percent": {
+            "title": "Power Percent",
+            "type": "integer"
+          },
+          "query": {
+            "$ref": "#/components/schemas/PlanQuery"
+          },
+          "smallest_points": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percentage points, rounded up to one decimal place; null when nothing can be said.",
+            "title": "Smallest Points"
+          }
+        },
+        "required": [
+          "query",
+          "accounts",
+          "expected",
+          "power_percent",
+          "level_percent",
+          "smallest_points"
+        ],
+        "title": "SmallestDifference",
         "type": "object"
       },
       "SnapshotRecord": {
@@ -13783,6 +14153,288 @@
         ]
       }
     },
+    "/api/v2/workflow/experiments/{experiment_id}/versions/{version}/accounts-without-outcome": {
+      "get": {
+        "description": "The version's accounts whose window has ended without a known outcome, by account ID.\n\nAn outcome recorded as unknown and one never recorded are listed alike, and the\naccounts' arm is not given, so that it cannot influence what is found out. An older\nversion is read only (422 ``version_read_only``).",
+        "operationId": "accounts_without_outcome_api_v2_workflow_experiments__experiment_id__versions__version__accounts_without_outcome_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotKnownPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Accounts Without Outcome",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      },
+      "post": {
+        "description": "Record whether one of those accounts was retained or churned, as ``manual_import``.\n\nA record that said unknown stays as it was first written, and this one counts from\ntoday on. Sent again under the same ``request_id``, it is written once.",
+        "operationId": "record_account_outcome_api_v2_workflow_experiments__experiment_id__versions__version__accounts_without_outcome_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "experiment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Experiment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordNotKnownRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedNotKnown"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Record Account Outcome",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      }
+    },
     "/api/v2/workflow/experiments/{experiment_id}/versions/{version}/analysis": {
       "get": {
         "description": "A descriptive summary by assigned arm: no causal effect, no statistical test, no winner.\n\n``as_of`` may not be after the simulated date (422 ``as_of_after_today``).",
@@ -15242,6 +15894,138 @@
           }
         },
         "summary": "Retention Metrics",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      }
+    },
+    "/api/v2/workflow/smallest-difference": {
+      "get": {
+        "description": "Before a declaration: how small a difference an experiment of this design can show, for\ntwo shares at 80% power and a 5% level. Not a test, and not a result.",
+        "operationId": "smallest_difference_api_v2_workflow_smallest_difference_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "enrollment_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Enrollment Start",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome_window_days",
+            "required": true,
+            "schema": {
+              "title": "Outcome Window Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "control_percent",
+            "required": true,
+            "schema": {
+              "title": "Control Percent",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmallestDifference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Smallest Difference",
         "tags": [
           "v2 workflow preview"
         ]

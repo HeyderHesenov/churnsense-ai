@@ -618,6 +618,37 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/accounts-without-outcome': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Accounts Without Outcome
+     * @description The version's accounts whose window has ended without a known outcome, by account ID.
+     *
+     *     An outcome recorded as unknown and one never recorded are listed alike, and the
+     *     accounts' arm is not given, so that it cannot influence what is found out. An older
+     *     version is read only (422 ``version_read_only``).
+     */
+    get: operations['accounts_without_outcome_api_v2_workflow_experiments__experiment_id__versions__version__accounts_without_outcome_get'];
+    put?: never;
+    /**
+     * Record Account Outcome
+     * @description Record whether one of those accounts was retained or churned, as ``manual_import``.
+     *
+     *     A record that said unknown stays as it was first written, and this one counts from
+     *     today on. Sent again under the same ``request_id``, it is written once.
+     */
+    post: operations['record_account_outcome_api_v2_workflow_experiments__experiment_id__versions__version__accounts_without_outcome_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/workflow/experiments/{experiment_id}/versions/{version}/analysis': {
     parameters: {
       query?: never;
@@ -802,6 +833,27 @@ export interface paths {
      *     ``as_of`` may not be after the simulated date (422 ``as_of_after_today``).
      */
     get: operations['retention_metrics_api_v2_workflow_retention_metrics_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/workflow/smallest-difference': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Smallest Difference
+     * @description Before a declaration: how small a difference an experiment of this design can show, for
+     *     two shares at 80% power and a 5% level. Not a test, and not a result.
+     */
+    get: operations['smallest_difference_api_v2_workflow_smallest_difference_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1495,6 +1547,8 @@ export interface components {
       observed_outcome_diagnostic: components['schemas']['ObservedOutcomeDiagnostic'];
       /** Retained */
       retained: number;
+      /** @description Given exactly when an outcome of a matured account is unknown or missing, so that there is no single rate. */
+      retention_range?: components['schemas']['RetentionRange'] | null;
       /**
        * Unknown
        * @description An outcome was recorded as unknown.
@@ -2621,6 +2675,34 @@ export interface components {
       readme_example: components['schemas']['CustomerFeatures'];
     };
     /**
+     * ExpectedLeavers
+     * @description The share of accounts that left in one measured window, all currencies counted alike.
+     */
+    ExpectedLeavers: {
+      /** Churned */
+      churned: number;
+      /**
+       * Observed
+       * @description Accounts with a known outcome in that window.
+       */
+      observed: number;
+      /**
+       * Percent
+       * @description churned / observed x 100, cut to one decimal place.
+       */
+      percent: string;
+      /**
+       * Window End
+       * Format: date
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       */
+      window_start: string;
+    };
+    /**
      * ExperimentAnalysis
      * @description A descriptive summary of one experiment version. Not a causal or statistical result.
      */
@@ -2669,6 +2751,11 @@ export interface components {
        * @constant
        */
       primary_metric: 'logo_retention_rate';
+      /**
+       * Ranges Overlap
+       * @description Whether the arms' possible rates have a value in common, from the exact shares; an arm with every outcome known has its one rate. Null when neither arm has an unknown or missing outcome, or when an arm has no matured account.
+       */
+      ranges_overlap?: boolean | null;
       /** Statement */
       statement: string;
       /**
@@ -3492,6 +3579,50 @@ export interface components {
       /** Trialing */
       trialing: number;
     };
+    /**
+     * NotKnownAccount
+     * @description An account of an experiment version whose outcome is due and not known. Nothing here
+     *     says which arm it is in, or whether an outcome was recorded as unknown or not at all.
+     */
+    NotKnownAccount: {
+      /** Account Id */
+      account_id: string;
+      /** Account Name */
+      account_name: string | null;
+      /** Currency */
+      currency: string;
+      /**
+       * Starting Mrr
+       * @description MRR on the window's first day.
+       */
+      starting_mrr: string;
+      /**
+       * Window End
+       * Format: date
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       */
+      window_start: string;
+    };
+    /**
+     * NotKnownPage
+     * @description The accounts without a known outcome, by account ID.
+     */
+    NotKnownPage: {
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['NotKnownAccount'][];
+      /** Total */
+      total: number;
+    };
     /** NotLinkable */
     NotLinkable: {
       /** Code */
@@ -3642,6 +3773,12 @@ export interface components {
     /** OutcomePage */
     OutcomePage: {
       filters: components['schemas']['OutcomeFilters'];
+      /**
+       * First Records
+       * @description Of the rows that were corrected, the record as it was first written.
+       * @default []
+       */
+      first_records: components['schemas']['AccountOutcome'][];
       /** Notes */
       notes: string[];
       /** Page */
@@ -3650,7 +3787,10 @@ export interface components {
       page_size: number;
       /** Pages */
       pages: number;
-      /** Rows */
+      /**
+       * Rows
+       * @description Each outcome as it counts today: its last correction, or its first record.
+       */
       rows: components['schemas']['AccountOutcome'][];
       /** Total */
       total: number;
@@ -3870,6 +4010,21 @@ export interface components {
       due_date: string;
       /** Request Id */
       request_id?: string | null;
+    };
+    /**
+     * PlanQuery
+     * @description The parts of a design that decide how small a difference it can show.
+     */
+    PlanQuery: {
+      /** Control Percent */
+      control_percent: number;
+      /**
+       * Enrollment Start
+       * Format: date
+       */
+      enrollment_start: string;
+      /** Outcome Window Days */
+      outcome_window_days: number;
     };
     /**
      * Playbook
@@ -4130,6 +4285,50 @@ export interface components {
       said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
     };
     /**
+     * RecordNotKnownRequest
+     * @description What a person found out about one account of that list. The window, the currency and
+     *     the starting MRR are the server's: they were settled when the account was enrolled.
+     */
+    RecordNotKnownRequest: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Ending Mrr
+       * @description MRR on the window's last day: above zero when retained, zero when churned.
+       */
+      ending_mrr: number | string;
+      /**
+       * Request Id
+       * Format: uuid
+       * @description Optional: the client's own ID for this one save. Sent again with the same content, after an answer that was lost, it writes nothing new and is answered with the task as it is now. With other content it is refused.
+       */
+      request_id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned';
+    };
+    /**
+     * RecordedNotKnown
+     * @description What was recorded, and how many accounts still have no known outcome.
+     */
+    RecordedNotKnown: {
+      /** Account Id */
+      account_id: string;
+      /** Currency */
+      currency: string;
+      /** Ending Mrr */
+      ending_mrr: string;
+      /** Remaining */
+      remaining: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned';
+    };
+    /**
      * ReliabilityBin
      * @description Customers whose probability fell in ``(low, high]`` (the first bin holds 0 too).
      *
@@ -4212,6 +4411,25 @@ export interface components {
        * @description One entry per currency.
        */
       revenue: components['schemas']['CurrencyRevenueRetention'][];
+    };
+    /**
+     * RetentionRange
+     * @description The arm's lowest and highest possible retention while some outcomes are not known.
+     *
+     *     The lowest counts every unknown or missing outcome as churned, the highest counts all of
+     *     them as retained. Nothing between the two is named, and it says nothing about chance.
+     */
+    RetentionRange: {
+      /**
+       * Highest Percent
+       * @description (retained + unknown + missing) / matured x 100, cut the same way.
+       */
+      highest_percent: string;
+      /**
+       * Lowest Percent
+       * @description retained / matured x 100, cut toward zero to one decimal place.
+       */
+      lowest_percent: string;
     };
     /**
      * RetentionTask
@@ -4526,6 +4744,29 @@ export interface components {
       recall: number;
       /** Threshold */
       threshold: number;
+    };
+    /**
+     * SmallestDifference
+     * @description How small a difference an experiment of this design can show, before it is declared.
+     */
+    SmallestDifference: {
+      /**
+       * Accounts
+       * @description Accounts that could be enrolled on enrollment_start, by the rules of enrollment itself: every one of them, so a smaller experiment shows less.
+       */
+      accounts: number;
+      /** @description From the last ended window of the same length; null when there is none, or when none of its outcomes is known. */
+      expected: components['schemas']['ExpectedLeavers'] | null;
+      /** Level Percent */
+      level_percent: number;
+      /** Power Percent */
+      power_percent: number;
+      query: components['schemas']['PlanQuery'];
+      /**
+       * Smallest Points
+       * @description Percentage points, rounded up to one decimal place; null when nothing can be said.
+       */
+      smallest_points: string | null;
     };
     /**
      * SnapshotRecord
@@ -7520,6 +7761,203 @@ export interface operations {
       };
     };
   };
+  accounts_without_outcome_api_v2_workflow_experiments__experiment_id__versions__version__accounts_without_outcome_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['NotKnownPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  record_account_outcome_api_v2_workflow_experiments__experiment_id__versions__version__accounts_without_outcome_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        experiment_id: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordNotKnownRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RecordedNotKnown'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
   analysis_api_v2_workflow_experiments__experiment_id__versions__version__analysis_get: {
     parameters: {
       query: {
@@ -8501,6 +8939,102 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RetentionMetrics'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  smallest_difference_api_v2_workflow_smallest_difference_get: {
+    parameters: {
+      query: {
+        enrollment_start: string;
+        outcome_window_days: number;
+        control_percent: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SmallestDifference'];
         };
       };
       /** @description Bad Request */

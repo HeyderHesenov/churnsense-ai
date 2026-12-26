@@ -30,6 +30,12 @@ account in the population retained or churned. A missing or unknown outcome is
 never imputed: the rate is then null with ``incomplete_outcome_data``, and the
 primary treatment-control difference is null too.
 
+**The range of an incomplete arm** says what its rate can still be: the lowest
+counts every missing or unknown outcome as churned, the highest counts them all as
+retained. Whether the two arms' ranges meet is told from the exact shares, never
+from the cut percentages. No value between the ends is named, and a range says
+nothing about chance.
+
 **The observed-outcome diagnostic** is retained / (retained + churned), with its
 coverage (observed / matured): a complete-case figure that leaves out missing and
 unknown outcomes. It is reported separately, with its own difference, and is never
@@ -191,6 +197,28 @@ def _itt_rate(arm: str, n: dict[str, int], matured: int) -> ex.IttRetentionRate:
     )
 
 
+def _range(n: dict[str, int], matured: int) -> ex.RetentionRange | None:
+    not_known = n["unknown"] + n["missing"]
+    if not not_known:
+        return None
+    return ex.RetentionRange(
+        lowest_percent=percent(n["retained"], matured),
+        highest_percent=percent(n["retained"] + not_known, matured),
+    )
+
+
+def _overlap(control: ex.ArmSummary, treatment: ex.ArmSummary) -> bool | None:
+    """Whether the arms' possible rates meet, by the exact shares: two cut percentages can
+    be equal when the shares are not."""
+    arms = (control, treatment)
+    if any(s.matured == 0 for s in arms) or not any(s.unknown or s.missing for s in arms):
+        return None
+    (low_c, high_c), (low_t, high_t) = (
+        (Fraction(s.retained, s.matured), Fraction(s.matured - s.churned, s.matured)) for s in arms
+    )
+    return low_c <= high_t and low_t <= high_c
+
+
 def _summary(definition: ex.ExperimentDefinition, arm: str, standings: list[str]) -> ex.ArmSummary:
     n = {s: standings.count(s) for s in STANDINGS}
     observed = n["retained"] + n["churned"]
@@ -221,6 +249,7 @@ def _summary(definition: ex.ExperimentDefinition, arm: str, standings: list[str]
             ),
             outcome_coverage=count_ratio(observed, matured, NO_MATURED),
         ),
+        retention_range=_range(n, matured),
     )
 
 
@@ -385,6 +414,7 @@ def analyze(
         treatment=treatment,
         itt_retention_rate_difference=itt,
         observed_outcome_difference=_observed_difference(control, treatment),
+        ranges_overlap=_overlap(control, treatment),
         outcomes_not_used=unused,
         limitations=_limitations((control, treatment), itt, unused),
     )

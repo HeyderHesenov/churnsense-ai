@@ -40,7 +40,7 @@
     },
     "clock_origin": "scenario",
     "storage": "local_sqlite",
-    "schema_version": 4,
+    "schema_version": 5,
     "scenario_version": "workflow_scenario.v3",
     "notes": [
       "Local demonstration workspace: one fictional reviewer acts, with no sign-in, no organization and no tenant isolation. Do not enter real customer data.",
@@ -2009,6 +2009,10 @@
           "percent": "94.7",
           "unavailable_reason": null
         }
+      },
+      "retention_range": {
+        "lowest_percent": "73.6",
+        "highest_percent": "78.9"
       }
     },
     "treatment": {
@@ -2048,6 +2052,10 @@
           "percent": "92.8",
           "unavailable_reason": null
         }
+      },
+      "retention_range": {
+        "lowest_percent": "88.0",
+        "highest_percent": "95.2"
       }
     },
     "itt_retention_rate_difference": {
@@ -2062,6 +2070,7 @@
       "treatment_minus_control_pp": "17.0",
       "unavailable_reason": null
     },
+    "ranges_overlap": false,
     "outcomes_not_used": 0,
     "limitations": [
       {
@@ -2156,6 +2165,7 @@
         }
       }
     ],
+    "first_records": [],
     "notes": [
       "Every outcome is a recorded fact from the source named in its provenance. No outcome is inferred from a status, a risk signal or a task.",
       "Outcomes submitted in this preview are recorded as manual imports, with the server as their recorder; synthetic demo outcomes are recorded as synthetic_demo.",
@@ -2166,5 +2176,71 @@
     "associations": [],
     "total": 0,
     "note": "An association records that a completed retention task came before an observed outcome. It is a temporal and operational link: it does not show that the task changed the outcome, and it is not revenue saved or churn avoided."
+  },
+  "notKnown": {
+    "total": 5,
+    "page": 1,
+    "page_size": 6,
+    "pages": 1,
+    "rows": [
+      {
+        "account_id": "DEMO-ACC-000011",
+        "account_name": "Synthetic Lumen Learning #11",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "currency": "USD",
+        "starting_mrr": "4615.21"
+      },
+      {
+        "account_id": "DEMO-ACC-000012",
+        "account_name": "Synthetic Lumen Supply #12",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "currency": "USD",
+        "starting_mrr": "233.91"
+      },
+      {
+        "account_id": "DEMO-ACC-000070",
+        "account_name": "Synthetic Nimbus Systems #70",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "currency": "USD",
+        "starting_mrr": "2500.45"
+      },
+      {
+        "account_id": "DEMO-ACC-000090",
+        "account_name": "Synthetic Onyx Robotics #90",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "currency": "USD",
+        "starting_mrr": "44528.52"
+      },
+      {
+        "account_id": "DEMO-ACC-000092",
+        "account_name": "Synthetic Amber Works #92",
+        "window_start": "2026-10-01",
+        "window_end": "2026-10-31",
+        "currency": "USD",
+        "starting_mrr": "6800.15"
+      }
+    ]
+  },
+  "smallest": {
+    "query": {
+      "enrollment_start": "2026-10-31",
+      "outcome_window_days": 30,
+      "control_percent": 50
+    },
+    "accounts": 325,
+    "expected": {
+      "window_start": "2026-10-01",
+      "window_end": "2026-10-31",
+      "churned": 40,
+      "observed": 405,
+      "percent": "9.8"
+    },
+    "power_percent": 80,
+    "level_percent": 5,
+    "smallest_points": "7.4"
   }
 }

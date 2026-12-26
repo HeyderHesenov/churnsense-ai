@@ -274,7 +274,7 @@ def test_a_file_made_before_a_call_had_a_result_opens_and_shows_none(tmp_path):
     store = Store(path)
     service = workflow.WorkflowService(store)
     assert not service.ensure_scenario()
-    assert store.schema_version() == SCHEMA_VERSION == 4
+    assert store.schema_version() == SCHEMA_VERSION == 5
     assert _everything(path) == before  # not one old row is written again
     notes = set()
     for task in service.tasks(m3.TaskListQuery()).rows:

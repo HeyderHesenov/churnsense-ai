@@ -58,11 +58,15 @@ def _mode(path: Path) -> int:
 
 
 def _rows(path: Path) -> dict[str, list[tuple]]:
-    """Every row of every table, read without changing the file."""
+    """Every row of every table, read without changing the file: none of a table that an older
+    version does not have."""
     uri = f"{path.as_uri()}?mode=ro"
     with contextlib.closing(sqlite3.connect(uri, uri=True)) as connection, connection:
+        there = {r[0] for r in connection.execute("SELECT name FROM sqlite_master")}
         return {
             table: sorted(connection.execute(f"SELECT * FROM {table}").fetchall(), key=repr)
+            if table in there
+            else []
             for table in workflow_store._TABLES
         }
 
@@ -622,13 +626,14 @@ def test_a_reset_whose_copy_fails_drops_nothing_even_inside_its_transaction(data
     assert _rows(database) == before
 
 
-@pytest.mark.parametrize("version", [2, 3])
+@pytest.mark.parametrize("version", [2, 3, 4])
 def test_an_older_copy_is_kept_as_it_is_and_restored_as_todays_version(tmp_path, version):
     """The way back that is made before the new code opens a file (make v2-preview-backup)."""
     from tests.workflow_v2 import version_2_file
     from tests.workflow_v3 import version_3_file
+    from tests.workflow_v4 import version_4_file
 
-    make = {2: version_2_file, 3: version_3_file}[version]
+    make = {2: version_2_file, 3: version_3_file, 4: version_4_file}[version]
     path = make(tmp_path / "wf" / "workflow.sqlite3")
     copy, held = workflow_store.backup(path)
     assert workflow_store.inspect(copy).schema_version == held.header.schema_version == version
@@ -638,7 +643,7 @@ def test_an_older_copy_is_kept_as_it_is_and_restored_as_todays_version(tmp_path,
     workflow_store.restore(copy, path)
     restored = workflow_store.holdings(path)
     assert restored.header.schema_version == workflow_store.SCHEMA_VERSION
-    assert (restored.tasks, restored.events) == (held.tasks, held.events)
+    assert restored.describe() == held.describe()
 
 
 def test_a_restored_file_keeps_which_talk_a_task_follows(tmp_path):

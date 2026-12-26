@@ -14,8 +14,10 @@ import type {
   FactPage,
   FactWindows,
   LinkCandidates,
+  NotKnownPage,
   PeriodEventPage,
   RetentionMeasures,
+  SmallestDifference,
   TaskCounts,
   TaskDetail,
   TaskEventPage,
@@ -48,6 +50,8 @@ interface Fixtures {
   analysis: TrialAnalysis;
   facts: FactPage;
   links: AssociationList;
+  notKnown: NotKnownPage;
+  smallest: SmallestDifference;
 }
 
 /** A fresh deep copy each time, so no test changes another's fixture. */
@@ -106,6 +110,10 @@ export function workflowApi(sent: Sent[] = [], data: Fixtures = fx()) {
     http.get(`${W}/experiments/:id`, () => json(data.trialDetail)),
     http.get(`${W}/experiments/:id/versions/:v/eligible-accounts`, () => json(data.eligible)),
     http.get(`${W}/experiments/:id/versions/:v/analysis`, () => json(data.analysis)),
+    http.get(`${W}/experiments/:id/versions/:v/accounts-without-outcome`, () =>
+      json(data.notKnown),
+    ),
+    http.get(`${W}/smallest-difference`, () => json(data.smallest)),
     http.get(`${W}/task-outcome-links`, () => json(data.links)),
     http.post(`${W}/tasks`, async ({ request }) => {
       await record(request);

@@ -66,6 +66,7 @@ The code is in `src/churnsense/workspace/`, in the same flat layout as M1 to M3:
 | `outcome_schemas.py` | The outcome record, its taxonomy and checks, metric result shapes, and the task-to-outcome association |
 | `retention_metrics.py` | Pure logo retention, GRR, NRR and coverage |
 | `experiment_schemas.py` | Experiment definition, assignment, outcome link and analysis result shapes |
+| `experiment_planning.py` | Before a declaration: how small a difference a design can show |
 | `experiment_analysis.py` | Pure assignment checks, outcome linking and the descriptive analysis |
 | `workflow.py`, `workflow_store.py`, `workflow_api.py`, `workflow_schemas.py` | The local service, its SQLite file and its routes (shared with M3, `docs/V2_RETENTION_ACTION_CENTER.md`) |
 | `synthetic_outcomes.py` | The illustrative `synthetic_demo` outcomes, independent of every risk signal and arm |
@@ -105,6 +106,22 @@ submits only the facts (`OutcomeSubmission`). The server adds the rest.
 An `unknown` outcome is never read as churned or retained, and its missing
 ending MRR is never read as zero. A known ending MRR always decides the status.
 So an `unknown` record with an amount is refused.
+
+### A correction
+
+What a person has found out since about a recorded outcome is a further record, an
+`OutcomeCorrection`: the outcome it corrects, `retained` or `churned`, the ending MRR,
+the day, and who recorded it, when and from where. The first record is never changed.
+
+- **The last correction counts, wherever an outcome is read**: the experiment's
+  analysis and outcome links, the retention measures and their coverage, the list of
+  outcomes with its filters, the outcome windows, and a task's links and candidates.
+  `OutcomePage.first_records` gives the first record of each corrected row beside it.
+- **An earlier day stays as it was**: with `as_of`, a correction recorded after that
+  day is not seen.
+- **The account, window, currency and starting MRR are the outcome's own**: a
+  correction cannot move them, and it passes the checks an outcome passes.
+- Only an outcome recorded as unknown is corrected today, from the experiment it is in.
 
 ### Other rules
 
@@ -439,6 +456,22 @@ control's, in percentage points.
 - It is null, with a reason naming each incomplete arm, unless **both** arms
   have a complete-data ITT rate.
 
+#### The range of an incomplete arm
+
+While an outcome of a matured account is missing or unknown, `retention_range` gives
+what the arm's rate can still be:
+
+- `lowest_percent` = retained / matured: every such account counted as churned;
+- `highest_percent` = (retained + unknown + missing) / matured: all of them as retained.
+
+Both are cut like every percentage. No value between them is named: there is no middle,
+no best guess. With every outcome known there is one rate and no range.
+
+`ranges_overlap` says whether the two arms' possible rates have a value in common. It is
+compared with the exact shares, never with the cut percentages; an arm with every outcome
+known has its one rate. If they do not overlap, the unknown outcomes cannot explain the
+whole difference. Chance still can: a range is not a confidence interval.
+
 #### The observed-outcome diagnostic
 
 `observed_outcome_diagnostic` is a separate, **complete-case** figure. It
@@ -479,8 +512,22 @@ with its count per arm:
 - `outcomes_not_used`, for records that match no assignment's account and
   window.
 
-There is no minimum sample size and no power calculation: the actual counts and
+The analysis has no minimum sample size and no power calculation: the actual counts and
 coverage are reported, and a small arm is named rather than hidden.
+
+### Before a declaration: the smallest difference that can show
+
+`GET /smallest-difference` answers for a design (`enrollment_start`,
+`outcome_window_days`, `control_percent`) how small a difference it can probably show:
+two shares, 80% power, a two-sided 5% level, rounded up to 0.1 of a point.
+
+- **The accounts** are those that could be enrolled on that first day, counted by the
+  rules of enrollment itself. An experiment that enrolls fewer shows less.
+- **The share expected to leave** is churned / (retained + churned) of the last ended
+  outcome window of the same length, all currencies counted alike, corrections included.
+  Without such a window, or without a known outcome in it, no figure is given.
+
+It is a statement about a size, not a test and not a result.
 
 ### Why the result cannot be read as causal
 
@@ -533,6 +580,9 @@ stay in front.
 | Experiment outcome links | `GET …/versions/{version}/outcomes` | the links |
 | Generate synthetic outcomes (no body) | `POST …/versions/{version}/synthetic-outcomes` | counts and the banner |
 | Descriptive ITT analysis | `GET …/versions/{version}/analysis` | `ExperimentAnalysis` |
+| Accounts without a known outcome | `GET …/versions/{version}/accounts-without-outcome` | `NotKnownPage` |
+| Record what was found out about one | `POST …/versions/{version}/accounts-without-outcome` with `RecordNotKnownRequest` | `RecordedNotKnown` (201) |
+| The smallest difference a design can show | `GET /smallest-difference` | `SmallestDifference` |
 | A completed task's later outcomes | `GET /tasks/{task_id}/outcome-candidates` | `TaskLinkCandidates` |
 | Link a completed task to an outcome | `POST /task-outcome-links` with `LinkTaskOutcomeRequest` | `TaskOutcomeAssociation` (201) |
 | Links | `GET /task-outcome-links` | `AssociationList` |
@@ -546,6 +596,15 @@ The rules the service enforces on stored state:
   contradicts_snapshot`: a currency the account never bills in, or, when a
   snapshot is dated on the window's first day, a starting MRR other than that
   snapshot's.
+- **Accounts without a known outcome**: the accounts of the newest version whose window
+  has ended, recorded as unknown or not recorded at all, in one list by account ID. The
+  answer names neither the arm nor which of the two it is, and recording one takes the
+  same request, gives the same answer and the same refusals for both: in an experiment
+  that difference can tell the arm. The ending MRR is always the person's to state. The
+  record is observed on the simulated date and its source is `manual_import`. A request
+  sent again under its `request_id` writes once; with other content it is refused (`409
+  request_id_reused`). A known outcome is not changed here (`409 outcome_known`), and an
+  older version is read only (`422 version_read_only`).
 - **Lists say how many there are**: the outcome windows (newest 100), the
   experiments and the task-outcome links (newest 200) each carry `total`, and
   the page says "N of M" when it shows fewer than there are.
@@ -611,8 +670,8 @@ The rules the service enforces on stored state:
   shown as written (`translate="no"`).
 - **Analysis**: intention to treat over every assigned account whose window has
   matured. Missing and unknown outcomes are not imputed: if any arm has one, its
-  ITT rate is unavailable (`incomplete_outcome_data`) and only the
-  observed-outcome diagnostic is shown, labelled as not the ITT estimate. No
+  ITT rate is unavailable (`incomplete_outcome_data`), its range is given, and the
+  observed-outcome diagnostic is labelled as not the ITT estimate. No
   statistical test is run and no arm is called better.
 - **Links**: only a completed task, only a later observed outcome of the same
   account, described as an order in time, not an effect.

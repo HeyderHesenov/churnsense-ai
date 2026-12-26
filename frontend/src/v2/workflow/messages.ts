@@ -155,6 +155,22 @@ export const WORKFLOW: Messages = {
       'Bu, bir dəfə başqa məzmunla göndərilib, ona görə indi heç nə yazılmadı. Səhifəni yeniləyin və yenidən yadda saxlamazdan əvvəl baxın.',
       'Это уже отправляли с другим содержанием, поэтому сейчас ничего не сохранено. Обновите страницу и посмотрите, прежде чем сохранять снова.',
     ],
+  'Only the newest version of an experiment can be completed.': [
+    'Nəticələri yalnız eksperimentin ən yeni versiyasında tamamlamaq olar.',
+    'Дополнить исходы можно только в самой новой версии эксперимента.',
+  ],
+  'This account is not in this experiment version.': [
+    'Bu hesab eksperimentin bu versiyasında yoxdur.',
+    'Этого аккаунта нет в этой версии эксперимента.',
+  ],
+  'The account’s outcome window has not ended yet.': [
+    'Hesabın gözləmə müddəti hələ bitməyib.',
+    'Окно исхода этого аккаунта ещё не закончилось.',
+  ],
+  'The outcome of this account is already known.': [
+    'Bu hesabın nəticəsi artıq məlumdur.',
+    'Исход этого аккаунта уже известен.',
+  ],
   // --- how a call went, and what the customer said (V2.5, release 1) ---
   'We talked': ['Danışdıq', 'Поговорили'],
   'Asked to call back': ['Sonra zəng istədi', 'Просили перезвонить'],

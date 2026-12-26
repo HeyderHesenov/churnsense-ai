@@ -66,6 +66,7 @@ def capture(folder: Path) -> dict[str, Any]:
     version = f"/experiments/{pilot['experiment_id']}/versions/{pilot['version']}"
     trial_detail = get(f"/experiments/{pilot['experiment_id']}")
     analysis = get(f"{version}/analysis", as_of=today)
+    not_known = get(f"{version}/accounts-without-outcome", page_size=6)
     # The pilot's enrollment ended in October, so it offers no account; the eligible list is
     # that of a revision enrolling today, as the page shows it for an open version.
     design = {k: v for k, v in pilot.items() if k not in {"experiment_id", "version", "created"}}
@@ -101,6 +102,13 @@ def capture(folder: Path) -> dict[str, Any]:
         "analysis": analysis,
         "facts": get("/outcomes", page_size=3),
         "links": get("/task-outcome-links"),
+        "notKnown": not_known,
+        "smallest": get(
+            "/smallest-difference",
+            enrollment_start=today,
+            outcome_window_days=pilot["outcome_window_days"],
+            control_percent=50,
+        ),
     }
 
 
