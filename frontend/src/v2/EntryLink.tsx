@@ -64,11 +64,6 @@ export function V2EntryLink({
   );
 }
 
-const WAYS_OUT = [
-  { path: V2_START, label: 'Back to SaaS workspace', icon: 'arrowLeft' },
-  { path: V2_ABOUT, label: COPY.footLink, icon: 'info' },
-] as const;
-
 function WaysOut({
   expanded,
   onFollow,
@@ -76,10 +71,15 @@ function WaysOut({
   expanded: boolean;
   onFollow: (() => void) | undefined;
 }) {
+  // In here, not beside the function: a default build keeps what a module reads as it loads.
+  const ways = [
+    { path: V2_START, label: 'Back to SaaS workspace', icon: 'arrowLeft' },
+    { path: V2_ABOUT, label: COPY.footLink, icon: 'info' },
+  ] as const;
   return (
     <div role="group" aria-label={t('SaaS workspace')} className={styles.navGroup}>
       <div role="separator" aria-hidden="true" className={styles.v2Rule} />
-      {WAYS_OUT.map(({ path, label, icon }) => {
+      {ways.map(({ path, label, icon }) => {
         const Icon = icons[icon];
         return (
           <Link
