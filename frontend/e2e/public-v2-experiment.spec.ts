@@ -4,7 +4,7 @@
  * the arm until one rate is left, the first record still readable, and what a new design
  * could show. The figures are those the design was accepted with, on the scenario's date.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 import {
@@ -225,6 +225,37 @@ test('a new design says which difference would probably not show', async ({ page
   expect([none.expected, none.smallest_points]).toEqual([null, null]);
   await expect(said).toHaveCount(0); // no window of that length has ended: nothing is said
 });
+
+for (const width of [1440, 375] as const) {
+  test(`a late answer moves nothing under a hand, ${String(width)} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await visit(page);
+    const asked: string[] = [];
+    await page.route(/\/(smallest-difference|accounts-without-outcome)\?/, async (route) => {
+      asked.push(new URL(route.request().url()).pathname.split('/').at(-1) ?? '');
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.fallback();
+    });
+    const top = (place: Locator) =>
+      place.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+
+    await opener(page).click();
+    const close = page.getByRole('button', { name: 'Close the list' });
+    await expect(page.getByText('Loading the accounts…')).toBeAttached();
+    const [button, said] = [await top(close), page.getByText(/^5 accounts without/)];
+    const words = await top(said);
+    await expect(list(page).getByRole('listitem')).toHaveCount(5);
+    expect([await top(close), await top(said)]).toEqual([button, words]);
+
+    await page.getByText('Declare a new experiment').click();
+    await expect(page.getByText('Working out what this design can show…')).toBeAttached();
+    const name = page.getByLabel('Name', { exact: true }).last();
+    const field = await top(name);
+    await expect(page.getByText(/will probably not show/)).toBeVisible();
+    expect(await top(name)).toBe(field);
+    expect(asked.sort()).toEqual(['accounts-without-outcome', 'smallest-difference']);
+  });
+}
 
 test('a language chosen meanwhile keeps the list, the account and what was typed', async ({
   page,

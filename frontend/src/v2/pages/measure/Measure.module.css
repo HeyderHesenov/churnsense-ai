@@ -19,8 +19,10 @@
   outline-offset: 2px;
   border-radius: var(--radius-8);
 }
-/* Above the fields of a design: as far from them as they are from each other. */
+/* Above the fields of a design: as far from them as they are from each other, and as high
+   while it is worked out as it is then, so the fields do not move under a hand. */
 .plan {
+  min-height: 63px;
   margin-bottom: 14px;
 }
 .small {
@@ -124,6 +126,9 @@
   color: var(--critical-ink);
 }
 @media (max-width: 600px) {
+  .plan {
+    min-height: 210px;
+  }
   .notKnown li {
     grid-template-columns: minmax(0, 1fr);
   }
