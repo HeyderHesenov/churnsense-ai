@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, readEnded, settled, test } from './fixtures';
 import { ask, plus, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
@@ -60,25 +60,14 @@ async function free(page: Page, wanted: (row: Row) => boolean, count: number): P
   return found;
 }
 
-/** The page's next read of ``task``; with ``saved``, the first one after a change of it. */
-const readOf = (page: Page, task: string, { saved = false } = {}) => {
-  let awaited = !saved;
-  return page.waitForResponse((answer) => {
-    if (answer.request().method() === 'POST') awaited = true;
-    else return awaited && new URL(answer.url()).pathname === `${W}/tasks/${task}`;
-    return false;
-  });
-};
-
 async function work(page: Page, task: string): Promise<void> {
   await page.goto(`/v2/actions/task?id=${task}`);
   await settled(page);
+  await press(page, 'Start work');
+  await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
   // The task is read again after the move. A person's next press comes long after that; this
   // one's would make the page cancel the read and send it anew.
-  const read = readOf(page, task, { saved: true });
-  await press(page, 'Start work');
-  await (await read).finished();
-  await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
+  await readEnded(page, `${W}/tasks/${task}`);
 }
 
 test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
@@ -192,7 +181,6 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   const address = (await line(a).getByRole('link').getAttribute('href')) ?? '';
   const nextA = new URL(address, page.url()).searchParams.get('id') ?? '';
   expect(nextA).not.toBe(taskA);
-  const before = readOf(page, taskA); // the page of the new task reads the talk's own as well
   await line(a).getByRole('link').click();
   await expect(step(page).getByRole('heading')).toHaveText('Approved, ready to call');
   await expect(page.locator('main')).toContainText(`Next call ${written(monday)}`);
@@ -201,7 +189,6 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   await expect(history.first()).toContainText('moved it from Proposed to Approved');
   await expect(history.nth(1)).toContainText('assigned it to Demo CSM 1');
   await expect(history.last()).toContainText('planned the next call');
-  await (await before).finished();
   await page.getByRole('link', { name: `Last time, ${on}: We talked · Not sure yet` }).click();
   await expect(page).toHaveURL(`/v2/actions/task?id=${taskA}`);
   await expect(step(page)).toContainText('We talked · Not sure yet');

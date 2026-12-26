@@ -5,6 +5,7 @@
  */
 import { expect, type BrowserContext, type Cookie, type Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
+import { readEnded } from './fixtures';
 
 /** The anonymous session's cookie (src/churnsense/workspace/public_sessions.py). */
 export const COOKIE = '__Host-churnsense-v2';
@@ -88,23 +89,23 @@ export async function localWords(page: Page): Promise<string[]> {
 export type Schemas = components['schemas'];
 
 /**
- * ``path``'s answer, with the visitor's session. A read is not one of the page's requests: right
- * after a save the page may be asking the same, and the guard would call one of them a repeat.
+ * ``path``'s answer, asked by the page itself: with its visitor's session. A read comes after
+ * the page's own read of the same, if one is under way.
  */
 export async function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
-  if (body === undefined) {
-    // Playwright's own message may name the request's headers, and the cookie is one of them.
-    const answer = await page.request.get(path).catch(() => null);
-    if (!answer?.ok()) throw new Error(`${String(answer?.status() ?? 'no answer')} for ${path}`);
-    return (await answer.json()) as T;
-  }
+  if (body === undefined) await readEnded(page, path);
   return page.evaluate(
     async ([path, body]) => {
-      const answer = await fetch(path, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const answer = await fetch(
+        path,
+        body === undefined
+          ? {}
+          : {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(body),
+            },
+      );
       if (!answer.ok) throw new Error(`${String(answer.status)} for ${path}`);
       return (await answer.json()) as unknown;
     },

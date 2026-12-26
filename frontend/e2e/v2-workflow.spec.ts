@@ -28,7 +28,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, readEnded, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
 
 /** Release 1 of V2.5 changes some words (src/app/words.ts); the run is told as its servers are. */
@@ -220,12 +220,16 @@ async function declare(page: Page, trials: Locator, name: string, days: string):
   return new URL(page.url()).searchParams.get('trial') ?? '';
 }
 
-/** A request from the page itself (its origin, its proxy), answered as status and text. */
+/**
+ * A request from the page itself (its origin, its proxy), answered as status and text; a read
+ * after the page's own read of the same.
+ */
 async function send(
   page: Page,
   path: string,
   body?: unknown,
 ): Promise<{ status: number; text: string }> {
+  if (body === undefined) await readEnded(page, `${W}${path}`);
   return page.evaluate(
     async ([url, json]) => {
       const answer = await fetch(url, {

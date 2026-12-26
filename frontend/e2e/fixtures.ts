@@ -180,6 +180,24 @@ export async function settled(page: Page): Promise<void> {
   await expect(page.locator('[role="status"] > [aria-hidden="true"]')).toHaveCount(0);
 }
 
+/** What the document each guarded page shows is reading at this moment. */
+const READING = new WeakMap<Page, Set<Request>>();
+
+/**
+ * Waits until ``page`` itself is no longer reading ``path`` (with its query), or anything of
+ * the API. After a save the page reads again at once. A test that then asks for the same, or
+ * saves again sooner than a person could, must come after those reads: the guard below would
+ * rightly call its request, or the page's new read, a repeat.
+ */
+export async function readEnded(page: Page, path?: string): Promise<void> {
+  const reading = () =>
+    [...(READING.get(page) ?? [])]
+      .map((request) => new URL(request.url()))
+      .map(({ pathname, search }) => pathname + search)
+      .filter((read) => (path === undefined ? read.startsWith('/api/') : read === path));
+  await expect.poll(reading, { message: `the page has read ${path ?? 'all'}` }).toEqual([]);
+}
+
 type Segments = components['schemas']['SegmentsResponse'];
 
 /** The suggested cross-tabs, in the order the patterns page offers them (src/pages/patterns/patterns.ts). */
@@ -259,6 +277,8 @@ export const test = base.extend<{ guard: Guard }>({
       const allowedCsp: string[] = [];
       const inFlight = new Map<string, number>();
       const keys = new WeakMap<Request, string>();
+      const reading = new Set<Request>();
+      READING.set(page, reading);
       // The V2 Preview runs on the Vite dev server, under StrictMode's double mount.
       const devServer = [V2_PROJECT, V2_WORKFLOW_PROJECT].includes(testInfo.project.name);
       // Per request: its repeats while in flight, and its copies the page cancelled.
@@ -303,6 +323,7 @@ export const test = base.extend<{ guard: Guard }>({
         if (frame !== page.mainFrame() || withoutHash(frame.url()) !== navigation) return;
         navigation = null;
         generation += 1;
+        reading.clear(); // the document before is gone, and how its reads ended may never be told
       });
       const responses = new ResponseBodies({
         document: () => generation,
@@ -328,8 +349,10 @@ export const test = base.extend<{ guard: Guard }>({
         }
         inFlight.set(counted, (inFlight.get(counted) ?? 0) + 1);
         keys.set(request, counted);
+        if (request.method() === 'GET') reading.add(request);
       });
       const settle = (request: Request) => {
+        reading.delete(request);
         const counted = keys.get(request);
         if (counted === undefined) return;
         keys.delete(request);

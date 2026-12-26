@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test, type Guard } from './fixtures';
+import { expect, readEnded, settled, test, type Guard } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -124,11 +124,13 @@ test.describe('with release 1 open', () => {
     await expect(said(page)).toHaveText('Approved.');
     await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('Approved, ready to call');
+    await readEnded(page);
     await page.keyboard.press('Tab');
     await expect(step(page).getByRole('button', { name: 'Start work' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
+    await readEnded(page);
     await page.keyboard.press('Tab');
     await expect(step(page).getByRole('button', { name: 'We talked' })).toBeFocused();
     await page.keyboard.press('Enter');
@@ -201,6 +203,36 @@ test.describe('with release 1 open', () => {
       `${W}/tasks/${task?.task_id ?? ''}`,
     );
     expect([kept.status, kept.due_date]).toEqual(['in_progress', task?.due_date]);
+  });
+
+  test('a test reads a task only after the page has, however late its answer is', async ({
+    page,
+  }) => {
+    const { in_progress: task } = await examples(page);
+    const day = plus(await today(page), 3);
+    await visit(page, task);
+    const path = `${W}/tasks/${task?.task_id ?? ''}`;
+    await page.route(
+      (url) => url.pathname === path,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.fallback();
+      },
+    );
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === path) sent.push(request.method());
+    });
+    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await step(page)
+      .getByLabel(/^Next call/)
+      .fill(day);
+    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await expect(said(page)).toContainText('Saved.');
+    // The page reads the task again after the save, once; the guard counts this one too.
+    const { task: kept } = await ask<Schemas['TaskDetail']>(page, path);
+    expect(kept.next_call_on).toBe(day);
+    expect(sent).toEqual(['GET', 'GET']);
   });
 
   test('the page says that the renewal comes before the call, and the day is accepted', async ({
@@ -371,7 +403,14 @@ test.describe('with release 1 open', () => {
         if (how === 'every request fails') return mend;
         await mend();
         await page.context().setOffline(true);
-        return () => page.context().setOffline(false);
+        return async () => {
+          // The page goes on with its reads as soon as it is online, and the next press, which
+          // is a person's, comes after them.
+          const resumed = page.waitForRequest((sent) => sent.url().includes(W));
+          await page.context().setOffline(false);
+          await resumed;
+          await readEnded(page);
+        };
       };
       const alert = step(page).getByRole('alert');
 
@@ -552,15 +591,27 @@ test.describe('with release 1 open', () => {
       const save = step(page).getByRole('button', { name: 'Save and plan the next call' });
       const plan = step(page).getByRole('button', { name: 'Plan the next call' });
       const alert = step(page).getByRole('alert');
+      let lost = 0;
+      page.on('requestfailed', (request) => {
+        if (request.method() === 'GET' && request.url().endsWith(`${W}/status`)) lost += 1;
+      });
+      /** The reads after a save have failed, and their one retry too: the page asks no more. */
+      const gaveUp = async (saves: number) => {
+        await expect.poll(() => lost).toBe(2 * saves);
+        await readEnded(page);
+      };
       await save.click();
       if (reads) {
         // Nothing can be read, so the whole of it is sent again: the talk is known, and the
         // next call is planned, its answer lost in its turn.
         await expect(alert).toContainText(LOST);
-        await page.waitForTimeout(2_000);
+        await gaveUp(1);
         await save.click();
         await expect(alert).toContainText(LOST);
-        await expect(step(page).getByLabel('Next call (optional)', { exact: true })).toHaveValue(chosen);
+        await expect(step(page).getByLabel('Next call (optional)', { exact: true })).toHaveValue(
+          chosen,
+        );
+        await gaveUp(2);
         restore();
         await plan.click();
       } else {
