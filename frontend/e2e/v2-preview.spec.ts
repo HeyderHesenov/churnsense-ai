@@ -64,7 +64,7 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
   await page.getByRole('link', { name: /^Data Hub/ }).click();
   await settled(page);
   await expect(page.getByText('Checked, not saved.')).toBeVisible();
-  await page.getByLabel('Choose a CSV file to check').setInputFiles({
+  await page.getByLabel('Choose a CSV file to check', { exact: true }).setInputFiles({
     name: 'accounts.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(CSV),

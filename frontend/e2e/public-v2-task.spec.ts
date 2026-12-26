@@ -15,6 +15,7 @@ import {
   rememberLanguage,
   sidewaysInside,
 } from './languages';
+import { late } from './late';
 import { wearsTheLook } from './look';
 import { ask, plus, propose, W, type Schemas } from './publicV2';
 
@@ -150,7 +151,7 @@ test.describe('with release 1 open', () => {
     await expect(step(page)).toContainText('A new price first.');
     await expect(step(page)).toContainText('This task is closed. Its record no longer changes.');
     await expect(step(page).getByRole('button')).toHaveText(['Plan the next call']);
-    await expect(page.locator('main').getByRole('combobox')).toHaveCount(0);
+    await expect(page.locator('main select, main [role="combobox"]')).toHaveCount(0);
   });
 
   test('"No answer" offers a day, needs one, and the task waits for it', async ({ page }) => {
@@ -164,7 +165,7 @@ test.describe('with release 1 open', () => {
     });
     await step(page).getByRole('button', { name: 'No answer' }).press('Enter');
     const save = step(page).getByRole('button', { name: 'Save this try' });
-    const next = step(page).getByLabel('Next call');
+    const next = step(page).getByLabel('Next call', { exact: true });
     await expect(next).toHaveValue(plus(day, 2)); // from a Saturday: Monday
     await next.fill('');
     await save.press('Enter');
@@ -215,11 +216,13 @@ test.describe('with release 1 open', () => {
     await visit(page, task);
     await step(page).getByRole('button', { name: 'Asked to call back' }).click();
     const renews = step(page).getByText(/^The renewal is on .*, before this call\.$/);
-    expect((await step(page).getByLabel('Next call').inputValue()) < renewal).toBe(true);
+    expect((await step(page).getByLabel('Next call', { exact: true }).inputValue()) < renewal).toBe(
+      true,
+    );
     await expect(step(page).getByText(/^The renewal is on/)).toHaveCount(0);
-    await step(page).getByLabel('Next call').fill(renewal);
+    await step(page).getByLabel('Next call', { exact: true }).fill(renewal);
     await expect(step(page).getByText(/, the day of this call\.$/)).toBeVisible();
-    await step(page).getByLabel('Next call').fill(plus(renewal, 1));
+    await step(page).getByLabel('Next call', { exact: true }).fill(plus(renewal, 1));
     await expect(renews).toBeVisible();
     await step(page).getByRole('button', { name: 'Save this try' }).click();
     await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
@@ -261,13 +264,7 @@ test.describe('with release 1 open', () => {
     );
     const address = '/v2/actions?sort=newest&status=proposed&page=2';
     // The block above the list answers last: the rows come with it, never before it.
-    await page.route(
-      (url) => url.searchParams.has('to_continue'),
-      async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 700));
-        await route.fallback();
-      },
-    );
+    await late(page, (url) => url.searchParams.has('to_continue'));
     await page.goto(address);
     await settled(page);
     const links = page.getByRole('table', { name: 'Retention tasks' }).getByRole('link');
@@ -349,10 +346,7 @@ test.describe('with release 1 open', () => {
     await step(page).getByRole('button', { name: 'Somebody is already in touch' }).click();
     // The list is read again after the task is closed. Until then the page has the list of
     // before, with this very task in it: "Next" never leads back to it.
-    await page.route(/\/tasks\?.*sort=call_day_asc/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.fallback();
-    });
+    await late(page, /\/tasks\?.*sort=call_day_asc/);
     await step(page)
       .getByRole('button', { name: /^(Dismiss|Cancel) the task$/ })
       .click();
@@ -401,14 +395,14 @@ test.describe('with release 1 open', () => {
       const day = plus(await today(page), 2);
       await step(page).getByRole('button', { name: 'Asked to call back' }).click();
       await words(page).fill('After lunch');
-      await step(page).getByLabel('Next call').fill(day);
+      await step(page).getByLabel('Next call', { exact: true }).fill(day);
       mend = await lose();
       const save = step(page).getByRole('button', { name: 'Save this try' });
       await save.click();
       await expect(alert).toContainText('No answer came back, so this may already be saved.');
       await page.waitForTimeout(2_000);
       await expect(words(page)).toHaveValue('After lunch');
-      await expect(step(page).getByLabel('Next call')).toHaveValue(day);
+      await expect(step(page).getByLabel('Next call', { exact: true })).toHaveValue(day);
       await mend();
       await save.click();
       await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
@@ -553,7 +547,7 @@ test.describe('with release 1 open', () => {
       await visit(page, working);
       await step(page).getByRole('button', { name: 'We talked' }).click();
       await step(page).getByRole('button', { name: 'Not sure yet' }).click();
-      await step(page).getByLabel('Next call').fill(chosen);
+      await step(page).getByLabel('Next call', { exact: true }).fill(chosen);
       const restore = await loseAnswers(page, guard, /\/(calls|next-call)$/, { times: 2, reads });
       const save = step(page).getByRole('button', { name: 'Save and plan the next call' });
       const plan = step(page).getByRole('button', { name: 'Plan the next call' });
@@ -566,14 +560,14 @@ test.describe('with release 1 open', () => {
         await page.waitForTimeout(2_000);
         await save.click();
         await expect(alert).toContainText(LOST);
-        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        await expect(step(page).getByLabel('Next call', { exact: true })).toHaveValue(chosen);
         restore();
         await plan.click();
       } else {
         // The page reads the task again: the talk is there, its next call is not.
         await expect(said(page)).toHaveText('The talk is saved. Its next call is not planned yet.');
         await expect(alert).toHaveCount(0);
-        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        await expect(step(page).getByLabel('Next call', { exact: true })).toHaveValue(chosen);
         await expect(tries(page)).toHaveCount(1);
         await plan.click();
       }
@@ -857,7 +851,7 @@ test.describe('with release 1 open', () => {
       await expect(step(page).getByRole('alert')).toBeVisible();
       await look('a talk, without what was said');
       await step(page).getByRole('group').nth(1).getByRole('button').nth(2).click();
-      await expect(step(page).getByRole('combobox')).toBeVisible();
+      await expect(step(page).locator('select')).toBeVisible();
       await look('a talk, with its next call');
       await save();
       await expect(said(page)).toBeFocused();

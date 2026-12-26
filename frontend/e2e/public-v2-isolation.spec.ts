@@ -164,7 +164,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await expect(b.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
 
     // B changes its own date: A's does not move with it.
-    await b.page.getByLabel('Move the date forward').selectOption('1');
+    await b.page.getByLabel('Move the date forward', { exact: true }).selectOption('1');
     await b.page.getByRole('button', { name: 'Move forward' }).click();
     await expect.poll(() => today(b)).not.toBe(start);
     const movedB = await today(b);

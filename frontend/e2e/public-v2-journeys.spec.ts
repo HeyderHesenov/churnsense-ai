@@ -222,7 +222,9 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   await press(page, 'We talked');
   await press(page, 'Plans to leave');
   await expect(day(page)).toHaveValue(/^\d{4}-\d\d-\d\d$/);
-  await expect(step(page).getByLabel('Who calls')).toHaveValue(assignees[2]?.member_id ?? '');
+  await expect(step(page).getByLabel('Who calls', { exact: true })).toHaveValue(
+    assignees[2]?.member_id ?? '',
+  );
   await press(page, 'Save and plan the next call');
   await expect(step(page).getByRole('link', { name: /^Next call: / })).toContainText(
     'Demo account manager',

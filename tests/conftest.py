@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -254,13 +255,28 @@ def _synthetic_ledger(tmp_path_factory, monkeypatch_session) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def _open_ledger(_synthetic_ledger: Path) -> None:
-    """Every test starts with nothing released."""
+def _open_ledger(_synthetic_ledger: Path) -> Iterator[None]:
+    """Every test starts with nothing released, and leaves nothing released behind: the next
+    file's module-scoped fixtures are built before its first test starts."""
     from churnsense.evaluation import release
 
-    for leftover in _synthetic_ledger.parent.glob(".*"):
-        leftover.unlink()
-    _synthetic_ledger.write_text(release.open_ledger_text())
+    def reopen() -> None:
+        for leftover in _synthetic_ledger.parent.glob(".*"):
+            leftover.unlink()
+        _synthetic_ledger.write_text(release.open_ledger_text())
+
+    reopen()
+    yield
+    reopen()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _service_forgets(_api_guards) -> Iterator[None]:
+    """No file starts with the model and the book another file's service has loaded."""
+    from churnsense.api import state
+
+    yield
+    state.reset()
 
 
 @pytest.fixture

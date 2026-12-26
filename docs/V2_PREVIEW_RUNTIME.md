@@ -107,7 +107,7 @@ The default ports (8010 and 5180) differ from those of `make api` (8000) and
 
 | Message | What to do |
 |---|---|
-| `The V2 Preview runs on .venv: run make setup first.` | `make setup` |
+| `No .venv in this folder: run make setup first …` | `make setup` |
 | `node is not on PATH` / `Node is v…, and the front end needs ^22.12.0` | Install Node 22 (`frontend/.nvmrc`) |
 | `the front end is not installed` / `package-lock.json is newer than the installed packages` | `make frontend-install` |
 | `… sets deployment.mode to public_demo` | `unset CHURNSENSE_CONFIG` |

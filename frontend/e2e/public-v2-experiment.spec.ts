@@ -16,8 +16,9 @@ import {
   rememberLanguage,
   sidewaysInside,
 } from './languages';
+import { late } from './late';
 import { wearsTheLook } from './look';
-import { ask, W, type Schemas } from './publicV2';
+import { ask, count, recordApi, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
@@ -50,7 +51,7 @@ async function visit(page: Page, address = '/v2/measure'): Promise<void> {
 async function record(page: Page, account: string, mrr: string | null): Promise<void> {
   const row = list(page).getByRole('listitem').filter({ hasText: account });
   await row.getByRole('button', { name: mrr === null ? /^Churned/ : /^Retained/ }).click();
-  if (mrr !== null) await row.getByRole('textbox').fill(mrr);
+  if (mrr !== null) await row.getByRole('textbox', { name: /MRR/ }).fill(mrr);
   await row.getByRole('button', { name: /^Save as/ }).click();
   await expect(row).toHaveCount(0);
 }
@@ -152,7 +153,7 @@ test('the keyboard is enough, and focus is never lost', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(list(page).getByRole('button').first()).toBeFocused();
   await page.keyboard.press('Enter');
-  const field = list(page).getByRole('textbox');
+  const field = list(page).getByRole('textbox', { name: /MRR/ });
   await expect(field).toBeFocused();
   await page.keyboard.press('Enter'); // nothing written yet: said, and nothing sent
   await expect(page.getByText('Write an amount above zero, with a point: 1250.50.')).toBeVisible();
@@ -210,17 +211,17 @@ test('a new design says which difference would probably not show', async ({ page
   await expect(said).toContainText('9.8% of customers left. That window is Oct 1, 2026');
   await told(
     await answered('enrollment_start=2026-11-01&outcome_window_days=30&control_percent=50', () =>
-      page.getByLabel('Enrollment starts').last().fill('2026-11-01'),
+      page.getByLabel('Enrollment starts', { exact: true }).last().fill('2026-11-01'),
     ),
   );
   await told(
     await answered('enrollment_start=2026-11-01&outcome_window_days=30&control_percent=30', () =>
-      page.getByLabel('Control share').last().selectOption('30'),
+      page.getByLabel('Control share', { exact: true }).last().selectOption('30'),
     ),
   );
   const none = await answered(
     'enrollment_start=2026-11-01&outcome_window_days=90&control_percent=30',
-    () => page.getByLabel('Outcome window, days').last().fill('90'),
+    () => page.getByLabel('Outcome window, days', { exact: true }).last().fill('90'),
   );
   expect([none.expected, none.smallest_points]).toEqual([null, null]);
   await expect(said).toHaveCount(0); // no window of that length has ended: nothing is said
@@ -230,12 +231,8 @@ for (const width of [1440, 375] as const) {
   test(`a late answer moves nothing under a hand, ${String(width)} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await visit(page);
-    const asked: string[] = [];
-    await page.route(/\/(smallest-difference|accounts-without-outcome)\?/, async (route) => {
-      asked.push(new URL(route.request().url()).pathname.split('/').at(-1) ?? '');
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.fallback();
-    });
+    const sent = recordApi(page);
+    await late(page, /\/(smallest-difference|accounts-without-outcome)\?/);
     const top = (place: Locator) =>
       place.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
 
@@ -253,7 +250,9 @@ for (const width of [1440, 375] as const) {
     const field = await top(name);
     await expect(page.getByText(/will probably not show/)).toBeVisible();
     expect(await top(name)).toBe(field);
-    expect(asked.sort()).toEqual(['accounts-without-outcome', 'smallest-difference']);
+    for (const read of [/\/smallest-difference$/, /\/accounts-without-outcome$/]) {
+      expect(count(sent, 'GET', read)).toBe(1);
+    }
   });
 }
 
@@ -266,11 +265,11 @@ test('a language chosen meanwhile keeps the list, the account and what was typed
     .getByRole('button', { name: /^Retained/ })
     .nth(2)
     .click();
-  await list(page).getByRole('textbox').fill('77.70');
+  await list(page).getByRole('textbox', { name: /MRR/ }).fill('77.70');
   await chooseLanguage(page, 'az');
   const field = page
     .getByRole('list', { name: 'Nəticəsi bilinməyən hesablar' })
-    .getByRole('textbox');
+    .getByRole('textbox', { name: /MRR/ });
   await expect(field).toHaveValue('77.70');
   await expect(page.getByText('73,6–78,9%')).toBeVisible();
 });

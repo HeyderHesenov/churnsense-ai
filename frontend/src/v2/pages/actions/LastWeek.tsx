@@ -170,12 +170,14 @@ export function LastWeek({
             )}
           </Card>
         ))}
-      <p className={f.afterWeek}>
-        {t('This is what customers said. Who really stayed is seen later.')}{' '}
-        <Link to="/v2/measure" className={styles.link}>
-          {t('See the outcomes in Measure')} <span aria-hidden="true">→</span>
-        </Link>
-      </p>
+      {!loading && (
+        <p className={f.afterWeek}>
+          {t('This is what customers said. Who really stayed is seen later.')}{' '}
+          <Link to="/v2/measure" className={styles.link}>
+            {t('See the outcomes in Measure')} <span aria-hidden="true">→</span>
+          </Link>
+        </p>
+      )}
     </>
   );
 }

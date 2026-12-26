@@ -8,9 +8,11 @@
 PYTHON ?= python3
 MIN_PYTHON := 3.12
 
-PY := .venv/bin/python
-PIP := $(PY) -m pip
-UV := .venv/bin/uv
+# Every target that needs .venv reaches it through VENV: without one, make stops with this
+# line before it runs anything of that target. A new git worktree has none of its own.
+VENV = $(if $(shell test -x .venv/bin/python && echo yes),.venv,$(error No .venv in this folder: run make setup first (make worktree gives a new worktree its own)))
+PY = $(VENV)/bin/python
+UV = $(VENV)/bin/uv
 RUNTIME := .venv-runtime
 
 # Ports for `make app` and `make api`. Override when another server already
@@ -23,7 +25,7 @@ V2_API_PORT ?= 8010
 V2_WEB_PORT ?= 5180
 
 .DEFAULT_GOAL := help
-.PHONY: help setup setup-runtime check-python lock sbom data eda train explain demo-data dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
+.PHONY: help setup worktree needs-venv setup-runtime check-python lock sbom data eda train explain demo-data dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
 
 help:  ## Show the available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -34,9 +36,24 @@ help:  ## Show the available targets
 # setuptools and wheel the dev lock pins, rather than from an unhashed download.
 setup: check-python  ## Create .venv from the hashed dev lock (requirements-dev.txt: runtime + dev and notebook tools)
 	$(PYTHON) -m venv .venv
-	$(PIP) install --require-hashes -r requirements-dev.txt
-	$(PIP) install -e . --no-deps --no-build-isolation
+	.venv/bin/python -m pip install --require-hashes -r requirements-dev.txt
+	.venv/bin/python -m pip install -e . --no-deps --no-build-isolation
 	@echo "Done. Next: make data"
+
+# A worktree shares the repository and nothing that is installed. This one is ready to work in:
+# a branch of its own, .venv from the lock and the front end's packages from theirs.
+WORKTREE_DIR = $(or $(DIR),$(CURDIR)-$(subst /,-,$(BRANCH)))
+FROM ?= origin/main
+
+worktree: check-python  ## Add a git worktree with its own .venv and node_modules (BRANCH=<new branch> [DIR=<folder>] [FROM=origin/main])
+	@test -n "$(BRANCH)" || { echo "Name the new branch: make worktree BRANCH=feature/name [DIR=<folder>]"; exit 1; }
+	git fetch --quiet origin
+	git worktree add --no-track -b "$(BRANCH)" "$(WORKTREE_DIR)" "$(FROM)"
+	$(MAKE) -C "$(WORKTREE_DIR)" setup frontend-install
+	@echo "Ready: $(WORKTREE_DIR)"
+
+needs-venv:
+	@: $(VENV)
 
 # What the pipeline, the API and the dashboard need and nothing else; the
 # environment `make sbom` describes. Recreated each time so nothing stale stays.
@@ -71,7 +88,7 @@ check-python:  ## Verify $(PYTHON) is new enough and the platform is one the loc
 # environments, pinned and hashed. Existing pins are kept; move one with
 # `make lock LOCK_ARGS="--upgrade-package pandas"`. The runtime lock goes first
 # because requirements-dev.in is constrained by it.
-LOCK := $(UV) pip compile --quiet --universal --generate-hashes --python-version $(MIN_PYTHON)
+LOCK = $(UV) pip compile --quiet --universal --generate-hashes --python-version $(MIN_PYTHON)
 
 lock:  ## Resolve requirements*.in into the hashed locks requirements.txt and requirements-dev.txt
 	$(LOCK) $(LOCK_ARGS) requirements.in -o requirements.txt
@@ -80,7 +97,7 @@ lock:  ## Resolve requirements*.in into the hashed locks requirements.txt and re
 
 # CycloneDX JSON of the runtime environment, reproducible (no timestamp or
 # random serial) and schema-validated as it is written. CI keeps one per run.
-sbom: setup-runtime  ## Write sbom.cdx.json, a CycloneDX SBOM of the runtime lock
+sbom: needs-venv setup-runtime  ## Write sbom.cdx.json, a CycloneDX SBOM of the runtime lock
 	$(PY) -m cyclonedx_py environment --pyproject pyproject.toml --mc-type application \
 	  --output-reproducible --output-format JSON --output-file sbom.cdx.json $(RUNTIME)/bin/python
 
@@ -141,12 +158,12 @@ audit:  ## Check installed dependencies for known vulnerabilities
 # Both servers bind to loopback: neither has authentication, and Streamlit
 # otherwise listens on every interface, i.e. to anyone on the same network.
 app:  ## Launch the Streamlit dashboard
-	.venv/bin/streamlit run app/streamlit_app.py --server.address 127.0.0.1 --server.port $(APP_PORT)
+	$(VENV)/bin/streamlit run app/streamlit_app.py --server.address 127.0.0.1 --server.port $(APP_PORT)
 
 # --no-proxy-headers: the API's loopback check reads the connection's own peer,
 # never an address a forwarding header claims.
 api:  ## Launch the FastAPI service
-	.venv/bin/uvicorn churnsense.api.main:app --host 127.0.0.1 --port $(API_PORT) --reload --no-proxy-headers
+	$(VENV)/bin/uvicorn churnsense.api.main:app --host 127.0.0.1 --port $(API_PORT) --reload --no-proxy-headers
 
 # The front end. npm ci installs exactly frontend/package-lock.json (it never
 # rewrites it) and leaves node_modules/.package-lock.json behind, so the file
@@ -170,14 +187,11 @@ frontend-test: $(FRONTEND_DEPS)  ## Type-check, lint, format-check and unit-test
 # what is missing is reported with the command that installs it.
 V2_PREVIEW = $(PY) scripts/v2_preview.py
 V2_PORTS = --api-port $(V2_API_PORT) --web-port $(V2_WEB_PORT)
-NEEDS_VENV = @test -x $(PY) || { echo "The V2 Preview runs on .venv: run make setup first."; exit 1; }
 
 v2-preview:  ## Start the local V2 Preview: the API and the Vite dev server (Ctrl+C stops both)
-	$(NEEDS_VENV)
 	@$(V2_PREVIEW) dev $(V2_PORTS)
 
 v2-preview-api:  ## Start only the local V2 Preview's API, for v2-preview-serve
-	$(NEEDS_VENV)
 	@$(V2_PREVIEW) api $(V2_PORTS)
 
 # Drops the workflow's tasks, outcomes and experiments and writes the demo scenario
@@ -185,36 +199,30 @@ v2-preview-api:  ## Start only the local V2 Preview's API, for v2-preview-serve
 # without CONFIRM=<that file's exact path, as printed> it only reads what the file holds,
 # changing nothing. Never run by another target.
 v2-preview-reset:  ## Reset the local V2 workflow file to its demo scenario (CONFIRM=<its path>)
-	$(NEEDS_VENV)
 	@$(PY) scripts/v2_workflow_reset.py $(if $(CONFIRM),--confirm "$$CONFIRM",)
 
 # A whole, checked, owner-only copy of the same file, in backups/ beside it (also the export).
 v2-preview-backup:  ## Keep a copy of the local V2 workflow file, beside it in backups/
-	$(NEEDS_VENV)
 	@$(PY) scripts/v2_workflow_backup.py
 
 # Without COPY it lists the kept copies; without CONFIRM=<the file's path> it changes nothing.
 # Confirmed, it keeps a copy of the file as it is, then puts COPY back.
 v2-preview-restore:  ## Put a kept copy back (COPY=<the copy> CONFIRM=<the file's path>)
-	$(NEEDS_VENV)
 	@$(PY) scripts/v2_workflow_backup.py $(if $(COPY),--restore "$$COPY",--list) $(if $(CONFIRM),--confirm "$$CONFIRM",)
 
 # Into build/v2-preview, never frontend/dist; frontend/vite.config.ts refuses any other pairing.
 v2-preview-build:  ## Build the front end with the V2 Preview on, into build/v2-preview
-	$(NEEDS_VENV)
 	@$(V2_PREVIEW) check
 	cd frontend && npm run build:v2-preview
 
 v2-preview-serve:  ## Serve build/v2-preview locally; needs v2-preview-api running beside it
-	$(NEEDS_VENV)
 	@$(V2_PREVIEW) serve $(V2_PORTS)
 
 # The built app against scripts/e2e_server.py: a synthetic book, model and SHAP
 # cache in a temporary folder; nothing under data/, artifacts/ or reports/ is
 # read or written. Chromium is installed once with
 # `cd frontend && npx --no-install playwright install chromium`.
-e2e: frontend v2-preview-build  ## Browser tests of the built app against a synthetic book and model
-	@test -x $(PY) || { echo "The e2e server runs on .venv: run make setup first."; exit 1; }
+e2e: needs-venv frontend v2-preview-build  ## Browser tests of the built app against a synthetic book and model
 	cd frontend && npx --no-install playwright test
 
 clean:  ## Remove generated artifacts, reports and caches (raw data is kept)

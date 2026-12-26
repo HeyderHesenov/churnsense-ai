@@ -152,7 +152,7 @@ test('B: the stateless pages work without a session, and start none', async ({
   await settled(page);
   await expect(page.getByText('Use synthetic or test files only')).toBeVisible();
   const csv = `account_external_id,as_of_date,status,mrr,currency\n${missing},2026-10-31,active,10.50,USD\n`;
-  await page.getByLabel('Choose a CSV file to check').setInputFiles({
+  await page.getByLabel('Choose a CSV file to check', { exact: true }).setInputFiles({
     name: 'synthetic-accounts.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(csv),

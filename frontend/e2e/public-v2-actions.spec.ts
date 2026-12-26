@@ -31,7 +31,7 @@ const statuses = (page: Page) =>
     .allInnerTexts();
 
 async function move(page: Page, days: number): Promise<void> {
-  await page.getByLabel('Move the date forward').selectOption(String(days));
+  await page.getByLabel('Move the date forward', { exact: true }).selectOption(String(days));
   await page.getByRole('button', { name: 'Move forward' }).click();
 }
 
@@ -81,7 +81,7 @@ test('one person’s tasks, the finished on demand and the newest first keep to 
   await expect(page.getByRole('button', { name: 'Hide finished tasks' })).toBeFocused();
 
   const person = 'Demo CSM 1 (fictional)';
-  await page.getByLabel('Assignee').selectOption({ label: person });
+  await page.getByLabel('Assignee', { exact: true }).selectOption({ label: person });
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).filter({ hasText: person })).toHaveCount(3);
   await expect(finished.locator('tbody tr')).toHaveCount(2);
@@ -90,7 +90,7 @@ test('one person’s tasks, the finished on demand and the newest first keep to 
   await expect(rows(page)).toHaveCount(3);
   await expect(finished.locator('tbody tr')).toHaveCount(2);
 
-  await page.getByLabel('Assignee').selectOption({ label: 'Everyone' });
+  await page.getByLabel('Assignee', { exact: true }).selectOption({ label: 'Everyone' });
   await page.getByRole('button', { name: 'Newest first' }).click();
   await expect(rows(page)).toHaveCount(16);
   await expect(finished).toHaveCount(0);

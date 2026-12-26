@@ -254,6 +254,9 @@ V2 preview, which needs no dataset and no model ([runtime guide](docs/V2_PREVIEW
 make frontend-install && make v2-preview   # → http://127.0.0.1:5180/v2, Ctrl+C stops it
 ```
 
+Another branch beside this one: `make worktree BRANCH=feature/name` adds a git worktree and installs its
+own `.venv` and `node_modules`. Without a `.venv`, every target that needs one says so and stops.
+
 Checks: `make test`, `make lint`, `make frontend-test`, `make e2e`, `make audit` (`make help`).
 
 ## The ML pipeline
