@@ -30,14 +30,22 @@ export function SmallestDifference({
   );
   if (!complete) return null;
   if (found.isPending) {
-    return <Skeleton label={t('Working out what this design can show…')} rows={1} rowHeight={42} />;
+    return (
+      <div className={styles.plan}>
+        <Skeleton label={t('Working out what this design can show…')} rows={1} rowHeight={42} />
+      </div>
+    );
   }
   const answer = found.data;
   // An answer that could not be read says nothing: the form declares without it.
   if (!answer?.expected || answer.expected.churned === 0 || answer.accounts === 0) return null;
   const { expected, query, smallest_points: points } = answer;
   return (
-    <p className={styles.say} aria-live="polite" aria-busy={found.isPlaceholderData}>
+    <p
+      className={`${styles.say} ${styles.plan}`}
+      aria-live="polite"
+      aria-busy={found.isPlaceholderData}
+    >
       <strong>
         {points === null
           ? t('Even if nobody in the treatment arm left, the difference would probably not show.')

@@ -19,6 +19,10 @@
   outline-offset: 2px;
   border-radius: var(--radius-8);
 }
+/* Above the fields of a design: as far from them as they are from each other. */
+.plan {
+  margin-bottom: 14px;
+}
 .small {
   margin: 0;
   font-size: var(--type-12);
@@ -34,6 +38,13 @@
   display: block;
   font-size: var(--type-12);
   color: var(--muted);
+}
+@media (max-width: 760px) {
+  /* On a card the account's ID keeps its own line beside it. */
+  .first {
+    max-width: 20ch;
+    margin-left: auto;
+  }
 }
 
 .notKnown {
