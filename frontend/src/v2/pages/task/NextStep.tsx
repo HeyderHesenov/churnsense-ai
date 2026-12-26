@@ -5,6 +5,7 @@
  * next open task.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ApiError } from '../../../api/client';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Surface';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
@@ -49,6 +50,10 @@ const TITLE: Partial<Record<TaskStatus, string>> = {
   approved: 'Approved, ready to call',
 };
 
+/** Whether the API says that this call was already written once, with other content. */
+const earlierSaved = (error: unknown) =>
+  error instanceof ApiError && error.code === 'request_id_reused';
+
 /** Reasons given often: before anybody agreed to the task, after several calls, and between. */
 function commonReasons({ task, tries }: TaskDetail): readonly string[] {
   if (task.status === 'proposed') return ['Planned by mistake', 'Somebody is already in touch'];
@@ -74,13 +79,18 @@ export function NextStep({
   const plan = usePlanNextCall();
   const pending = move.isPending || call.isPending || plan.isPending;
   /**
-   * The ID of each save that has not been answered yet, by its content: sent again as it was,
-   * it is the same save, which the API writes once; with anything changed it is another.
-   * They last as long as the form they were sent from: opened again, it starts another save,
-   * also one that says the same.
+   * The ID of each save that has not been answered yet. Sent again as it was, it is the same
+   * save, which the API writes once. A next call is another save with anything changed; a call
+   * keeps its ID also when the form was changed, since nobody knows whether the first one was
+   * written: if it was, the API refuses the changed one, and the person reads that, instead
+   * of one call standing as two tries. They last as long as the form they were sent from:
+   * opened again, it starts another save, also one that says the same.
    */
   const unsettled = useRef(new Map<string, string>());
-  const keyOf = (content: CallAnswer | NextCallPlan) => JSON.stringify([task.task_id, content]);
+  /** The answer whose save was lost: chosen anew, it is a form opened again. */
+  const lost = useRef<CallResult | null>(null);
+  const keyOf = (content: CallAnswer | NextCallPlan) =>
+    JSON.stringify([task.task_id, 'result' in content ? 'call' : content]);
   const withId = <C extends CallAnswer | NextCallPlan>(content: C): C => {
     const key = keyOf(content);
     const id = unsettled.current.get(key) ?? crypto.randomUUID();
@@ -176,6 +186,7 @@ export function NextStep({
       {
         onSuccess: ({ refused }) => {
           settled(made);
+          lost.current = null;
           if (next && !refused) settled(asked(next));
           setDone(made.result === 'talked' ? 'completed' : { back: made.next_call_on ?? '' });
           setAnswer(null);
@@ -184,7 +195,10 @@ export function NextStep({
           setPlanning(refused ? next : null);
           send(refused ? 'problem' : 'message');
         },
-        onError: () => {
+        onError: (failed) => {
+          if (unanswered(failed)) lost.current ??= made.result;
+          // The earlier try is saved and stands above: pressed again, this is another call.
+          else if (earlierSaved(failed)) settled(made);
           // Should the talk turn out to be saved, the next call was never asked for: it waits.
           setPlanning(next);
           send('problem');
@@ -259,7 +273,11 @@ export function NextStep({
                 answer={answer}
                 onAnswer={(to) => {
                   clear();
-                  unsettled.current.clear();
+                  // Another answer in the same form may still be about the same call.
+                  if (to === null || to === lost.current) {
+                    unsettled.current.clear();
+                    lost.current = null;
+                  }
                   setAnswer(to);
                 }}
                 today={today}
@@ -326,6 +344,10 @@ export function NextStep({
           {move.error === null && unanswered(error) ? (
             t(
               'No answer came back, so this may already be saved. Save it again: the same call is never written twice.',
+            )
+          ) : earlierSaved(call.error) ? (
+            t(
+              'Your earlier save went through, so the changed one was not saved. Read the last try above. Save again only if this was another call.',
             )
           ) : (
             <WorkflowRefusal error={error} />

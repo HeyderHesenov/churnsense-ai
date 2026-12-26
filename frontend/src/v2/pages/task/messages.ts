@@ -27,6 +27,11 @@ export const TASK: Messages = {
       'Cavab gəlmədi, ona görə bu artıq yazılmış ola bilər. Yenidən yadda saxlayın: eyni zəng iki dəfə yazılmır.',
       'Ответ не пришёл, поэтому запись, возможно, уже сделана. Сохраните ещё раз: один и тот же звонок не записывается дважды.',
     ],
+  'Your earlier save went through, so the changed one was not saved. Read the last try above. Save again only if this was another call.':
+    [
+      'Əvvəlki cəhdiniz yazılıb, ona görə dəyişdirilmiş forma yazılmadı. Yuxarıda sonuncu cəhdə baxın. Yalnız bu, başqa zəng idisə, yenidən yadda saxlayın.',
+      'Предыдущая запись сохранилась, поэтому изменённая не записана. Посмотрите последнюю попытку выше. Сохраняйте ещё раз, только если это был другой звонок.',
+    ],
   'The talk is saved. Its next call is not planned yet.': [
     'Danışıq yazılıb. Növbəti zəng hələ planlaşdırılmayıb.',
     'Разговор записан. Следующий звонок ещё не запланирован.',
