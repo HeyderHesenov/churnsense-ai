@@ -317,7 +317,7 @@ describe('a corrected outcome', () => {
 });
 
 describe('what a design can show, before it is declared', () => {
-  const sentence = () => screen.queryByText(/will probably not show/);
+  const sentence = () => screen.queryByText(/(will|would) probably not show/);
 
   it('is asked for when the form is opened, once for each complete design', async () => {
     const seen = recordRequests();

@@ -159,6 +159,17 @@ def test_an_account_whose_window_has_not_ended_is_in_no_range(service):
     assert (ends(a.control), ends(a.treatment), a.ranges_overlap) == (None, None, None)
 
 
+def test_a_range_is_over_the_due_accounts_when_others_of_the_arm_still_wait(service):
+    design = service.experiment(pilot(service)).versions[0].definition
+    due = ["retained"] * 6 + ["churned"] * 2 + ["unknown", "missing"]
+    summary = analysis._summary(design, "control", [*due, *["immature"] * 10])
+    assert (summary.assigned, summary.matured) == (20, 10)
+    assert ends(summary) == ends(analysis._summary(design, "control", due))
+    assert summary.retention_range == ex.RetentionRange(
+        lowest_percent=Decimal("60.0"), highest_percent=Decimal("80.0")
+    )
+
+
 def test_a_range_cannot_stand_beside_a_single_rate(service):
     body = service.analyze(pilot(service), 1, TODAY).control.model_dump()
     with pytest.raises(ValidationError, match="exactly when"):
