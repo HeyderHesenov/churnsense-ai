@@ -29,7 +29,8 @@ does not make them: there is no randomizer, enrollment or execution here.
 every account assigned to it whose outcome window has ended. Its ITT retention
 rate (``IttRetentionRate``) is given only when every one of them has a recorded
 retained or churned outcome; a missing or unknown outcome makes it null, never a
-guess. The observed-outcome rate (``ObservedOutcomeDiagnostic``) is a separate,
+guess. What the rate can still be is given as a range (``RetentionRange``), from
+its lowest to its highest. The observed-outcome rate (``ObservedOutcomeDiagnostic``) is a separate,
 complete-case diagnostic and never the primary result.
 
 **The analysis is descriptive, and says so in its shape.**
@@ -361,6 +362,27 @@ class ObservedOutcomeDiagnostic(_Model):
         return self
 
 
+class RetentionRange(_Model):
+    """The arm's lowest and highest possible retention while some outcomes are not known.
+
+    The lowest counts every unknown or missing outcome as churned, the highest counts all of
+    them as retained. Nothing between the two is named, and it says nothing about chance.
+    """
+
+    lowest_percent: Decimal = Field(
+        description="retained / matured x 100, cut toward zero to one decimal place."
+    )
+    highest_percent: Decimal = Field(
+        description="(retained + unknown + missing) / matured x 100, cut the same way."
+    )
+
+    @model_validator(mode="after")
+    def _ordered(self) -> RetentionRange:
+        if not 0 <= self.lowest_percent <= self.highest_percent <= 100:
+            raise ValueError("a range runs from its lowest to its highest percentage")
+        return self
+
+
 class ArmSummary(_Model):
     """One arm, every account as assigned. ``assigned = immature + matured``;
     ``matured = retained + churned + unknown + missing``: the matured ITT population."""
@@ -380,6 +402,11 @@ class ArmSummary(_Model):
     observed_outcome_diagnostic: ObservedOutcomeDiagnostic = Field(
         description="A complete-case diagnostic, never the primary rate."
     )
+    retention_range: RetentionRange | None = Field(
+        default=None,
+        description="Given exactly when an outcome of a matured account is unknown or missing, "
+        "so that there is no single rate.",
+    )
 
     @model_validator(mode="after")
     def _adds_up(self) -> ArmSummary:
@@ -394,6 +421,8 @@ class ArmSummary(_Model):
             != (self.retained, self.retained + self.churned, self.unknown, self.missing)
         ):
             raise ValueError("an arm's counts must add up")
+        if (self.retention_range is None) != (itt.unavailable != "incomplete_outcome_data"):
+            raise ValueError("an arm has a range exactly when its outcomes are incomplete")
         return self
 
 
@@ -443,6 +472,12 @@ class ExperimentAnalysis(_Model):
     )
     observed_outcome_difference: RateDifference = Field(
         description="A diagnostic only: both arms' observed-outcome rates. Not the ITT comparison."
+    )
+    ranges_overlap: bool | None = Field(
+        default=None,
+        description="Whether the arms' possible rates have a value in common, from the exact "
+        "shares; an arm with every outcome known has its one rate. Null when neither arm has "
+        "an unknown or missing outcome, or when an arm has no matured account.",
     )
     outcomes_not_used: int = Field(
         ge=0, description="Outcome records matching no assignment's account and window."

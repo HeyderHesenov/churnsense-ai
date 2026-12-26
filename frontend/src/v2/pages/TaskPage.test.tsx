@@ -363,7 +363,9 @@ describe('a closed task', () => {
   it('names the next open task by due date, or the way back when there is none', async () => {
     const seen = recordRequests();
     const { data } = await closed();
-    const [next] = data.tasks.rows;
+    // The list read before the task was closed still has it first: it is not the next one.
+    const [itself, next] = data.tasks.rows;
+    expect(itself?.task_id).toBe(data.completedDetail.task.task_id);
     expect(screen.getByRole('link', { name: `Next: ${next?.account_id ?? ''}` })).toHaveAttribute(
       'href',
       `${TASK}?id=${next?.task_id ?? ''}`,
@@ -1014,7 +1016,17 @@ describe('when a save is written and its answer is lost', () => {
     server.use(
       http.get(`${W}/*`, () => (readable ? undefined : HttpResponse.error())),
       http.post(`${W}/tasks/${proposed.task_id}/calls`, async ({ request }) => {
-        const lost = take('calls', (await request.json()) as Body);
+        const body = (await request.json()) as Body;
+        // The ID it knows with other content: refused, and nothing is written.
+        const same = written.calls.find(({ request_id: id }) => id === body.request_id);
+        if (same && JSON.stringify(same) !== JSON.stringify(body)) {
+          got.calls.push(body);
+          return HttpResponse.json(
+            { error: 'request_id_reused', detail: 'Refused by a test.', problems: [] },
+            { status: 409 },
+          );
+        }
+        const lost = take('calls', body);
         const last = written.calls.at(-1);
         detail.tries = {
           count: written.calls.length,
@@ -1068,23 +1080,72 @@ describe('when a save is written and its answer is lost', () => {
     expect(written.calls).toHaveLength(1);
   });
 
-  it('a changed form is another save, and the same words later are another too', async () => {
-    const { got } = await losing({ calls: 1 });
-    const save = async (note: string) => {
-      await userEvent.click(button('No answer'));
-      await userEvent.type(screen.getByLabelText('Note (optional)'), note);
-      await userEvent.click(button('Save this try'));
-    };
-    await save('One');
+  const REUSED =
+    'Your earlier save went through, so the changed one was not saved. Read the last try above. Save again only if this was another call.';
+  const note = () => screen.getByLabelText('Note (optional)');
+
+  it('a form changed after a lost answer is not written as a second try in silence', async () => {
+    const { got, written } = await losing({ calls: 1 });
+    await userEvent.click(button('No answer'));
+    await userEvent.type(note(), 'One');
+    await userEvent.click(button('Save this try'));
     await screen.findByText(LOST);
-    await userEvent.type(screen.getByLabelText('Note (optional)'), ' more');
+    await userEvent.type(note(), ' more');
+    await userEvent.click(button('Save this try'));
+    const told = await screen.findByText(REUSED);
+    await waitFor(() => expect(told).toHaveFocus());
+    expect(await screen.findByText(/1 try so far\./)).toBeInTheDocument();
+    expect(note()).toHaveValue('One more');
+    expect(got.calls).toHaveLength(2);
+    expect(got.calls[1]?.request_id).toBe(got.calls[0]?.request_id);
+    expect(written.calls.map((body) => body['note'])).toEqual(['One']);
+    // Pressed again, the person says that it was another call.
     await userEvent.click(button('Save this try'));
     await screen.findByText(/^Saved\./);
-    await waitFor(() => expect(button('No answer')).toHaveAttribute('aria-pressed', 'false'));
-    await save('One more');
-    await waitFor(() => expect(got.calls).toHaveLength(3));
-    expect(got.calls.map(({ note }) => note)).toEqual(['One', 'One more', 'One more']);
-    expect(new Set(got.calls.map(({ request_id: id }) => id)).size).toBe(3);
+    expect(await screen.findByText(/2 tries so far\./)).toBeInTheDocument();
+    expect(written.calls.map((body) => body['note'])).toEqual(['One', 'One more']);
+  });
+
+  it('a changed form is written, once, when the first one never arrived', async () => {
+    const { got, written } = await losing({});
+    server.use(
+      http.post(`${W}/tasks/${proposed.task_id}/calls`, () => HttpResponse.error(), {
+        once: true,
+      }),
+    );
+    await userEvent.click(button('Asked to call back'));
+    await userEvent.type(note(), 'One');
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(LOST);
+    await userEvent.type(note(), ' more');
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(/^Saved\./);
+    expect(got.calls).toHaveLength(1);
+    expect(written.calls.map((body) => body['note'])).toEqual(['One more']);
+  });
+
+  it('another answer chosen after a lost one is not a second try in silence either', async () => {
+    const { written } = await losing({ calls: 1 });
+    await userEvent.click(button('No answer'));
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(LOST);
+    await userEvent.click(button('Asked to call back'));
+    await userEvent.click(button('Save this try'));
+    await screen.findByText(REUSED);
+    expect(written.calls.map((body) => body['result'])).toEqual(['no_answer']);
+  });
+
+  it('the same words saved later are another call', async () => {
+    const { written } = await losing({});
+    for (const time of [1, 2]) {
+      await userEvent.click(button('No answer'));
+      await userEvent.type(note(), 'After lunch');
+      await userEvent.click(button('Save this try'));
+      await screen.findByText(/^Saved\./);
+      await waitFor(() => expect(button('No answer')).toHaveAttribute('aria-pressed', 'false'));
+      expect(written.calls).toHaveLength(time);
+    }
+    expect(new Set(written.calls.map(({ request_id: id }) => id)).size).toBe(2);
   });
 
   it.each([

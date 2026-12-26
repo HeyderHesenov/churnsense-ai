@@ -84,6 +84,11 @@ export type Enrollment = Schemas['EnrollmentResult'];
 export type SyntheticResult = Schemas['SyntheticOutcomeResult'];
 export type TrialAnalysis = Schemas['ExperimentAnalysis'];
 export type ArmSummary = Schemas['ArmSummary'];
+export type NotKnownPage = Schemas['NotKnownPage'];
+export type NotKnownAccount = Schemas['NotKnownAccount'];
+export type KnownStatus = Schemas['RecordNotKnownRequest']['status'];
+export type SmallestDifference = Schemas['SmallestDifference'];
+export type PlanQuery = Schemas['PlanQuery'];
 
 /** The task list's query string, exactly as the API declares it. */
 export type TaskQuery = NonNullable<
@@ -110,6 +115,7 @@ const P = {
   measures: `${WORKFLOW_ROOT}/retention-metrics`,
   trials: `${WORKFLOW_ROOT}/experiments`,
   links: `${WORKFLOW_ROOT}/task-outcome-links`,
+  smallest: `${WORKFLOW_ROOT}/smallest-difference`,
 } as const;
 
 /** Every workflow path this front end requests (an ID or version fills each ``{…}``). */
@@ -136,6 +142,8 @@ export const WORKFLOW_API_PATHS = [
   `${P.trials}/{experiment_id}/versions/{version}/assignments`,
   `${P.trials}/{experiment_id}/versions/{version}/synthetic-outcomes`,
   `${P.trials}/{experiment_id}/versions/{version}/analysis`,
+  `${P.trials}/{experiment_id}/versions/{version}/accounts-without-outcome`,
+  P.smallest,
   P.links,
 ] as const;
 
@@ -162,6 +170,9 @@ export const workflowKeys = {
   analysis: (trialId: string, version: number, asOf: string) =>
     ['v2', 'workflow', 'analysis', trialId, version, asOf] as const,
   links: ['v2', 'workflow', 'links'] as const,
+  notKnown: (trialId: string, version: number) =>
+    ['v2', 'workflow', 'not-known', trialId, version] as const,
+  smallest: (plan: PlanQuery | null) => ['v2', 'workflow', 'smallest', plan] as const,
 };
 
 // --- reads ---------------------------------------------------------------------------------
@@ -372,6 +383,38 @@ export function useAssociations(): UseQueryResult<AssociationList> {
   });
 }
 
+/** How many of the accounts without a known outcome are shown at once: the first ones. */
+export const NOT_KNOWN_SHOWN = 6;
+
+/** A version's accounts whose outcome is due and not known: the API does not say their arm. */
+export function useNotKnown(
+  trialId: string,
+  version: number,
+  enabled: boolean,
+): UseQueryResult<NotKnownPage> {
+  return useQuery({
+    enabled,
+    queryKey: workflowKeys.notKnown(trialId, version),
+    queryFn: ({ signal }) =>
+      request<NotKnownPage>(
+        `${P.trials}/${id(trialId)}/versions/${String(version)}/accounts-without-outcome`,
+        { query: { page_size: NOT_KNOWN_SHOWN }, signal },
+      ),
+  });
+}
+
+/** How small a difference a design can show; ``null`` while the design is not complete. */
+export function useSmallestDifference(plan: PlanQuery | null): UseQueryResult<SmallestDifference> {
+  return useQuery({
+    queryKey: workflowKeys.smallest(plan),
+    queryFn:
+      plan === null
+        ? skipToken
+        : ({ signal }) => request<SmallestDifference>(P.smallest, { query: { ...plan }, signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
 // --- changes: each refreshes every workflow read, since one change moves several ------------
 
 function useChange<A, R>(send: (args: A) => Promise<R>) {
@@ -565,4 +608,41 @@ export function useGenerateSynthetic() {
       { method: 'POST' },
     ),
   );
+}
+
+/**
+ * What a person found out about one account of that list. Without a network it fails at once,
+ * to be sent again under the same ``request_id``, which the API writes once; the row leaves
+ * the list with the answer, before the reads that follow.
+ */
+export function useRecordNotKnown() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      trialId,
+      version,
+      body,
+    }: {
+      trialId: string;
+      version: number;
+      body: Schemas['RecordNotKnownRequest'];
+    }) =>
+      request<Schemas['RecordedNotKnown']>(
+        `${P.trials}/${id(trialId)}/versions/${String(version)}/accounts-without-outcome`,
+        { method: 'POST', json: body },
+      ),
+    networkMode: 'always',
+    onSuccess: (done, { trialId, version }) => {
+      client.setQueryData<NotKnownPage>(
+        workflowKeys.notKnown(trialId, version),
+        (list) =>
+          list && {
+            ...list,
+            total: done.remaining,
+            rows: list.rows.filter((row) => row.account_id !== done.account_id),
+          },
+      );
+    },
+    onSettled: () => void client.invalidateQueries({ queryKey: workflowKeys.all }),
+  });
 }

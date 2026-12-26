@@ -61,6 +61,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from typing import Final
 from uuid import UUID, uuid4, uuid5
 
@@ -72,6 +73,7 @@ from churnsense.workspace import action_playbooks as playbooks
 from churnsense.workspace import action_schemas as m3
 from churnsense.workspace import contract, retention_metrics, risk, synthetic, synthetic_outcomes
 from churnsense.workspace import experiment_analysis as analysis
+from churnsense.workspace import experiment_planning as planning
 from churnsense.workspace import experiment_schemas as ex
 from churnsense.workspace import outcome_schemas as m4
 from churnsense.workspace import workflow_schemas as wf
@@ -419,6 +421,18 @@ def _enrollment_closed(
     if today > definition.enrollment_end:
         return "enrollment_closed"
     return None
+
+
+#: SQL: every recorded outcome beside the last correction of it written on or before a day
+#: (its one parameter). Whatever reads outcomes reads this, so that a correction counts in
+#: all of them alike.
+_OUTCOMES: Final = (
+    "outcomes AS o LEFT JOIN outcome_corrections AS c ON c.outcome_id = o.outcome_id "
+    "AND c.sequence = (SELECT MAX(sequence) FROM outcome_corrections "
+    "WHERE outcome_id = o.outcome_id AND substr(recorded_at, 1, 10) <= ?)"
+)
+#: SQL over ``_OUTCOMES``: where the value that counts came from.
+_OUTCOME_SOURCE: Final = "COALESCE(c.source_system, o.source_system)"
 
 
 # --- the service --------------------------------------------------------------------------------
@@ -1316,22 +1330,61 @@ class WorkflowService:
         )
 
     @staticmethod
-    def _all_outcomes(connection: sqlite3.Connection) -> list[m4.AccountOutcome]:
+    def _insert_correction(
+        connection: sqlite3.Connection, correction: m4.OutcomeCorrection
+    ) -> None:
+        connection.execute(
+            "INSERT INTO outcome_corrections (correction_id, outcome_id, sequence, "
+            "source_system, recorded_at, record) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                str(correction.correction_id),
+                str(correction.outcome_id),
+                correction.sequence,
+                correction.provenance.source_system,
+                _iso(correction.provenance.recorded.at),
+                _dump(correction),
+            ),
+        )
+
+    @staticmethod
+    def _recorded(
+        connection: sqlite3.Connection,
+        as_of: date,
+        rest: str = "ORDER BY o.rowid",
+        params: Sequence[object] = (),
+    ) -> list[tuple[m4.AccountOutcome, m4.OutcomeCorrection | None]]:
+        """Each outcome's first record with the correction that counts on ``as_of``."""
         return [
-            _load(m4.AccountOutcome, r["record"])
-            for r in connection.execute("SELECT record FROM outcomes ORDER BY rowid")
+            (
+                _load(m4.AccountOutcome, r["record"]),
+                None if r["correction"] is None else _load(m4.OutcomeCorrection, r["correction"]),
+            )
+            for r in connection.execute(
+                f"SELECT o.record, c.record AS correction FROM {_OUTCOMES} {rest}",
+                (as_of.isoformat(), *params),
+            )
         ]
+
+    @classmethod
+    def _all_outcomes(
+        cls, connection: sqlite3.Connection, as_of: date = date.max
+    ) -> list[m4.AccountOutcome]:
+        """Every outcome as it counts on ``as_of``: a correction written later is not seen."""
+        return [m4.corrected(*pair) for pair in cls._recorded(connection, as_of)]
 
     def outcomes(self, filters: wf.OutcomeFilters, page: int, page_size: int) -> wf.OutcomePage:
         where, params = ["1 = 1"], []
         for column, value in (
-            ("account_id", filters.account_id),
-            ("source_system", filters.source_system),
+            ("o.account_id", filters.account_id),
+            (_OUTCOME_SOURCE, filters.source_system),
             (
-                "window_start",
+                "o.window_start",
                 None if filters.window_start is None else filters.window_start.isoformat(),
             ),
-            ("window_end", None if filters.window_end is None else filters.window_end.isoformat()),
+            (
+                "o.window_end",
+                None if filters.window_end is None else filters.window_end.isoformat(),
+            ),
         ):
             if value is not None:
                 where.append(f"{column} = ?")
@@ -1340,21 +1393,24 @@ class WorkflowService:
 
         def work(connection: sqlite3.Connection) -> wf.OutcomePage:
             total = connection.execute(
-                f"SELECT COUNT(*) FROM outcomes WHERE {clause}", params
+                f"SELECT COUNT(*) FROM {_OUTCOMES} WHERE {clause}",
+                [date.max.isoformat(), *params],
             ).fetchone()[0]
             pages, page_ = _pages(total, page, page_size)
-            rows = connection.execute(
-                f"SELECT record FROM outcomes WHERE {clause} "
-                "ORDER BY window_end DESC, account_id LIMIT ? OFFSET ?",
+            found = self._recorded(
+                connection,
+                date.max,
+                f"WHERE {clause} ORDER BY o.window_end DESC, o.account_id LIMIT ? OFFSET ?",
                 [*params, page_size, (page_ - 1) * page_size],
-            ).fetchall()
+            )
             return wf.OutcomePage(
                 total=total,
                 page=page_,
                 page_size=page_size,
                 pages=pages,
                 filters=filters,
-                rows=tuple(_load(m4.AccountOutcome, r["record"]) for r in rows),
+                rows=tuple(m4.corrected(*pair) for pair in found),
+                first_records=tuple(first for first, fix in found if fix is not None),
                 notes=(
                     retention_metrics.NOTE_RECORDED,
                     NOTE_MANUAL_OUTCOMES,
@@ -1368,10 +1424,11 @@ class WorkflowService:
         def work(connection: sqlite3.Connection) -> wf.OutcomeWindows:
             rows = connection.execute(
                 "SELECT window_start, window_end, COUNT(*) AS n, "
-                "SUM(source_system = 'synthetic_demo') AS synthetic, "
-                "SUM(source_system = 'manual_import') AS manual "
-                "FROM outcomes GROUP BY window_start, window_end "
-                f"ORDER BY window_end DESC, window_start DESC LIMIT {wf.MAX_WINDOWS_LISTED}"
+                f"SUM({_OUTCOME_SOURCE} = 'synthetic_demo') AS synthetic, "
+                f"SUM({_OUTCOME_SOURCE} = 'manual_import') AS manual "
+                f"FROM {_OUTCOMES} GROUP BY window_start, window_end "
+                f"ORDER BY window_end DESC, window_start DESC LIMIT {wf.MAX_WINDOWS_LISTED}",
+                (date.max.isoformat(),),
             ).fetchall()
             total = connection.execute(
                 "SELECT COUNT(*) FROM (SELECT 1 FROM outcomes GROUP BY window_start, window_end)"
@@ -1400,7 +1457,7 @@ class WorkflowService:
 
         def work(connection: sqlite3.Connection) -> list[m4.AccountOutcome]:
             self._check_as_of(connection, query.as_of)
-            return self._all_outcomes(connection)
+            return self._all_outcomes(connection, query.as_of)
 
         outcomes = self.store.read(work)
         return retention_metrics.retention_metrics(outcomes, window, query.as_of)
@@ -1862,8 +1919,255 @@ class WorkflowService:
                     f"as_of is before {len(late)} assignment(s) were made; choose a later date.",
                 )
             windows = {(a.account_id, *analysis.outcome_window(definition, a)) for a in found}
-            outcomes = [o for o in self._all_outcomes(connection) if o.key in windows]
+            outcomes = [o for o in self._all_outcomes(connection, as_of) if o.key in windows]
             return analysis.analyze(definition, found, outcomes, as_of)
+
+        return self.store.read(work)
+
+    # --- the accounts without a known outcome, whichever arm they are in ---
+
+    def _newest_only(
+        self, connection: sqlite3.Connection, experiment_id: UUID, version: int
+    ) -> ex.ExperimentDefinition:
+        definition = self._definition(connection, experiment_id, version)
+        newest = connection.execute(
+            "SELECT MAX(version) FROM experiments WHERE experiment_id = ?", (str(experiment_id),)
+        ).fetchone()[0]
+        if version != newest:
+            raise WorkflowError(
+                422,
+                "version_read_only",
+                "A newer version of this experiment was declared, so this one changes no more.",
+            )
+        return definition
+
+    def _not_known(
+        self, connection: sqlite3.Connection, definition: ex.ExperimentDefinition
+    ) -> list[tuple[ex.ExperimentAssignment, tuple[date, date], m4.AccountOutcome | None]]:
+        """The accounts whose window has ended and whose outcome is not known, by account ID:
+        recorded as unknown (then with that record) or not recorded at all."""
+        today = self._today(connection)
+        outcomes = {o.key: o for o in self._all_outcomes(connection)}
+        found = []
+        for assignment in self._assignments(connection, definition):
+            window = analysis.outcome_window(definition, assignment)
+            outcome = outcomes.get((assignment.account_id, *window))
+            if window[1] <= today and (outcome is None or outcome.status == "unknown"):
+                found.append((assignment, window, outcome))
+        return sorted(found, key=lambda f: f[0].account_id)
+
+    def not_known(
+        self, experiment_id: UUID, version: int, page: int, page_size: int
+    ) -> wf.NotKnownPage:
+        """The version's accounts without a known outcome, in one list and one shape. The arm is
+        not in it: whoever looks must not look harder in one of them."""
+
+        def work(connection: sqlite3.Connection) -> wf.NotKnownPage:
+            definition = self._newest_only(connection, experiment_id, version)
+            found = self._not_known(connection, definition)
+            pages, page_ = _pages(len(found), page, page_size)
+            start = (page_ - 1) * page_size
+            rows = []
+            for assignment, window, _ in found[start : start + page_size]:
+                account = synthetic.find(assignment.account_id)
+                rows.append(
+                    wf.NotKnownAccount(
+                        account_id=assignment.account_id,
+                        account_name=None if account is None else account.latest.account_name,
+                        window_start=window[0],
+                        window_end=window[1],
+                        currency=assignment.eligibility.currency,
+                        starting_mrr=assignment.eligibility.baseline_mrr,
+                    )
+                )
+            return wf.NotKnownPage(
+                total=len(found), page=page_, page_size=page_size, pages=pages, rows=tuple(rows)
+            )
+
+        return self.store.read(work)
+
+    def record_not_known(
+        self, experiment_id: UUID, version: int, request: wf.RecordNotKnownRequest
+    ) -> wf.RecordedNotKnown:
+        """Record what a person found out about one of those accounts, as ``manual_import``.
+
+        An account without a record gets its outcome; one recorded as unknown gets a
+        correction, and its first record stays. The caller is not told which of the two it
+        was, in the answer or in a refusal: in an experiment it can say which arm the
+        account is in. Observed today, so an analysis of an earlier day is what it was. A
+        request sent again under its own ID writes nothing.
+        """
+
+        def work(connection: sqlite3.Connection) -> wf.RecordedNotKnown:
+            definition = self._definition(connection, experiment_id, version)
+            assignment = next(
+                (
+                    a
+                    for a in self._assignments(connection, definition)
+                    if a.account_id == request.account_id
+                ),
+                None,
+            )
+            window = None if assignment is None else analysis.outcome_window(definition, assignment)
+            if (seen := self._found_by(connection, request.request_id)) is not None:
+                asked = (request.account_id, window, request.status, request.ending_mrr)
+                if seen != asked or assignment is None:
+                    raise _reused()
+            else:
+                self._newest_only(connection, experiment_id, version)
+                if assignment is None or window is None:
+                    raise WorkflowError(
+                        422, "not_enrolled", "This account is not in this experiment version."
+                    )
+                if window[1] > self._today(connection):
+                    raise WorkflowError(
+                        422, "window_not_ended", "The account's outcome window has not ended yet."
+                    )
+                waiting = {a.account_id: o for a, _, o in self._not_known(connection, definition)}
+                if request.account_id not in waiting:
+                    raise WorkflowError(
+                        409, "outcome_known", "The outcome of this account is already known."
+                    )
+                self._find_out(connection, request, assignment, window, waiting[request.account_id])
+            return wf.RecordedNotKnown(
+                account_id=request.account_id,
+                status=request.status,
+                ending_mrr=request.ending_mrr,
+                currency=assignment.eligibility.currency,
+                remaining=len(self._not_known(connection, definition)),
+            )
+
+        return self._write(work)
+
+    def _find_out(
+        self,
+        connection: sqlite3.Connection,
+        request: wf.RecordNotKnownRequest,
+        assignment: ex.ExperimentAssignment,
+        window: tuple[date, date],
+        unknown: m4.AccountOutcome | None,
+    ) -> None:
+        """Write the outcome, or the correction of ``unknown``, by the same checks for both."""
+        now = self._stamp(connection)
+        fact = m4.OutcomeSubmission(
+            account_id=request.account_id,
+            window_start=window[0],
+            window_end=window[1],
+            observed_on=now.date(),
+            status=request.status,
+            currency=assignment.eligibility.currency,
+            starting_mrr=assignment.eligibility.baseline_mrr,
+            ending_mrr=request.ending_mrr,
+        )
+        if problem := _contradicts_snapshots(fact):
+            raise WorkflowError(
+                422,
+                "contradicts_snapshot",
+                "An outcome contradicts the demo account's own snapshots.",
+                [problem],
+            )
+        provenance = m4.OutcomeProvenance(
+            source_system="manual_import", recorded=m3.Stamp(by=PRINCIPAL.member_id, at=now)
+        )
+        if unknown is None:
+            outcome = m4.AccountOutcome(
+                **fact.model_dump(), outcome_id=request.request_id, provenance=provenance
+            )
+        else:
+            written = connection.execute(
+                "SELECT COUNT(*) FROM outcome_corrections WHERE outcome_id = ?",
+                (str(unknown.outcome_id),),
+            ).fetchone()[0]
+            correction = m4.OutcomeCorrection(
+                correction_id=request.request_id,
+                outcome_id=unknown.outcome_id,
+                sequence=written + 1,
+                status=request.status,
+                ending_mrr=request.ending_mrr,
+                observed_on=now.date(),
+                provenance=provenance,
+            )
+            outcome = m4.corrected(unknown, correction)
+        if mismatch := analysis.baseline_mismatch(assignment, outcome):
+            raise WorkflowError(422, *mismatch)
+        if unknown is None:
+            self._insert_outcome(connection, outcome)
+        else:
+            self._insert_correction(connection, correction)
+
+    @staticmethod
+    def _found_by(
+        connection: sqlite3.Connection, request_id: UUID
+    ) -> tuple[str, tuple[date, date], str, Decimal | None] | None:
+        """What an earlier request with this ID recorded: its ID is the record's own, whether
+        that is an outcome or a correction of one."""
+        for sql in (
+            "SELECT record, NULL AS correction FROM outcomes WHERE outcome_id = ?",
+            "SELECT o.record, c.record AS correction FROM outcome_corrections AS c "
+            "JOIN outcomes AS o ON o.outcome_id = c.outcome_id WHERE c.correction_id = ?",
+        ):
+            row = connection.execute(sql, (str(request_id),)).fetchone()
+            if row is not None:
+                fix = row["correction"]
+                outcome = m4.corrected(
+                    _load(m4.AccountOutcome, row["record"]),
+                    None if fix is None else _load(m4.OutcomeCorrection, fix),
+                )
+                window = (outcome.window_start, outcome.window_end)
+                return (outcome.account_id, window, outcome.status, outcome.ending_mrr)
+        return None
+
+    # --- before a declaration ---
+
+    def smallest_difference(self, query: wf.PlanQuery) -> wf.SmallestDifference:
+        """The smallest difference an experiment of this design can probably show.
+
+        The accounts are those ``enroll`` would take on its first day; the share expected to
+        leave is the one Measure shows for the last ended window of the same length.
+        """
+
+        def work(connection: sqlite3.Connection) -> wf.SmallestDifference:
+            today = self._today(connection)
+            start = query.enrollment_start
+            days = timedelta(days=query.outcome_window_days)
+            accounts = self._eligible_page(
+                set(), self._windows(connection), start, start + days, 1, 1
+            ).total
+            row = connection.execute(
+                "SELECT window_start, window_end FROM outcomes WHERE window_end <= ? AND "
+                "julianday(window_end) - julianday(window_start) = ? "
+                "ORDER BY window_end DESC LIMIT 1",
+                (today.isoformat(), query.outcome_window_days),
+            ).fetchone()
+            expected = smallest = None
+            if row is not None:
+                window = m4.MeasurementWindow(
+                    start=date.fromisoformat(row["window_start"]),
+                    end=date.fromisoformat(row["window_end"]),
+                )
+                kept = retention_metrics.retention_metrics(
+                    self._all_outcomes(connection, today), window, today
+                ).logo_retention
+                if kept.denominator:
+                    churned = kept.denominator - kept.numerator
+                    expected = wf.ExpectedLeavers(
+                        window_start=window.start,
+                        window_end=window.end,
+                        churned=churned,
+                        observed=kept.denominator,
+                        percent=retention_metrics.percent(churned, kept.denominator),
+                    )
+                    smallest = planning.smallest_points(
+                        Fraction(churned, kept.denominator), accounts, query.control_percent
+                    )
+            return wf.SmallestDifference(
+                query=query,
+                accounts=accounts,
+                expected=expected,
+                power_percent=planning.POWER_PERCENT,
+                level_percent=planning.LEVEL_PERCENT,
+                smallest_points=smallest,
+            )
 
         return self.store.read(work)
 
@@ -1908,24 +2212,35 @@ class WorkflowService:
 
     @staticmethod
     def _outcome(connection: sqlite3.Connection, outcome_id: UUID) -> m4.AccountOutcome:
-        row = connection.execute(
-            "SELECT record FROM outcomes WHERE outcome_id = ?", (str(outcome_id),)
-        ).fetchone()
-        if row is None:
+        found = WorkflowService._recorded(
+            connection, date.max, "WHERE o.outcome_id = ?", (str(outcome_id),)
+        )
+        if not found:
             raise _not_found("outcome")
-        return _load(m4.AccountOutcome, row["record"])
+        return m4.corrected(*found[0])
 
     @staticmethod
     def _links(
         connection: sqlite3.Connection, task_id: UUID | None = None
     ) -> tuple[m4.TaskOutcomeAssociation, ...]:
-        sql, params = "SELECT record FROM task_outcome_links", []
+        """The links, each with its outcome's status as it counts now: the link's own row keeps
+        the status it was made on."""
+        sql = f"SELECT l.record, c.record AS correction FROM {_OUTCOMES} "
+        sql += "JOIN task_outcome_links AS l ON l.outcome_id = o.outcome_id"
+        params = [date.max.isoformat()]
         if task_id is not None:
-            sql, params = sql + " WHERE task_id = ?", [str(task_id)]
+            sql, params = sql + " WHERE l.task_id = ?", [*params, str(task_id)]
         rows = connection.execute(
-            sql + f" ORDER BY created_at DESC LIMIT {wf.MAX_LINKS_LISTED}", params
+            sql + f" ORDER BY l.created_at DESC LIMIT {wf.MAX_LINKS_LISTED}", params
         ).fetchall()
-        return tuple(_load(m4.TaskOutcomeAssociation, r["record"]) for r in rows)
+        links = []
+        for row in rows:
+            link = _load(m4.TaskOutcomeAssociation, row["record"])
+            if row["correction"] is not None:
+                correction = _load(m4.OutcomeCorrection, row["correction"])
+                link = link.model_copy(update={"outcome_status": correction.status})
+            links.append(link)
+        return tuple(links)
 
     def link(self, request: m4.LinkTaskOutcomeRequest) -> m4.TaskOutcomeAssociation:
         def work(connection: sqlite3.Connection) -> m4.TaskOutcomeAssociation:
@@ -1971,11 +2286,13 @@ class WorkflowService:
                 )
             }
             candidates, refused = [], []
-            for row in connection.execute(
-                "SELECT record FROM outcomes WHERE account_id = ? ORDER BY window_end DESC",
+            for pair in self._recorded(
+                connection,
+                date.max,
+                "WHERE o.account_id = ? ORDER BY o.window_end DESC",
                 (task.account_id,),
             ):
-                outcome = _load(m4.AccountOutcome, row["record"])
+                outcome = m4.corrected(*pair)
                 if outcome.outcome_id in already:
                     continue
                 try:

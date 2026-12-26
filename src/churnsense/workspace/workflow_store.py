@@ -51,7 +51,8 @@ the service to answer as a conflict.
 bring an older file up to date in one transaction, and a file from a newer
 version is refused. Recorded facts - audit events, outcomes, experiment
 versions, assignments, links - are append-only: triggers refuse an update or a
-delete. Only ``reset`` (``scripts/v2_workflow_reset.py``, explicit confirmation)
+delete. What was wrong or unknown in an outcome is put right by a further record
+(``outcome_corrections``), never by a change of the first. Only ``reset`` (``scripts/v2_workflow_reset.py``, explicit confirmation)
 removes them, by dropping and recreating every table inside one transaction.
 """
 
@@ -123,7 +124,7 @@ def public_profile(max_pages: int) -> StoreProfile:
     return StoreProfile(max_page_count=max_pages)
 
 
-SCHEMA_VERSION: Final = 4
+SCHEMA_VERSION: Final = 5
 #: ``PRAGMA application_id`` of a workflow database: "CSWF", ChurnSense workflow.
 APPLICATION_ID: Final = 0x43535746
 
@@ -142,20 +143,33 @@ _TABLES: Final = (
     "task_outcome_links",
     "assignments",
     "experiments",
+    "outcome_corrections",
     "outcomes",
     "task_events",
     "tasks",
     "workspace_meta",
 )
 
-#: Rows of these tables are facts once written: no update, no delete.
-_APPEND_ONLY: Final = (
+#: Rows of these tables are facts once written: no update, no delete. Version 1's are its
+#: own list: its schema below is history, and a table added since is not in it.
+_V1_APPEND_ONLY: Final = (
     "task_events",
     "outcomes",
     "experiments",
     "assignments",
     "task_outcome_links",
 )
+_APPEND_ONLY: Final = (*_V1_APPEND_ONLY, "outcome_corrections")
+
+
+def _refuse_changes(table: str) -> str:
+    return f"""
+CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table}
+BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END;
+CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table}
+BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END;
+"""
+
 
 _SCHEMA_V1: Final = """
 CREATE TABLE workspace_meta (
@@ -222,18 +236,10 @@ CREATE TABLE task_outcome_links (
     record         TEXT NOT NULL,
     UNIQUE (task_id, outcome_id)
 );
-""" + "".join(
-    f"""
-CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table}
-BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END;
-CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table}
-BEGIN SELECT RAISE(ABORT, '{table} rows are append-only'); END;
-"""
-    for table in _APPEND_ONLY
-)
+""" + "".join(_refuse_changes(table) for table in _V1_APPEND_ONLY)
 
 #: The tables a version 1 file holds: the only shape accepted without the application stamp.
-_V1_TABLES: Final = frozenset(_TABLES)
+_V1_TABLES: Final = frozenset(_TABLES) - {"outcome_corrections"}
 
 #: The clock of the one migration that needs "now": version 1 derived its date from the machine's.
 Now = Callable[[], datetime]
@@ -294,6 +300,19 @@ ALTER TABLE tasks ADD COLUMN follows TEXT REFERENCES tasks (task_id) ON DELETE R
 CREATE INDEX tasks_by_follows ON tasks (follows) WHERE follows IS NOT NULL;
 """
 
+#: Version 5: a recorded outcome can be corrected. The correction is a record of its own that
+#: names the outcome; the last one counts, and the outcome's own row stays as it was written.
+_V5_CORRECTIONS: Final = """
+CREATE TABLE outcome_corrections (
+    correction_id TEXT PRIMARY KEY,
+    outcome_id    TEXT NOT NULL REFERENCES outcomes (outcome_id) ON DELETE RESTRICT,
+    sequence      INTEGER NOT NULL CHECK (sequence >= 1),
+    source_system TEXT NOT NULL,
+    recorded_at   TEXT NOT NULL,
+    record        TEXT NOT NULL,
+    UNIQUE (outcome_id, sequence)
+);
+""" + _refuse_changes("outcome_corrections")
 
 Migration = str | Callable[[sqlite3.Connection, Now], None]
 
@@ -303,6 +322,7 @@ MIGRATIONS: Final[tuple[Migration, ...]] = (
     _v2_keep_the_simulated_date,
     _V3_NEXT_CALL,
     _V4_FOLLOWS,
+    _V5_CORRECTIONS,
 )
 assert len(MIGRATIONS) == SCHEMA_VERSION
 
@@ -552,6 +572,7 @@ class Holdings:
     experiment_versions: int
     assignments: int
     links: int  # outcomes linked to tasks
+    corrections: int = 0  # of recorded outcomes: none before version 5
 
     @property
     def empty(self) -> bool:
@@ -560,8 +581,8 @@ class Holdings:
 
     def describe(self) -> str:
         return (
-            f"{self.tasks} task(s) with {self.events} audit event(s), {self.outcomes} outcome(s), "
-            f"{self.experiments} experiment(s) in {self.experiment_versions} version(s), "
+            f"{self.tasks} task(s) with {self.events} audit event(s), {self.outcomes} outcome(s) "
+            f"with {self.corrections} correction(s), {self.experiments} experiment(s) in {self.experiment_versions} version(s), "
             f"{self.assignments} assignment(s), {self.links} task-outcome link(s)"
         )
 
@@ -575,13 +596,18 @@ _COUNTS: Final = (
     "SELECT COUNT(*) FROM assignments",
     "SELECT COUNT(*) FROM task_outcome_links",
 )
+#: The version whose schema has the corrections: an older file is counted as it is.
+_CORRECTIONS_SINCE: Final = 5
 
 
 def _holdings(connection: sqlite3.Connection) -> Holdings:
     identity = _identify(connection)
     if identity.schema_version == 0:
         return Holdings(identity, 0, 0, 0, 0, 0, 0, 0)
-    counts = (int(connection.execute(sql).fetchone()[0]) for sql in _COUNTS)
+    counting = list(_COUNTS)
+    if identity.schema_version >= _CORRECTIONS_SINCE:
+        counting.append("SELECT COUNT(*) FROM outcome_corrections")
+    counts = (int(connection.execute(sql).fetchone()[0]) for sql in counting)
     return Holdings(identity, *counts)
 
 
@@ -760,6 +786,7 @@ def restore(copy: Path, path: Path, *, now: Now = _utc_now) -> tuple[Path | None
             restored.experiment_versions,
             restored.assignments,
             restored.links,
+            restored.corrections,
         ) != (
             held.tasks,
             held.events,
@@ -767,6 +794,7 @@ def restore(copy: Path, path: Path, *, now: Now = _utc_now) -> tuple[Path | None
             held.experiment_versions,
             held.assignments,
             held.links,
+            held.corrections,
         ):
             raise StoreError(
                 "the staged copy does not hold what the copy holds; nothing was changed"

@@ -842,6 +842,61 @@ def test_ordinary_refusals_keep_their_own_status_and_code(client):
     assert (again.status_code, again.json()["error"]) == (409, "duplicate_open_task")
 
 
+def test_the_unknown_outcomes_of_the_pilot_are_recorded_over_http(client):
+    """The whole answer, as sent: no arm, nothing that tells one, and one record a request."""
+    pilot = client.get(f"{PREFIX}/experiments").json()["experiments"][0]["definition"]
+    version = f"{PREFIX}/experiments/{pilot['experiment_id']}/versions/1"
+    listed = client.get(f"{version}/accounts-without-outcome", params={"page_size": 6})
+    assert listed.status_code == 200 and listed.json()["total"] == 5
+    for word in ("arm", "control", "treatment", "unknown", "missing", "outcome_id"):
+        assert word not in listed.text, word
+    account = listed.json()["rows"][0]
+    body = {
+        "request_id": str(uuid.uuid4()),
+        "account_id": account["account_id"],
+        "status": "retained",
+        "ending_mrr": "10.00",
+    }
+    first, again = (client.post(f"{version}/accounts-without-outcome", json=body) for _ in "12")
+    assert (first.status_code, again.status_code) == (201, 201)
+    assert first.json() == again.json() and first.json()["remaining"] == 4
+    changed = client.post(
+        f"{version}/accounts-without-outcome", json={**body, "ending_mrr": "11.00"}
+    )
+    assert (changed.status_code, changed.json()["error"]) == (409, "request_id_reused")
+    for extra in ({"arm": "control"}, {"source_system": "crm"}, {"starting_mrr": "1"}):
+        refused = client.post(f"{version}/accounts-without-outcome", json={**body, **extra})
+        assert refused.status_code == 422
+    assert client.get(f"{version}/accounts-without-outcome").json()["total"] == 4
+    assert (
+        client.get(f"{version}/accounts-without-outcome", params={"arm": "control"}).status_code
+        == 422
+    )
+
+
+def test_the_smallest_difference_is_asked_with_a_whole_design_only(client):
+    design = {"enrollment_start": "2026-10-31", "outcome_window_days": 30, "control_percent": 50}
+    answer = client.get(f"{PREFIX}/smallest-difference", params=design).json()
+    assert (answer["power_percent"], answer["level_percent"]) == (80, 5)
+    assert answer["expected"]["percent"] == "9.8" and answer["smallest_points"] is not None
+    for change in (
+        {"control_percent": 0},
+        {"control_percent": 100},
+        {"outcome_window_days": 6},
+        {"outcome_window_days": 367},
+        {"enrollment_start": "soon"},
+        {"enrollment_start": "9999-12-31"},
+        {"enrollment_start": "0001-01-01"},
+        {"accounts": 5000},
+    ):
+        asked = client.get(f"{PREFIX}/smallest-difference", params={**design, **change})
+        assert asked.status_code == 422, change
+    for name in design:
+        rest = {k: v for k, v in design.items() if k != name}
+        assert client.get(f"{PREFIX}/smallest-difference", params=rest).status_code == 422
+    assert f"{PREFIX}/smallest-difference" in workflow_api.QUERY_PATHS
+
+
 def test_every_refusal_code_the_workflow_sends_has_words_on_the_page():
     """A code the service can answer with has its own sentence in the front end, not a fallback."""
     import re

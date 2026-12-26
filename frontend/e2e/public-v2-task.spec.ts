@@ -347,6 +347,12 @@ test.describe('with release 1 open', () => {
       .getByRole('button', { name: /^(Dismiss|Cancel task)$/ })
       .click();
     await step(page).getByRole('button', { name: 'Somebody is already in touch' }).click();
+    // The list is read again after the task is closed. Until then the page has the list of
+    // before, with this very task in it: "Next" never leads back to it.
+    await page.route(/\/tasks\?.*sort=call_day_asc/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.fallback();
+    });
     await step(page)
       .getByRole('button', { name: /^(Dismiss|Cancel) the task$/ })
       .click();
@@ -482,6 +488,35 @@ test.describe('with release 1 open', () => {
       });
     }
   }
+
+  test('a try changed after its answer was lost is not written twice in silence', async ({
+    page,
+    guard,
+  }) => {
+    const { in_progress: working } = await examples(page);
+    await visit(page, working);
+    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await words(page).fill('After lunch');
+    await loseAnswers(page, guard, /\/calls$/);
+    guard.allowConsole(/409/, /\/calls$/);
+    const save = step(page).getByRole('button', { name: 'Save this try' });
+    await save.click();
+    const alert = step(page).getByRole('alert');
+    await expect(alert).toContainText(LOST);
+    await words(page).fill('After lunch, second bell');
+    await save.click();
+    await expect(alert).toContainText('Your earlier save went through');
+    await expect(alert).toBeFocused();
+    await expect(step(page)).toContainText('1 try so far.');
+    await expect(words(page)).toHaveValue('After lunch, second bell');
+    await expect(tries(page)).toHaveCount(1);
+    // One call in the week too. Pressed again, it is the person who says it was another.
+    await save.click();
+    await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
+    await expect(step(page)).toContainText('2 tries so far.');
+    await page.reload();
+    await expect(tries(page)).toHaveCount(2);
+  });
 
   test('a form closed and opened again is another try, also with the same words', async ({
     page,

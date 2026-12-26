@@ -63,6 +63,14 @@ list, an account's page and the links on Measure lead there, and the earlier add
 `src/v2/pages/task/messages.ts`. On a phone the next step waits at the bottom edge of the screen
 until its own place is reached. Closed, the address has no page and a task opens above the list.
 
+On **Measure** an experiment says what it can while outcomes are missing
+(`src/v2/pages/measure/`): the lowest and the highest rate each arm can still have, whether the
+two ranges meet, and that chance can explain a difference either way. A person completes the
+unknown outcomes from one list that never names the arm; the MRR of an account that stayed is
+asked for, never filled in. A corrected outcome stands beside its first record. The form of a new
+experiment says which difference would probably not show. All of it is the API's answer: the page
+compares and counts nothing. An older version is only read.
+
 With the release open the history remembers where a page was left (`src/app/router.tsx`,
 `src/lib/arrive.ts`): Back finds a list with its filters, its page and its place, and a task's
 page names the page the reader came from.

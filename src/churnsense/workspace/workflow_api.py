@@ -92,6 +92,7 @@ QUERY_PATHS: Final = frozenset(
         "/outcome-windows",
         "/coverage",
         "/retention-metrics",
+        "/smallest-difference",
     )
 )
 
@@ -695,6 +696,70 @@ def analysis(
     """
     query = _validated(ex.ExperimentAnalysisQuery, {"as_of": as_of})
     return svc.analyze(experiment_id, version, query.as_of)
+
+
+@routes.get(
+    f"{_VERSION_PATH}/accounts-without-outcome",
+    response_model=wf.NotKnownPage,
+    responses=_ERRORS,
+    dependencies=[Depends(_known_parameters(frozenset({"page", "page_size"})))],
+)
+def accounts_without_outcome(
+    experiment_id: UUID,
+    version: _VERSION,
+    svc: Service,
+    page: _PAGE = 1,
+    page_size: _PAGE_SIZE = 25,
+) -> wf.NotKnownPage:
+    """The version's accounts whose window has ended without a known outcome, by account ID.
+
+    An outcome recorded as unknown and one never recorded are listed alike, and the
+    accounts' arm is not given, so that it cannot influence what is found out. An older
+    version is read only (422 ``version_read_only``).
+    """
+    return svc.not_known(experiment_id, version, page, page_size)
+
+
+@routes.post(
+    f"{_VERSION_PATH}/accounts-without-outcome",
+    response_model=wf.RecordedNotKnown,
+    status_code=201,
+    responses=_ERRORS,
+)
+def record_account_outcome(
+    experiment_id: UUID, version: _VERSION, body: wf.RecordNotKnownRequest, svc: Service
+) -> wf.RecordedNotKnown:
+    """Record whether one of those accounts was retained or churned, as ``manual_import``.
+
+    A record that said unknown stays as it was first written, and this one counts from
+    today on. Sent again under the same ``request_id``, it is written once.
+    """
+    return svc.record_not_known(experiment_id, version, body)
+
+
+@routes.get(
+    "/smallest-difference",
+    response_model=wf.SmallestDifference,
+    responses=_ERRORS,
+    dependencies=[Depends(_known_parameters(frozenset(wf.PlanQuery.model_fields)))],
+)
+def smallest_difference(
+    enrollment_start: m3.IsoDate,
+    outcome_window_days: int,
+    control_percent: int,
+    svc: Service,
+) -> wf.SmallestDifference:
+    """Before a declaration: how small a difference an experiment of this design can show, for
+    two shares at 80% power and a 5% level. Not a test, and not a result."""
+    query = _validated(
+        wf.PlanQuery,
+        {
+            "enrollment_start": enrollment_start,
+            "outcome_window_days": outcome_window_days,
+            "control_percent": control_percent,
+        },
+    )
+    return svc.smallest_difference(query)
 
 
 # --- tasks and outcomes, in time ------------------------------------------------------------------

@@ -25,9 +25,16 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from churnsense.workspace.action_schemas import Playbook, RetentionTask, TaskEvidence
+from churnsense.workspace.action_schemas import (
+    Playbook,
+    RequestId,
+    RetentionTask,
+    TaskEvidence,
+)
 from churnsense.workspace.experiment_schemas import (
     MAX_EXPERIMENTS_LISTED,
+    MAX_OUTCOME_WINDOW_DAYS,
+    MIN_OUTCOME_WINDOW_DAYS,
     ExperimentAssignment,
     ExperimentDefinition,
     ExperimentOutcome,
@@ -35,6 +42,9 @@ from churnsense.workspace.experiment_schemas import (
 from churnsense.workspace.outcome_schemas import (
     AccountId,
     AccountOutcome,
+    KnownStatus,
+    Money,
+    OutcomeDate,
     SourceSystem,
     TaskOutcomeAssociation,
     TaskOutcomeRelationship,
@@ -278,7 +288,15 @@ class OutcomePage(_Model):
     page_size: int = Field(ge=1, le=MAX_PAGE_SIZE)
     pages: int = Field(ge=1)
     filters: OutcomeFilters
-    rows: tuple[AccountOutcome, ...] = Field(max_length=MAX_PAGE_SIZE)
+    rows: tuple[AccountOutcome, ...] = Field(
+        max_length=MAX_PAGE_SIZE,
+        description="Each outcome as it counts today: its last correction, or its first record.",
+    )
+    first_records: tuple[AccountOutcome, ...] = Field(
+        default=(),
+        max_length=MAX_PAGE_SIZE,
+        description="Of the rows that were corrected, the record as it was first written.",
+    )
     notes: tuple[str, ...]
 
 
@@ -390,6 +408,95 @@ class EligibleAccountPage(_Model):
     )
     max_evidence_age_days: int = Field(ge=0)
     notes: tuple[str, ...]
+
+
+class NotKnownAccount(_Model):
+    """An account of an experiment version whose outcome is due and not known. Nothing here
+    says which arm it is in, or whether an outcome was recorded as unknown or not at all."""
+
+    account_id: AccountId
+    account_name: str | None
+    window_start: date
+    window_end: date
+    currency: str
+    starting_mrr: Decimal = Field(description="MRR on the window's first day.")
+
+
+class NotKnownPage(_Model):
+    """The accounts without a known outcome, by account ID."""
+
+    total: int = Field(ge=0)
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1, le=MAX_PAGE_SIZE)
+    pages: int = Field(ge=1)
+    rows: tuple[NotKnownAccount, ...] = Field(max_length=MAX_PAGE_SIZE)
+
+
+class RecordNotKnownRequest(_Model):
+    """What a person found out about one account of that list. The window, the currency and
+    the starting MRR are the server's: they were settled when the account was enrolled."""
+
+    request_id: RequestId
+    account_id: AccountId
+    status: KnownStatus
+    ending_mrr: Money = Field(
+        description="MRR on the window's last day: above zero when retained, zero when churned."
+    )
+
+    @model_validator(mode="after")
+    def _amount_fits(self) -> RecordNotKnownRequest:
+        if (self.status == "retained") != (self.ending_mrr > 0):
+            raise ValueError("retained needs an ending_mrr above zero, churned exactly zero")
+        return self
+
+
+class RecordedNotKnown(_Model):
+    """What was recorded, and how many accounts still have no known outcome."""
+
+    account_id: AccountId
+    status: KnownStatus
+    ending_mrr: Decimal
+    currency: str
+    remaining: int = Field(ge=0)
+
+
+class PlanQuery(_Model):
+    """The parts of a design that decide how small a difference it can show."""
+
+    enrollment_start: OutcomeDate
+    outcome_window_days: int = Field(ge=MIN_OUTCOME_WINDOW_DAYS, le=MAX_OUTCOME_WINDOW_DAYS)
+    control_percent: int = Field(ge=1, le=99)
+
+
+class ExpectedLeavers(_Model):
+    """The share of accounts that left in one measured window, all currencies counted alike."""
+
+    window_start: date
+    window_end: date
+    churned: int = Field(ge=0)
+    observed: int = Field(ge=1, description="Accounts with a known outcome in that window.")
+    percent: Decimal = Field(description="churned / observed x 100, cut to one decimal place.")
+
+
+class SmallestDifference(_Model):
+    """How small a difference an experiment of this design can show, before it is declared."""
+
+    query: PlanQuery
+    accounts: int = Field(
+        ge=0,
+        description="Accounts that could be enrolled on enrollment_start, by the rules of "
+        "enrollment itself: every one of them, so a smaller experiment shows less.",
+    )
+    expected: ExpectedLeavers | None = Field(
+        description="From the last ended window of the same length; null when there is none, or "
+        "when none of its outcomes is known."
+    )
+    power_percent: int
+    level_percent: int
+    smallest_points: Decimal | None = Field(
+        description="Percentage points, rounded up to one decimal place; null when there is no "
+        "expected share, or when not even a treatment arm that nobody leaves would show."
+    )
 
 
 class ExperimentOutcomeLinks(_Model):

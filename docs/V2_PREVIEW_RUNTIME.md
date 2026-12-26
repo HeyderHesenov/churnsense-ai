@@ -228,16 +228,18 @@ on this machine ([V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md),
   Tests always use a temporary file.
 - **How.** Python's own `sqlite3`: no server, no managed database, no network. Foreign
   keys are on, and each change and its audit event are one transaction (`BEGIN
-  IMMEDIATE`). Audit events, outcomes, experiment versions, assignments and task-outcome
-  links are append-only (database triggers refuse an update or delete).
+  IMMEDIATE`). Audit events, outcomes and their corrections, experiment versions,
+  assignments and task-outcome links are append-only (database triggers refuse an update or delete).
 - **Only its own file.** The file is identified before anything is written to it: it is
   first opened read-only, with no setting applied, and must carry the workflow's
   `PRAGMA application_id` (`0x43535746`, "CSWF") and a schema version this code knows
   (`PRAGMA user_version`). A new, empty file is made one; a version 1 file (made before
   the application ID existed, with exactly the workflow's tables), a version 2 file (made
-  before a call had a result) and a version 3 file (made before a task could follow a
-  talk) are migrated, their records as they were. The version is now 4, and code from before it refuses the file: `make v2-preview-backup`, run before
-  the new code opens the file, keeps a copy the old code can still open. Any other
+  before a call had a result), a version 3 file (made before a task could follow a
+  talk) and a version 4 file (made before an outcome could be corrected) are migrated,
+  their records as they were. The version is now 5, and code from before it refuses the
+  file: `make v2-preview-backup`, run before the new code opens the file, keeps a copy the
+  old code can still open. Any other
   file - another application's database, a damaged file, one from a newer version - is
   refused and left byte for byte as it was: no write-ahead log is switched on and no
   permission is changed first. Every later connection checks this again on the file it

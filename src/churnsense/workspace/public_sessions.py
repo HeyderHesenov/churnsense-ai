@@ -125,10 +125,10 @@ class Limits:
 
     ``max_pages`` is the page cap of each workspace database, whose pages are 4,096 bytes
     (``workflow_store.PUBLIC_PAGE_SIZE``, set on a new file, checked on every connection):
-    the seeded scenario is 113 pages, the largest workspace the workflow suites build is
-    125, and two hundred rounds of the heaviest flow (an experiment declared, enrolled,
-    matured and given synthetic outcomes) reach 251; 384 (1.5 MiB) holds all of that, and
-    past it a change is refused whole (507 ``workspace_full``) rather than the file growing.
+    the seeded scenario is 127 pages, also with every unknown outcome of its pilot recorded,
+    and two hundred rounds of the heaviest flow (an experiment declared, enrolled, matured
+    and given synthetic outcomes) added 138 when they were measured; 384 (1.5 MiB) holds
+    both, and past it a change is refused whole (507 ``workspace_full``) rather than the file growing.
 
     ``drain_seconds`` bounds how long ``Sessions.stop`` waits for the leases still held:
     uvicorn's graceful shutdown (20 s) and this (5 s) fit in the container's stop grace

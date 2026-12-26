@@ -22,6 +22,10 @@ uppercase letters, as M1 accepts it, and one record holds one currency.
 facts (``OutcomeSubmission``); the outcome ID, the source system and who
 recorded it are the server's (``OutcomeProvenance``), and so is every link.
 
+**A record is corrected, never changed.** An ``OutcomeCorrection`` is a further record
+that names the outcome and gives the value a person has since found out, with who, when
+and from where. The last one counts (``corrected``); the first record stays readable.
+
 **Association is not attribution.** ``TaskOutcomeAssociation`` records that a
 completed M3 task came before an observed outcome, in time. It has no field for
 impact, revenue saved, churn avoided or attribution, because none was measured.
@@ -80,6 +84,7 @@ TaskOutcomeRelationship = Literal["task_completed_before_window", "task_complete
 SERVER_DERIVED_FIELDS: Final = action_schemas.SERVER_DERIVED_FIELDS | frozenset(
     {
         "outcome_id",
+        "correction_id",
         "provenance",
         "source_system",
         "recorded",
@@ -255,6 +260,44 @@ class AccountOutcome(_OutcomeFacts):
         if self.provenance.recorded.at.astimezone(UTC).date() < self.observed_on:
             raise ValueError("an outcome cannot be recorded before the day it was observed")
         return self
+
+
+KnownStatus = Literal["retained", "churned"]
+
+
+class OutcomeCorrection(_Model):
+    """What a person found out about a recorded outcome: a record of its own, in its order.
+
+    It says nothing about the account, the window, the currency or the starting MRR: those
+    are the outcome's own, and a correction cannot move them.
+    """
+
+    correction_id: UUID
+    outcome_id: UUID = Field(description="The recorded outcome it corrects.")
+    sequence: int = Field(ge=1, description="1 for the outcome's first correction, then 2, …")
+    status: KnownStatus
+    ending_mrr: Money = Field(description="Above zero when retained, exactly zero when churned.")
+    observed_on: OutcomeDate = Field(description="The day the source was read again.")
+    provenance: OutcomeProvenance
+
+
+def corrected(outcome: AccountOutcome, correction: OutcomeCorrection | None) -> AccountOutcome:
+    """The outcome as it counts: the first record, or what the correction found instead, under
+    the same ID and every rule of an outcome."""
+    if correction is None:
+        return outcome
+    if correction.outcome_id != outcome.outcome_id:
+        raise ValueError("the correction is another outcome's")
+    return AccountOutcome.model_validate(
+        {
+            **outcome.model_dump(),
+            "status": correction.status,
+            "ending_mrr": correction.ending_mrr,
+            "observed_on": correction.observed_on,
+            "provenance": correction.provenance.model_dump(),
+            "source_reference": None,  # the first record's
+        }
+    )
 
 
 def check_unique_outcomes(outcomes: Iterable[_OutcomeFacts]) -> None:

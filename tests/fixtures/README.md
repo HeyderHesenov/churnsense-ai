@@ -31,3 +31,8 @@ since. `tests/workflow_v2.py` turns it back into a file for the migration tests.
 `workflow_v3.sql` is the same for schema version 3, dumped by that version's own code: the
 demo scenario with a call nobody answered, one to be called back, and a talk.
 `tests/workflow_v3.py` turns it back into a file.
+
+`workflow_v4.sql` is the same for schema version 4, dumped by that version's own code: the
+demo scenario, a talk with the next call planned after it, and the October pilot. Of the
+pilot's assignments and of the outcomes it keeps a few, every unknown and missing one among
+them. `tests/workflow_v4.py` turns it back into a file.

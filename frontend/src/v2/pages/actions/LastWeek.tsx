@@ -81,9 +81,14 @@ export function LastWeek({
         ) : (
           calls && (
             <dl className={f.figures}>
-              <Figure value={calls.accounts_talked_to}>{t('customers talked to')}</Figure>
+              <Figure value={calls.accounts_talked_to}>
+                {t('{0|customer|customers} talked to', calls.accounts_talked_to)}
+              </Figure>
               <Figure value={calls.by_result.no_answer + calls.by_result.call_back}>
-                {t('calls without a talk')}
+                {t(
+                  '{0|call|calls} without a talk',
+                  calls.by_result.no_answer + calls.by_result.call_back,
+                )}
               </Figure>
               {now?.data && <OfToday counts={now.data} />}
             </dl>
@@ -177,17 +182,18 @@ export function LastWeek({
 
 /** What is agreed and what is open on the workspace's date, whatever the week shown. */
 function OfToday({ counts }: { counts: TaskCounts }) {
+  const open = counts.proposed + counts.approved + counts.in_progress;
   return (
     <>
       <Figure value={counts.agreed}>
         {counts.agreed_overdue > 0
-          ? t('agreed next calls, {0} overdue', counts.agreed_overdue)
-          : t('agreed next calls')}
+          ? t('agreed next {0|call|calls}, {1} overdue', counts.agreed, counts.agreed_overdue)
+          : t('agreed next {0|call|calls}', counts.agreed)}
       </Figure>
-      <Figure value={counts.proposed + counts.approved + counts.in_progress}>
+      <Figure value={open}>
         {counts.overdue > 0
-          ? t('tasks still open, {0} overdue', counts.overdue)
-          : t('tasks still open')}
+          ? t('{0|task|tasks} still open, {1} overdue', open, counts.overdue)
+          : t('{0|task|tasks} still open', open)}
       </Figure>
     </>
   );
