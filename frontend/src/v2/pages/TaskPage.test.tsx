@@ -912,6 +912,32 @@ describe('the next call after a talk', () => {
     expect(more).toEqual([]);
   });
 
+  it('opened before its own read is answered, the talk is not read a second time', async () => {
+    let answer: () => void = () => undefined;
+    const awaited = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const seen = recordRequests();
+    const data = fx();
+    Object.assign(data.proposedDetail.task, { status: 'approved', follows: completed.task_id });
+    data.proposedDetail.last_contact = { on: '2026-11-02', result: 'talked', said: 'not_sure' };
+    server.use(
+      http.get(`${W}/tasks/${completed.task_id}`, async () => {
+        await awaited;
+        return HttpResponse.json(data.completedDetail);
+      }),
+      v2Answer('get', ACCOUNT, account()),
+      ...workflowApi([], data),
+    );
+    await open(`${TASK}?id=${proposed.task_id}`);
+    const reads = () => seen.filter((url) => url.pathname === `${W}/tasks/${completed.task_id}`);
+    await userEvent.click(await screen.findByRole('link', { name: /^Last time, / }));
+    expect(reads()).toHaveLength(1);
+    answer();
+    expect(await screen.findByRole('heading', { name: /^Completed/ })).toBeInTheDocument();
+    expect(reads()).toHaveLength(1);
+  });
+
   it.each(['az', 'ru'] as const)('every word of it is in %s', async (lang) => {
     const page = await talking('plans_to_leave');
     await userEvent.click(button('Plans to leave'));

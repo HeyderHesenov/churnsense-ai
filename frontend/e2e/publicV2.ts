@@ -5,6 +5,7 @@
  */
 import { expect, type BrowserContext, type Cookie, type Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
+import { readEnded } from './fixtures';
 
 /** The anonymous session's cookie (src/churnsense/workspace/public_sessions.py). */
 export const COOKIE = '__Host-churnsense-v2';
@@ -87,8 +88,12 @@ export async function localWords(page: Page): Promise<string[]> {
 
 export type Schemas = components['schemas'];
 
-/** ``path``'s answer, asked by the page itself: with its visitor's session. */
-export function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
+/**
+ * ``path``'s answer, asked by the page itself: with its visitor's session. A read comes after
+ * the page's own read of the same, if one is under way.
+ */
+export async function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
+  if (body === undefined) await readEnded(page, path);
   return page.evaluate(
     async ([path, body]) => {
       const answer = await fetch(
