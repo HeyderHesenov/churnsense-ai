@@ -272,8 +272,13 @@ for (const state of ['full', 'empty', 'refused'] as const) {
     if (state === 'empty') {
       await page.route(url, (route) => route.fulfill({ json: { rows: [], total: 0 } }));
     }
+    // As late as the check of the wait needs, however slow the computer is.
+    let answer: () => void = () => undefined;
+    const checked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     await page.route(url, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await checked;
       await route.fallback();
     });
     const wrong = async () =>
@@ -284,7 +289,7 @@ for (const state of ['full', 'empty', 'refused'] as const) {
     await opener(page).click();
     await expect(page.getByText('Loading the accounts…')).toBeAttached();
     expect(await wrong(), 'while it is awaited').toEqual([]);
-    await expect(page.getByText('Loading the accounts…')).toBeAttached(); // it still was
+    answer();
     if (state === 'full') await expect(list(page).getByRole('listitem')).toHaveCount(5);
     else if (state === 'empty') {
       await expect(page.getByText('No account without a known outcome is left.')).toBeVisible();
