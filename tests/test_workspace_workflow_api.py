@@ -885,6 +885,8 @@ def test_the_smallest_difference_is_asked_with_a_whole_design_only(client):
         {"outcome_window_days": 6},
         {"outcome_window_days": 367},
         {"enrollment_start": "soon"},
+        {"enrollment_start": "9999-12-31"},
+        {"enrollment_start": "0001-01-01"},
         {"accounts": 5000},
     ):
         asked = client.get(f"{PREFIX}/smallest-difference", params={**design, **change})

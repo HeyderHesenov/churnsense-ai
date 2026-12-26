@@ -584,16 +584,25 @@ def test_the_smallest_difference_follows_the_two_share_formula(leaving, accounts
 
 @pytest.mark.parametrize(
     ("leaving", "accounts", "control"),
-    [(Fraction(0), 1000, 50), (Fraction(1, 10), 0, 50), (Fraction(1, 10), 1, 50)],
+    [
+        (Fraction(0), 1000, 50),
+        (Fraction(1, 10), 0, 50),
+        (Fraction(1, 10), 1, 50),
+        (Fraction(1, 10), 10, 50),  # one in ten leaves, and only 37 points would show
+        (Fraction(1, 100), 20, 50),
+    ],
 )
 def test_nothing_is_said_when_nothing_can_be(leaving, accounts, control):
     assert planning.smallest_points(leaving, accounts, control) is None
 
 
-def test_no_difference_is_named_that_is_larger_than_the_share_itself(service):
-    """Few accounts and a small share: not even everybody staying would show."""
-    points = planning.smallest_points(Fraction(1, 100), 20, 50)
-    assert points is not None and points > 1  # said as it is: over 1 point, of a 1% share
+def test_no_difference_is_named_that_is_larger_than_the_share_itself():
+    """With 141 accounts even "nobody left" would not show in a share of one in ten; from
+    142 on it does, and the figure named is no larger than the share, but for its rounding."""
+    named = [planning.smallest_points(Fraction(1, 10), n, 50) for n in range(2, 400)]
+    first = next(k for k, points in enumerate(named) if points is not None)
+    assert first + 2 == 142 and named[first] == Decimal("10.0")
+    assert all(points is not None and points <= 10 for points in named[first:])
 
 
 def test_the_plan_counts_the_accounts_that_can_really_be_enrolled(service):

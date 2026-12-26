@@ -33,8 +33,8 @@ _Z: Final = NormalDist().inv_cdf(1 - LEVEL_PERCENT / 200) + NormalDist().inv_cdf
 def smallest_points(leaving: Fraction, accounts: int, control_percent: int) -> Decimal | None:
     """The smallest difference, in percentage points, that ``accounts`` can probably show.
 
-    None when nothing can be said: nobody is expected to leave, an arm would have no
-    account, or not even the largest difference there is would show.
+    None when there is none: nobody is expected to leave, an arm would have no account, or
+    not even the largest fall there can be, to a treatment arm that nobody leaves, would show.
     """
     control = accounts * control_percent / 100
     treatment = accounts - control
@@ -43,11 +43,11 @@ def smallest_points(leaving: Fraction, accounts: int, control_percent: int) -> D
         return None
 
     def needed(d: float) -> float:
-        q = max(0.0, p - d)
+        q = p - d
         return _Z * math.sqrt(p * (1 - p) / control + q * (1 - q) / treatment)
 
-    low, high = 0.0, 1.0
-    if needed(high) >= high:
+    low, high = 0.0, p
+    if needed(high) > high:
         return None
     for _ in range(60):  # halved until the float cannot tell the two apart
         middle = (low + high) / 2

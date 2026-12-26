@@ -4764,7 +4764,7 @@ export interface components {
       query: components['schemas']['PlanQuery'];
       /**
        * Smallest Points
-       * @description Percentage points, rounded up to one decimal place; null when nothing can be said.
+       * @description Percentage points, rounded up to one decimal place; null when there is no expected share, or when not even a treatment arm that nobody leaves would show.
        */
       smallest_points: string | null;
     };

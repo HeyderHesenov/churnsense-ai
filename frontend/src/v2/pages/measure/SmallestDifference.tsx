@@ -34,15 +34,14 @@ export function SmallestDifference({
   }
   const answer = found.data;
   // An answer that could not be read says nothing: the form declares without it.
-  if (!answer?.expected || answer.smallest_points === null) return null;
-  const { expected, query } = answer;
+  if (!answer?.expected || answer.expected.churned === 0 || answer.accounts === 0) return null;
+  const { expected, query, smallest_points: points } = answer;
   return (
     <p className={styles.say} aria-live="polite" aria-busy={found.isPlaceholderData}>
       <strong>
-        {t(
-          'A difference under about {0} points will probably not show.',
-          localDigits(answer.smallest_points),
-        )}
+        {points === null
+          ? t('Even if nobody in the treatment arm left, the difference would probably not show.')
+          : t('A difference under about {0} points will probably not show.', localDigits(points))}
       </strong>{' '}
       {t(
         'In the last window of the same length, {0} of customers left.',
@@ -56,12 +55,13 @@ export function SmallestDifference({
         expected.observed,
       )}{' '}
       {t(
-        'This counts every account that can be enrolled on {0}, {1} in all, at {2}% power and a {3}% level. With fewer accounts only a bigger difference can show.',
+        'This counts every account that can be enrolled on {0}, {1} in all, at {2}% power and a {3}% level.',
         shortDate(query.enrollment_start),
         answer.accounts,
         answer.power_percent,
         answer.level_percent,
       )}
+      {points !== null && ` ${t('With fewer accounts only a bigger difference can show.')}`}
     </p>
   );
 }

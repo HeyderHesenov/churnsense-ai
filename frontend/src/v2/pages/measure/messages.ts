@@ -109,6 +109,10 @@ export const MEASURE: Messages = {
     'Təxminən {0} bənddən kiçik fərq çox güman ki, görünməyəcək.',
     'Разница меньше примерно {0} пункта, скорее всего, не будет видна.',
   ],
+  'Even if nobody in the treatment arm left, the difference would probably not show.': [
+    'Müdaxilə qrupundan heç kim getməsə belə, fərq çox güman ki, görünməyəcək.',
+    'Даже если в группе воздействия никто не уйдёт, разница, скорее всего, не будет видна.',
+  ],
   'In the last window of the same length, {0} of customers left.': [
     'Eyni uzunluqda olan son dövrdə gedən müştərilər: {0}.',
     'В последнем окне такой же длины ушли {0} клиентов.',
@@ -117,11 +121,15 @@ export const MEASURE: Messages = {
     'Həmin dövr {0} – {1}: nəticəsi məlum olan {3} hesabdan {2} hesab ayrılıb.',
     'Это окно {0} – {1}: ушли {2} из {3} с известным исходом.',
   ],
-  'This counts every account that can be enrolled on {0}, {1} in all, at {2}% power and a {3}% level. With fewer accounts only a bigger difference can show.':
+  'This counts every account that can be enrolled on {0}, {1} in all, at {2}% power and a {3}% level.':
     [
-      'Hesablama qoşula bilən bütün hesablar üçündür ({0}: {1} hesab), güc {2}%, səviyyə {3}%. Daha az hesabla yalnız daha böyük fərq görünə bilər.',
-      'Расчёт для всех аккаунтов, которые можно включить на {0} (всего {1}), при мощности {2}\u00a0% и уровне {3}\u00a0%. С меньшим числом аккаунтов видна только более крупная разница.',
+      'Hesablama qoşula bilən bütün hesablar üçündür ({0}: {1} hesab), güc {2}%, səviyyə {3}%.',
+      'Расчёт для всех аккаунтов, которые можно включить на {0} (всего {1}), при мощности {2}\u00a0% и уровне {3}\u00a0%.',
     ],
+  'With fewer accounts only a bigger difference can show.': [
+    'Daha az hesabla yalnız daha böyük fərq görünə bilər.',
+    'С меньшим числом аккаунтов видна только более крупная разница.',
+  ],
 };
 
 export const t = /* @__PURE__ */ translator(MEASURE, WORKFLOW, V2_SHARED, SHARED);

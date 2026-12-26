@@ -344,6 +344,19 @@ describe('what a design can show, before it is declared', () => {
     await waitFor(() => expect(asked()).toHaveLength(2));
   });
 
+  it('says so when not even a treatment arm that nobody leaves would show', async () => {
+    await open((data) => Object.assign(data.smallest, { accounts: 60, smallest_points: null }));
+    const form = screen.getByText('Declare a new experiment').closest('details');
+    if (!form) throw new Error('no form');
+    form.open = true;
+    fireEvent(form, new Event('toggle'));
+    const said = await within(form).findByText(
+      'Even if nobody in the treatment arm left, the difference would probably not show.',
+    );
+    expect(said.closest('p')).toHaveTextContent(/9\.8% of customers left.* 60 in all/);
+    expect(within(form).queryByText(/With fewer accounts/)).toBeNull();
+  });
+
   it.each([
     ['there is no such window', { expected: null, smallest_points: null }],
     ['nobody can be enrolled', { accounts: 0, smallest_points: null }],

@@ -26,7 +26,6 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from churnsense.workspace.action_schemas import (
-    IsoDate,
     Playbook,
     RequestId,
     RetentionTask,
@@ -45,6 +44,7 @@ from churnsense.workspace.outcome_schemas import (
     AccountOutcome,
     KnownStatus,
     Money,
+    OutcomeDate,
     SourceSystem,
     TaskOutcomeAssociation,
     TaskOutcomeRelationship,
@@ -463,7 +463,7 @@ class RecordedNotKnown(_Model):
 class PlanQuery(_Model):
     """The parts of a design that decide how small a difference it can show."""
 
-    enrollment_start: IsoDate
+    enrollment_start: OutcomeDate
     outcome_window_days: int = Field(ge=MIN_OUTCOME_WINDOW_DAYS, le=MAX_OUTCOME_WINDOW_DAYS)
     control_percent: int = Field(ge=1, le=99)
 
@@ -494,8 +494,8 @@ class SmallestDifference(_Model):
     power_percent: int
     level_percent: int
     smallest_points: Decimal | None = Field(
-        description="Percentage points, rounded up to one decimal place; null when nothing can "
-        "be said."
+        description="Percentage points, rounded up to one decimal place; null when there is no "
+        "expected share, or when not even a treatment arm that nobody leaves would show."
     )
 
 
