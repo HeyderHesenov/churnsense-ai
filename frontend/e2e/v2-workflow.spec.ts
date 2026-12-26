@@ -30,6 +30,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, readEnded, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
+import { late } from './late';
 import type { Schemas } from './publicV2';
 
 /** Release 1 of V2.5 changes some words (src/app/words.ts); the run is told as its servers are. */
@@ -398,13 +399,7 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
 }) => {
   test.setTimeout(90_000);
   // The list comes late: counted before it is there, it has no rows and no task to link.
-  await page.route(
-    (url) => url.pathname === `${W}/tasks`,
-    async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.fallback();
-    },
-  );
+  await late(page, (url) => url.pathname === `${W}/tasks`);
   await page.goto('/v2/actions?status=completed');
   await settled(page);
   // With release 1 open the finished tasks are a list of their own.
