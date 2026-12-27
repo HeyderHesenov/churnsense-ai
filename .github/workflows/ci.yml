@@ -443,8 +443,8 @@ jobs:
   # The V2.5 pages again, release 1 open, with every read of /api/v2 held for a time of its
   # own, 0 to 1200 ms (scripts/e2e_server.py). On this one machine the answers otherwise
   # come in the order they were asked for, and a test or a page that depends on it passes.
-  # The seed is fixed, so a failure is repeated here and on any other machine:
-  # E2E_DELAY_SEED=1 with the same build. Beside the job above, which it does not replace.
+  # The seed is fixed, so E2E_DELAY_SEED=1 with the same build holds the same requests of a
+  # test for the same times on any machine. Beside the job above, which it does not replace.
   e2e-late:
     name: e2e, late answers (chromium)
     runs-on: ubuntu-24.04

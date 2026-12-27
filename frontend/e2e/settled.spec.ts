@@ -109,6 +109,15 @@ test('the app shows its placeholder where settled looks for it', async ({ page }
   await settled(page);
 });
 
+test('settled waits for explanations the queue has not asked for yet', async ({ page }) => {
+  await page.goto('/?tab=queue');
+  await settled(page);
+  await press(page.getByRole('button', { name: 'Next page' }));
+  await expect(page).toHaveURL(/[?&]page=2\b/);
+  await settled(page);
+  expect(await page.getByText('Loading attributions').count()).toBe(0);
+});
+
 test('settled does not take a mark or an icon that stays for a placeholder', async ({ page }) => {
   const stays = `<div role="status"><span aria-hidden="true">!</span>Some rows were rejected</div>
     <div role="status"><svg aria-hidden="true"></svg>There is no such task</div>`;

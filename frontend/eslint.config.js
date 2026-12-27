@@ -81,6 +81,13 @@ export default defineConfig(
   {
     files: ['e2e/**'],
     rules: {
+      'no-restricted-imports': [
+        'error',
+        ...['timers', 'node:timers', 'timers/promises', 'node:timers/promises'].map((name) => ({
+          name,
+          message: 'A fixed wait: wait for what has to happen (e2e/fixtures.ts).',
+        })),
+      ],
       'no-restricted-syntax': [
         'error',
         {
@@ -98,12 +105,14 @@ export default defineConfig(
         },
         {
           // Too short on a slow computer, and wasted on a fast one.
-          selector: "CallExpression[callee.property.name='waitForTimeout']",
+          selector:
+            "MemberExpression[property.name='waitForTimeout'], MemberExpression[property.value='waitForTimeout']",
           message:
             'Wait for what has to happen (settled, readEnded, expect.poll). That nothing happens is seen on the page’s own clock: timePasses in e2e/fixtures.ts.',
         },
         {
-          selector: "CallExpression[callee.name='setTimeout']:not(:has(> Literal[value=0]))",
+          selector:
+            "CallExpression:matches([callee.name='setTimeout'], [callee.object.name=/^(window|globalThis|global|self)$/][callee.property.name='setTimeout']):not([arguments.1.value=0])",
           message:
             'The same fixed wait, written by hand. A late answer has its own helper: e2e/late.ts.',
         },

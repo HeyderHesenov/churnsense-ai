@@ -267,10 +267,15 @@ async function atRest(page: Page, gone: string, held?: string): Promise<void> {
 }
 
 /**
- * The blocks of a Skeleton (src/components/ui/States.tsx): empty, and hidden from assistive
- * technology. The icon of an empty state and the mark of a verdict are hidden too, and stay.
+ * The blocks that stand for what is still coming: empty, and hidden from assistive technology.
+ * Those of a Skeleton (src/components/ui/States.tsx), and the pair in a row of the retention
+ * queue, which asks for its explanations only 300 ms after it shows them. The icon of an empty
+ * state, the mark of a verdict and the swatch of a band are hidden too, and stay.
  */
-export const PLACEHOLDER = '[role="status"] > span[aria-hidden="true"]:empty';
+export const PLACEHOLDER = [
+  '[role="status"] > span[aria-hidden="true"]:empty',
+  '[role="cell"] > span[aria-hidden="true"]:empty + span[aria-hidden="true"]:empty',
+].join(', ');
 /** What no page has: only its requests are waited for. */
 const NOTHING = 'html > html';
 
@@ -290,12 +295,13 @@ export async function finished(page: Page): Promise<void> {
 }
 
 /**
- * ``settled`` for a test of the wait itself: the page is finished but for the one answer the
+ * ``settled`` for a test of the wait itself: the page has read everything but the one answer the
  * test holds back, ``held`` ("POST /api/explain", its query included), and still waits for it.
+ * The placeholder of that answer may be there.
  */
 export async function stillLoading(page: Page, held: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await atRest(page, PLACEHOLDER, held);
+  await atRest(page, NOTHING, held);
 }
 
 /**
