@@ -48,7 +48,10 @@ describe('the workspace’s menu', () => {
       ['Measure', '/v2/measure'],
       ['Data Hub', '/v2/data-hub'],
     ]);
-    const all = hrefs(screen.getByRole('complementary', { name: 'Navigation' }));
+    // The section's name, which a page's header gave before, is the menu's own.
+    const frame = screen.getByRole('complementary', { name: 'Navigation' });
+    expect(within(frame).getByText('SaaS workspace')).toBeVisible();
+    const all = hrefs(frame);
     expect(all.slice(5)).toEqual([
       ['Telecom sample', '/overview'],
       ['About this demo', '/v2/about'],

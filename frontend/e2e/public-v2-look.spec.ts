@@ -11,11 +11,11 @@ import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, press, settled, test } from './fixtures';
-import { LANGS, rememberLanguage } from './languages';
+import { LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
-const WIDTHS = [1440, 768, 375] as const;
+const WIDTHS = [1440, 768, 375, 320] as const;
 
 async function addresses(request: APIRequestContext): Promise<string[]> {
   type Accounts = components['schemas']['AccountPage'];
@@ -51,7 +51,7 @@ test('the look is on every page of the workspace only when release 1 is open', a
 
 for (const lang of LANGS) {
   for (const width of WIDTHS) {
-    test(`every page wears only the look's values, in ${lang} at ${String(width)} px`, async ({
+    test(`every page fits and wears only the look's values, in ${lang} at ${String(width)} px`, async ({
       page,
       request,
     }) => {
@@ -64,6 +64,15 @@ for (const lang of LANGS) {
         await settled(page);
         await expect(page.locator('html'), path).toHaveAttribute('lang', lang);
         await wearsTheLook(page, path);
+        expect.soft(await overflow(page), path).toBeLessThanOrEqual(0);
+        if (width <= 860) continue;
+        // Beside the narrow menu as well; the next page opens wide again.
+        const turn = page.locator('#navigation button[aria-expanded]');
+        await press(turn);
+        await expect(turn).toHaveAttribute('aria-expanded', 'false');
+        expect.soft(await overflow(page), `${path}, narrow menu`).toBeLessThanOrEqual(0);
+        await press(turn);
+        await expect(turn).toHaveAttribute('aria-expanded', 'true');
       }
     });
   }

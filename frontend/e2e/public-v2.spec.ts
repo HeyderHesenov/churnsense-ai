@@ -100,7 +100,10 @@ for (const entry of ['/', '/v2']) {
     await page.waitForURL('**/v2/portfolio');
     await settled(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Portfolio');
-    await expect(page.getByRole('link', { name: 'About this demo' })).toBeVisible();
+    const card = OPEN
+      ? page.getByRole('complementary', { name: 'Navigation' })
+      : page.getByRole('region', { name: 'Public demo' });
+    await expect(card.getByRole('link', { name: 'About this demo' })).toBeVisible();
     // The overview's own requests are never sent: / is no dashboard page here.
     expect(sent.filter((s) => !s.path.startsWith('/api/v2/'))).toEqual([]);
     expect(count(sent, 'POST', SESSION)).toBe(0);
