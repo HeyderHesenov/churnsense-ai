@@ -101,7 +101,9 @@ export function Shell({ children, frame, look }: ShellProps) {
 
   // A new page starts at the top, with focus on it so a screen reader
   // announces it. Not on the first load: that page has focus already. In the
-  // look of an open release, Back returns to where the page was left.
+  // look of an open release, and from one workspace to the other, Back returns
+  // to where the page was left.
+  const crossed = useRef(releaseOpen(1) && lastShown !== null);
   const shownPath = useRef((releaseOpen(1) ? lastShown : null) ?? pathname);
   // Each page's cards rise as it opens, then stay still (lib/motion).
   useEffect(() => {
@@ -111,7 +113,9 @@ export function Shell({ children, frame, look }: ShellProps) {
     lastShown = pathname;
     if (shownPath.current === pathname) return undefined;
     shownPath.current = pathname;
-    if (look) return arrive(main.current);
+    const returns = look !== undefined || crossed.current;
+    crossed.current = false;
+    if (returns) return arrive(main.current);
     window.scrollTo(0, 0);
     main.current?.focus();
     return undefined;

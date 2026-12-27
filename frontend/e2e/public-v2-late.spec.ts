@@ -30,22 +30,17 @@ interface Part {
   /** What brings the part to check, once the page stands. */
   then?: (page: Page) => Promise<void>;
   /** The reads that still move something, and the step of the design that rebuilds that part. */
-  moves?: { reads: RegExp; at?: readonly number[]; step: number };
+  moves?: { reads: RegExp; step: number };
 }
-/** The foot of today's sidebar follows the page's height, at 1440 px: it goes with step 8. */
-const FOOT =
-  /^(span "Public demo"|p "Generated data, with no sign-in|a "About this demo"|p "Rules, not a model)/;
 const PAGES: Record<string, Part> = {
   About: { address: '/v2/about' },
   'Data Hub': { address: '/v2/data-hub' },
   Portfolio: { address: '/v2/portfolio' },
   Accounts: { address: '/v2/accounts', moves: { reads: /./, step: 10 } },
-  // The top bar of a phone says the account's name once it is known.
-  Account: { address: account, moves: { reads: /./, at: [375], step: 8 } },
+  Account: { address: account },
   Actions: { address: '/v2/actions' },
   'Actions, last 7 days': { address: '/v2/actions?tab=week' },
-  // The same bar, with the task's account.
-  Task: { address: task, moves: { reads: /\/(accounts\/[^/]+|status|tasks\/[^/]+)$/, step: 8 } },
+  Task: { address: task },
   Measure: {
     address: '/v2/measure',
     moves: {
@@ -74,11 +69,10 @@ for (const [name, { address, then, moves }] of Object.entries(PAGES)) {
       const to = typeof address === 'string' ? address : await address(page);
       for (const { read, moved, nowhere } of await lateAnswers(page, to, then)) {
         expect.soft(nowhere, `what points nowhere while ${read} is awaited`).toEqual([]);
-        const found = moved.filter((what) => !FOOT.test(what));
-        if (moves?.reads.test(read) && (moves.at ?? [width]).includes(width)) {
+        if (moves?.reads.test(read)) {
           const still = `${read} moves nothing now: take it out of the list (step ${String(moves.step)})`;
-          expect.soft(found.length, still).toBeGreaterThan(0);
-        } else expect.soft(found, `what moved when ${read} came late`).toEqual([]);
+          expect.soft(moved.length, still).toBeGreaterThan(0);
+        } else expect.soft(moved, `what moved when ${read} came late`).toEqual([]);
       }
     });
   }

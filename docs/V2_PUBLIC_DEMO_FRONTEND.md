@@ -54,9 +54,11 @@ five pages in the order of the work, and at the foot the three languages, the me
 way to the telecom pages and "About this demo". Its pages draw no header: `Header` keeps only the
 browser's title there, and on a phone a bar above the page opens the menu. The telecom pages keep
 their sidebar and header; instead of the V2 pages they list "Back to SaaS workspace", which opens
-the page that `/` opens, and "About this demo". That page (`src/v2/public/About.tsx`) says what is
-made up, what happens to a file and where a visitor's work is kept, and names the data as the API
-does. The local preview has the same menu; there `/` stays the overview and `/v2` its own home.
+the page that `/` opens, and "About this demo". Going from one workspace to the other is a new
+page, with focus on it, and Back finds the place that was left. The page about the demo
+(`src/v2/public/About.tsx`) says what is made up, what happens to a file and where a visitor's
+work is kept, and names the data as the API does. The local preview has the same menu; there `/`
+stays the overview and `/v2` its own home.
 
 **Actions** is in the order of the work (`src/v2/pages/actions/`). The open
 tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after

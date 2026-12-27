@@ -35,20 +35,26 @@ async function visit(page: Page, path: string): Promise<void> {
   await settled(page);
 }
 
+/** The first account and the first task of the lists: pages reached from another. */
+async function pagesOfOne(page: Page): Promise<string[]> {
+  const found: string[] = [];
+  for (const list of ['/v2/accounts', ...(OPEN ? ['/v2/actions'] : [])]) {
+    await visit(page, list);
+    const first = page.locator('main').getByRole('table').getByRole('link').first();
+    found.push((await first.getAttribute('href')) ?? '');
+  }
+  return found;
+}
+
 /** The choices of language a page offers: a header's list, or a group of buttons. */
 const languages = (page: Page) =>
   page.locator('[aria-haspopup="listbox"], [role="group"]:has(> button[lang="ru"])');
 
 test('every address opens its page, directly and by a reload, with one choice of language', async ({
   page,
-  request,
 }) => {
   test.setTimeout(120_000);
-  const list = (await (await request.get('/api/v2/accounts?page_size=1')).json()) as {
-    rows: { account_id: string }[];
-  };
-  const account = `/v2/account?id=${list.rows[0]?.account_id ?? ''}`;
-  for (const path of [...TELECOM, ...SAAS, '/v2/about', account]) {
+  for (const path of [...TELECOM, ...SAAS, '/v2/about', ...(await pagesOfOne(page))]) {
     await visit(page, path);
     const heading = await page.getByRole('heading', { level: 1 }).textContent();
     expect(heading, path).not.toMatch(/There is no/);
@@ -128,6 +134,100 @@ test('the telecom pages keep their menu, and lead back to the page / opens', asy
   await menu(page).getByRole('link', { name: 'Telecom sample' }).click();
   await expect.poll(() => at(page)).toBe('/overview');
   await expect(page.locator('main')).toBeFocused();
+});
+
+test('what a page gave its header stands on the page itself', async ({ page }) => {
+  test.skip(!OPEN, CLOSED);
+  test.setTimeout(60_000);
+  const main = page.locator('main');
+  const title = main.getByRole('heading', { level: 1 });
+  const names: Record<string, string> = {
+    '/v2/portfolio': 'Portfolio',
+    '/v2/accounts': 'Accounts',
+    '/v2/actions': 'Actions',
+    '/v2/measure': 'Measure',
+    '/v2/data-hub': 'Data Hub',
+    '/v2/about': 'About this demo',
+  };
+  for (const [path, name] of Object.entries(names)) {
+    await visit(page, path);
+    await expect(page.locator('header'), path).toBeHidden();
+    await expect(page).toHaveTitle(`ChurnSense AI — ${name}`);
+    await expect(lit(page), path).toHaveText(name);
+  }
+  // A page of one account is named after it, in the tab and on the page.
+  const ofOne = await pagesOfOne(page);
+  expect(ofOne).toHaveLength(2);
+  for (const path of ofOne) {
+    await visit(page, path);
+    const name = (await title.textContent()) ?? '';
+    expect(name).toMatch(/#\d+/);
+    await expect(page).toHaveTitle(`ChurnSense AI — ${name}`);
+  }
+
+  await visit(page, '/v2/portfolio');
+  await main.getByRole('link', { name: 'Accounts by nearest renewal' }).click();
+  await expect(page).toHaveURL(/\/v2\/accounts\?sort=renewal_asc$/);
+
+  await visit(page, ofOne[0] ?? '');
+  const back = main.getByRole('link', { name: 'Accounts', exact: true });
+  const [above, below] = [await back.boundingBox(), await title.boundingBox()];
+  expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual(below?.y ?? 0);
+  await back.click();
+  await expect(page).toHaveURL(/\/v2\/accounts$/);
+
+  // "Checked, never saved", before a file is chosen and beside its result.
+  await visit(page, '/v2/data-hub');
+  const said = main.getByText('This preview stores nothing');
+  await expect(said).toBeVisible();
+  await page.getByLabel('Choose a CSV file to check', { exact: true }).setInputFiles({
+    name: 'accounts.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'account_external_id,as_of_date,status,mrr,currency\nUPLOAD-ONLY-1,2026-10-31,active,100.50,USD',
+    ),
+  });
+  await expect(main.getByRole('button', { name: 'Choose another file' })).toBeVisible();
+  await settled(page);
+  await expect(said).toBeVisible();
+});
+
+test('from one workspace to the other focus is on the page, and Back finds the place left', async ({
+  page,
+}) => {
+  test.skip(!OPEN, CLOSED);
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  const go = async (name: string, to: string) => {
+    await page.evaluate(() => {
+      window.scrollTo(0, 400);
+    });
+    const link = menu(page).getByRole('link', { name });
+    await link.scrollIntoViewIfNeeded();
+    const left = { address: page.url(), y: await scrolled() };
+    expect(left.y).toBeGreaterThan(0);
+    await link.click();
+    await expect.poll(() => at(page)).toBe(to);
+    await expect(page.locator('main')).toBeFocused();
+    expect(await scrolled()).toBe(0);
+    await settled(page);
+    return left;
+  };
+  const back = async ({ address, y }: { address: string; y: number }) => {
+    await page.goBack();
+    await expect(page).toHaveURL(address);
+    await expect(page.locator('main')).toBeFocused();
+    await settled(page);
+    await expect.poll(scrolled).toBe(y);
+  };
+  await visit(page, '/v2/accounts?level=attention');
+  await back(await go('Telecom sample', '/overview'));
+  await visit(page, '/explorer');
+  await back(await go('Back to SaaS workspace', '/v2/portfolio'));
+  // Also when the page has to read its list again, and is short until it has.
+  const left = await go('Back to SaaS workspace', '/v2/portfolio');
+  await page.reload();
+  await settled(page);
+  await back(left);
 });
 
 test('without a mouse: pages, language and width, kept between pages and visits', async ({
@@ -210,35 +310,52 @@ test('on a phone the menu holds focus, shuts the page out and gives focus back',
   await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 });
 
-test('another language keeps the address, the filters, what is typed and the place', async ({
-  page,
-}) => {
-  test.skip(!OPEN, CLOSED);
-  const path = '/v2/accounts?level=attention&sort=renewal_asc';
-  await visit(page, path);
-  await page
-    .getByRole('searchbox')
-    .or(page.getByPlaceholder('Search ID or name'))
-    .first()
-    .fill('S');
-  await expect(page).toHaveURL(/q=S/);
-  await settled(page);
-  const address = page.url();
-  await page.evaluate(() => {
-    window.scrollTo(0, 500);
+for (const width of [1440, 375] as const) {
+  // The bar with the menu's button is at the top of a phone's page: the menu is opened there.
+  const place = width === 1440 ? 300 : 0;
+  test(`another language keeps the part, the filters, what is typed and the place, ${String(width)} px`, async ({
+    page,
+  }) => {
+    test.skip(!OPEN, CLOSED);
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 900 });
+    const sent: string[] = [];
+    /** Each language in turn: the page stays as it is, but for its words. */
+    const turns = async (kept: () => Promise<void>) => {
+      await settled(page);
+      const address = page.url();
+      await page.evaluate((y) => {
+        window.scrollTo(0, y);
+      }, place);
+      for (const lang of ['ru', 'az', 'en'] as const) {
+        sent.length = 0;
+        await chooseLanguage(page, lang);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        expect(page.url()).toBe(address);
+        expect(await page.evaluate(() => window.scrollY)).toBe(place);
+        await kept();
+        // Only words change: nothing is asked for again (a font for another script may be).
+        expect(sent.filter((url) => url.includes('/api/'))).toEqual([]);
+      }
+    };
+    page.on('request', (asked) => sent.push(asked.url()));
+    await visit(page, '/v2/accounts?level=attention&sort=renewal_asc');
+    const search = page.locator('main input[type="search"], main input[type="text"]').first();
+    await search.fill('S');
+    await expect(page).toHaveURL(/q=S/);
+    await turns(() => expect(search).toHaveValue('S'));
+    await visit(page, '/v2/actions?tab=week');
+    const tab = page.locator('main [role="tab"][aria-selected="true"]');
+    const chosen = await tab.getAttribute('id');
+    await turns(() => expect(tab).toHaveAttribute('id', chosen ?? ''));
+    await visit(page, '/v2/measure');
+    await page.getByText('Declare a new experiment').click();
+    // The first field of the form just opened: its label changes with the language.
+    const name = page.locator('main details[open] textarea').first();
+    await name.fill('Typed, not saved');
+    await turns(() => expect(name).toHaveValue('Typed, not saved'));
   });
-  const sent: string[] = [];
-  page.on('request', (asked) => sent.push(asked.url()));
-  for (const lang of ['ru', 'az', 'en'] as const) {
-    await chooseLanguage(page, lang);
-    await expect(page.locator('html')).toHaveAttribute('lang', lang);
-    expect(page.url()).toBe(address);
-    expect(await page.evaluate(() => window.scrollY)).toBe(500);
-  }
-  await expect(page.getByPlaceholder('Search ID or name')).toHaveValue('S');
-  // Only words change: nothing is asked for again (a font for another script may be).
-  expect(sent.filter((url) => url.includes('/api/'))).toEqual([]);
-});
+}
 
 for (const lang of LANGS) {
   for (const width of [1440, 768, 375, 320] as const) {
@@ -277,20 +394,23 @@ test('the page about the demo says what the API says of its data, and does not m
 }) => {
   test.skip(!OPEN, CLOSED);
   const summary = '**/api/v2/portfolio/summary';
-  const release = await hold(page, summary);
   const places = () =>
     page
       .locator('main h1, main h2, main h3, main a, #navigation a')
       .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as object));
-  await page.goto('/v2/about');
   const line = page.getByRole('note', { name: 'About this data' });
-  await expect(line).toHaveText('Synthetic demo data');
-  await page.evaluate(() => document.fonts.ready);
-  const before = await places();
-  release();
-  await expect(line).toContainText('generated accounts');
-  expect(await places()).toEqual(before);
-  await page.unroute(summary);
+  for (const width of [1440, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const release = await hold(page, summary);
+    await page.goto('/v2/about');
+    await expect(line).toHaveText('Synthetic demo data');
+    await page.evaluate(() => document.fonts.ready);
+    const before = await places();
+    release();
+    await expect(line).toContainText('generated accounts');
+    expect(await places(), String(width)).toEqual(before);
+    await page.unroute(summary);
+  }
   // Another answer, another line: no figure of it is the page's own.
   await page.route(summary, async (route) => {
     const answer = (await (await route.fetch()).json()) as { dataset: object };
