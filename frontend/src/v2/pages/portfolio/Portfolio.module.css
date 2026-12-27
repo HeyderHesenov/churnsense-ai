@@ -1,0 +1,467 @@
+/* Portfolio (V2.5, release 1). */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.top > div {
+  flex: 1 1 420px;
+}
+.data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+/* After a part, not before it: a line that wraps never begins with the dot. */
+.data > span:not(:last-child)::after {
+  content: '·';
+  margin-left: 6px;
+}
+.title {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+.ruleTitle {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+/* A title and the "?" beside it, which is no part of its name. */
+.named {
+  display: flex;
+  align-items: center;
+}
+.sub {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.small a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.small a:hover {
+  color: var(--link-hover);
+}
+
+/* --- what the rules see ----------------------------------------------------------- */
+.seen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.lead h2 {
+  flex: 1 1 560px;
+  max-width: 760px;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.lead b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.lead > div[role='group'] {
+  align-self: flex-end;
+  background: var(--surface);
+}
+.dots {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 7.6;
+}
+.dots [data-level='attention'],
+.dots [data-level='watch'] {
+  stroke: var(--level-attention);
+}
+.dots [data-level='no_signals'] {
+  stroke: #303c4a;
+}
+.dots [data-level='hole'] {
+  stroke: var(--ground);
+  stroke-width: 4;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 30px;
+}
+/* The links and the line about the dots share one row. */
+.counts > div {
+  display: contents;
+}
+.counts > .small {
+  margin-left: auto;
+}
+.counts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.counts a:hover {
+  color: var(--ink);
+}
+.counts a::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--level-none);
+}
+.counts a[data-level='attention']::before {
+  background: var(--level-attention);
+}
+.counts a[data-level='watch']::before {
+  border: 2.5px solid var(--level-watch);
+  background: transparent;
+}
+.counts b {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.counts a > span {
+  color: var(--link);
+}
+
+/* --- what they pay ------------------------------------------------------------------ */
+.card {
+  container-type: inline-size;
+  padding: 22px 24px;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.money {
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.codes,
+.moneyRow {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.2fr);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 0 24px;
+  min-height: 54px;
+}
+.codes {
+  min-height: 34px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.moneyRow {
+  border-top: 1px solid var(--line-row);
+}
+.moneyRow:not([data-kind='level']) {
+  min-height: 66px;
+}
+.codes > :not(:first-child),
+.moneyRow > :not(:first-child) {
+  text-align: right;
+}
+.amount {
+  display: block;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.moneyRow[data-kind='active'] .amount {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.moneyRow[data-kind='exposed'] .amount {
+  font-size: 16px;
+  font-weight: 600;
+}
+.note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.code {
+  display: none;
+}
+@container (max-width: 860px) {
+  .codes,
+  .moneyRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Narrower than three amounts with their cents: each row lists its currencies. */
+@container (max-width: 660px) {
+  .money {
+    margin-top: 10px;
+  }
+  /* The codes are beside the amounts now; a screen reader keeps the columns' names. */
+  .codes {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .moneyRow,
+  .moneyRow:not([data-kind='level']) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+    gap: 8px;
+    min-height: 0;
+    padding: 12px 0;
+  }
+  .moneyRow > :not(:first-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0 12px;
+  }
+  .code {
+    display: block;
+    font-weight: 600;
+    text-align: left;
+    color: var(--ink-2);
+  }
+  .note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* --- renewals ------------------------------------------------------------------------ */
+.renewals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  align-items: center;
+  gap: 24px 48px;
+  padding: 14px 0;
+}
+.renewals > div > a {
+  margin-top: 14px;
+}
+.windows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.windows li {
+  display: grid;
+  grid-template-columns: 96px 192px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.windows b {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.windows .small {
+  display: block;
+}
+.bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--track);
+  fill: var(--level-attention);
+}
+.windows .bar {
+  height: 12px;
+}
+.windows [data-level='watch'] .bar {
+  fill: #a9834c;
+}
+
+/* --- the rules ------------------------------------------------------------------------ */
+.rules {
+  overflow: clip;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.rulesHead {
+  padding: 22px 24px 12px;
+}
+.rules ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rules li {
+  border-top: 1px solid var(--line-row);
+}
+.rule {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 60px;
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 48px;
+  font-size: 14px;
+}
+.rule b {
+  font-weight: 550;
+}
+.rule b:last-child:not(:first-child) {
+  text-align: right;
+}
+.ruleText {
+  max-width: 700px;
+}
+
+/* --- definitions, opened on demand ------------------------------------------------------ */
+.definitions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+}
+.definitions dl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.definitions dt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.definitions dd {
+  margin: 0;
+}
+
+/* --- before the answer, without one, and with an empty one -------------------------------- */
+/* A place for each part, as high as the part will be: the page keeps its length. */
+.loading {
+  container-type: inline-size;
+  gap: 26px;
+}
+.loading > :nth-child(2) {
+  height: 258px;
+}
+.loading > :nth-child(3) {
+  height: 450px;
+}
+.loading > :nth-child(4) {
+  height: 146px;
+}
+.loading > :nth-child(5) {
+  height: 373px;
+}
+.loading > :nth-child(6) {
+  height: 46px;
+}
+/* The panel's own padding aside, where its amounts are stacked. */
+@container (max-width: 700px) {
+  .loading > :nth-child(3) {
+    height: 1134px;
+  }
+}
+.failed,
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 720px;
+  padding: 26px 24px;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.failed h2,
+.empty h2 {
+  color: var(--ink);
+}
+
+@media (max-width: 860px) {
+  .loading {
+    gap: 22px;
+  }
+  /* With the line about the data, which stands above it here. */
+  .loading > :nth-child(2) {
+    height: 345px;
+  }
+}
+@media (max-width: 760px) {
+  .loading > :nth-child(2) {
+    height: 374px;
+  }
+  .loading > :nth-child(4) {
+    height: 292px;
+  }
+  .loading > :nth-child(5) {
+    height: 460px;
+  }
+  .lead h2 {
+    flex-basis: 100%;
+    font-size: 20px;
+  }
+  .lead > div[role='group'] {
+    align-self: flex-start;
+  }
+  .card {
+    padding: 18px;
+  }
+  .renewals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .windows li {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .windows .bar {
+    grid-column: 1 / -1;
+  }
+  .rule {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
+    padding: 12px 0;
+  }
+  /* The bar under the words and the count, as long as both and the chevron. */
+  .rule .bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    width: calc(100% + 40px);
+  }
+}

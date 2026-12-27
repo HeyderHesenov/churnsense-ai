@@ -377,6 +377,44 @@ def test_the_summary_is_the_books_own_numbers(client):
     assert client.get(SUMMARY).json() == body  # deterministic
 
 
+def test_the_summary_counts_the_accounts_each_rule_marks(client):
+    """Counted again from the dataset itself, without the summary's code or its book."""
+    marked: dict[str, set[str]] = {code: set() for code in risk.RULE_ORDER}
+    statuses: dict[str, str] = {}
+    for account in synthetic.iter_accounts():
+        assessment = risk.assess(account.latest, account.snapshots[:-1])
+        if not assessment.assessed:
+            assert not assessment.indicators
+            continue
+        statuses[account.account_id] = account.latest.status
+        for indicator in assessment.indicators:
+            marked[indicator.code].add(account.account_id)
+
+    body = client.get(SUMMARY).json()
+    counts = {r["code"]: r["accounts"] for r in body["rule_counts"]}
+    assert [r["code"] for r in body["rule_counts"]] == list(risk.RULE_ORDER)
+    assert counts == {code: len(ids) for code, ids in marked.items()}
+    # An account under two rules is in both counts: they add up to no number of accounts.
+    signalled = body["levels"]["attention"] + body["levels"]["watch"]
+    assert len(set().union(*marked.values())) == signalled < sum(counts.values())
+    # The rule on renewals marks both of its windows.
+    assert counts["renewal_due"] == sum(w["accounts"] for w in body["renewals"])
+    # "346 active, 49 past due" on the page: the rule marks the past due accounts, all of them
+    # and no other, and the rest of the assessed ones are active.
+    assert counts["payment_past_due"] == list(statuses.values()).count("past_due")
+    assert body["eligible_accounts"] - counts["payment_past_due"] == list(statuses.values()).count(
+        "active"
+    )
+
+
+def test_the_rule_counts_are_one_optional_field_beside_the_old_ones(app):
+    schemas = app.openapi()["components"]["schemas"]
+    summary = schemas["PortfolioSummary"]
+    assert "rule_counts" in summary["properties"]
+    assert "rule_counts" not in summary["required"]
+    assert set(summary["required"]) == set(summary["properties"]) - {"rule_counts"}
+
+
 def test_the_summary_matches_a_hand_worked_book(app, client):
     later = AS_OF + timedelta(days=40)
     entries = [
@@ -402,6 +440,15 @@ def test_the_summary_matches_a_hand_worked_book(app, client):
     }
     assert (usd["accounts"], usd["eligible_accounts"], usd["excluded_accounts"]) == (3, 2, 1)
     assert [w["accounts"] for w in body["renewals"]] == [0, 1]
+    # No account is under a rule that did not fire: a count of zero is said, not left out.
+    assert {r["code"]: r["accounts"] for r in body["rule_counts"]} == {
+        "payment_past_due": 1,
+        "renewal_due": 1,
+        "inactivity": 0,
+        "sessions_decline": 0,
+        "key_actions_decline": 0,
+        "low_active_user_coverage": 0,
+    }
 
 
 def test_no_number_adds_two_currencies(client):

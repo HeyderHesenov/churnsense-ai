@@ -4149,6 +4149,11 @@ export interface components {
        * @description Assessed accounts renewing within each rule window. Counts, not amounts.
        */
       renewals: components['schemas']['RenewalWindow'][];
+      /**
+       * Rule Counts
+       * @description Assessed accounts each rule marks, one entry per rule, zero included. An account under several rules is counted once in each, so the counts are never added.
+       */
+      rule_counts?: components['schemas']['RuleCount'][] | null;
       /** Total Accounts */
       total_accounts: number;
     };
@@ -4562,6 +4567,25 @@ export interface components {
        * @description The row in the file: the header is row 1.
        */
       row: number;
+    };
+    /**
+     * RuleCount
+     * @description How many assessed accounts one rule marks, attention and watch together.
+     */
+    RuleCount: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Code
+       * @enum {string}
+       */
+      code:
+        | 'payment_past_due'
+        | 'renewal_due'
+        | 'inactivity'
+        | 'sessions_decline'
+        | 'key_actions_decline'
+        | 'low_active_user_coverage';
     };
     /** RuleDescription */
     RuleDescription: {

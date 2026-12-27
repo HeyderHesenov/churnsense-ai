@@ -144,3 +144,27 @@
 .tip[data-shift='8']::after {
   left: calc(100% - 9px);
 }
+
+/* --- the V2.5 look (styles/v25.css): what a value alone cannot say --- */
+/* 40 px to press, 20 px drawn, and the line it stands in no taller for it. */
+:global([data-look='v25']) .button {
+  width: 40px;
+  height: 40px;
+  margin: -10px;
+  border: 0;
+  color: var(--link);
+}
+:global([data-look='v25']) .root {
+  margin-left: 8px;
+}
+:global([data-look='v25']) .button::after {
+  inset: 10px;
+  border: 1px solid var(--term-line);
+  border-radius: 50%;
+}
+:global([data-look='v25']) .button:hover {
+  color: var(--link-hover);
+}
+:global([data-look='v25']) .button:hover::after {
+  border-color: var(--line-hover);
+}

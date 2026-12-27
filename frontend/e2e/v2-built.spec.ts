@@ -56,7 +56,9 @@ test('the synthetic data is labelled with its own date', async ({ page }) => {
     await settled(page);
     const banner = page.getByRole('note', { name: 'About this data' });
     await expect(banner).toContainText('Synthetic demo data');
-    await expect(banner).toContainText('Snapshot October 31, 2026');
+    // The Portfolio of V2.5 gives the date alone; Accounts is today's until its own step.
+    const alone = OPEN && path === '/v2/portfolio';
+    await expect(banner).toContainText(alone ? 'October 31, 2026' : 'Snapshot October 31, 2026');
   }
 });
 

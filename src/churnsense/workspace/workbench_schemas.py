@@ -234,6 +234,13 @@ class RuleDescription(_Model):
     rule: str
 
 
+class RuleCount(_Model):
+    """How many assessed accounts one rule marks, attention and watch together."""
+
+    code: IndicatorCode
+    accounts: int
+
+
 class Methodology(_Model):
     method: Literal["rules"]
     method_version: str
@@ -257,3 +264,8 @@ class PortfolioSummary(_Model):
     methodology: Methodology
     definitions: dict[str, str]
     notes: list[str]
+    rule_counts: list[RuleCount] | None = Field(
+        default=None,
+        description="Assessed accounts each rule marks, one entry per rule, zero included. An "
+        "account under several rules is counted once in each, so the counts are never added.",
+    )

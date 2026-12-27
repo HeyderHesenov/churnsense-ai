@@ -22,6 +22,8 @@ import { t } from '../../i18n/shared';
 interface TermTipProps {
   /** The term explained, as the reader sees it beside the button: "PR-AUC". */
   term: string;
+  /** The button's whole name instead of "About {term}": "What is a level?". */
+  label?: string;
   /** The plain-language definition. Text only: no links or controls. */
   children: ReactNode;
 }
@@ -59,7 +61,7 @@ export function placement(
   return { side, shift };
 }
 
-export function TermTip({ term, children }: TermTipProps) {
+export function TermTip({ term, label, children }: TermTipProps) {
   const id = useId();
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -152,7 +154,7 @@ export function TermTip({ term, children }: TermTipProps) {
         ref={button}
         type="button"
         className={styles.button}
-        aria-label={t('About {0}', term)}
+        aria-label={label ?? t('About {0}', term)}
         aria-describedby={id}
         onFocus={() => setFocus(true)}
         onBlur={() => {
