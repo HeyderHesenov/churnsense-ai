@@ -1219,3 +1219,19 @@ table.accounts.accounts .signalChip {
     font-size: 32px;
   }
 }
+
+/* The way back above an account, where no header holds it (V2.5, release 1). */
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: -10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--link);
+}
+.back:hover {
+  color: var(--link-hover);
+}

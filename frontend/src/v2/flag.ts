@@ -45,6 +45,13 @@ export const V2_ROOT = '/v2';
  */
 export const V2_HOME: string = V2_PUBLIC ? '/v2/portfolio' : V2_ROOT;
 
+/**
+ * Where "Back to SaaS workspace" leads from the dashboard's pages: the page ``/`` opens in the
+ * public demo. In the local preview ``/`` is the dashboard's own overview, so there it is the
+ * workspace's first page.
+ */
+export const V2_START: string = V2_PUBLIC ? V2_HOME : '/v2/portfolio';
+
 /** The page that says what the workspace holds (``pages/HomePage``), at an address of its own. */
 export const V2_ABOUT_PAGE = '/v2/about';
 

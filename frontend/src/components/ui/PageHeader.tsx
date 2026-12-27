@@ -4,7 +4,8 @@ import { cx } from '../../lib/style';
 import styles from './PageHeader.module.css';
 
 interface PageHeaderProps {
-  eyebrow: string;
+  /** Left out on the pages of the V2.5 look. */
+  eyebrow?: string;
   title: ReactNode;
   /** The lede paragraph. */
   children?: ReactNode;
@@ -25,7 +26,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className={cx(styles.root, className)}>
-      <p className={cx(styles.eyebrow, tone === 'sim' && styles.sim)}>{eyebrow}</p>
+      {eyebrow && <p className={cx(styles.eyebrow, tone === 'sim' && styles.sim)}>{eyebrow}</p>}
       <h1 className={cx(styles.title, size === 'md' && styles.md)}>{title}</h1>
       {children && <p className={styles.lede}>{children}</p>}
     </div>

@@ -14,6 +14,19 @@ export const V2_SHARED: Messages = {
 
   // --- the sidebar's V2 Prototype group, and the workspace ----------------
   'V2 Prototype': ['V2 prototipi', 'Прототип V2'],
+  // --- the menu of V2.5, release 1 ------------------------------------------
+  'SaaS workspace': ['SaaS iş sahəsi', 'Рабочая область SaaS'],
+  Pages: ['Səhifələr', 'Страницы'],
+  Language: ['Dil', 'Язык'],
+  'Open menu': ['Menyunu aç', 'Открыть меню'],
+  'Close menu': ['Menyunu bağla', 'Закрыть меню'],
+  'Collapse the menu': ['Menyunu yığ', 'Свернуть меню'],
+  'Expand the menu': ['Menyunu aç', 'Развернуть меню'],
+  Collapse: ['Yığ', 'Свернуть'],
+  'Telecom sample': ['Telekom nümunəsi', 'Пример: телеком'],
+  'Go to Telecom sample': ['Telekom nümunəsi: keç', 'Пример: телеком, перейти'],
+  'Back to SaaS workspace': ['SaaS iş sahəsinə qayıt', 'Назад в рабочую область SaaS'],
+
   'V2 Preview': ['V2 önizləmə', 'Предпросмотр V2'],
   'Data Hub': ['Məlumat mərkəzi', 'Центр данных'],
   'Check an account file': ['Hesab faylını yoxla', 'Проверить файл аккаунтов'],

@@ -68,6 +68,7 @@ export default function TaskPage() {
   }, [id]);
   // One moment for the whole page: no heading or figure stands there before its facts.
   const ready = status.data && task.data && !account.isPending;
+  const waiting = status.isLoading || task.isLoading || account.isLoading;
   const name = ready && nameOf(account.data?.account_name ?? task.data.task.account_id);
   return (
     <>
@@ -75,8 +76,9 @@ export default function TaskPage() {
       <Page>
         <div className={f.top}>
           <BackLink />
+          {/* Told in one piece: a line that grew would move its own beginning, and the title. */}
           <p role="note" aria-label={t('About this data')} className={f.data}>
-            <span>{t('Synthetic demo data')}</span>
+            {!waiting && <span>{t('Synthetic demo data')}</span>}
             {ready && account.data && (
               <span>{t('{0} generated accounts', account.data.dataset.accounts)}</span>
             )}

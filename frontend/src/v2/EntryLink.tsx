@@ -4,21 +4,18 @@
  * sidebar shows on a V2 page. Shown only in a build made with the preview on
  * (``flag``); the sidebar imports nothing else of V2, and nothing here loads a
  * page (``nav``), so a default build leaves all of it out.
+ *
+ * With V2.5 release 1 open the workspace has a menu of its own (``menu/Menu``), so the
+ * dashboard's sidebar lists none of its pages: it keeps the way back and the page about the demo.
  */
 import { releaseOpen } from '../app/releases';
 import { Link } from '../app/router';
 import { icons } from '../components/icons';
 import styles from '../components/shell/Shell.module.css';
-import { V2_ABOUT } from './flag';
+import { V2_ABOUT, V2_START } from './flag';
 import { COPY } from './profile';
 import { t } from './messages';
-import { V2_NAV } from './nav';
-
-/** The V2 page a link lights up: an account or a task lights up the list it came from. */
-function litPath(pathname: string): string {
-  if (pathname === '/v2/actions/task' && releaseOpen(1)) return '/v2/actions';
-  return pathname === '/v2/account' ? '/v2/accounts' : pathname;
-}
+import { litPath, V2_NAV } from './nav';
 
 export function V2EntryLink({
   expanded,
@@ -29,6 +26,7 @@ export function V2EntryLink({
   pathname: string;
   onFollow: (() => void) | undefined;
 }) {
+  if (releaseOpen(1)) return <WaysOut expanded={expanded} onFollow={onFollow} />;
   const lit = litPath(pathname);
   return (
     <div role="group" aria-label={t('V2 Prototype')} className={styles.navGroup}>
@@ -57,6 +55,44 @@ export function V2EntryLink({
               <span className={styles.navText}>
                 <span className={styles.navLabel}>{label}</span>{' '}
                 <span className={`${styles.navNote} ${styles.v2Note}`}>{note}</span>
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function WaysOut({
+  expanded,
+  onFollow,
+}: {
+  expanded: boolean;
+  onFollow: (() => void) | undefined;
+}) {
+  // In here, not beside the function: a default build keeps what a module reads as it loads.
+  const ways = [
+    { path: V2_START, label: 'Back to SaaS workspace', icon: 'arrowLeft' },
+    { path: V2_ABOUT, label: COPY.footLink, icon: 'info' },
+  ] as const;
+  return (
+    <div role="group" aria-label={t('SaaS workspace')} className={styles.navGroup}>
+      <div role="separator" aria-hidden="true" className={styles.v2Rule} />
+      {ways.map(({ path, label, icon }) => {
+        const Icon = icons[icon];
+        return (
+          <Link
+            key={path}
+            to={path}
+            className={styles.navLink}
+            aria-label={t(label)}
+            onClick={onFollow}
+          >
+            <Icon />
+            {expanded && (
+              <span className={styles.navText}>
+                <span className={styles.navLabel}>{t(label)}</span>
               </span>
             )}
           </Link>

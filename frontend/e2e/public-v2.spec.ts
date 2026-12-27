@@ -6,13 +6,20 @@
  * it across a reload and a deep link.
  */
 import type { components } from '../src/api/v2.schema';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, press, settled, test } from './fixtures';
 import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
 
 type AccountPage = components['schemas']['AccountPage'];
 
+/** V2.5, release 1: the workspace has a menu of its own (``public-v2-menu.spec.ts``). */
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
+
 const PAGES = [
-  { path: '/v2/about', heading: 'Retention workspace demo' },
+  {
+    path: '/v2/about',
+    heading: OPEN ? 'A working demo with made-up customers' : 'Retention workspace demo',
+  },
   { path: '/v2/data-hub', heading: 'Data Hub' },
   { path: '/v2/portfolio', heading: 'Portfolio' },
   { path: '/v2/accounts', heading: 'Accounts' },
@@ -44,8 +51,10 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
     expect(opened?.status(), path).toBe(200);
     await settled(page);
     await expect(page.getByRole('heading', { level: 1 }), path).toContainText(heading);
-    // The public demo's own sidebar card, never the local preview's.
-    const card = page.getByRole('region', { name: 'Public demo' });
+    // The public demo's own sidebar card, or menu, never the local preview's.
+    const card = OPEN
+      ? page.getByRole('complementary', { name: 'Navigation' })
+      : page.getByRole('region', { name: 'Public demo' });
     await expect(card, path).toBeVisible();
     await expect(card.getByRole('link', { name: 'About this demo' })).toHaveAttribute(
       'href',
@@ -56,6 +65,21 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
   // The About page says what the demo is, point by point.
   await page.goto('/v2/about');
   await settled(page);
+  if (OPEN) {
+    const main = page.locator('main');
+    for (const said of [
+      'every account is synthetic data',
+      'checked and then deleted',
+      'Use a synthetic or test file only.',
+      'never becomes part of Portfolio or any other page',
+      'kept apart from other visitors',
+      'erased after 30 minutes without use, after four hours at most, or if the service restarts',
+      'There is no account to create.',
+    ]) {
+      await expect(main).toContainText(said);
+    }
+    return;
+  }
   const about = page.getByRole('list', { name: 'How this demo works' });
   await expect(about).toContainText('generated synthetic data, not real customer records');
   await expect(about).toContainText('checked and discarded, never imported or stored');
@@ -76,7 +100,10 @@ for (const entry of ['/', '/v2']) {
     await page.waitForURL('**/v2/portfolio');
     await settled(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Portfolio');
-    await expect(page.getByRole('region', { name: 'Public demo' })).toBeVisible();
+    const card = OPEN
+      ? page.getByRole('complementary', { name: 'Navigation' })
+      : page.getByRole('region', { name: 'Public demo' });
+    await expect(card.getByRole('link', { name: 'About this demo' })).toBeVisible();
     // The overview's own requests are never sent: / is no dashboard page here.
     expect(sent.filter((s) => !s.path.startsWith('/api/v2/'))).toEqual([]);
     expect(count(sent, 'POST', SESSION)).toBe(0);
@@ -102,8 +129,10 @@ test('A: the dashboard pages stay, secondary, the overview at /overview, their A
   await expect(nav.locator('a[href="/overview"][aria-current="page"]')).toHaveCount(1);
   await expect(nav.locator('a[href="/explorer"]')).toHaveCount(1);
   await expect(page.locator('a[href="/"]')).toHaveCount(0);
-  const group = nav.getByRole('group', { name: 'V2 Prototype' });
-  await expect(group.getByText('demo', { exact: true })).toBeVisible();
+  const group = nav.getByRole('group', { name: OPEN ? 'SaaS workspace' : 'V2 Prototype' });
+  await expect(
+    group.getByText(OPEN ? 'Back to SaaS workspace' : 'demo', { exact: true }),
+  ).toBeVisible();
   await expect(group.getByText('local', { exact: true })).toHaveCount(0);
   // A V1 page keeps its own footer, not the demo's.
   await expect(page.getByRole('region', { name: 'Public demo' })).toHaveCount(0);
@@ -122,10 +151,9 @@ test('A: an address no page has is the demo’s Not found, its way back the Port
   expect(opened?.status()).toBe(404);
   await settled(page);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('There is no demo page here');
-  await expect(page.getByRole('link', { name: 'Portfolio', exact: true })).toHaveAttribute(
-    'href',
-    '/v2/portfolio',
-  );
+  await expect(
+    page.locator('main').getByRole('link', { name: 'Portfolio', exact: true }),
+  ).toHaveAttribute('href', '/v2/portfolio');
   await expect(page.locator('a[href="/"]')).toHaveCount(0);
 });
 

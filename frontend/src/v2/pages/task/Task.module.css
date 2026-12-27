@@ -43,6 +43,27 @@
   content: '·';
   margin-right: 6px;
 }
+/* On a phone the line stands below the way back, and holds its height before it is told: the
+   title never moves for it. How many lines it takes was measured in each language. */
+@media (max-width: 640px) {
+  .data {
+    flex: 1 0 100%;
+    min-height: 1.45em;
+  }
+  .data:lang(ru) {
+    min-height: 2.9em;
+  }
+}
+@media (max-width: 420px) {
+  .data {
+    min-height: 2.9em;
+  }
+}
+@media (max-width: 350px) {
+  .data:lang(ru) {
+    min-height: 4.35em;
+  }
+}
 
 /* --- the heading ------------------------------------------------------------------------ */
 .title {

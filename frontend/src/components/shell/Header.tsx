@@ -31,12 +31,15 @@ export function Header({
   search,
   brandOnSmall = false,
 }: HeaderProps) {
-  const { expanded, toggleSidebar, drawerOpen, openDrawer, menuButton } = useShell();
+  const { expanded, toggleSidebar, drawerOpen, openDrawer, menuButton, framed } = useShell();
   const title = t.known(page);
   // The tab names the page, in the reader's language.
   useEffect(() => {
     document.title = `ChurnSense AI — ${title}`;
   }, [title]);
+  // The frame of an open V2.5 release has no bar: the menu holds the language, the menu's
+  // width and the way about, and a page shows its own controls itself.
+  if (framed) return null;
   return (
     <header className={styles.header}>
       <button

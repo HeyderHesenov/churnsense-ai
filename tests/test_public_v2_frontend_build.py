@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from churnsense.config import PROJECT_ROOT
+from churnsense.workspace.public_sessions import Limits
 
 FRONTEND = PROJECT_ROOT / "frontend"
 VITE = FRONTEND / "node_modules" / "vite" / "bin" / "vite.js"
@@ -138,6 +139,15 @@ def test_the_public_build_folder_is_ignored_and_outside_the_image():
     assert ignored.returncode == 0
     rules = (PROJECT_ROOT / ".dockerignore").read_text().splitlines()
     assert "*" in rules and not [rule for rule in rules if rule.startswith("!build")]
+
+
+def test_the_page_about_the_demo_states_the_servers_own_session_limits():
+    """The page starts no session to ask for them, so it says them in its words."""
+    limits = Limits()
+    copy = (FRONTEND / "src" / "v2" / "public" / "copy.ts").read_text(encoding="utf-8")
+    assert f"export const IDLE_MINUTES = {limits.idle_seconds / 60:g};" in copy
+    assert limits.absolute_seconds == 4 * 60 * 60
+    assert "after {0} minutes without use, after four hours at most" in copy
 
 
 # --- the switch, and who sets it ----------------------------------------------------------------

@@ -1,0 +1,180 @@
+/* About this demo (V2.5, release 1). */
+.first {
+  margin-top: 20px;
+}
+.first a,
+.head a {
+  padding: 0 18px;
+  font-size: 14px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding: 26px 24px;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.words {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.text strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.words .title {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.words .text {
+  margin-top: 6px;
+}
+
+/* --- a file, checked and deleted: three drawings, an arrow after the first two ---------- */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 80px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sheet {
+  width: 88px;
+  height: 108px;
+  margin-bottom: 14px;
+  overflow: visible;
+  stroke: #56667b;
+  stroke-width: 2;
+}
+.sheet[data-sheet='checked'] {
+  stroke: #d9e0e7;
+}
+.sheet[data-sheet='deleted'] {
+  stroke-dasharray: 5 6;
+}
+.sheet .dots {
+  stroke: #d9e0e7;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.sheet .wrong {
+  stroke: var(--critical);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 46px;
+  right: -60px;
+  width: 40px;
+  height: 16px;
+  background: #56667b;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8h34M30 2l6 6-6 6'/%3E%3C/svg%3E")
+    no-repeat;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 80px;
+  padding: 6px 24px 0;
+}
+.facts .title {
+  margin-bottom: 4px;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--link);
+}
+.link:hover {
+  color: var(--link-hover);
+}
+
+.data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  padding: 0 24px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+/* After a part, not before it: a line that wraps never begins with the dot. */
+.data > span:not(:last-child)::after {
+  content: '·';
+  margin-left: 6px;
+}
+
+@media (max-width: 860px) {
+  /* The design keeps this page's wider gaps on a phone. */
+  .card,
+  .facts {
+    margin-top: 4px;
+  }
+  .card {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .steps {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .steps li {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 2px 18px;
+  }
+  .steps li::after {
+    display: none;
+  }
+  .steps .title {
+    align-self: end;
+  }
+  .sheet {
+    grid-row: 1 / 3;
+    width: 62px;
+    height: 76px;
+    margin: 0;
+  }
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 0;
+  }
+  .data {
+    padding: 0;
+  }
+}

@@ -387,6 +387,60 @@ export const PUBLIC_MESSAGES: Messages = {
       'Bu müvəqqəti iş sahəsi ölçü limitinə çatıb, ona görə dəyişiklik saxlanılmadı. Boş iş sahəsi ilə yenidən başlamaq üçün yeni demo sessiyası başladın.',
       'Эта временная рабочая область достигла предела размера, поэтому изменение не сохранено. Начните новую демо-сессию, чтобы начать заново с пустой рабочей областью.',
     ],
+
+  // --- About this demo, V2.5 release 1 (``public/About``) ---------------------------------
+  'A working demo with made-up customers': [
+    'Müştəriləri uydurma olan işlək demo',
+    'Рабочее демо с вымышленными клиентами',
+  ],
+  'ChurnSense shows a SaaS team which accounts need a call, and why. No company here is real: every account is synthetic data.':
+    [
+      'ChurnSense SaaS komandasına hansı hesablara və niyə zəng etmək lazım olduğunu göstərir. Buradakı heç bir şirkət real deyil: bütün hesablar sintetik məlumatdır.',
+      'ChurnSense показывает SaaS-команде, каким аккаунтам нужен звонок и почему. Здесь нет реальных компаний: все аккаунты — синтетические данные.',
+    ],
+  'See whom to call': ['Kimə zəng edəcəyinizə baxın', 'Посмотреть, кому звонить'],
+  'If you upload a file, it is checked and then deleted.': [
+    'Fayl yükləsəniz, o yoxlanılır, sonra silinir.',
+    'Если вы загрузите файл, он будет проверен и затем удалён.',
+  ],
+  'Use a synthetic or test file only.': [
+    'Yalnız sintetik və ya sınaq faylından istifadə edin.',
+    'Используйте только синтетический или тестовый файл.',
+  ],
+  '{0} The demo cannot tell whether a file holds real customers.': [
+    '{0} Faylda real müştərilərin olub-olmadığını demo ayırd edə bilmir.',
+    '{0} Демо не может определить, есть ли в файле реальные клиенты.',
+  ],
+  'Open Data Hub': ['Məlumat mərkəzini aç', 'Открыть «Центр данных»'],
+  'You choose a CSV file': ['CSV faylı seçirsiniz', 'Вы выбираете CSV-файл'],
+  'Its rows are read in memory, not saved.': [
+    'Sətirləri yaddaşda oxunur, saxlanmır.',
+    'Строки читаются в памяти и не сохраняются.',
+  ],
+  'Data Hub checks it': ['Məlumat mərkəzi onu yoxlayır', '«Центр данных» проверяет его'],
+  'You see what is missing or wrong.': [
+    'Nəyin çatmadığını və ya səhv olduğunu görürsünüz.',
+    'Вы видите, чего не хватает и где ошибки.',
+  ],
+  'The file is deleted': ['Fayl silinir', 'Файл удаляется'],
+  'It never becomes part of Portfolio or any other page.': [
+    'O, nə Portfelə, nə də başqa səhifəyə düşür.',
+    'Он не попадает ни в «Портфель», ни на другие страницы.',
+  ],
+  'No sign-in': ['Giriş tələb olunmur', 'Вход не нужен'],
+  'There is no account to create.': ['Hesab yaratmaq lazım deyil.', 'Регистрироваться не нужно.'],
+  'A temporary space of your own': ['Sizə məxsus müvəqqəti sahə', 'Ваше временное пространство'],
+  'What you do in Actions and Measure is kept apart from other visitors. It is erased after {0} minutes without use, after four hours at most, or if the service restarts.':
+    [
+      '«Tədbirlər» və «Ölçmə» səhifələrində etdikləriniz digər ziyarətçilərdən ayrı saxlanılır. {0} dəqiqə istifadə olunmasa, ən çoxu dörd saatdan sonra və ya xidmət yenidən işə düşəndə silinir.',
+      'То, что вы делаете в «Действиях» и «Измерении», хранится отдельно от других посетителей. Всё стирается через {0} минут без использования, самое позднее через четыре часа или при перезапуске сервиса.',
+    ],
+  'Telecom sample is separate': ['Telekom nümunəsi ayrıdır', 'Пример с телекомом отдельный'],
+  'It is another example. Its numbers never mix with the SaaS ones.': [
+    'Bu başqa bir nümunədir. Onun rəqəmləri SaaS rəqəmləri ilə heç vaxt qarışmır.',
+    'Это другой пример. Его цифры никогда не смешиваются с цифрами SaaS.',
+  ],
+  'Open Telecom sample': ['Telekom nümunəsini aç', 'Открыть пример: телеком'],
 };
 
 /** The fixed sentences only the local preview's workflow API writes. */
