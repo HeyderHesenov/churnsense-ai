@@ -4,9 +4,10 @@
  * the arm until one rate is left, the first record still readable, and what a new design
  * could show. The figures are those the design was accepted with, on the scenario's date.
  */
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, refuse, settled, test } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -254,6 +255,46 @@ for (const width of [1440, 375] as const) {
     await expect(page.getByText(/will probably not show/)).toBeVisible();
     expect(await top(name)).toBe(field);
     expect(asked.sort()).toEqual(['accounts-without-outcome', 'smallest-difference']);
+  });
+}
+
+for (const state of ['full', 'empty', 'refused'] as const) {
+  test(`the button names what is on the page while its list is late, then ${state}`, async ({
+    page,
+    guard,
+  }) => {
+    await visit(page);
+    const url = (at: URL) => at.pathname.endsWith('/accounts-without-outcome');
+    if (state === 'refused') {
+      guard.allowConsole(/status of 404/, /\/accounts-without-outcome$/);
+      await refuse(page, url, 404, { error: 'not_found', detail: 'gone' });
+    }
+    if (state === 'empty') {
+      await page.route(url, (route) => route.fulfill({ json: { rows: [], total: 0 } }));
+    }
+    // As late as the check of the wait needs, however slow the computer is.
+    let answer: () => void = () => undefined;
+    const checked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route(url, async (route) => {
+      await checked;
+      await route.fallback();
+    });
+    const wrong = async () =>
+      (
+        await new AxeBuilder({ page }).withRules('aria-valid-attr-value').analyze()
+      ).violations.flatMap(({ nodes }) => nodes.map(({ html }) => html));
+
+    await opener(page).click();
+    await expect(page.getByText('Loading the accounts…')).toBeAttached();
+    expect(await wrong(), 'while it is awaited').toEqual([]);
+    answer();
+    if (state === 'full') await expect(list(page).getByRole('listitem')).toHaveCount(5);
+    else if (state === 'empty') {
+      await expect(page.getByText('No account without a known outcome is left.')).toBeVisible();
+    } else await expect(trials(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(await wrong(), state).toEqual([]);
   });
 }
 

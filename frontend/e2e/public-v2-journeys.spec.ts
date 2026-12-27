@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, readEnded, settled, test } from './fixtures';
 import { ask, plus, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
@@ -63,16 +63,11 @@ async function free(page: Page, wanted: (row: Row) => boolean, count: number): P
 async function work(page: Page, task: string): Promise<void> {
   await page.goto(`/v2/actions/task?id=${task}`);
   await settled(page);
+  await press(page, 'Start work');
+  await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
   // The task is read again after the move. A person's next press comes long after that; this
   // one's would make the page cancel the read and send it anew.
-  const read = page.waitForResponse(
-    (answer) =>
-      answer.request().method() === 'GET' &&
-      new URL(answer.url()).pathname === `${W}/tasks/${task}`,
-  );
-  await press(page, 'Start work');
-  await (await read).finished();
-  await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
+  await readEnded(page, `${W}/tasks/${task}`);
 }
 
 test('F1. nobody is lost over the weekend', async ({ page, guard }) => {

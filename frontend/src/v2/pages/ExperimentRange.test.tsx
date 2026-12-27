@@ -154,6 +154,47 @@ describe('the accounts without a known outcome', () => {
     expect(screen.queryByRole('list', { name: 'Accounts without a known outcome' })).toBeNull();
   });
 
+  it.each(['full', 'empty', 'refused'])(
+    'the button names only what is on the page: the wait, then the list (%s)',
+    async (state) => {
+      const { data } = await open();
+      let answer: () => void = () => undefined;
+      const awaited = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.get(`${W}/experiments/:id/versions/:v/accounts-without-outcome`, async () => {
+          await awaited;
+          if (state === 'full') return HttpResponse.json(data.notKnown);
+          if (state === 'empty') return HttpResponse.json({ ...data.notKnown, rows: [], total: 0 });
+          return HttpResponse.json({ error: 'not_found', detail: 'gone' }, { status: 404 });
+        }),
+      );
+      const named = () =>
+        button('Close the list')
+          .getAttribute('aria-controls')
+          ?.split(' ')
+          .map((id) => {
+            const place = document.getElementById(id);
+            return place === null ? 'nothing' : place.textContent;
+          });
+      await userEvent.click(button(LIST));
+      expect(named()).toEqual(['Loading the accounts…']);
+      answer();
+      if (state === 'empty') {
+        // Nothing is left to record, so there is no button that could name anything.
+        await screen.findByText('No account without a known outcome is left.');
+        expect(screen.queryByRole('button', { name: 'Close the list' })).toBeNull();
+      } else if (state === 'full') {
+        await screen.findByRole('list', { name: 'Accounts without a known outcome' });
+        expect(named()?.[0]).toContain('DEMO-ACC-');
+      } else {
+        await screen.findByRole('button', { name: 'Try again' });
+        expect(named()?.[0]).toContain('Try again');
+      }
+    },
+  );
+
   it('say that six are shown when there are more', async () => {
     await open((data) => {
       data.notKnown.total = 9;

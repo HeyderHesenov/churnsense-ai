@@ -322,31 +322,30 @@ function explainOutcomes(page: Page) {
 }
 
 /**
- * Clicks *Next page* ``times`` from inside the page, each click as soon as the rows have
- * changed, so the steps are as quick as the server lists a page, not as quick as the test
- * runner drives the browser. Returns how long the whole run took, in milliseconds.
+ * Clicks *Next page* ``times``, each click as soon as the rows have changed. The page's own
+ * clock is stopped (``page.clock``) and moves 2 ms each time the rows are looked at, so the
+ * steps are quick for the page however slowly the server lists one.
  */
-async function pageQuickly(page: Page, times: number): Promise<number> {
-  return page.evaluate(async (count) => {
-    const start = performance.now();
-    const firstRow = () =>
-      document
-        .querySelector('[role="table"][aria-label="Flagged customers"] a[aria-label^="Explain "]')
-        ?.getAttribute('aria-label');
-    const next = () => document.querySelector<HTMLButtonElement>('button[aria-label="Next page"]');
-    for (let i = 0; i < count; i += 1) {
-      const before = firstRow();
-      next()?.click();
-      await new Promise<void>((resolve) => {
-        const check = () => {
-          if (firstRow() !== before) resolve();
-          else requestAnimationFrame(check);
-        };
-        check();
-      });
-    }
-    return performance.now() - start;
-  }, times);
+async function pageQuickly(page: Page, times: number): Promise<void> {
+  const first = page
+    .getByRole('table', { name: 'Flagged customers' })
+    .getByRole('link', { name: /^Explain / })
+    .first();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
+  for (let i = 0; i < times; i += 1) {
+    const before = await first.getAttribute('aria-label');
+    await page.getByRole('button', { name: 'Next page' }).click();
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(2);
+          return first.getAttribute('aria-label');
+        },
+        { intervals: [25] },
+      )
+      .not.toBe(before);
+  }
+  await page.clock.resume();
 }
 
 test('paging quickly through the queue explains the page the reader stops at, never one passed on the way', async ({
@@ -354,13 +353,14 @@ test('paging quickly through the queue explains the page the reader stops at, ne
 }) => {
   const api = apiRequests(page);
   const outcomes = explainOutcomes(page);
+  await page.clock.install();
   await page.goto('/?tab=queue');
   await settled(page);
   const table = page.getByRole('table', { name: 'Flagged customers' });
   await expect(table.getByText('Loading attributions')).toHaveCount(0, { timeout: 15_000 });
   await api.idle();
   expect(api.explains()).toHaveLength(1);
-  const took = await pageQuickly(page, 3);
+  await pageQuickly(page, 3);
   await expect(page).toHaveURL(/[?&]page=4\b/);
   await expect(table.getByText('Loading attributions')).toHaveCount(0, { timeout: 15_000 });
   await api.idle();
@@ -370,7 +370,7 @@ test('paging quickly through the queue explains the page the reader stops at, ne
   expect(outcomes.aborted.map(askedIds)).toEqual(explains.slice(1, -1).map(askedIds));
   expect(outcomes.statuses.every((status) => status === 200)).toBe(true);
   // Paged faster than a page settles (300 ms): the second and third pages are never asked for.
-  expect(explains, `three pages in ${String(Math.round(took))} ms`).toHaveLength(2);
+  expect(explains).toHaveLength(2);
   await expect(page.getByText('Attributions are unavailable right now.')).toHaveCount(0);
 });
 
