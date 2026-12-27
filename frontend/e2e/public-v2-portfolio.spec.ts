@@ -3,7 +3,7 @@
  * themselves, read one by one; each link leads to as many accounts as it says; and with
  * everything on it open the page fits every window in three languages.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, hold, press, settled, test } from './fixtures';
 import {
@@ -120,23 +120,68 @@ test('each link leads to as many accounts as it says', async ({ page }) => {
   }
 });
 
-test('the page keeps its length while the summary is awaited', async ({ page }) => {
-  const length = () => page.evaluate(() => document.querySelector('main')?.scrollHeight ?? 0);
-  for (const width of [1440, 768, 375]) {
+for (const lang of LANGS) {
+  test(`the page keeps its length while the summary is awaited, in ${lang}`, async ({ page }) => {
+    await rememberLanguage(page, lang);
+    const length = () => page.evaluate(() => document.querySelector('main')?.scrollHeight ?? 0);
+    for (const width of [1440, 768, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      const release = await hold(page, `**${SUMMARY}`);
+      await page.goto(PORTFOLIO);
+      await expect(page.locator('main [role="status"]')).toBeAttached();
+      await page.evaluate(() => document.fonts.ready);
+      const before = await length();
+      release();
+      await expect(headline(page)).toBeVisible();
+      const after = await length();
+      expect
+        .soft(Math.abs(after - before), `${String(width)}: ${String(before)}, ${String(after)}`)
+        .toBeLessThan(40);
+      await page.unroute(`**${SUMMARY}`);
+    }
+  });
+}
+
+/** What of an open explanation hangs over a part of the page that cuts what leaves it. */
+const cutOff = (page: Page) =>
+  page.getByRole('tooltip').evaluate((tip) => {
+    const box = tip.getBoundingClientRect();
+    const cut: string[] = [];
+    for (let at = tip.parentElement; at && at !== document.body; at = at.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(at);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const edge = at.getBoundingClientRect();
+      if (
+        box.top < edge.top ||
+        box.bottom > edge.bottom ||
+        box.left < edge.left ||
+        box.right > edge.right
+      )
+        cut.push(`${at.tagName} ${at.className}`);
+    }
+    return cut;
+  });
+
+/** Opened in the middle of the window, where an explanation stands above its button. */
+async function middle(button: Locator): Promise<void> {
+  await button.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+}
+
+const TIPS = ['What is assessed?', 'What is a level?'];
+
+test('an explanation opened from the keyboard is whole', async ({ page }) => {
+  for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const release = await hold(page, `**${SUMMARY}`);
-    await page.goto(PORTFOLIO);
-    await expect(page.getByText('Loading the portfolio')).toBeAttached();
-    await page.evaluate(() => document.fonts.ready);
-    const before = await length();
-    release();
-    await expect(headline(page)).toBeVisible();
-    const after = await length();
-    expect(
-      Math.abs(after - before),
-      `${String(width)}: ${String(before)}, ${String(after)}`,
-    ).toBeLessThan(40);
-    await page.unroute(`**${SUMMARY}`);
+    await visit(page);
+    for (const name of TIPS) {
+      const button = page.getByRole('button', { name });
+      await middle(button);
+      await button.focus();
+      await expect(page.getByRole('tooltip')).toBeVisible();
+      expect(await cutOff(page), `${name} at ${String(width)}`).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('tooltip')).toBeHidden();
+    }
   }
 });
 
@@ -147,16 +192,18 @@ test.describe('with a finger', () => {
   }) => {
     await visit(page);
     const tip = page.getByRole('tooltip');
-    for (const name of ['What is assessed?', 'What is a level?']) {
+    for (const name of TIPS) {
       const button = page.getByRole('button', { name });
+      await middle(button);
       await button.tap();
       await expect(tip).toBeVisible();
+      expect(await cutOff(page), name).toEqual([]);
       expect(await overflow(page), name).toBeLessThanOrEqual(0);
       await page.keyboard.press('Escape');
       await expect(tip).toBeHidden();
       await button.tap();
       await expect(tip).toBeVisible();
-      await page.getByRole('heading', { level: 1 }).tap();
+      await page.locator('#money-title').tap();
       await expect(tip).toBeHidden();
     }
   });

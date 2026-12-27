@@ -312,8 +312,8 @@
 }
 
 /* --- the rules ------------------------------------------------------------------------ */
+/* It clips nothing: an explanation opened in its head stands above it. */
 .rules {
-  overflow: clip;
   border-radius: var(--radius-16);
   background: var(--surface);
 }
@@ -327,6 +327,9 @@
 }
 .rules li {
   border-top: 1px solid var(--line-row);
+}
+.rules li:last-child details:not([open]) > summary {
+  border-radius: 0 0 var(--radius-16) var(--radius-16);
 }
 .rule {
   display: grid;
@@ -421,16 +424,47 @@
   .loading > :nth-child(2) {
     height: 345px;
   }
+  .loading > :nth-child(4) {
+    height: 157px;
+  }
+  /* Russian takes more lines. */
+  .loading:lang(ru) > :nth-child(2) {
+    height: 365px;
+  }
+  .loading:lang(ru) > :nth-child(4) {
+    height: 178px;
+  }
+  .loading:lang(ru) > :nth-child(5) {
+    height: 394px;
+  }
 }
 @media (max-width: 760px) {
   .loading > :nth-child(2) {
     height: 374px;
   }
   .loading > :nth-child(4) {
-    height: 292px;
+    height: 313px;
   }
   .loading > :nth-child(5) {
     height: 460px;
+  }
+  .loading:lang(az) > :nth-child(2) {
+    height: 392px;
+  }
+  .loading:lang(az) > :nth-child(5) {
+    height: 523px;
+  }
+  .loading:lang(ru) > :nth-child(2) {
+    height: 458px;
+  }
+  .loading:lang(ru) > :nth-child(3) {
+    height: 1182px;
+  }
+  .loading:lang(ru) > :nth-child(4) {
+    height: 313px;
+  }
+  .loading:lang(ru) > :nth-child(5) {
+    height: 544px;
   }
   .lead h2 {
     flex-basis: 100%;

@@ -88,7 +88,7 @@ export const PORTFOLIO: Messages = {
   ],
 
   // --- renewals and rules: neither follows the currency chosen above ---
-  'Paying accounts that renew soon, in every currency.': [
+  'Paying accounts that renew soon, across all currencies.': [
     'Yenilənməsinə az qalan ödəyən hesablar, bütün valyutalar üzrə.',
     'Платящие аккаунты, у которых скоро продление, во всех валютах.',
   ],
@@ -99,7 +99,7 @@ export const PORTFOLIO: Messages = {
       '«Diqqət» siqnalı varsa, hesabın səviyyəsi «Diqqət»dir. Yoxdursa, amma «Nəzarət» siqnalı varsa, səviyyə «Nəzarət»dir. Heç biri yoxdursa, «Siqnal yoxdur». Səviyyələri bu qaydalar verir.',
       'Есть хотя бы один сигнал «Внимание» — уровень «Внимание». Иначе, если есть сигнал «Наблюдение», — «Наблюдение». Иначе — «Нет сигналов». Уровни дают эти правила.',
     ],
-  'Each rule, and how many accounts it flags in every currency. Open one to read it.': [
+  'Each rule, and how many accounts it flags across all currencies. Open one to read it.': [
     'Hər qayda və onun bütün valyutalar üzrə neçə hesabı işarələdiyi. Oxumaq üçün qaydanı açın.',
     'Каждое правило и сколько аккаунтов оно отмечает во всех валютах. Откройте правило, чтобы прочитать его.',
   ],

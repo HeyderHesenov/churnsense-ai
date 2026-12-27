@@ -247,7 +247,7 @@ function Renewals({ windows }: { windows: PortfolioSummary['renewals'] }) {
         <h2 id="renewals-title" className={styles.title}>
           {t('Upcoming renewals')}
         </h2>
-        <p className={styles.sub}>{t('Paying accounts that renew soon, in every currency.')}</p>
+        <p className={styles.sub}>{t('Paying accounts that renew soon, across all currencies.')}</p>
         <ButtonLink to="/v2/accounts?sort=renewal_asc" variant="secondary">
           {t('Accounts by nearest renewal')} <span aria-hidden="true">→</span>
         </ButtonLink>
@@ -293,7 +293,9 @@ function Rules({ data }: { data: PortfolioSummary }) {
         </div>
         <p className={styles.sub}>
           {rules.some((rule) => rule.accounts !== undefined)
-            ? t('Each rule, and how many accounts it flags in every currency. Open one to read it.')
+            ? t(
+                'Each rule, and how many accounts it flags across all currencies. Open one to read it.',
+              )
             : t('Open a rule to read it.')}
         </p>
       </div>

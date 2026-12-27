@@ -80,7 +80,7 @@
 .rowSummary:hover {
   background: var(--row-hover);
 }
-/* Inside its panel, which clips what hangs over its round corners. */
+/* Inside its panel, at whose edges it stands. */
 .rowSummary:focus-visible {
   outline-offset: -3px;
 }

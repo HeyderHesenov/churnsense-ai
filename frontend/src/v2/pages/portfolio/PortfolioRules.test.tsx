@@ -307,7 +307,7 @@ describe('a currency chosen', () => {
     ]);
     expect([...rest(), text(screen.getByRole('list', { name: 'Rules' }))]).toEqual(before);
     for (const name of ['Upcoming renewals', 'How accounts are assessed']) {
-      expect(region(name)).toHaveTextContent('in every currency');
+      expect(region(name)).toHaveTextContent('across all currencies');
     }
   });
 
