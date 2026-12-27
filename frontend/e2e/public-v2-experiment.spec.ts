@@ -4,9 +4,10 @@
  * the arm until one rate is left, the first record still readable, and what a new design
  * could show. The figures are those the design was accepted with, on the scenario's date.
  */
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, press, refuse, settled, test } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -16,8 +17,9 @@ import {
   rememberLanguage,
   sidewaysInside,
 } from './languages';
+import { late } from './late';
 import { wearsTheLook } from './look';
-import { ask, W, type Schemas } from './publicV2';
+import { ask, count, recordApi, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
@@ -49,9 +51,9 @@ async function visit(page: Page, address = '/v2/measure'): Promise<void> {
 /** Two steps: the answer beside the account, then its MRR if it stayed, and Save. */
 async function record(page: Page, account: string, mrr: string | null): Promise<void> {
   const row = list(page).getByRole('listitem').filter({ hasText: account });
-  await row.getByRole('button', { name: mrr === null ? /^Churned/ : /^Retained/ }).click();
-  if (mrr !== null) await row.getByRole('textbox').fill(mrr);
-  await row.getByRole('button', { name: /^Save as/ }).click();
+  await press(row.getByRole('button', { name: mrr === null ? /^Churned/ : /^Retained/ }));
+  if (mrr !== null) await row.getByRole('textbox', { name: /MRR/ }).fill(mrr);
+  await press(row.getByRole('button', { name: /^Save as/ }));
   await expect(row).toHaveCount(0);
 }
 
@@ -60,7 +62,7 @@ test('the pilot narrows, account by account, to one rate for each arm', async ({
   await expect(rate(page, 'Control')).toHaveText('73.6% to 78.9%');
   await expect(rate(page, 'Treatment')).toHaveText('88.0% to 95.2%');
   await expect(trials(page).getByText(NO_OVERLAP)).toContainText('Chance still can.');
-  await opener(page).click();
+  await press(opener(page));
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
 
   await record(page, 'DEMO-ACC-000011', '4615.21');
@@ -109,7 +111,7 @@ test('what the list is answered with does not tell the arm', async ({ page }) =>
     if (response.url().includes('/accounts-without-outcome')) bodies.push(await response.text());
   });
   await visit(page);
-  await opener(page).click();
+  await press(opener(page));
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
   await record(page, 'DEMO-ACC-000011', null);
   await record(page, 'DEMO-ACC-000012', null);
@@ -123,7 +125,7 @@ test('what the list is answered with does not tell the arm', async ({ page }) =>
 
 test('an outcome whose answer is lost is written once', async ({ page, guard }) => {
   await visit(page);
-  await opener(page).click();
+  await press(opener(page));
   guard.allowConsole(/ERR_FAILED/, /^\/api\/v2\//);
   guard.allowFailedRequest(/\/accounts-without-outcome$/);
   let left = 1;
@@ -135,8 +137,8 @@ test('an outcome whose answer is lost is written once', async ({ page, guard }) 
     } else await route.fallback();
   });
   const row = list(page).getByRole('listitem').filter({ hasText: 'DEMO-ACC-000012' });
-  await row.getByRole('button', { name: /^Churned/ }).click();
-  await row.getByRole('button', { name: 'Save as churned' }).click();
+  await press(row.getByRole('button', { name: /^Churned/ }));
+  await press(row.getByRole('button', { name: 'Save as churned' }));
   await expect(page.getByText(/^The outcome of .*#12 is recorded\./)).toBeFocused();
   await expect(rate(page, 'Treatment')).toHaveText('88.0% to 92.8%');
   await expect(list(page).getByRole('listitem')).toHaveCount(4);
@@ -152,7 +154,7 @@ test('the keyboard is enough, and focus is never lost', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(list(page).getByRole('button').first()).toBeFocused();
   await page.keyboard.press('Enter');
-  const field = list(page).getByRole('textbox');
+  const field = list(page).getByRole('textbox', { name: /MRR/ });
   await expect(field).toBeFocused();
   await page.keyboard.press('Enter'); // nothing written yet: said, and nothing sent
   await expect(page.getByText('Write an amount above zero, with a point: 1250.50.')).toBeVisible();
@@ -210,17 +212,17 @@ test('a new design says which difference would probably not show', async ({ page
   await expect(said).toContainText('9.8% of customers left. That window is Oct 1, 2026');
   await told(
     await answered('enrollment_start=2026-11-01&outcome_window_days=30&control_percent=50', () =>
-      page.getByLabel('Enrollment starts').last().fill('2026-11-01'),
+      page.getByLabel('Enrollment starts', { exact: true }).last().fill('2026-11-01'),
     ),
   );
   await told(
     await answered('enrollment_start=2026-11-01&outcome_window_days=30&control_percent=30', () =>
-      page.getByLabel('Control share').last().selectOption('30'),
+      page.getByLabel('Control share', { exact: true }).last().selectOption('30'),
     ),
   );
   const none = await answered(
     'enrollment_start=2026-11-01&outcome_window_days=90&control_percent=30',
-    () => page.getByLabel('Outcome window, days').last().fill('90'),
+    () => page.getByLabel('Outcome window, days', { exact: true }).last().fill('90'),
   );
   expect([none.expected, none.smallest_points]).toEqual([null, null]);
   await expect(said).toHaveCount(0); // no window of that length has ended: nothing is said
@@ -230,16 +232,12 @@ for (const width of [1440, 375] as const) {
   test(`a late answer moves nothing under a hand, ${String(width)} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await visit(page);
-    const asked: string[] = [];
-    await page.route(/\/(smallest-difference|accounts-without-outcome)\?/, async (route) => {
-      asked.push(new URL(route.request().url()).pathname.split('/').at(-1) ?? '');
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.fallback();
-    });
+    const sent = recordApi(page);
+    await late(page, /\/(smallest-difference|accounts-without-outcome)\?/);
     const top = (place: Locator) =>
       place.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
 
-    await opener(page).click();
+    await press(opener(page));
     const close = page.getByRole('button', { name: 'Close the list' });
     await expect(page.getByText('Loading the accounts…')).toBeAttached();
     const [button, said] = [await top(close), page.getByText(/^5 accounts without/)];
@@ -253,7 +251,49 @@ for (const width of [1440, 375] as const) {
     const field = await top(name);
     await expect(page.getByText(/will probably not show/)).toBeVisible();
     expect(await top(name)).toBe(field);
-    expect(asked.sort()).toEqual(['accounts-without-outcome', 'smallest-difference']);
+    for (const read of [/\/smallest-difference$/, /\/accounts-without-outcome$/]) {
+      expect(count(sent, 'GET', read)).toBe(1);
+    }
+  });
+}
+
+for (const state of ['full', 'empty', 'refused'] as const) {
+  test(`the button names what is on the page while its list is late, then ${state}`, async ({
+    page,
+    guard,
+  }) => {
+    await visit(page);
+    const url = (at: URL) => at.pathname.endsWith('/accounts-without-outcome');
+    if (state === 'refused') {
+      guard.allowConsole(/status of 404/, /\/accounts-without-outcome$/);
+      await refuse(page, url, 404, { error: 'not_found', detail: 'gone' });
+    }
+    if (state === 'empty') {
+      await page.route(url, (route) => route.fulfill({ json: { rows: [], total: 0 } }));
+    }
+    // As late as the check of the wait needs, however slow the computer is.
+    let answer: () => void = () => undefined;
+    const checked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route(url, async (route) => {
+      await checked;
+      await route.fallback();
+    });
+    const wrong = async () =>
+      (
+        await new AxeBuilder({ page }).withRules('aria-valid-attr-value').analyze()
+      ).violations.flatMap(({ nodes }) => nodes.map(({ html }) => html));
+
+    await press(opener(page));
+    await expect(page.getByText('Loading the accounts…')).toBeAttached();
+    expect(await wrong(), 'while it is awaited').toEqual([]);
+    answer();
+    if (state === 'full') await expect(list(page).getByRole('listitem')).toHaveCount(5);
+    else if (state === 'empty') {
+      await expect(page.getByText('No account without a known outcome is left.')).toBeVisible();
+    } else await expect(trials(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(await wrong(), state).toEqual([]);
   });
 }
 
@@ -261,16 +301,16 @@ test('a language chosen meanwhile keeps the list, the account and what was typed
   page,
 }) => {
   await visit(page);
-  await opener(page).click();
+  await press(opener(page));
   await list(page)
     .getByRole('button', { name: /^Retained/ })
     .nth(2)
     .click();
-  await list(page).getByRole('textbox').fill('77.70');
+  await list(page).getByRole('textbox', { name: /MRR/ }).fill('77.70');
   await chooseLanguage(page, 'az');
   const field = page
     .getByRole('list', { name: 'Nəticəsi bilinməyən hesablar' })
-    .getByRole('textbox');
+    .getByRole('textbox', { name: /MRR/ });
   await expect(field).toHaveValue('77.70');
   await expect(page.getByText('73,6–78,9%')).toBeVisible();
 });

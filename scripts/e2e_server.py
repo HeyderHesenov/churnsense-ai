@@ -34,6 +34,9 @@ registry that folder and a mount table naming it a tmpfs, as arguments, exactly 
 session tests do (``tests/public_v2.py``). Nothing the production code reads is changed:
 no environment variable, no production root, no storage check.
 
+With ``E2E_DELAY_SEED`` set to a whole number, every read of ``/api/v2`` is late by a time of
+its own that follows from it (``LateReads``). Unset, nothing is.
+
 It serves ``frontend/dist`` (``build/public-v2`` with ``--public-v2``), so build first
 (``make frontend``). The temporary folder is removed when the server stops (SIGTERM or
 Ctrl-C).
@@ -42,12 +45,16 @@ Ctrl-C).
 from __future__ import annotations
 
 import argparse
+import asyncio
 import copy
 import dataclasses
+import hashlib
 import os
+import re
 import signal
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -141,6 +148,66 @@ RATE_LIMITS = {name: dict(E2E_BUDGET) for name, _ in DEFAULT_RATE_LIMITS}
 #: that one address the slots of as many browsers as share it: each still has
 #: exactly the production cap, which ``tests/test_limits.py`` tests as it is.
 E2E_CLIENTS = 2
+
+#: Set to a whole number, the seed: every read of V2 is then late by a time of its own
+#: (``LateReads``). Unset, which is the default, nothing is late.
+DELAY_SEED = "E2E_DELAY_SEED"
+#: The longest a read is held: longer than a page needs to draw what has come already.
+DELAY_MAX_MS = 1200
+#: The browser tests send their own name in this header while reads are late
+#: (``frontend/e2e/fixtures.ts``).
+DELAY_TEST_HEADER = "x-e2e-test"
+_RECORD_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+class LateReads:
+    """Holds every GET of ``/api/v2/`` for 0 to ``DELAY_MAX_MS`` ms before the API sees it.
+
+    On one machine the answers come in the order they were asked for, and all at once; a
+    visitor's do not. Equal delays keep that order, so each request has a time of its own.
+    The time follows from the seed, the test, the address (a record's ID is new in every run
+    and left out) and how often that test has asked for it. The same requests are so held for
+    the same times in the next run, whatever the other worker does and also when the one test
+    that failed is run alone.
+    """
+
+    def __init__(self, app: Any, seed: int, *, sleep: Any = asyncio.sleep) -> None:
+        self.app = app
+        self.seed = seed
+        self._sleep = sleep
+        self._asked: Counter[str] = Counter()
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] == "GET"
+            and scope["path"].startswith("/api/v2/")
+        ):
+            await self._sleep(self._next(scope) / 1000)
+        await self.app(scope, receive, send)
+
+    def _next(self, scope: Any) -> int:
+        """The milliseconds this request is held."""
+        name = DELAY_TEST_HEADER.encode()
+        test = next((value for key, value in scope["headers"] if key == name), b"")
+        address = f"{scope['path']}?{scope['query_string'].decode('latin-1')}"
+        asked = f"{test.decode('latin-1')} {_RECORD_ID.sub('ID', address)}"
+        self._asked[asked] += 1
+        drawn = hashlib.sha256(f"{self.seed} {self._asked[asked]} {asked}".encode()).digest()
+        return int.from_bytes(drawn[:8], "big") % (DELAY_MAX_MS + 1)
+
+
+def late_reads(app: Any) -> Any:
+    """``app`` itself, or with ``DELAY_SEED`` set, ``app`` behind ``LateReads``."""
+    given = os.getenv(DELAY_SEED, "")
+    if not given:
+        return app
+    if not re.fullmatch(r"[0-9]+", given):
+        raise SystemExit(f"{DELAY_SEED} is a seed, a whole number: got {given!r}")
+    print(
+        f"Reads of /api/v2 are late, 0 to {DELAY_MAX_MS} ms each: {DELAY_SEED}={given}", flush=True
+    )
+    return LateReads(app, int(given))
 
 
 def in_flight_cap() -> int:
@@ -369,7 +436,7 @@ def serve(root: Path, port: int, *, public: bool = False, public_v2: bool = Fals
     # This process only: the browsers share one address (``E2E_CLIENTS``).
     middleware.MAX_CLIENT_REQUESTS = in_flight_cap()
     uvicorn.run(
-        main.app,
+        late_reads(main.app),
         host="127.0.0.1",
         port=port,
         proxy_headers=False,

@@ -59,6 +59,20 @@
   align-items: center;
   gap: 8px 16px;
 }
+.notKnown {
+  --row: 68px;
+}
+/* The wait is as high as the rows it stands for: what is below the list stays in place. */
+.wait {
+  gap: 0;
+}
+.wait > [aria-hidden] {
+  height: calc(var(--row) - 7px);
+  margin: 4px 0;
+}
+.list:empty {
+  display: none;
+}
 .notKnown ul {
   margin: 0;
   padding: 0;
@@ -69,7 +83,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 16px;
-  min-height: 68px;
+  min-height: var(--row);
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
@@ -128,6 +142,9 @@
 @media (max-width: 600px) {
   .plan {
     min-height: 210px;
+  }
+  .notKnown {
+    --row: 117px;
   }
   .notKnown li {
     grid-template-columns: minmax(0, 1fr);

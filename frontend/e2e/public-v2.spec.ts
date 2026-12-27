@@ -7,7 +7,7 @@
  */
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, press, settled, test } from './fixtures';
 import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
 
 type AccountPage = components['schemas']['AccountPage'];
@@ -177,7 +177,7 @@ test('B: the stateless pages work without a session, and start none', async ({
   await settled(page);
   await expect(page.getByText('Use synthetic or test files only')).toBeVisible();
   const csv = `account_external_id,as_of_date,status,mrr,currency\n${missing},2026-10-31,active,10.50,USD\n`;
-  await page.getByLabel('Choose a CSV file to check').setInputFiles({
+  await page.getByLabel('Choose a CSV file to check', { exact: true }).setInputFiles({
     name: 'synthetic-accounts.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(csv),
@@ -234,7 +234,7 @@ test('C: a workflow deep link starts one session, kept across a reload and anoth
   // The workspace's own state: the date moved here stays moved.
   const date = page.getByText(/^Simulated date/);
   const first = await date.innerText();
-  await page.getByRole('button', { name: 'Move forward' }).click();
+  await press(page.getByRole('button', { name: 'Move forward' }));
   await expect(date).not.toHaveText(first);
   const moved = await date.innerText();
 

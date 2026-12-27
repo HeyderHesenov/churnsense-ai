@@ -36,11 +36,18 @@
  * holds the requests' cookies, and a visitor's session cookie is kept out of every report.
  */
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 import { WORKFLOW_FOLDER_PREFIX } from './e2e/global-teardown';
 
+// Every server below runs on it; a new git worktree has none until it is installed.
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- one fixed path of this repository
+if (!existsSync(fileURLToPath(new URL('../.venv/bin/python', import.meta.url)))) {
+  throw new Error('No .venv in this folder: run make setup first.');
+}
 const port = Number(process.env['E2E_PORT'] ?? 8799);
 // 127.0.0.1, never localhost: Node may resolve that to ::1, where nothing listens.
 const baseURL = `http://127.0.0.1:${String(port)}`;
@@ -79,7 +86,7 @@ const publicV2Port = Number(process.env['E2E_PUBLIC_V2_PORT'] ?? port - 3);
 const publicV2URL = `http://127.0.0.1:${String(publicV2Port)}`;
 /** The specs that run against the public V2 demo, and only against it. */
 const PUBLIC_V2_SPEC =
-  /public-v2(-actions|-errors|-experiment|-isolation|-journeys|-look|-menu|-task|-week|-words)?\.spec\.ts$/;
+  /public-v2(-actions|-errors|-experiment|-isolation|-journeys|-late|-look|-menu|-task|-week|-words)?\.spec\.ts$/;
 const v2BuiltPort = Number(process.env['E2E_V2_BUILT_PORT'] ?? 5177);
 const v2BuiltURL = `http://127.0.0.1:${String(v2BuiltPort)}`;
 /** The spec that runs against the V2 Preview as built, and only against it. */

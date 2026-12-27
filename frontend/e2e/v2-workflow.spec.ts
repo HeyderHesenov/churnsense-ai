@@ -28,8 +28,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, press, readEnded, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
+import { late } from './late';
+import type { Schemas } from './publicV2';
 
 /** Release 1 of V2.5 changes some words (src/app/words.ts); the run is told as its servers are. */
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
@@ -38,6 +40,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const W = '/api/v2/workflow';
 
 async function axe(page: Page): Promise<string[]> {
+  await settled(page);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return violations.flatMap((v) =>
     v.nodes.map((node) => `${v.id} (${v.impact ?? 'n/a'}): ${node.target.join(' ')}`),
@@ -105,7 +108,7 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   );
   const offer = playbooks.getByRole('listitem');
   const open = offer.filter({ has: page.getByRole('button', { name: 'Propose a task' }) }).first();
-  await open.getByRole('button', { name: 'Propose a task' }).click();
+  await press(open.getByRole('button', { name: 'Propose a task' }));
   await expect(card.getByText('Task proposed. It waits for a person to approve it.')).toBeVisible();
   expect(await axe(page), 'account with its tasks').toEqual([]);
   await card.getByRole('link', { name: 'Open task' }).last().click();
@@ -121,7 +124,7 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
 
   // Assigned to a fictional demo assignee.
   await task.getByRole('combobox', { name: 'Assignee' }).selectOption({ index: 1 });
-  await task.getByRole('button', { name: 'Save assignee' }).click();
+  await press(task.getByRole('button', { name: 'Save assignee' }));
   await expect(task.getByText('Assignee saved.')).toBeVisible();
 
   // Approved from the keyboard: Tab to the button, Enter; the button is gone after the
@@ -135,7 +138,7 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
     await page.keyboard.press('Tab');
   }
   await expect(approve).toBeFocused();
-  await page.keyboard.press('Enter');
+  await press(approve, 'Enter');
   const said = task
     .getByRole('status')
     .filter({ hasText: OPEN ? 'Approved.' : 'Moved to Approved.' });
@@ -149,16 +152,16 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
     'focus stays in the task after Tab',
   ).toBe(OPEN ? 'step-title' : 'task-title');
 
-  await task.getByRole('button', { name: 'Start work' }).click();
+  await press(task.getByRole('button', { name: 'Start work' }));
   await expect(task.getByText('Moved to In progress.')).toBeFocused();
   // The task's own page completes a task by what was said on the call.
   if (OPEN) {
-    await task.getByRole('button', { name: 'We talked' }).click();
-    await task.getByRole('button', { name: 'Not sure yet' }).click();
+    await press(task.getByRole('button', { name: 'We talked' }));
+    await press(task.getByRole('button', { name: 'Not sure yet' }));
     // A next call is offered; Journey A ends with this talk.
-    await task.getByRole('button', { name: 'No next call' }).click();
-    await task.getByRole('button', { name: 'Save and finish the task' }).click();
-  } else await task.getByRole('button', { name: 'Mark completed' }).click();
+    await press(task.getByRole('button', { name: 'No next call' }));
+    await press(task.getByRole('button', { name: 'Save and finish the task' }));
+  } else await press(task.getByRole('button', { name: 'Mark completed' }));
   await expect(task.getByText('Moved to Completed.')).toBeFocused();
   await expect(task.getByText('This task is closed. Its record no longer changes.')).toBeVisible();
 
@@ -206,24 +209,30 @@ async function declare(page: Page, trials: Locator, name: string, days: string):
   if (!(await form.evaluate((details) => (details as HTMLDetailsElement).open))) {
     await form.getByText('Declare a new experiment').click();
   }
-  await form.getByLabel('Name').fill(name);
-  await form.getByLabel('Objective').fill('Describe logo retention by assigned arm.');
-  await form.getByLabel('Hypothesis').fill('The arms show different logo retention.');
-  await form.getByLabel('Outcome window, days').fill(days);
+  // By role: the label's text holds what was typed before, and the field's name does not.
+  const field = (label: string) => form.getByRole('textbox', { name: label, exact: true });
+  await field('Name').fill(name);
+  await field('Objective').fill('Describe logo retention by assigned arm.');
+  await field('Hypothesis').fill('The arms show different logo retention.');
+  await field('Outcome window, days').fill(days);
   const before = page.url();
-  await form.getByRole('button', { name: 'Declare the experiment' }).click();
+  await press(form.getByRole('button', { name: 'Declare the experiment' }));
   await expect(trials.locator('span[translate="no"]', { hasText: name })).toBeVisible();
   await expect(page).not.toHaveURL(before);
   await expect(page).toHaveURL(/trial=[0-9a-f-]{36}/);
   return new URL(page.url()).searchParams.get('trial') ?? '';
 }
 
-/** A request from the page itself (its origin, its proxy), answered as status and text. */
+/**
+ * A request from the page itself (its origin, its proxy), answered as status and text; a read
+ * after the page's own read of the same.
+ */
 async function send(
   page: Page,
   path: string,
   body?: unknown,
 ): Promise<{ status: number; text: string }> {
+  if (body === undefined) await readEnded(page, `${W}${path}`);
   return page.evaluate(
     async ([url, json]) => {
       const answer = await fetch(url, {
@@ -240,7 +249,7 @@ async function send(
 async function moveForward(page: Page, days: '1' | '7' | '30'): Promise<void> {
   const shown = await page.getByText(/^Simulated date/).innerText();
   await page.getByRole('combobox', { name: 'Move the date forward' }).selectOption(days);
-  await page.getByRole('button', { name: 'Move forward' }).click();
+  await press(page.getByRole('button', { name: 'Move forward' }));
   await expect(page.getByText(/^Simulated date/)).not.toHaveText(shown);
   await settled(page);
 }
@@ -260,7 +269,7 @@ test('Journey O: one experiment at a time per account, free again once its windo
   const trials = page.getByRole('region', { name: 'Experiments' });
   const first = `E2E first ${String(Date.now())}`;
   const firstId = await declare(page, trials, first, '7');
-  await trials.getByRole('button', { name: 'Enroll the next eligible accounts' }).click();
+  await press(trials.getByRole('button', { name: 'Enroll the next eligible accounts' }));
   await expect(trials.getByText(/10 accounts enrolled/)).toBeVisible();
   const enrolled = JSON.parse(
     (await send(page, `/experiments/${firstId}/versions/1/assignments?page_size=100`)).text,
@@ -335,20 +344,20 @@ test('Journey B: an experiment declared, enrolled, matured and described', async
   }
   if (wide) await page.setViewportSize(wide);
 
-  await trials.getByRole('button', { name: 'Enroll the next eligible accounts' }).click();
+  await press(trials.getByRole('button', { name: 'Enroll the next eligible accounts' }));
   await expect(
     trials.getByText(/10 accounts enrolled; the server assigned each arm at random\./),
   ).toBeVisible();
-  await trials.getByRole('button', { name: 'Generate synthetic outcomes' }).click();
+  await press(trials.getByRole('button', { name: 'Generate synthetic outcomes' }));
   await expect(
     trials.getByText(/0 recorded, 0 left missing on purpose, 10 not yet matured/),
   ).toBeVisible();
 
   // Move the simulated date past the 14-day window, then the outcomes can be drawn.
   await page.getByRole('combobox', { name: 'Move the date forward' }).selectOption('30');
-  await page.getByRole('button', { name: 'Move forward' }).click();
+  await press(page.getByRole('button', { name: 'Move forward' }));
   await settled(page);
-  await trials.getByRole('button', { name: 'Generate synthetic outcomes' }).click();
+  await press(trials.getByRole('button', { name: 'Generate synthetic outcomes' }));
   const result = trials.getByRole('status').filter({ hasText: /recorded,/ });
   await expect(result).toContainText(/0 not yet matured/);
   await expect(result.getByText(/illustrative only, not real customer results/)).toBeVisible();
@@ -390,20 +399,25 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
   page,
 }) => {
   test.setTimeout(90_000);
+  // The list comes late: counted before it is there, it has no rows and no task to link.
+  await late(page, (url) => url.pathname === `${W}/tasks`);
   await page.goto('/v2/actions?status=completed');
   await settled(page);
   // With release 1 open the finished tasks are a list of their own.
   const rows = page.getByRole('table', { name: /^(Retention|Finished) tasks$/ }).getByRole('row');
+  await expect(rows.nth(1)).toBeVisible(); // the list has come: row 0 is its head
   const count = await rows.count();
   let linked = false;
   for (let i = 1; i < count && !linked; i += 1) {
+    // Whether the task has an outcome to link is the API's to say, not a button's not yet drawn.
+    const answer = page.waitForResponse((r) => r.url().endsWith('/outcome-candidates'));
     await rows.nth(i).getByRole('link').click();
+    const { candidates } = (await (await answer).json()) as Schemas['TaskLinkCandidates'];
     await settled(page);
     const button = page.getByRole('button', { name: 'Link as an order in time' }).first();
     if (OPEN) {
       await expect(page.getByRole('region', { name: 'What happened afterwards' })).toBeVisible();
-      await settled(page);
-      if ((await button.count()) === 0) {
+      if (candidates.length === 0) {
         // Back finds the list with its filter.
         await page.goBack();
         await expect(page).toHaveURL(/\/v2\/actions\?status=completed$/);
@@ -416,10 +430,10 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
       // The filter stays as it was, and the task's outcomes have been read.
       await expect(page).toHaveURL(/status=completed/);
       await expect(page.getByText('Observed outcomes after this task')).toBeVisible();
-      if ((await button.count()) === 0) continue;
+      if (candidates.length === 0) continue;
       await expect(page.getByText('An order in time, not an effect.').first()).toBeVisible();
     }
-    await button.click();
+    await press(button);
     await expect(page.getByRole('list', { name: 'Linked outcomes' })).toBeVisible();
     linked = true;
   }
@@ -449,6 +463,7 @@ test('Journey T: the simulated date stays put across a wait, a reload and an API
   const before = await clock();
 
   // Waiting moves nothing: the date is the file's, never the machine's.
+  // eslint-disable-next-line no-restricted-syntax -- the server's clock is asked about, and no page's clock moves it
   await new Promise((resolve) => setTimeout(resolve, 2_000));
   expect(await clock()).toEqual(before);
   await page.reload();
@@ -477,15 +492,14 @@ test('Journey T: the simulated date stays put across a wait, a reload and an API
     },
   );
   try {
-    let again: unknown;
-    for (let i = 0; i < 120 && again === undefined; i += 1) {
-      const answer = await request
-        .get(`http://127.0.0.1:${String(port)}${W}/status`)
-        .catch(() => null);
-      if (answer?.ok()) again = ((await answer.json()) as { clock: unknown }).clock;
-      else await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-    expect(again, 'the restarted API’s date').toEqual(before);
+    const again = async () => {
+      const address = `http://127.0.0.1:${String(port)}${W}/status`;
+      const answer = await request.get(address).catch(() => null);
+      return answer?.ok() ? ((await answer.json()) as { clock: unknown }).clock : null;
+    };
+    await expect
+      .poll(again, { message: 'the restarted API’s date', timeout: 60_000 })
+      .toEqual(before);
   } finally {
     api.kill('SIGTERM');
   }

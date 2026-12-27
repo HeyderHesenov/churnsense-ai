@@ -7,7 +7,7 @@
  */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, follow, press, settled, test } from './fixtures';
 import { count, recordApi, SESSION, sessionCookie, W, type Sent } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
@@ -30,6 +30,7 @@ interface Playbooks {
 async function visitor(browser: Browser, baseURL: string | undefined): Promise<Visitor> {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
+  follow(page);
   const sent = recordApi(page);
   await page.goto('/v2/actions');
   await settled(page);
@@ -127,7 +128,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     const made = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === `${W}/tasks` && r.request().method() === 'POST',
     );
-    await offer.getByRole('button', { name: 'Propose a task' }).click();
+    await press(offer.getByRole('button', { name: 'Propose a task' }));
     const created = await made;
     expect(created.status()).toBe(201);
     const newTask = ((await created.json()) as { task: { task_id: string } }).task.task_id;
@@ -138,13 +139,13 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     // ... approves a seeded task, and moves the simulated date forward.
     await a.page.goto(`/v2/actions?task=${proposed}`);
     await settled(a.page);
-    await a.page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await press(a.page.getByRole('button', { name: 'Approve', exact: true }));
     await expect(
       a.page.getByRole('status').filter({ hasText: OPEN ? 'Approved.' : 'Moved to Approved.' }),
     ).toBeVisible();
     // A task's own page (release 1) has no clock: the date moves on the list's.
     if (OPEN) await a.page.goto('/v2/actions');
-    await a.page.getByRole('button', { name: 'Move forward' }).click();
+    await press(a.page.getByRole('button', { name: 'Move forward' }));
     await expect.poll(() => today(a)).not.toBe(start);
     const movedA = await today(a);
 
@@ -164,8 +165,8 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await expect(b.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
 
     // B changes its own date: A's does not move with it.
-    await b.page.getByLabel('Move the date forward').selectOption('1');
-    await b.page.getByRole('button', { name: 'Move forward' }).click();
+    await b.page.getByLabel('Move the date forward', { exact: true }).selectOption('1');
+    await press(b.page.getByRole('button', { name: 'Move forward' }));
     await expect.poll(() => today(b)).not.toBe(start);
     const movedB = await today(b);
     expect(movedB).not.toBe(movedA);
@@ -177,14 +178,14 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await a.page.goto('/v2/actions');
     await settled(a.page);
     const bar = a.page.getByRole('region', { name: 'Workflow workspace' });
-    await bar.getByRole('button', { name: 'Start a new demo session' }).click();
+    await press(bar.getByRole('button', { name: 'Start a new demo session' }));
     const ended = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === SESSION && r.request().method() === 'DELETE',
     );
     const begun = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === SESSION && r.request().method() === 'POST',
     );
-    await bar.getByRole('button', { name: 'Discard and start again' }).click();
+    await press(bar.getByRole('button', { name: 'Discard and start again' }));
     expect((await ended).status()).toBe(204);
     expect((await begun).status()).toBe(201);
     // The page reads the new workspace: the scenario's first date again.

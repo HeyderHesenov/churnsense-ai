@@ -155,3 +155,10 @@ Every other status keeps the local preview's handling.
   the stateless pages without a session, the bootstrap and the cookie's attributes (never
   its value), two browser contexts with separate workspaces, a new session, and the
   refusals in three languages. The project keeps no trace, which would hold the cookie.
+- The same tests, and `v2-workflow`, once more with release 1 open and every read of
+  `/api/v2` held for a time of its own, 0 to 1200 ms (the CI job `e2e, late answers`). On one
+  machine the answers come in the order they were asked for, which hides a page or a test that
+  depends on it. `E2E_DELAY_SEED=<number>` turns it on for the servers the browser tests start
+  and for nothing else. The same seed gives the same test the same delays, also when it is run
+  alone: `E2E_DELAY_SEED=1 VITE_CHURNSENSE_V25_RELEASES=1 npx --no-install playwright test
+  --no-deps --project=public-v2 -g "<its title>"`, on builds made with the same switch.

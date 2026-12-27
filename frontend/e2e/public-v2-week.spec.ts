@@ -15,6 +15,7 @@ import {
   rememberLanguage,
   sidewaysInside,
 } from './languages';
+import { late } from './late';
 import { wearsTheLook } from './look';
 import { ask, plus, W, type Schemas } from './publicV2';
 
@@ -249,11 +250,11 @@ test('the figures are the API’s: another answer, another page; each is asked f
       const response = await route.fetch();
       const counts = (await response.json()) as Schemas['TaskStatusCounts'];
       Object.assign(counts, { agreed: 23, agreed_overdue: 9 });
-      // Late: nothing that is read already may move when it comes.
-      await new Promise((resolve) => setTimeout(resolve, 700));
       await route.fulfill({ response, json: counts });
     },
   );
+  // Late: nothing that is read already may move when it comes.
+  await late(page, (url) => url.pathname === `${W}/tasks/counts`);
   await page.goto(WEEK);
   await expect(lines(page).first()).toContainText('Another note');
   await expect(number(page, /^customers talked to$/)).toHaveText('31');
@@ -264,16 +265,10 @@ test('the figures are the API’s: another answer, another page; each is asked f
   expect(seen.toSorted()).toEqual(['/events', '/status', '/tasks/counts']);
 });
 
-for (const late of ['/tasks/counts', '/events']) {
-  test(`nothing that stands on the page moves when ${late} comes late`, async ({ page }) => {
+for (const answer of ['/tasks/counts', '/events']) {
+  test(`nothing that stands on the page moves when ${answer} comes late`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.route(
-      (url) => url.pathname === `${W}${late}`,
-      async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 700));
-        await route.continue();
-      },
-    );
+    await late(page, (url) => url.pathname === `${W}${answer}`);
     await page.goto(WEEK);
     for (const part of [
       page.getByRole('button', { name: 'Earlier 7 days' }),

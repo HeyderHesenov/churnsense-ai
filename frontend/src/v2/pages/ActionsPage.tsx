@@ -183,7 +183,7 @@ function Work({
   focus,
   onFocused,
   ...props
-}: Omit<ComponentProps<typeof WorkList>, 'waiting'> & {
+}: ComponentProps<typeof WorkList> & {
   /** The reader was sent to the list: its title takes focus once it stands in its place. */
   focus: boolean;
   onFocused: () => void;
@@ -193,7 +193,8 @@ function Work({
   const everybody = !status.assignees.some((p) => p.member_id === choice.assignee);
   // The API's largest page: more calls than this at once are found in the list below.
   const first = useTasks({ to_continue: true, sort: 'call_day_asc', page_size: 100 }, everybody);
-  const waiting = everybody && first.isPending;
+  const counts = useTaskCounts();
+  const waiting = counts.isPending || (everybody && first.isPending);
   useEffect(() => {
     if (!focus || waiting) return;
     document.getElementById('tasks-title')?.focus();
@@ -202,8 +203,16 @@ function Work({
   return (
     <>
       {everybody && <ContinueFirst tasks={first} people={people} today={status.clock.today} />}
-      {/* The rows wait for the block above them: coming later, it would push them down. */}
-      <WorkList {...props} waiting={waiting} />
+      {/* The list waits for the block above it and for its own counts, reading its rows
+          meanwhile: coming later, they would push it down under a hand. */}
+      {waiting && (
+        <Card titleId="tasks-title">
+          <Skeleton label={t('Loading the tasks…')} rows={4} />
+        </Card>
+      )}
+      <div hidden={waiting}>
+        <WorkList {...props} />
+      </div>
     </>
   );
 }

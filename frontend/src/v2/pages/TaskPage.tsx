@@ -55,6 +55,8 @@ export default function TaskPage() {
   const [{ id }] = useParams(TASK_PARAMS);
   const status = useWorkflowStatus();
   const task = useTask(status.data && ID.test(id) ? id : null);
+  // ``LastTime`` shows this one. Held here as well, its read goes on when its link is followed.
+  useTask(task.data?.task.follows ?? null);
   const account = useAccount(task.data?.task.account_id ?? null);
   const title = useRef<HTMLHeadingElement>(null);
   // From one task to the next the address keeps its path, so the shell sees no new page.
