@@ -729,7 +729,6 @@ def test_the_check_refuses_a_file_the_guard_would_change_and_writes_nothing(
         patch.setattr(insights, "_TABLES", {})
         patch.setattr(evidence, "audited", lambda body, *_args, **_kwargs: body)
         older = build.evidence_of(public_predictor, public_book, shap_cache)
-    insights._TABLES.clear()
     path = tmp_path / evidence.EVIDENCE_FILE
     path.write_text(evidence.dumps(older), encoding="utf-8")
     before = path.read_bytes()

@@ -16,10 +16,9 @@ from fastapi.testclient import TestClient
 
 from churnsense.config import Config
 from churnsense.data.loader import features_and_target
-from churnsense.data.split import make_splits
 from churnsense.exceptions import ModelNotAvailableError
 from churnsense.models.predict import load_predictor
-from churnsense.models.train import save_artifact, train_all
+from churnsense.models.train import save_artifact
 from tests.conftest import DROP, SWEEP_ASSUMPTIONS, edit_sidecar
 
 #: TestClient's default host, "testserver", is not an allowed host.
@@ -29,12 +28,9 @@ LOOPBACK = ("127.0.0.1", 50000)
 
 
 @pytest.fixture(scope="module")
-def artifacts(clean_frame, cfg: Config, tmp_path_factory):
-    X, y = features_and_target(clean_frame, cfg)
-    splits = make_splits(X, y, cfg)
-    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, cfg=cfg)
+def artifacts(training_run, cfg: Config, tmp_path_factory):
     directory = tmp_path_factory.mktemp("api_artifacts")
-    save_artifact(outcome, directory, cfg)
+    save_artifact(training_run, directory, cfg)
     return directory
 
 

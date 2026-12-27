@@ -13,8 +13,6 @@ from __future__ import annotations
 import pytest
 
 from churnsense.config import Config
-from churnsense.data.loader import features_and_target
-from churnsense.data.split import make_splits
 from churnsense.evaluation import release
 from churnsense.evaluation.report import (
     FinalEvaluation,
@@ -24,7 +22,6 @@ from churnsense.evaluation.report import (
     summary,
 )
 from churnsense.evaluation.threshold import recommend_threshold
-from churnsense.models.train import train_all
 
 #: Invented figures as ``disclosure.release`` writes them.
 _RELEASED = {
@@ -49,10 +46,8 @@ def _scored(model, splits, threshold, cfg: Config) -> FinalEvaluation:
 
 
 @pytest.fixture(scope="module")
-def evaluated(clean_frame, cfg: Config):
-    X, y = features_and_target(clean_frame, cfg)
-    splits = make_splits(X, y, cfg)
-    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, cfg=cfg)
+def evaluated(training_run, dashboard_parts, cfg: Config):
+    outcome, splits = training_run, dashboard_parts
     evaluation = _scored(outcome.model, splits, outcome.operating_point.threshold, cfg)
     return evaluation, outcome, splits
 
