@@ -7,7 +7,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, refuse, settled, test } from './fixtures';
+import { expect, press, refuse, settled, test } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -51,9 +51,9 @@ async function visit(page: Page, address = '/v2/measure'): Promise<void> {
 /** Two steps: the answer beside the account, then its MRR if it stayed, and Save. */
 async function record(page: Page, account: string, mrr: string | null): Promise<void> {
   const row = list(page).getByRole('listitem').filter({ hasText: account });
-  await row.getByRole('button', { name: mrr === null ? /^Churned/ : /^Retained/ }).click();
+  await press(row.getByRole('button', { name: mrr === null ? /^Churned/ : /^Retained/ }));
   if (mrr !== null) await row.getByRole('textbox', { name: /MRR/ }).fill(mrr);
-  await row.getByRole('button', { name: /^Save as/ }).click();
+  await press(row.getByRole('button', { name: /^Save as/ }));
   await expect(row).toHaveCount(0);
 }
 
@@ -62,7 +62,7 @@ test('the pilot narrows, account by account, to one rate for each arm', async ({
   await expect(rate(page, 'Control')).toHaveText('73.6% to 78.9%');
   await expect(rate(page, 'Treatment')).toHaveText('88.0% to 95.2%');
   await expect(trials(page).getByText(NO_OVERLAP)).toContainText('Chance still can.');
-  await opener(page).click();
+  await press(opener(page));
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
 
   await record(page, 'DEMO-ACC-000011', '4615.21');
@@ -111,7 +111,7 @@ test('what the list is answered with does not tell the arm', async ({ page }) =>
     if (response.url().includes('/accounts-without-outcome')) bodies.push(await response.text());
   });
   await visit(page);
-  await opener(page).click();
+  await press(opener(page));
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
   await record(page, 'DEMO-ACC-000011', null);
   await record(page, 'DEMO-ACC-000012', null);
@@ -125,7 +125,7 @@ test('what the list is answered with does not tell the arm', async ({ page }) =>
 
 test('an outcome whose answer is lost is written once', async ({ page, guard }) => {
   await visit(page);
-  await opener(page).click();
+  await press(opener(page));
   guard.allowConsole(/ERR_FAILED/, /^\/api\/v2\//);
   guard.allowFailedRequest(/\/accounts-without-outcome$/);
   let left = 1;
@@ -137,8 +137,8 @@ test('an outcome whose answer is lost is written once', async ({ page, guard }) 
     } else await route.fallback();
   });
   const row = list(page).getByRole('listitem').filter({ hasText: 'DEMO-ACC-000012' });
-  await row.getByRole('button', { name: /^Churned/ }).click();
-  await row.getByRole('button', { name: 'Save as churned' }).click();
+  await press(row.getByRole('button', { name: /^Churned/ }));
+  await press(row.getByRole('button', { name: 'Save as churned' }));
   await expect(page.getByText(/^The outcome of .*#12 is recorded\./)).toBeFocused();
   await expect(rate(page, 'Treatment')).toHaveText('88.0% to 92.8%');
   await expect(list(page).getByRole('listitem')).toHaveCount(4);
@@ -237,7 +237,7 @@ for (const width of [1440, 375] as const) {
     const top = (place: Locator) =>
       place.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
 
-    await opener(page).click();
+    await press(opener(page));
     const close = page.getByRole('button', { name: 'Close the list' });
     await expect(page.getByText('Loading the accounts…')).toBeAttached();
     const [button, said] = [await top(close), page.getByText(/^5 accounts without/)];
@@ -285,7 +285,7 @@ for (const state of ['full', 'empty', 'refused'] as const) {
         await new AxeBuilder({ page }).withRules('aria-valid-attr-value').analyze()
       ).violations.flatMap(({ nodes }) => nodes.map(({ html }) => html));
 
-    await opener(page).click();
+    await press(opener(page));
     await expect(page.getByText('Loading the accounts…')).toBeAttached();
     expect(await wrong(), 'while it is awaited').toEqual([]);
     answer();
@@ -301,7 +301,7 @@ test('a language chosen meanwhile keeps the list, the account and what was typed
   page,
 }) => {
   await visit(page);
-  await opener(page).click();
+  await press(opener(page));
   await list(page)
     .getByRole('button', { name: /^Retained/ })
     .nth(2)

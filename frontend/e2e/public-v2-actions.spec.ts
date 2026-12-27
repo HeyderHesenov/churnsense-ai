@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, press, settled, test } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -32,7 +32,7 @@ const statuses = (page: Page) =>
 
 async function move(page: Page, days: number): Promise<void> {
   await page.getByLabel('Move the date forward', { exact: true }).selectOption(String(days));
-  await page.getByRole('button', { name: 'Move forward' }).click();
+  await press(page.getByRole('button', { name: 'Move forward' }));
 }
 
 test('tasks due yesterday, today and next week stand in that order, and the first says it is overdue', async ({

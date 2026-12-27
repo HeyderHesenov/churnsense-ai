@@ -440,6 +440,78 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The V2.5 pages again, release 1 open, with every read of /api/v2 held for a time of its
+  # own, 0 to 1200 ms (scripts/e2e_server.py). On this one machine the answers otherwise
+  # come in the order they were asked for, and a test or a page that depends on it passes.
+  # The seed is fixed, so a failure is repeated here and on any other machine:
+  # E2E_DELAY_SEED=1 with the same build. Beside the job above, which it does not replace.
+  e2e-late:
+    name: e2e, late answers (chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      VITE_CHURNSENSE_V25_RELEASES: "1"
+      E2E_DELAY_SEED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install the dev lock with make setup
+        run: make setup PYTHON=python
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the front end's lock
+        working-directory: frontend
+        run: npm ci
+
+      # The suite starts all of its servers, so ``dist`` is there too, as it is deployed.
+      - name: Build, the switch closed
+        working-directory: frontend
+        run: npm run build
+        env:
+          VITE_CHURNSENSE_V25_RELEASES: ""
+
+      - name: Build both V2 front ends, release 1 open
+        working-directory: frontend
+        run: |
+          npm run build:v2-preview
+          npm run build:public-v2
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chromium
+
+      # Without the projects v2-workflow follows: they read what it changes, and do not run here.
+      - name: Browser tests of V2.5, each answer late by a time of its own
+        working-directory: frontend
+        run: npx --no-install playwright test --no-deps --project=v2-workflow --project=public-v2
+
+      # Synthetic data only, and no trace of the public-v2 project, as in the job above.
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-report-late
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The pinned Caddy image as a reverse proxy on Linux, in front of a synthetic
   # backend (a second Caddy that answers "backend-ok"): no ChurnSense image,
   # model, dataset, secret or checkout. The networks follow deploy/compose.yaml:

@@ -5,8 +5,8 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, readEnded, settled, test } from './fixtures';
-import { ask, plus, W, type Schemas } from './publicV2';
+import { expect, settled, test } from './fixtures';
+import { act, ask, plus, step, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
@@ -16,8 +16,6 @@ type Row = Schemas['AccountRow'];
 const now = async (page: Page) =>
   (await ask<Schemas['WorkflowStatus']>(page, `${W}/status`)).clock.today;
 const later = (page: Page, days: number) => ask(page, `${W}/clock/advance`, { days });
-const step = (page: Page) => page.locator('section[aria-labelledby="step-title"]');
-const press = (page: Page, name: string) => step(page).getByRole('button', { name }).click();
 const day = (page: Page) => step(page).getByLabel(/^Next call/);
 const said = (page: Page) => step(page).locator('h2 + [role="status"]');
 /** "Nov 9, 2026", as the pages write a date. */
@@ -63,11 +61,8 @@ async function free(page: Page, wanted: (row: Row) => boolean, count: number): P
 async function work(page: Page, task: string): Promise<void> {
   await page.goto(`/v2/actions/task?id=${task}`);
   await settled(page);
-  await press(page, 'Start work');
+  await act(page, 'Start work');
   await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
-  // The task is read again after the move. A person's next press comes long after that; this
-  // one's would make the page cancel the read and send it anew.
-  await readEnded(page, `${W}/tasks/${task}`);
 }
 
 test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
@@ -106,39 +101,39 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
 
   // 2. Thursday. A: not sure yet, again on Monday. B asked for Monday. C did not answer.
   await work(page, taskA);
-  await press(page, 'We talked');
-  await press(page, 'Not sure yet');
+  await act(page, 'We talked');
+  await act(page, 'Not sure yet');
   await expect(day(page)).toHaveValue(plus(thursday, 14)); // offered: in two weeks
   await day(page).fill(monday);
-  await press(page, 'Save and plan the next call');
+  await act(page, 'Save and plan the next call');
   await expect(said(page)).toHaveText('Moved to Completed.');
   const link = step(page).getByRole('link', { name: /^Next call: / });
   await expect(link).toContainText(written(monday));
   await expect(link).toContainText('Demo CSM 1');
 
   await work(page, taskB);
-  await press(page, 'Asked to call back');
+  await act(page, 'Asked to call back');
   await day(page).fill(monday);
-  await press(page, 'Save this try');
+  await act(page, 'Save this try');
   await expect(said(page)).toHaveText(`Saved. The task comes back on ${written(monday)}.`);
 
   await work(page, taskC);
-  await press(page, 'No answer');
+  await act(page, 'No answer');
   await expect(day(page)).toHaveValue(plus(thursday, 1)); // Friday, the next working day
   await day(page).fill(monday);
-  await press(page, 'Save this try');
+  await act(page, 'Save this try');
   await expect(said(page)).toBeFocused();
 
   // 7, second part. D names a day after the renewal: told, saved, accepted.
   const renewal = d.renewal_date ?? '';
   await work(page, taskD);
-  await press(page, 'Asked to call back');
+  await act(page, 'Asked to call back');
   expect((await day(page).inputValue()) < renewal, 'the offered day is before it').toBe(true);
   await day(page).fill(plus(renewal, 1));
   await expect(
     step(page).getByText(`The renewal is on ${written(renewal)}, before this call.`),
   ).toBeVisible();
-  await press(page, 'Save this try');
+  await act(page, 'Save this try');
   await expect(said(page)).toHaveText(
     `Saved. The task comes back on ${written(plus(renewal, 1))}.`,
   );
@@ -214,21 +209,21 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   //    still have its next call; no other new task starts.
   await later(page, 40);
   await work(page, nextA);
-  await press(page, 'We talked');
-  await press(page, 'Plans to leave');
+  await act(page, 'We talked');
+  await act(page, 'Plans to leave');
   await expect(day(page)).toHaveValue(/^\d{4}-\d\d-\d\d$/);
   await expect(step(page).getByLabel('Who calls', { exact: true })).toHaveValue(
     assignees[2]?.member_id ?? '',
   );
-  await press(page, 'Save and plan the next call');
+  await act(page, 'Save and plan the next call');
   await expect(step(page).getByRole('link', { name: /^Next call: / })).toContainText(
     'Demo account manager',
   );
   for (const task of [taskB, taskC]) {
     await page.goto(`/v2/actions/task?id=${task}`);
-    await press(page, 'We talked');
-    await press(page, 'Plans to stay');
-    await press(page, 'Save and finish the task');
+    await act(page, 'We talked');
+    await act(page, 'Plans to stay');
+    await act(page, 'Save and finish the task');
     await expect(said(page)).toHaveText('Moved to Completed.');
   }
   const [other] = await free(page, ({ status }) => status !== 'canceled', 1);

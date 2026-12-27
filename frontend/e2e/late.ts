@@ -12,9 +12,10 @@ import { expect, settled, type Match } from './fixtures';
 const LATE_MS = 700;
 
 /** Every answer to what ``url`` matches comes late, until the returned function is called. */
-export async function late(page: Page, url: Match): Promise<() => Promise<void>> {
+export async function late(page: Page, url: Match, ms = LATE_MS): Promise<() => Promise<void>> {
   const handler = async (route: Route) => {
-    await new Promise((resolve) => setTimeout(resolve, LATE_MS));
+    // eslint-disable-next-line no-restricted-syntax -- the answer's own lateness, never a test's wait
+    await new Promise((resolve) => setTimeout(resolve, ms));
     await route.fallback();
   };
   await page.route(url, handler);
@@ -120,10 +121,7 @@ export async function lateAnswers(
       )
       .toBeGreaterThan(150);
   };
-  const stands = async () => {
-    await settled(page);
-    await quiet(0);
-  };
+  const stands = () => settled(page);
   await page.goto(address);
   await stands();
   if (then) {

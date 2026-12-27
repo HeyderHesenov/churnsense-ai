@@ -6,7 +6,7 @@
  * it across a reload and a deep link.
  */
 import type { components } from '../src/api/v2.schema';
-import { expect, settled, test } from './fixtures';
+import { expect, press, settled, test } from './fixtures';
 import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
 
 type AccountPage = components['schemas']['AccountPage'];
@@ -209,7 +209,7 @@ test('C: a workflow deep link starts one session, kept across a reload and anoth
   // The workspace's own state: the date moved here stays moved.
   const date = page.getByText(/^Simulated date/);
   const first = await date.innerText();
-  await page.getByRole('button', { name: 'Move forward' }).click();
+  await press(page.getByRole('button', { name: 'Move forward' }));
   await expect(date).not.toHaveText(first);
   const moved = await date.innerText();
 

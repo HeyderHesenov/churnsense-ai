@@ -97,8 +97,15 @@ export default defineConfig(
           message: "Name the field: getByRole('…', { name: '…' }).",
         },
         {
-          selector: "CallExpression[callee.name='setTimeout'] > Literal[value=700]",
-          message: 'A late answer has its own helper: e2e/late.ts.',
+          // Too short on a slow computer, and wasted on a fast one.
+          selector: "CallExpression[callee.property.name='waitForTimeout']",
+          message:
+            'Wait for what has to happen (settled, readEnded, expect.poll). That nothing happens is seen on the page’s own clock: timePasses in e2e/fixtures.ts.',
+        },
+        {
+          selector: "CallExpression[callee.name='setTimeout']:not(:has(> Literal[value=0]))",
+          message:
+            'The same fixed wait, written by hand. A late answer has its own helper: e2e/late.ts.',
         },
       ],
     },

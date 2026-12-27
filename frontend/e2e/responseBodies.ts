@@ -80,6 +80,7 @@ export const realClock: Clock = {
   now: () => Date.now(),
   sleep: (ms, signal) =>
     new Promise<void>((resolve) => {
+      // eslint-disable-next-line no-restricted-syntax -- the real clock behind the bounded waits of this file
       const timer = setTimeout(resolve, ms);
       signal?.addEventListener('abort', () => {
         clearTimeout(timer);
