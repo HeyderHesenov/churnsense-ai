@@ -591,3 +591,103 @@ def test_the_public_v2_limits_raise_only_the_per_address_counts_and_budgets():
     # deployed one: the browser tests meet the real refusals.
     assert raised.max_waiters_per_workspace == deployed.max_waiters_per_workspace
     assert raised.max_pages == deployed.max_pages
+
+
+# --- late reads: a delay of its own for every read of V2, asked for by one variable ---------
+
+_TASK = "/api/v2/workflow/tasks/3f2b8c1e-0a4d-4a5e-9c55-0b6f3a2d1e00"
+
+
+def _held(seed: int, asked: list[tuple[str, str, str]]) -> list[float | None]:
+    """How long each ``(test, method, address)`` is held, one after another; None is not at all."""
+    import asyncio
+
+    held: list[float] = []
+    answered: list[str] = []
+
+    async def app(scope, receive, send):
+        answered.append(scope["path"])
+
+    async def sleep(seconds):
+        held.append(seconds)
+
+    late = e2e_server.LateReads(app, seed, sleep=sleep)
+    times: list[float | None] = []
+    for test, method, address in asked:
+        path, _, query = address.partition("?")
+        before = len(held)
+        scope = {
+            "type": "http",
+            "method": method,
+            "path": path,
+            "query_string": query.encode(),
+            "headers": [(e2e_server.DELAY_TEST_HEADER.encode(), test.encode())],
+        }
+        asyncio.run(late(scope, None, None))
+        times.append(held[-1] if len(held) > before else None)
+    assert len(answered) == len(asked), "every request reaches the application"
+    return times
+
+
+def test_late_reads_are_off_unless_a_seed_is_given(monkeypatch):
+    monkeypatch.delenv(e2e_server.DELAY_SEED, raising=False)
+    app = object()
+    assert e2e_server.late_reads(app) is app
+    monkeypatch.setenv(e2e_server.DELAY_SEED, "")
+    assert e2e_server.late_reads(app) is app
+
+
+def test_late_reads_say_their_seed_and_refuse_one_that_is_no_number(monkeypatch, capsys):
+    monkeypatch.setenv(e2e_server.DELAY_SEED, "7")
+    late = e2e_server.late_reads(object())
+    assert isinstance(late, e2e_server.LateReads) and late.seed == 7
+    assert f"{e2e_server.DELAY_SEED}=7" in capsys.readouterr().out
+    for wrong in ("on", "-1", "1.5"):
+        monkeypatch.setenv(e2e_server.DELAY_SEED, wrong)
+        with pytest.raises(SystemExit, match=e2e_server.DELAY_SEED):
+            e2e_server.late_reads(object())
+
+
+def test_one_seed_holds_the_same_requests_for_the_same_times():
+    status = "/api/v2/workflow/status"
+    asked = [("a", "GET", status), ("a", "GET", _TASK), ("a", "GET", status), ("b", "GET", status)]
+    times = _held(7, asked)
+    assert times == _held(7, asked)
+    assert times != _held(8, asked)
+    assert len(set(times)) == 4, "each time a request is sent, and in each test, it has its own"
+    # Another test's requests in between change nothing: two workers share the server.
+    mixed = [("b", "GET", status), *asked[:2], ("b", "GET", _TASK), asked[2]]
+    assert [_held(7, mixed)[i] for i in (1, 2, 4)] == times[:3]
+    # A record's ID is new in every run: it is not part of what decides.
+    other = _TASK.replace("3f2b8c1e", "11111111")
+    assert _held(7, [("a", "GET", other)]) == _held(7, [("a", "GET", _TASK)])
+
+
+def test_the_times_spread_over_the_whole_range():
+    page = "/api/v2/accounts?page="
+    times = _held(1, [("a", "GET", f"{page}{n}") for n in range(400)])
+    held = [round(time * 1000) for time in times if time is not None]
+    assert len(held) == 400
+    assert min(held) < 60 and max(held) > e2e_server.DELAY_MAX_MS - 60
+    assert all(0 <= time <= e2e_server.DELAY_MAX_MS for time in held)
+
+
+def test_only_a_read_of_v2_is_held():
+    asked = [("a", "POST", _TASK), ("a", "GET", "/api/overview"), ("a", "GET", "/v2/actions")]
+    assert _held(7, asked) == [None, None, None]
+
+
+def test_late_reads_are_in_the_test_server_and_nowhere_near_the_application():
+    """Not in the package, the image, the deployment or the front end a visitor is served."""
+    names = re.compile(f"{e2e_server.DELAY_SEED}|{e2e_server.DELAY_TEST_HEADER}|LateReads", re.I)
+    served = [PROJECT_ROOT / "Dockerfile", PROJECT_ROOT / ".dockerignore"]
+    for folder in ("src", "app", "configs", "deploy", "frontend/src", "frontend/public"):
+        served += [path for path in (PROJECT_ROOT / folder).rglob("*") if path.is_file()]
+    served += [PROJECT_ROOT / "frontend" / name for name in ("index.html", "vite.config.ts")]
+    assert len(served) > 100, "the folders were read"
+    found = [str(p) for p in served if names.search(p.read_text(encoding="utf-8", errors="ignore"))]
+    assert found == []
+    # The browser tests name themselves in the header the server reads.
+    fixtures = (PROJECT_ROOT / "frontend" / "e2e" / "fixtures.ts").read_text(encoding="utf-8")
+    assert f"'{e2e_server.DELAY_TEST_HEADER}'" in fixtures
+    assert f"process.env['{e2e_server.DELAY_SEED}']" in fixtures

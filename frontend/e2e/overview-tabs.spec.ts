@@ -7,7 +7,7 @@
  */
 import type { Page, Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, settled, test } from './fixtures';
+import { expect, settled, stillLoading, test } from './fixtures';
 import { queueLayout } from './queueLayout';
 
 /**
@@ -274,10 +274,10 @@ test('an explanation still unanswered when the reader leaves the page is not sen
   // Never left holding a request, should the test fail before the release below.
   page.on('close', () => release());
   await page.goto('/?tab=queue');
-  await settled(page);
+  await stillLoading(page, 'POST /api/explain');
   await expect.poll(() => api.explains().length).toBe(1);
   await page.getByRole('link', { name: /^Model performance/ }).click();
-  await settled(page);
+  await stillLoading(page, 'POST /api/explain');
   await page.goBack();
   await expect(page.getByRole('tab', { name: /^Retention queue/ })).toHaveAttribute(
     'aria-selected',

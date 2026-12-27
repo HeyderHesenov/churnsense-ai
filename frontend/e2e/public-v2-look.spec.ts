@@ -10,7 +10,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, settled, test } from './fixtures';
+import { expect, press, settled, test } from './fixtures';
 import { LANGS, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
 
@@ -90,7 +90,7 @@ for (const width of [1440, 375] as const) {
 
     const give = (text: string) =>
       page
-        .getByLabel('Choose a CSV file to check')
+        .getByLabel('Choose a CSV file to check', { exact: true })
         .setInputFiles({ name: 'accounts.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
     await page.goto('/v2/data-hub');
     await settled(page);
@@ -121,8 +121,8 @@ for (const width of [1440, 375] as const) {
     await wearsTheLook(page, 'Actions, a task open');
     await page.goto('/v2/actions?finished=shown');
     await settled(page);
-    await page.getByLabel('Move the date forward').selectOption('30');
-    await page.getByRole('button', { name: 'Move forward' }).click();
+    await page.getByLabel('Move the date forward', { exact: true }).selectOption('30');
+    await press(page.getByRole('button', { name: 'Move forward' }));
     await expect(page.getByText('9 days overdue').first()).toBeVisible();
     const more = page.getByRole('button', { name: 'More filters' });
     if (width === 375) await more.click();

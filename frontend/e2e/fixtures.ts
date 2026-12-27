@@ -25,7 +25,14 @@
  *   (the page navigated on) or with the page, and a redirect, are expected, and
  *   named in the test's annotations too.
  */
-import { expect, test as base, type Page, type Request, type Route } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from '@playwright/test';
 import type { components } from '../src/api/schema';
 import {
   DATASET_PREFIX,
@@ -170,32 +177,164 @@ function refusal(text: string): string {
 /** What ``page.route`` matches: a glob, a pattern or a test of the URL. */
 export type Match = string | RegExp | ((url: URL) => boolean);
 
+/** What the document a page shows has asked of the API, answered or not. */
+interface Asked {
+  /** Which of the page's documents it is: a new one begins when the main frame commits. */
+  document: number;
+  /** Sent and not ended yet. */
+  open: Set<Request>;
+  /** How many were ever sent. */
+  sent: number;
+}
+const ASKED = new WeakMap<Page, Asked>();
+const isApi = (url: string) => new URL(url).pathname.startsWith('/api/');
+
 /**
- * Waits until the page has its heading and no placeholder is left: a Skeleton
- * (src/components/ui/States.tsx) is a status whose blocks are hidden from
- * assistive technology, whatever it says.
+ * Keeps account of ``page``'s API requests from now on, for ``settled`` and ``readEnded``.
+ * The guard follows the test's own page; a test that opens another follows it itself.
+ */
+export function follow(page: Page): Asked {
+  const asked: Asked = { document: 0, open: new Set(), sent: 0 };
+  ASKED.set(page, asked);
+  // A new document begins when the main frame commits the address its navigation request
+  // asked for. The app writing its state to the address (pushState) fires framenavigated
+  // too, but sends no navigation request, so its requests stay in one document.
+  let navigation: string | null = null;
+  const withoutHash = (url: string) => url.split('#')[0] ?? url;
+  page.on('framenavigated', (frame) => {
+    if (frame !== page.mainFrame() || withoutHash(frame.url()) !== navigation) return;
+    navigation = null;
+    asked.document += 1;
+    asked.open.clear(); // the document before is gone, and how its requests ended may never be told
+  });
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) {
+      if (request.frame() === page.mainFrame()) navigation = withoutHash(request.url());
+    } else if (isApi(request.url())) {
+      asked.open.add(request);
+      asked.sent += 1;
+    }
+  });
+  const ended = (request: Request) => asked.open.delete(request);
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
+  return asked;
+}
+
+function askedBy(page: Page): Asked {
+  const asked = ASKED.get(page);
+  if (!asked) throw new Error('nobody follows this page: call follow(page) as it is opened');
+  return asked;
+}
+
+const name = (request: Request) => {
+  const { pathname, search } = new URL(request.url());
+  return `${request.method()} ${pathname}${search}`;
+};
+
+/**
+ * How often in a row a page has to be found at rest. An answer is drawn first, and what is
+ * drawn may ask the API again: between the two nothing is on its way, and the page is not
+ * done. Each look also waits for the page itself, so a busy one is given its time.
+ */
+const LOOKS = 4;
+/** A first explanation takes seconds on a slow runner: the bound of the queue's own tests. */
+const REST_MS = 15_000;
+
+/**
+ * Waits until ``page`` asks the API nothing, what the test itself holds back aside, and at the
+ * same time shows nothing of ``gone``.
+ */
+async function atRest(page: Page, gone: string, held?: string): Promise<void> {
+  const asked = askedBy(page);
+  let looks = 0;
+  let sent = -1;
+  await expect
+    .poll(
+      async () => {
+        const left = await page.locator(gone).count();
+        const open = [...asked.open].map(name);
+        const waits = open.filter((request) => request !== held);
+        if (left > 0) waits.push(`${String(left)} of ${gone}`);
+        if (held !== undefined && !open.includes(held)) waits.push(`${held}, to be held`);
+        looks = waits.length === 0 && asked.sent === sent ? looks + 1 : 0;
+        sent = asked.sent;
+        return looks >= LOOKS ? 'at rest' : waits.join(', ') || 'it may ask again';
+      },
+      { message: 'the page is at rest', intervals: [40], timeout: REST_MS },
+    )
+    .toBe('at rest');
+}
+
+/**
+ * The blocks that stand for what is still coming: empty, and hidden from assistive technology.
+ * Those of a Skeleton (src/components/ui/States.tsx), and the pair in a row of the retention
+ * queue, which asks for its explanations only 300 ms after it shows them. The icon of an empty
+ * state, the mark of a verdict and the swatch of a band are hidden too, and stay.
+ */
+export const PLACEHOLDER = [
+  '[role="status"] > span[aria-hidden="true"]:empty',
+  '[role="cell"] > span[aria-hidden="true"]:empty + span[aria-hidden="true"]:empty',
+].join(', ');
+/** What no page has: only its requests are waited for. */
+const NOTHING = 'html > html';
+
+/**
+ * Waits until the page is as a reader is left with it: it has its heading, every request it
+ * sent the API has ended, those that followed from an answer too, and at that same time no
+ * placeholder is left. A test of the wait itself uses ``stillLoading``.
  */
 export async function settled(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.locator('[role="status"] > [aria-hidden="true"]')).toHaveCount(0);
+  await finished(page);
 }
 
-/** What the document each guarded page shows is reading at this moment. */
-const READING = new WeakMap<Page, Set<Request>>();
+/** ``settled`` for a page whose heading is out of reach, behind an open menu say. */
+export async function finished(page: Page): Promise<void> {
+  await atRest(page, PLACEHOLDER);
+}
 
 /**
- * Waits until ``page`` itself is no longer reading ``path`` (with its query), or anything of
- * the API. After a save the page reads again at once. A test that then asks for the same, or
- * saves again sooner than a person could, must come after those reads: the guard below would
- * rightly call its request, or the page's new read, a repeat.
+ * ``settled`` for a test of the wait itself: the page has read everything but the one answer the
+ * test holds back, ``held`` ("POST /api/explain", its query included), and still waits for it.
+ * The placeholder of that answer may be there.
+ */
+export async function stillLoading(page: Page, held: string): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await atRest(page, NOTHING, held);
+}
+
+/**
+ * Waits until the page itself is no longer reading ``path`` (with its query), or without one,
+ * until it asks the API nothing at all. After a save the page reads again at once. A test that
+ * then asks for the same, or saves again sooner than a person could, must come after those
+ * reads: the guard below would rightly call its request, or the page's new read, a repeat.
  */
 export async function readEnded(page: Page, path?: string): Promise<void> {
-  const reading = () =>
-    [...(READING.get(page) ?? [])]
-      .map((request) => new URL(request.url()))
-      .map(({ pathname, search }) => pathname + search)
-      .filter((read) => (path === undefined ? read.startsWith('/api/') : read === path));
-  await expect.poll(reading, { message: `the page has read ${path ?? 'all'}` }).toEqual([]);
+  if (path === undefined) {
+    await atRest(page, NOTHING);
+    return;
+  }
+  const reading = () => [...askedBy(page).open].map(name).filter((read) => read === `GET ${path}`);
+  await expect.poll(reading, `the page has read ${path}`).toEqual([]);
+}
+
+/**
+ * Lets ``ms`` go by for the page while nobody does anything, on its own clock: the test calls
+ * ``page.clock.install()`` before it opens the page. What the page has set to happen by itself,
+ * a retry say, happens, and what that asks of the API is answered.
+ */
+export async function timePasses(page: Page, ms: number): Promise<void> {
+  await readEnded(page);
+  await page.clock.runFor(ms);
+  await readEnded(page);
+}
+
+/** A person's press: it comes once the page has read what the last answer made it read. */
+export async function press(control: Locator, key?: string): Promise<void> {
+  await readEnded(control.page());
+  if (key === undefined) await control.click();
+  else await control.press(key);
 }
 
 type Segments = components['schemas']['SegmentsResponse'];
@@ -267,7 +406,15 @@ export async function hold(page: Page, url: Match): Promise<() => void> {
   };
 }
 
+/** Set when the server holds each read of V2 for a time of its own (scripts/e2e_server.py). */
+const LATE_READS = Boolean(process.env['E2E_DELAY_SEED']);
+
 export const test = base.extend<{ guard: Guard }>({
+  // The server draws those times by the test that asks, so this one alone meets the same again.
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, provide, testInfo) => {
+    const name = `${testInfo.testId}-${String(testInfo.repeatEachIndex)}`;
+    await provide(LATE_READS ? { ...extraHTTPHeaders, 'x-e2e-test': name } : extraHTTPHeaders);
+  },
   guard: [
     async ({ page, baseURL }, use, testInfo) => {
       const origin = new URL(baseURL ?? '').origin;
@@ -277,8 +424,9 @@ export const test = base.extend<{ guard: Guard }>({
       const allowedCsp: string[] = [];
       const inFlight = new Map<string, number>();
       const keys = new WeakMap<Request, string>();
-      const reading = new Set<Request>();
-      READING.set(page, reading);
+      // A duplicate is two of one document's requests at once: each is counted under the
+      // document that sent it.
+      const asked = follow(page);
       // The V2 Preview runs on the Vite dev server, under StrictMode's double mount.
       const devServer = [V2_PROJECT, V2_WORKFLOW_PROJECT].includes(testInfo.project.name);
       // Per request: its repeats while in flight, and its copies the page cancelled.
@@ -311,36 +459,18 @@ export const test = base.extend<{ guard: Guard }>({
         });
       });
 
-      // A duplicate is two of one document's requests at once. Each request is
-      // counted under the document that sent it: a new one begins when the main
-      // frame commits the address its navigation request asked for. The app
-      // writing its state to the address (pushState) fires framenavigated too,
-      // but sends no navigation request, so its requests stay in one document.
-      let generation = 0;
-      let navigation: string | null = null;
-      const withoutHash = (url: string) => url.split('#')[0] ?? url;
-      page.on('framenavigated', (frame) => {
-        if (frame !== page.mainFrame() || withoutHash(frame.url()) !== navigation) return;
-        navigation = null;
-        generation += 1;
-        reading.clear(); // the document before is gone, and how its reads ended may never be told
-      });
       const responses = new ResponseBodies({
-        document: () => generation,
+        document: () => asked.document,
         closed: () => page.isClosed(),
       });
-      const isApi = (url: string) => new URL(url).pathname.startsWith('/api/');
       page.on('request', (request) => {
         const url = request.url();
         if (url.startsWith('data:') || url.startsWith('blob:')) return;
         if (new URL(url).origin !== origin) problems.push(`request to another origin: ${url}`);
-        if (request.isNavigationRequest()) {
-          if (request.frame() === page.mainFrame()) navigation = withoutHash(url);
-          return;
-        }
+        if (request.isNavigationRequest()) return;
         if (isApi(url)) responses.sent(request);
         const sent = key(request.method(), url, request.postData());
-        const counted = `${String(generation)} ${sent}`;
+        const counted = `${String(asked.document)} ${sent}`;
         if (inFlight.has(counted)) {
           const problem = `sent again while in flight: ${sent}`;
           if (devServer && request.method() === 'GET') {
@@ -349,10 +479,8 @@ export const test = base.extend<{ guard: Guard }>({
         }
         inFlight.set(counted, (inFlight.get(counted) ?? 0) + 1);
         keys.set(request, counted);
-        if (request.method() === 'GET') reading.add(request);
       });
       const settle = (request: Request) => {
-        reading.delete(request);
         const counted = keys.get(request);
         if (counted === undefined) return;
         keys.delete(request);

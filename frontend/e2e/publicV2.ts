@@ -5,7 +5,7 @@
  */
 import { expect, type BrowserContext, type Cookie, type Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
-import { readEnded } from './fixtures';
+import { press, readEnded } from './fixtures';
 
 /** The anonymous session's cookie (src/churnsense/workspace/public_sessions.py). */
 export const COOKIE = '__Host-churnsense-v2';
@@ -112,6 +112,12 @@ export async function ask<T>(page: Page, path: string, body?: unknown): Promise<
     [path, body] as const,
   ) as Promise<T>;
 }
+
+/** The next step of a task's own page. */
+export const step = (page: Page) => page.locator('section[aria-labelledby="step-title"]');
+/** Presses a button of it, as a person does: not while the page still reads (``press``). */
+export const act = (page: Page, name: string | RegExp, key?: string) =>
+  press(step(page).getByRole('button', { name }), key);
 
 export const plus = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

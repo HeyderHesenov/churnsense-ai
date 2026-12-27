@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { expect, readEnded, settled, test, type Guard } from './fixtures';
+import { expect, press, readEnded, settled, test, timePasses, type Guard } from './fixtures';
 import {
   chooseLanguage,
   englishInAzerbaijani,
@@ -15,8 +15,9 @@ import {
   rememberLanguage,
   sidewaysInside,
 } from './languages';
+import { late } from './late';
 import { wearsTheLook } from './look';
-import { ask, plus, propose, W, type Schemas } from './publicV2';
+import { act, ask, plus, propose, step, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 const TASK = '/v2/actions/task';
@@ -52,7 +53,6 @@ async function cut(page: Page, guard: Guard): Promise<() => Promise<void>> {
   return () => page.unroute(workflow);
 }
 
-const step = (page: Page) => page.locator('section[aria-labelledby="step-title"]');
 /** What the page answered to the last change. */
 const said = (page: Page) => step(page).locator('h2 + [role="status"]');
 /** Where a person writes: a reason, or the note of a call. */
@@ -119,25 +119,25 @@ test.describe('with release 1 open', () => {
     await expect(history(page)).toHaveCount(2);
     await expect(step(page).getByRole('button', { name: 'Start work' })).toHaveCount(0);
 
-    await step(page).getByRole('button', { name: 'Approve' }).press('Enter');
+    await act(page, 'Approve', 'Enter');
     await expect(said(page)).toHaveText('Approved.');
     await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('Approved, ready to call');
-    await readEnded(page);
     await page.keyboard.press('Tab');
-    await expect(step(page).getByRole('button', { name: 'Start work' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    const start = step(page).getByRole('button', { name: 'Start work' });
+    await expect(start).toBeFocused();
+    await press(start, 'Enter');
     await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
-    await readEnded(page);
     await page.keyboard.press('Tab');
-    await expect(step(page).getByRole('button', { name: 'We talked' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await step(page).getByRole('button', { name: 'Not sure yet' }).press('Enter');
+    const talked = step(page).getByRole('button', { name: 'We talked' });
+    await expect(talked).toBeFocused();
+    await press(talked, 'Enter');
+    await act(page, 'Not sure yet', 'Enter');
     await words(page).fill('A new price first.');
     // A next call is offered after "Not sure yet"; this talk needs none.
-    await step(page).getByRole('button', { name: 'No next call' }).press('Enter');
-    await step(page).getByRole('button', { name: 'Save and finish the task' }).press('Enter');
+    await act(page, 'No next call', 'Enter');
+    await act(page, 'Save and finish the task', 'Enter');
     await expect(said(page)).toHaveText('Moved to Completed.');
     await expect(said(page)).toBeFocused();
 
@@ -152,7 +152,7 @@ test.describe('with release 1 open', () => {
     await expect(step(page)).toContainText('A new price first.');
     await expect(step(page)).toContainText('This task is closed. Its record no longer changes.');
     await expect(step(page).getByRole('button')).toHaveText(['Plan the next call']);
-    await expect(page.locator('main').getByRole('combobox')).toHaveCount(0);
+    await expect(page.locator('main select, main [role="combobox"]')).toHaveCount(0);
   });
 
   test('"No answer" offers a day, needs one, and the task waits for it', async ({ page }) => {
@@ -164,21 +164,21 @@ test.describe('with release 1 open', () => {
     page.on('request', (request) => {
       if (request.method() === 'POST') sent.push(request.postData());
     });
-    await step(page).getByRole('button', { name: 'No answer' }).press('Enter');
+    await act(page, 'No answer', 'Enter');
     const save = step(page).getByRole('button', { name: 'Save this try' });
-    const next = step(page).getByLabel('Next call');
+    const next = step(page).getByLabel('Next call', { exact: true });
     await expect(next).toHaveValue(plus(day, 2)); // from a Saturday: Monday
     await next.fill('');
-    await save.press('Enter');
+    await press(save, 'Enter');
     await expect(step(page).getByRole('alert')).toHaveText('Choose a day, today or later.');
     await expect(next).toBeFocused();
     await next.fill(plus(day, 367));
-    await save.press('Enter');
+    await press(save, 'Enter');
     await expect(step(page).getByRole('alert')).toHaveText('Choose a day within a year.');
     expect(sent).toEqual([]);
 
     await next.fill(plus(day, 3));
-    await save.press('Enter');
+    await press(save, 'Enter');
     await expect(said(page)).toHaveText('Saved. The task comes back on Nov 3, 2026.');
     await expect(said(page)).toBeFocused();
     expect(sent.map((body) => JSON.parse(body ?? '') as unknown)).toEqual([
@@ -211,22 +211,16 @@ test.describe('with release 1 open', () => {
     const day = plus(await today(page), 3);
     await visit(page, task);
     const path = `${W}/tasks/${task?.task_id ?? ''}`;
-    await page.route(
-      (url) => url.pathname === path,
-      async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        await route.fallback();
-      },
-    );
+    await late(page, (url) => url.pathname === path, 1_500);
     const sent: string[] = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === path) sent.push(request.method());
     });
-    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await act(page, 'No answer');
     await step(page)
       .getByLabel(/^Next call/)
       .fill(day);
-    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await act(page, 'Save this try');
     await expect(said(page)).toContainText('Saved.');
     // The page reads the task again after the save, once; the guard counts this one too.
     const { task: kept } = await ask<Schemas['TaskDetail']>(page, path);
@@ -245,15 +239,17 @@ test.describe('with release 1 open', () => {
     const renewal = subscription.renewal_date ?? '';
     expect(renewal > (await today(page)), 'the example renews later').toBe(true);
     await visit(page, task);
-    await step(page).getByRole('button', { name: 'Asked to call back' }).click();
+    await act(page, 'Asked to call back');
     const renews = step(page).getByText(/^The renewal is on .*, before this call\.$/);
-    expect((await step(page).getByLabel('Next call').inputValue()) < renewal).toBe(true);
+    expect((await step(page).getByLabel('Next call', { exact: true }).inputValue()) < renewal).toBe(
+      true,
+    );
     await expect(step(page).getByText(/^The renewal is on/)).toHaveCount(0);
-    await step(page).getByLabel('Next call').fill(renewal);
+    await step(page).getByLabel('Next call', { exact: true }).fill(renewal);
     await expect(step(page).getByText(/, the day of this call\.$/)).toBeVisible();
-    await step(page).getByLabel('Next call').fill(plus(renewal, 1));
+    await step(page).getByLabel('Next call', { exact: true }).fill(plus(renewal, 1));
     await expect(renews).toBeVisible();
-    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await act(page, 'Save this try');
     await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
   });
 
@@ -293,13 +289,7 @@ test.describe('with release 1 open', () => {
     );
     const address = '/v2/actions?sort=newest&status=proposed&page=2';
     // The block above the list answers last: the rows come with it, never before it.
-    await page.route(
-      (url) => url.searchParams.has('to_continue'),
-      async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 700));
-        await route.fallback();
-      },
-    );
+    await late(page, (url) => url.searchParams.has('to_continue'));
     await page.goto(address);
     await settled(page);
     const links = page.getByRole('table', { name: 'Retention tasks' }).getByRole('link');
@@ -375,19 +365,12 @@ test.describe('with release 1 open', () => {
     await page.getByRole('link', { name: /^Next: / }).click();
     await expect(page.getByRole('heading', { name: 'Before the call' })).toBeVisible();
     await expect(back).toHaveAttribute('href', address);
-    await step(page)
-      .getByRole('button', { name: /^(Dismiss|Cancel task)$/ })
-      .click();
-    await step(page).getByRole('button', { name: 'Somebody is already in touch' }).click();
+    await act(page, /^(Dismiss|Cancel task)$/);
+    await act(page, 'Somebody is already in touch');
     // The list is read again after the task is closed. Until then the page has the list of
     // before, with this very task in it: "Next" never leads back to it.
-    await page.route(/\/tasks\?.*sort=call_day_asc/, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 700));
-      await route.fallback();
-    });
-    await step(page)
-      .getByRole('button', { name: /^(Dismiss|Cancel) the task$/ })
-      .click();
+    await late(page, /\/tasks\?.*sort=call_day_asc/);
+    await act(page, /^(Dismiss|Cancel) the task$/);
     await page.getByRole('link', { name: /^Next: / }).click();
     await expect(page.getByRole('heading', { name: 'Before the call' })).toBeVisible();
     await page.reload();
@@ -403,6 +386,7 @@ test.describe('with release 1 open', () => {
 
   for (const how of ['every request fails', 'the browser is offline'] as const) {
     test(`what is typed stays when it cannot be sent: ${how}`, async ({ page, guard }) => {
+      await page.clock.install();
       const { proposed, in_progress: working } = await examples(page);
       const lose = async () => {
         const mend = await cut(page, guard);
@@ -421,35 +405,35 @@ test.describe('with release 1 open', () => {
       const alert = step(page).getByRole('alert');
 
       await visit(page, proposed);
-      await step(page).getByRole('button', { name: 'Dismiss' }).click();
+      await act(page, 'Dismiss');
       await words(page).fill('Called on Monday');
       let mend = await lose();
       const dismiss = step(page).getByRole('button', { name: 'Dismiss the task' });
-      await dismiss.click();
+      await press(dismiss);
       await expect(alert).toContainText('The workflow could not be reached.');
       await expect(alert).toBeFocused();
       // The page's own reads fail after it, their retry too: the form outlives them.
-      await page.waitForTimeout(2_000);
+      await timePasses(page, 10_000);
       await expect(words(page)).toHaveValue('Called on Monday');
       await mend();
-      await dismiss.click();
+      await press(dismiss);
       await expect(said(page)).toHaveText('Moved to Dismissed.');
       await expect(step(page)).toContainText('Called on Monday');
 
       await visit(page, working);
       const day = plus(await today(page), 2);
-      await step(page).getByRole('button', { name: 'Asked to call back' }).click();
+      await act(page, 'Asked to call back');
       await words(page).fill('After lunch');
-      await step(page).getByLabel('Next call').fill(day);
+      await step(page).getByLabel('Next call', { exact: true }).fill(day);
       mend = await lose();
       const save = step(page).getByRole('button', { name: 'Save this try' });
-      await save.click();
+      await press(save);
       await expect(alert).toContainText('No answer came back, so this may already be saved.');
-      await page.waitForTimeout(2_000);
+      await timePasses(page, 10_000);
       await expect(words(page)).toHaveValue('After lunch');
-      await expect(step(page).getByLabel('Next call')).toHaveValue(day);
+      await expect(step(page).getByLabel('Next call', { exact: true })).toHaveValue(day);
       await mend();
-      await save.click();
+      await press(save);
       await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
       await expect(history(page).first()).toContainText('After lunch');
       // Sent once: nothing waited unseen for the network.
@@ -499,24 +483,25 @@ test.describe('with release 1 open', () => {
         page,
         guard,
       }) => {
+        await page.clock.install();
         const { in_progress: working } = await examples(page);
         const before = await total(page);
         await visit(page, working);
-        await step(page).getByRole('button', { name: answer }).click();
+        await act(page, answer);
         await words(page).fill('After lunch');
         const restore = await loseAnswers(page, guard, /\/calls$/, { reads });
         const save = step(page).getByRole('button', { name: 'Save this try' });
-        await save.click();
+        await press(save);
         const alert = step(page).getByRole('alert');
         await expect(alert).toContainText(LOST);
         await expect(alert).toBeFocused();
         await expect(page.locator('main')).not.toContainText('Nothing was changed');
         await expect(words(page)).toHaveValue('After lunch');
         if (reads)
-          await page.waitForTimeout(2_000); // the reads' own retry fails too
+          await timePasses(page, 10_000); // the reads' own retry fails too
         else await expect(tries(page)).toHaveCount(1); // read again: it is there
         restore();
-        await save.click();
+        await press(save);
         await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
         await expect(alert).toHaveCount(0);
         await expect(step(page)).toContainText('1 try so far.');
@@ -534,23 +519,23 @@ test.describe('with release 1 open', () => {
   }) => {
     const { in_progress: working } = await examples(page);
     await visit(page, working);
-    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await act(page, 'No answer');
     await words(page).fill('After lunch');
     await loseAnswers(page, guard, /\/calls$/);
     guard.allowConsole(/409/, /\/calls$/);
     const save = step(page).getByRole('button', { name: 'Save this try' });
-    await save.click();
+    await press(save);
     const alert = step(page).getByRole('alert');
     await expect(alert).toContainText(LOST);
     await words(page).fill('After lunch, second bell');
-    await save.click();
+    await press(save);
     await expect(alert).toContainText('Your earlier save went through');
     await expect(alert).toBeFocused();
     await expect(step(page)).toContainText('1 try so far.');
     await expect(words(page)).toHaveValue('After lunch, second bell');
     await expect(tries(page)).toHaveCount(1);
     // One call in the week too. Pressed again, it is the person who says it was another.
-    await save.click();
+    await press(save);
     await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
     await expect(step(page)).toContainText('2 tries so far.');
     await page.reload();
@@ -563,18 +548,18 @@ test.describe('with release 1 open', () => {
   }) => {
     const { in_progress: working } = await examples(page);
     await visit(page, working);
-    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await act(page, 'No answer');
     await words(page).fill('After lunch');
     await loseAnswers(page, guard, /\/calls$/);
-    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await act(page, 'Save this try');
     await expect(step(page).getByRole('alert')).toContainText(LOST);
     await expect(tries(page)).toHaveCount(1);
     // The try is there to be read. The answer is taken back, and given again.
-    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await act(page, 'No answer');
     await expect(words(page)).toHaveCount(0);
-    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await act(page, 'No answer');
     await words(page).fill('After lunch');
-    await step(page).getByRole('button', { name: 'Save this try' }).click();
+    await act(page, 'Save this try');
     await expect(said(page)).toHaveText(/^Saved\. The task comes back on /);
     await expect(step(page)).toContainText('2 tries so far.');
     await page.reload();
@@ -590,9 +575,9 @@ test.describe('with release 1 open', () => {
       const before = await total(page);
       const chosen = plus(await today(page), 12);
       await visit(page, working);
-      await step(page).getByRole('button', { name: 'We talked' }).click();
-      await step(page).getByRole('button', { name: 'Not sure yet' }).click();
-      await step(page).getByLabel('Next call').fill(chosen);
+      await act(page, 'We talked');
+      await act(page, 'Not sure yet');
+      await step(page).getByLabel('Next call (optional)', { exact: true }).fill(chosen);
       const restore = await loseAnswers(page, guard, /\/(calls|next-call)$/, { times: 2, reads });
       const save = step(page).getByRole('button', { name: 'Save and plan the next call' });
       const plan = step(page).getByRole('button', { name: 'Plan the next call' });
@@ -606,25 +591,27 @@ test.describe('with release 1 open', () => {
         await expect.poll(() => lost).toBe(2 * saves);
         await readEnded(page);
       };
-      await save.click();
+      await press(save);
       if (reads) {
         // Nothing can be read, so the whole of it is sent again: the talk is known, and the
         // next call is planned, its answer lost in its turn.
         await expect(alert).toContainText(LOST);
         await gaveUp(1);
-        await save.click();
+        await press(save);
         await expect(alert).toContainText(LOST);
-        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        await expect(step(page).getByLabel('Next call (optional)', { exact: true })).toHaveValue(
+          chosen,
+        );
         await gaveUp(2);
         restore();
-        await plan.click();
+        await press(plan);
       } else {
         // The page reads the task again: the talk is there, its next call is not.
         await expect(said(page)).toHaveText('The talk is saved. Its next call is not planned yet.');
         await expect(alert).toHaveCount(0);
-        await expect(step(page).getByLabel('Next call')).toHaveValue(chosen);
+        await expect(step(page).getByLabel('Next call', { exact: true })).toHaveValue(chosen);
         await expect(tries(page)).toHaveCount(1);
-        await plan.click();
+        await press(plan);
       }
       await expect(step(page).getByRole('link', { name: /^Next call: / })).toBeVisible();
       await expect(alert).toHaveCount(0);
@@ -677,14 +664,14 @@ test.describe('with release 1 open', () => {
     expect(placed.bottom).toBeLessThan(PHONE.height);
 
     // While a reason is written the card keeps its own place.
-    await step(page).getByRole('button', { name: 'Dismiss' }).click();
+    await act(page, 'Dismiss');
     expect(await step(page).evaluate((node) => getComputedStyle(node).position)).toBe('static');
     await expect(step(page).getByRole('heading')).toBeFocused();
     await expect(step(page).getByRole('heading')).toBeInViewport();
     await wearsTheLook(page, 'a reason asked for, on a phone');
 
     // What takes focus above the waiting step is not hidden behind it (WCAG 2.4.11).
-    await step(page).getByRole('button', { name: 'Keep the task' }).click();
+    await act(page, 'Keep the task');
     await page.evaluate(() => window.scrollTo(0, 0));
     const account = page.getByRole('link', { name: 'Open the account page' });
     await account.focus();
@@ -826,7 +813,7 @@ test.describe('with release 1 open', () => {
     await page.setViewportSize({ width: 1440, height: 700 });
     const { proposed } = await examples(page);
     await visit(page, proposed);
-    await step(page).getByRole('button', { name: 'Dismiss' }).click();
+    await act(page, 'Dismiss');
     await words(page).fill('Called on Monday');
     const address = page.url();
     for (const [lang, title] of [
@@ -847,7 +834,7 @@ test.describe('with release 1 open', () => {
     const { in_progress: task } = await examples(page);
     const day = plus(await today(page), 9);
     await visit(page, task);
-    await step(page).getByRole('button', { name: 'No answer' }).click();
+    await act(page, 'No answer');
     await words(page).fill('Called on Monday');
     await step(page).locator('input[type="date"]').fill(day);
     // As far down as the selector, at the page's top, can still be seen and pressed.
@@ -882,7 +869,7 @@ test.describe('with release 1 open', () => {
       }
       const answer = (n: number) =>
         step(page).getByRole('group').first().getByRole('button').nth(n);
-      const save = () => step(page).locator('button[type="submit"]').click();
+      const save = () => press(step(page).locator('button[type="submit"]'));
       const look = async (state: string) => {
         for (const width of [1440, 1000, 768, 375, 320] as const) {
           await page.setViewportSize({ width, height: 900 });
@@ -895,18 +882,18 @@ test.describe('with release 1 open', () => {
       };
       await visit(page, task);
       await look('two tries');
-      await answer(2).click();
+      await press(answer(2));
       await look('no answer, with the offered day');
       await step(page).locator('input[type="date"]').fill('');
       await save();
       await expect(step(page).getByRole('alert')).toBeVisible();
       await look('no answer, without a day');
-      await answer(0).click();
+      await press(answer(0));
       await save();
       await expect(step(page).getByRole('alert')).toBeVisible();
       await look('a talk, without what was said');
       await step(page).getByRole('group').nth(1).getByRole('button').nth(2).click();
-      await expect(step(page).getByRole('combobox')).toBeVisible();
+      await expect(step(page).locator('select')).toBeVisible();
       await look('a talk, with its next call');
       await save();
       await expect(said(page)).toBeFocused();

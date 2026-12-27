@@ -78,6 +78,47 @@ export default defineConfig(
     files: ['**/*.config.{js,ts}', 'e2e/**'],
     languageOptions: { globals: { ...globals.node } },
   },
+  {
+    files: ['e2e/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        ...['timers', 'node:timers', 'timers/promises', 'node:timers/promises'].map((name) => ({
+          name,
+          message: 'A fixed wait: wait for what has to happen (e2e/fixtures.ts).',
+        })),
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          // A part of a name finds the section named after the field too.
+          selector:
+            "CallExpression[callee.property.name='getByLabel'][arguments.0.type='Literal'][arguments.1=undefined]:not([arguments.0.regex])",
+          message:
+            "Name the whole label: getByLabel('…', { exact: true }), or by role when the label holds the field.",
+        },
+        {
+          // The next field of the form is a field too.
+          selector:
+            "CallExpression[callee.property.name='getByRole'][arguments.0.value=/^(textbox|combobox|spinbutton|checkbox|radio)$/][arguments.1=undefined]",
+          message: "Name the field: getByRole('…', { name: '…' }).",
+        },
+        {
+          // Too short on a slow computer, and wasted on a fast one.
+          selector:
+            "MemberExpression[property.name='waitForTimeout'], MemberExpression[property.value='waitForTimeout']",
+          message:
+            'Wait for what has to happen (settled, readEnded, expect.poll). That nothing happens is seen on the page’s own clock: timePasses in e2e/fixtures.ts.',
+        },
+        {
+          selector:
+            "CallExpression:matches([callee.name='setTimeout'], [callee.object.name=/^(window|globalThis|global|self)$/][callee.property.name='setTimeout']):not([arguments.1.value=0])",
+          message:
+            'The same fixed wait, written by hand. A late answer has its own helper: e2e/late.ts.',
+        },
+      ],
+    },
+  },
   // Plain JavaScript (this file) is in no TypeScript project: lint it without
   // types. Last, so no rule above switches a typed rule back on for it.
   { files: ['**/*.js'], extends: [tseslint.configs.disableTypeChecked] },

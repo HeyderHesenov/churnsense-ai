@@ -5,7 +5,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures';
+import { expect, finished } from './fixtures';
 import { overflow } from './languages';
 
 const SIZES = ['12px', '14px', '16px', '20px', '32px', '56px'];
@@ -74,8 +74,9 @@ function strays(page: Page, sizes: string[], colours: string[]): Promise<string[
   );
 }
 
-/** The page as it stands wears the look's values only, fits its window and passes axe. */
+/** The page, once it is finished, wears the look's values only, fits its window and passes axe. */
 export async function wearsTheLook(page: Page, where: string): Promise<void> {
+  await finished(page);
   expect.soft(await strays(page, SIZES, COLOURS), where).toEqual([]);
   expect.soft(await overflow(page), `${where}: wider than the window`).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page })

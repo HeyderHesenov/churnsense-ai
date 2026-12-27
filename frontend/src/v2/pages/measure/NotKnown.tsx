@@ -154,7 +154,7 @@ export function NotKnown({
             <Skeleton
               label={t('Loading the accounts…')}
               rows={Math.min(due, NOT_KNOWN_SHOWN)}
-              rowHeight={68}
+              className={styles.wait}
             />
           ) : list.data === undefined ? (
             <ErrorState inline onRetry={() => void list.refetch()} focusTo="trials-title">

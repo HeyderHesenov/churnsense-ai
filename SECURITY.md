@@ -53,8 +53,8 @@ The checks look at different things, and GitHub enforces only some of them:
   under runtime. A dev-only advisory already in `frontend/package-lock.json`,
   such as the one listed below, never reaches it.
 - `frontend (node 22)` is not a required check: the ruleset does not list it,
-  so a failing npm audit does not by itself stop a merge in GitHub. Neither is
-  `e2e (chromium)`.
+  so a failing npm audit does not by itself stop a merge in GitHub. Neither are
+  `e2e (chromium)` and `e2e, late answers (chromium)`.
 
 Dependabot alerts and security updates cover the same locks between pull
 requests.
@@ -70,8 +70,8 @@ deletion of `main`. It requires no approval.
 
 **The project's own merge rule.** Beyond the ruleset, the maintainer merges a
 pull request only when every job of its workflows has passed,
-`frontend (node 22)` and `e2e (chromium)` included. That is an operating rule:
-GitHub does not enforce it for those two jobs.
+`frontend (node 22)` and both e2e jobs included. That is an operating rule:
+GitHub does not enforce it for those three jobs.
 
 When a fix exists, the dependency is upgraded (`make lock
 LOCK_ARGS="--upgrade-package <name>"`). When none does, the advisory is assessed

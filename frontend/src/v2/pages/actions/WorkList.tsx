@@ -51,14 +51,11 @@ export function WorkList({
   onChoose,
   status,
   people,
-  waiting,
 }: {
   choice: ListChoice;
   onChoose: (change: Partial<ListChoice>) => void;
   status: WorkflowStatus;
   people: Map<string, string>;
-  /** What stands above the list is still loading: the rows come with it. */
-  waiting: boolean;
 }) {
   const counts = useTaskCounts();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -91,7 +88,6 @@ export function WorkList({
       ...(isOpen(value) ? {} : { calls: null }),
     });
   const shared = {
-    waiting,
     people,
     selected: choice.task,
     today: status.clock.today,
@@ -99,6 +95,12 @@ export function WorkList({
     calls,
     ...(assignee === undefined ? {} : { assignee }),
   };
+  // What stands below the open tasks waits for them: their rows take more room than the wait.
+  const openListed = byDue && open.length > 0;
+  const openTasks = useTasks(
+    query({ statuses: open, sort: 'call_day_asc', page: choice.page, assignee, calls }),
+    openListed,
+  );
   const on = chosen.length + (calls === null ? 0 : 1);
   return (
     <Card titleId="tasks-title" variant="flush">
@@ -208,36 +210,55 @@ export function WorkList({
               onPage={(page) => onChoose({ page })}
             />
           )}
-          {chosen.length === 0 && calls === null && finishedCount !== 0 && (
-            <div className={f.finished}>
-              <Button
-                aria-expanded={finishedShown}
-                onClick={() => onChoose({ finished: finishedShown ? null : 'shown', fpage: 1 })}
-              >
-                {finishedShown
-                  ? t('Hide finished tasks')
-                  : finishedCount === undefined
-                    ? t('Show finished tasks')
-                    : t('Show finished tasks ({0})', finishedCount)}
-              </Button>
-            </div>
-          )}
-          {finished.length > 0 && finishedShown && (
-            <Tasks
-              key="finished"
-              {...shared}
-              caption={t('Finished tasks')}
-              statuses={finished}
-              sort="due_date_asc"
-              page={choice.fpage}
-              onPage={(fpage) => onChoose({ fpage })}
-            />
-          )}
+          <div hidden={openListed && openTasks.isPending}>
+            {chosen.length === 0 && calls === null && finishedCount !== 0 && (
+              <div className={f.finished}>
+                <Button
+                  aria-expanded={finishedShown}
+                  onClick={() => onChoose({ finished: finishedShown ? null : 'shown', fpage: 1 })}
+                >
+                  {finishedShown
+                    ? t('Hide finished tasks')
+                    : finishedCount === undefined
+                      ? t('Show finished tasks')
+                      : t('Show finished tasks ({0})', finishedCount)}
+                </Button>
+              </div>
+            )}
+            {finished.length > 0 && finishedShown && (
+              <Tasks
+                key="finished"
+                {...shared}
+                caption={t('Finished tasks')}
+                statuses={finished}
+                sort="due_date_asc"
+                page={choice.fpage}
+                onPage={(fpage) => onChoose({ fpage })}
+              />
+            )}
+          </div>
         </>
       )}
     </Card>
   );
 }
+
+interface Asked {
+  statuses: readonly TaskStatus[];
+  assignee?: string | undefined;
+  calls: ListChoice['calls'];
+  sort: NonNullable<TaskQuery['sort']>;
+  page: number;
+}
+
+const query = ({ statuses, assignee, calls, sort, page }: Asked): TaskQuery => ({
+  status: [...statuses],
+  page,
+  page_size: PAGE_SIZE,
+  sort,
+  ...(assignee === undefined ? {} : { assignee_id: assignee }),
+  ...(calls === null ? {} : { [calls]: true }),
+});
 
 /** One of the lists: what it asks for, and its rows, or why there are none. */
 function Tasks({
@@ -252,30 +273,16 @@ function Tasks({
   selected,
   today,
   filtered,
-  waiting,
-}: {
+}: Asked & {
   caption: string;
-  statuses: readonly TaskStatus[];
-  assignee?: string;
-  calls: ListChoice['calls'];
-  sort: NonNullable<TaskQuery['sort']>;
-  page: number;
   onPage: (page: number) => void;
   people: Map<string, string>;
   selected: string;
   today: string;
   filtered: boolean;
-  waiting: boolean;
 }) {
-  const tasks = useTasks({
-    status: [...statuses],
-    page,
-    page_size: PAGE_SIZE,
-    sort,
-    ...(assignee === undefined ? {} : { assignee_id: assignee }),
-    ...(calls === null ? {} : { [calls]: true }),
-  });
-  if (tasks.isPending || waiting) return <Skeleton label={t('Loading the tasks…')} rows={4} />;
+  const tasks = useTasks(query({ statuses, page, sort, assignee, calls }));
+  if (tasks.isPending) return <Skeleton label={t('Loading the tasks…')} rows={4} />;
   if (tasks.isError) {
     return (
       <div className={styles.inset}>
