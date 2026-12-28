@@ -982,6 +982,7 @@ PUBLIC_STATUS_KEYS = [
     "authentication",
     "tenant_isolation",
     "workspace_isolation",
+    "workspace",
     "principal",
     "assignees",
     "clock",
@@ -994,7 +995,7 @@ PUBLIC_STATUS_KEYS = [
     "notes",
 ]
 #: The local preview's status, key for key and in order, as it was before public workspaces.
-LOCAL_STATUS_KEYS = [k for k in PUBLIC_STATUS_KEYS if k != "workspace_isolation"]
+LOCAL_STATUS_KEYS = [k for k in PUBLIC_STATUS_KEYS if k not in ("workspace_isolation", "workspace")]
 
 
 def test_the_public_status_says_anonymous_session_per_session_workspace_and_no_tenant(

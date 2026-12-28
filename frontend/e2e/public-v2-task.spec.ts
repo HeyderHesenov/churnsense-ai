@@ -162,7 +162,7 @@ test.describe('with release 1 open', () => {
     const before = await history(page).count();
     const sent: (string | null)[] = [];
     page.on('request', (request) => {
-      if (request.method() === 'POST') sent.push(request.postData());
+      if (request.method() === 'POST' && request.url().includes(W)) sent.push(request.postData());
     });
     await act(page, 'No answer', 'Enter');
     const save = step(page).getByRole('button', { name: 'Save this try' });

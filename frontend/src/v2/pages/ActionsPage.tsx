@@ -22,6 +22,7 @@ import { Card, CardHeader } from '../../components/ui/Surface';
 import { ToggleChip } from '../../components/ui/Toggle';
 import { SECTION } from '../copy';
 import { COPY } from '../profile';
+import { PUBLIC_PARTS } from '../public/parts';
 import { amount, count, shortDate } from '../format';
 import { LevelBadge } from '../parts';
 import styles from '../V2.module.css';
@@ -99,6 +100,7 @@ export default function ActionsPage() {
             'Propose a task from an account’s signals, approve it, do the work by hand and record that it was done. Every move is checked by the server and kept in the task’s history.',
           )}
         </PageHeader>
+        {PUBLIC_PARTS?.OpeningNotice && <PUBLIC_PARTS.OpeningNotice />}
         <WithWorkflow>{(status) => <Body status={status} />}</WithWorkflow>
       </Page>
     </>
@@ -224,7 +226,7 @@ function Body({ status }: { status: WorkflowStatus }) {
   );
   return (
     <div className={`${styles.stack} ${f.fitControls}`}>
-      <WorkspaceBar status={status} />
+      <WorkspaceBar status={status} line={PUBLIC_PARTS?.firstPlan?.()} />
       <ExpiredWorkspace status={status} />
       <LocalNote />
       {state.task && (

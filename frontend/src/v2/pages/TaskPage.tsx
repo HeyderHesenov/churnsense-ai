@@ -18,6 +18,7 @@ import { arrive } from '../../lib/arrive';
 import { useAccount, type AccountDetail } from '../api';
 import { SECTION } from '../copy';
 import { longDate, shortDate } from '../format';
+import { PUBLIC_PARTS } from '../public/parts';
 import styles from '../V2.module.css';
 import { useTask, useWorkflowStatus, type TaskDetail, type WorkflowStatus } from '../workflow/api';
 import { REFUSAL, RESULT, SAID } from '../workflow/copy';
@@ -66,8 +67,10 @@ export default function TaskPage() {
     shown.current = id;
     return arrive(title.current);
   }, [id]);
-  // One moment for the whole page: no heading or figure stands there before its facts.
-  const ready = status.data && task.data && !account.isPending;
+  // One moment for the whole page: no heading or figure stands there before its facts, nor
+  // after the workspace they were in is gone.
+  const gone = isGone(status.error);
+  const ready = !gone && status.data && task.data && !account.isPending;
   const waiting = status.isLoading || task.isLoading || account.isLoading;
   const name = ready && nameOf(account.data?.account_name ?? task.data.task.account_id);
   return (
@@ -98,6 +101,7 @@ export default function TaskPage() {
           </h1>
           {ready && <Facts detail={task.data} status={status.data} account={account.data} />}
         </section>
+        {PUBLIC_PARTS?.OpeningNotice && <PUBLIC_PARTS.OpeningNotice key={id} />}
         {/* Kept while its data is known: a lost network never takes what is typed on it. */}
         <WithWorkflow keep>
           {(workspace) =>

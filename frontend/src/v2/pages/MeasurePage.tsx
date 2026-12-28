@@ -22,6 +22,7 @@ import { EmptyState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader, StatTile } from '../../components/ui/Surface';
 import { SECTION } from '../copy';
 import { COPY } from '../profile';
+import { PUBLIC_PARTS } from '../public/parts';
 import { amount, count, shortDate } from '../format';
 import styles from '../V2.module.css';
 import {
@@ -99,6 +100,7 @@ export default function MeasurePage() {
             'What was observed after the fact: retention by window and currency, experiments described by assigned arm, and outcomes recorded by hand. Nothing here says why an account stayed or left.',
           )}
         </PageHeader>
+        {PUBLIC_PARTS?.OpeningNotice && <PUBLIC_PARTS.OpeningNotice />}
         <WithWorkflow>{(status) => <Body status={status} />}</WithWorkflow>
       </Page>
     </>

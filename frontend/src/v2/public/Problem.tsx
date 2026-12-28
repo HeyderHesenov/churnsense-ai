@@ -7,6 +7,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
+import { releaseOpen } from '../../app/releases';
 import { Button } from '../../components/ui/Button';
 import styles from '../V2.module.css';
 import { t } from '../messages';
@@ -14,6 +15,7 @@ import { workflowKeys } from '../workflow/api';
 import f from '../workflow/Workflow.module.css';
 import { PROBLEM, PUBLIC_REFUSALS, SESSION_COPY, type PublicRefusal } from './copy';
 import { startNewSession } from './session';
+import { startNewWorkspace } from './workspace';
 
 /** The public refusal ``error`` is - its code at its own status - or ``null``. */
 export function publicRefusalOf(error: unknown): PublicRefusal | null {
@@ -46,7 +48,7 @@ export function useNewSession() {
   return useMutation({
     mutationFn: async () => {
       await client.cancelQueries({ queryKey: workflowKeys.all });
-      await startNewSession();
+      await (releaseOpen(1) ? startNewWorkspace() : startNewSession());
     },
     // The workspace first, then what its page still lacks. All of them at once would be sent
     // twice: a page shows nothing until the workspace is there, so its reads are cancelled and
@@ -60,6 +62,10 @@ export function useNewSession() {
         { cancelRefetch: false },
       );
     },
+    // The old workspace may be gone although no new one could be opened: the page says so.
+    ...(releaseOpen(1) && {
+      onError: () => client.invalidateQueries({ queryKey: workflowKeys.all }),
+    }),
   });
 }
 
@@ -112,7 +118,7 @@ export function NewSessionButton({ size = 'sm' }: { size?: 'sm' | 'md' }) {
 }
 
 /** How long to wait, while the server's ``Retry-After`` lasts. */
-function Wait({ left }: { left: number }) {
+export function Wait({ left }: { left: number }) {
   if (left <= 0) return null;
   return <span className={styles.muted}>{t(SESSION_COPY.wait, left)}</span>;
 }

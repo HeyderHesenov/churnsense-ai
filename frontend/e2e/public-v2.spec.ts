@@ -198,7 +198,7 @@ test('B: the stateless pages work without a session, and start none', async ({
   expect(await sessionCookie(context)).toBeNull();
 });
 
-test('C: a workflow deep link starts one session, kept across a reload and another deep link', async ({
+test('C: a workflow deep link shows the demo workspace, and one session is kept across a reload and another deep link', async ({
   page,
   context,
 }) => {
@@ -217,6 +217,15 @@ test('C: a workflow deep link starts one session, kept across a reload and anoth
   await expect(bar).toContainText('Acting as Demo reviewer');
   await expect(page.getByText('Your anonymous demo workspace.')).toBeVisible();
 
+  const date = page.getByText(/^Simulated date/);
+  const first = await date.innerText();
+  if (OPEN) {
+    // Reading opened none; the first change does (public-v2-reading.spec.ts).
+    expect(count(sent, 'POST', SESSION)).toBe(0);
+    expect(await sessionCookie(context)).toBeNull();
+    await press(page.getByRole('button', { name: 'Move forward' }));
+    await expect(date).not.toHaveText(first);
+  }
   // One session, made once (201), however many workflow reads the page sent.
   expect(sent.filter((s) => s.path === SESSION)).toEqual([
     { method: 'POST', path: SESSION, status: 201 },
@@ -235,10 +244,9 @@ test('C: a workflow deep link starts one session, kept across a reload and anoth
   expect(await page.evaluate(() => document.cookie)).toBe('');
 
   // The workspace's own state: the date moved here stays moved.
-  const date = page.getByText(/^Simulated date/);
-  const first = await date.innerText();
+  const before = await date.innerText();
   await press(page.getByRole('button', { name: 'Move forward' }));
-  await expect(date).not.toHaveText(first);
+  await expect(date).not.toHaveText(before);
   const moved = await date.innerText();
 
   await page.reload();
@@ -248,8 +256,10 @@ test('C: a workflow deep link starts one session, kept across a reload and anoth
   await settled(page);
   await expect(page.getByText(/^Simulated date/)).toHaveText(moved);
 
-  // Kept (200), never made again, and the same cookie throughout.
-  expect(sent.filter((s) => s.path === SESSION).map((s) => s.status)).toEqual([201, 200, 200]);
+  // Kept (200), or not even asked for again, never made again, and the same cookie throughout.
+  expect(sent.filter((s) => s.path === SESSION).map((s) => s.status)).toEqual(
+    OPEN ? [201] : [201, 200, 200],
+  );
   expect(cookie?.same(await sessionCookie(context))).toBe(true);
   expect(await localWords(page)).toEqual([]);
 });

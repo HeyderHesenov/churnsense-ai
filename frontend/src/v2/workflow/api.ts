@@ -21,8 +21,10 @@ import {
 } from '@tanstack/react-query';
 import { ApiError, request as direct } from '../../api/client';
 import type { components, operations } from '../../api/v2.schema';
+import { releaseOpen } from '../../app/releases';
 import { V2_PUBLIC } from '../flag';
 import { sessionRequest } from '../public/session';
+import { workspaceRequest } from '../public/workspace';
 
 type Schemas = components['schemas'];
 
@@ -39,6 +41,8 @@ export type WorkflowStatus =
       authentication: 'anonymous_session';
       workspace_isolation: 'per_session';
       storage: 'ephemeral_session_sqlite';
+      /** The visitor's own workspace, or the shared copy that is read before there is one. */
+      workspace: 'own' | 'shared';
     });
 export type DemoClock = Schemas['DemoClock'];
 export type DemoPerson = Schemas['DemoPerson'];
@@ -98,9 +102,12 @@ export type TaskQuery = NonNullable<
 /**
  * Every workflow request: as it is in the local preview, and on the visitor's anonymous
  * session in the public demo (``public/session``: the session first, and a request refused
- * for it sent again once). The other V2 requests (the Data Hub, the Workbench) never are.
+ * for it sent again once). With V2.5 release 1 only a change needs a session, and a read
+ * opens none (``public/workspace``). The other V2 requests (the Data Hub, the Workbench)
+ * never do.
  */
-const request: typeof direct = V2_PUBLIC ? sessionRequest : direct;
+const onSession = releaseOpen(1) ? workspaceRequest : sessionRequest;
+const request: typeof direct = V2_PUBLIC ? onSession : direct;
 
 export const WORKFLOW_ROOT = '/v2/workflow';
 const P = {
