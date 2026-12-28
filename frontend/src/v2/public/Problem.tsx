@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { releaseOpen } from '../../app/releases';
+import { MAIN_ID } from '../../components/shell/Shell';
 import { Button } from '../../components/ui/Button';
 import styles from '../V2.module.css';
 import { t } from '../messages';
@@ -15,7 +16,7 @@ import { workflowKeys } from '../workflow/api';
 import f from '../workflow/Workflow.module.css';
 import { PROBLEM, PUBLIC_REFUSALS, SESSION_COPY, type PublicRefusal } from './copy';
 import { startNewSession } from './session';
-import { startNewWorkspace } from './workspace';
+import { startOver } from './workspace';
 
 /** The public refusal ``error`` is - its code at its own status - or ``null``. */
 export function publicRefusalOf(error: unknown): PublicRefusal | null {
@@ -41,14 +42,15 @@ export function useCooldown(error: unknown): number {
 
 /**
  * End the visitor's session and start a new one; then every workflow read is dropped and
- * read again from the new workspace. Only from a button the visitor presses.
+ * read again from the new workspace. Only from a button the visitor presses. With V2.5
+ * release 1 none is started: what is read again is the shared copy (``startOver``).
  */
 export function useNewSession() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       await client.cancelQueries({ queryKey: workflowKeys.all });
-      await (releaseOpen(1) ? startNewWorkspace() : startNewSession());
+      await (releaseOpen(1) ? startOver() : startNewSession());
     },
     // The workspace first, then what its page still lacks. All of them at once would be sent
     // twice: a page shows nothing until the workspace is there, so its reads are cancelled and
@@ -62,7 +64,7 @@ export function useNewSession() {
         { cancelRefetch: false },
       );
     },
-    // The old workspace may be gone although no new one could be opened: the page says so.
+    // The workspace may be gone although no answer came: the page reads what there is.
     ...(releaseOpen(1) && {
       onError: () => client.invalidateQueries({ queryKey: workflowKeys.all }),
     }),
@@ -105,6 +107,8 @@ export function NewSessionButton({ size = 'sm' }: { size?: 'sm' | 'md' }) {
         variant="primary"
         onClick={() => {
           setAsking(false);
+          // The button goes with the workspace; focus waits where the page will stand.
+          if (releaseOpen(1)) document.getElementById(MAIN_ID)?.focus({ preventScroll: true });
           renew.mutate();
         }}
       >

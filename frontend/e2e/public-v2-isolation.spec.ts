@@ -50,7 +50,9 @@ async function get(page: Page, path: string): Promise<{ status: number; body: un
         credentials: 'same-origin',
         headers: { ...reading, Accept: 'application/json' },
       });
-      return { status: answer.status, body: answer.ok ? ((await answer.json()) as unknown) : null };
+      // A refusal is read to its end too: until then the page has a request under way.
+      const body = (await answer.json()) as unknown;
+      return { status: answer.status, body: answer.ok ? body : null };
     },
     [path, READING] as const,
   );
@@ -194,17 +196,26 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     );
     await press(bar.getByRole('button', { name: 'Discard and start again' }));
     expect((await ended).status()).toBe(204);
-    expect((await begun).status()).toBe(201);
+    if (!OPEN) expect((await begun).status()).toBe(201);
     // The page reads the new workspace: the scenario's first date again.
     await expect(a.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
 
-    // A new cookie, a new workspace: none of A's changes are in it ...
-    const renewed = await sessionCookie(a.context);
-    expect(renewed).not.toBeNull();
-    expect(renewed?.same(cookieA)).toBe(false);
+    // None of A's changes are there ...
+    if (OPEN) expect(await sessionCookie(a.context)).toBeNull();
     expect(await today(a)).toBe(start);
     expect(await taskIn(a, newTask)).toBe('HTTP 404');
     expect(await taskIn(a, proposed)).toBe('proposed');
+    // With release 1 open the workspace itself comes with the next change, as a first one does.
+    if (OPEN) {
+      await press(bar.getByRole('button', { name: 'Move forward' }));
+      expect((await begun).status()).toBe(201);
+      await expect.poll(() => today(a)).toBe(movedA);
+      expect(await taskIn(a, newTask)).toBe('HTTP 404');
+    }
+    // ... in a new workspace, under a new cookie ...
+    const renewed = await sessionCookie(a.context);
+    expect(renewed).not.toBeNull();
+    expect(renewed?.same(cookieA)).toBe(false);
     // ... and the old session is gone: its cookie opens nothing any more.
     const stale = await browser.newContext({ baseURL, storageState: before });
     try {

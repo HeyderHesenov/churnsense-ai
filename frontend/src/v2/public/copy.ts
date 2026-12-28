@@ -79,8 +79,10 @@ export const PROBLEM: Readonly<Record<PublicRefusal, { title: string; body: stri
 export const SESSION_COPY = {
   newSession: 'Start a new demo session',
   starting: 'Starting a new demo session…',
-  confirm:
-    'Start a new demo session? This workspace’s tasks, outcomes and experiments are discarded, and a new, empty workspace starts on the scenario’s first date.',
+  // With release 1 nothing new starts until the next change (``startOver``).
+  confirm: releaseOpen(1)
+    ? 'Start a new demo session? The tasks, notes, outcomes and experiments you made here are deleted, and the demo goes back to its first day, with the example tasks only.'
+    : 'Start a new demo session? This workspace’s tasks, outcomes and experiments are discarded, and a new, empty workspace starts on the scenario’s first date.',
   confirmYes: 'Discard and start again',
   confirmNo: 'Keep this workspace',
   failed: 'A new demo session could not be started. Try again in a moment.',

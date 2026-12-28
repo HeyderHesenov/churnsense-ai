@@ -2,7 +2,8 @@
  * V2.5, release 1: reading the public demo opens no workspace. A visitor reads the shared copy
  * of the starting scenario; the first change opens a workspace of their own and is made in it,
  * and nothing on the page jumps; no room is told above a page that is still read; a workspace
- * that ended is told as ended, after a reload too; and two tabs never write on what one of
+ * that ended is told as ended, after a reload too; starting again opens nothing either, so it
+ * needs no room; and two tabs never write on what one of
  * them has left behind. How many sessions and folders the server holds meanwhile is counted
  * in ``tests/test_public_v2_shared_copy.py``.
  */
@@ -368,27 +369,91 @@ for (const [how, end] of Object.entries(ENDS)) {
     }
     expect(count(sent, 'POST', SESSION)).toBe(0);
 
-    // A new one when the visitor asks, at once: there is nothing left to discard.
+    // Back to the shared copy when the visitor asks, at once: there is nothing left to discard.
     await press(notice(page, GONE).getByRole('button', { name: NEW }));
-    await expect(bar(page)).toBeVisible();
-    await expect(bar(page).getByRole('button', { name: NEW })).toBeVisible();
-    expect(count(sent, 'POST', SESSION)).toBe(1);
+    await expect(bar(page).getByText(LINE)).toBeVisible();
+    await expect(notice(page, GONE)).toHaveCount(0);
     expect(await page.evaluate(() => document.activeElement?.id)).toBe('main');
+    // No workspace is opened, and nothing of the old one is told again: also in a new page.
     await open(page, at(id));
     await expect(step(page).getByRole('button', { name: 'Approve' })).toBeVisible();
+    expect(count(sent, 'POST', SESSION)).toBe(0);
+    expect(await sessionCookie(page.context())).toBeNull();
+    expect(await kept(page)).toEqual([]);
+    // The next change opens one, and is made in it.
+    await act(page, 'Approve');
+    await expect(said(page)).toHaveText('Approved.');
+    expect(count(sent, 'POST', SESSION)).toBe(1);
   });
 }
 
-test('an ended workspace for which there is no room says both', async ({ page, guard }) => {
+test('starting again needs no room: the page is read on, and only a change is refused', async ({
+  page,
+  context,
+  guard,
+}) => {
   guard.allowConsole(/status of 401/, /^\/api\/v2\/workflow\//);
   await open(page, '/v2/actions');
+  const date = bar(page).getByText(/^Simulated date/);
+  const first = await date.innerText();
   await press(page.getByRole('button', { name: 'Move forward' }));
   await expect(bar(page).getByRole('button', { name: NEW })).toBeVisible();
-  await noRoom(page, guard);
+  await expect(date).not.toHaveText(first);
+  const room = await noRoom(page, guard);
+
+  // From a workspace that is still there, which goes with all that is in it.
   await press(bar(page).getByRole('button', { name: NEW }));
+  await expect(bar(page).getByRole('group')).toContainText('goes back to its first day');
   await press(bar(page).getByRole('button', { name: 'Discard and start again' }));
-  await expect(notice(page, GONE)).toContainText(FULL);
-  await expect(notice(page, GONE).getByRole('button', { name: NEW })).toBeVisible();
+  await expect(bar(page).getByText(LINE)).toBeVisible();
+  await expect(date).toHaveText(first);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('main');
+  expect(await sessionCookie(context)).toBeNull();
+  expect(await kept(page)).toEqual([]);
+
+  // A change needs a place, and says so.
+  await press(page.getByRole('button', { name: 'Move forward' }));
+  await expect(notice(page, FULL)).toBeVisible();
+  await expect(date).toHaveText(first);
+
+  // From one that has ended: the same.
+  await room();
+  await press(page.getByRole('button', { name: 'Move forward' }));
+  await expect(bar(page).getByRole('button', { name: NEW })).toBeVisible();
+  await context.clearCookies();
+  await noRoom(page, guard);
+  await open(page, '/v2/actions');
+  await press(notice(page, GONE).getByRole('button', { name: NEW }));
+  await expect(bar(page).getByText(LINE)).toBeVisible();
+  await expect(date).toHaveText(first);
+});
+
+test('two tabs: starting again in one is seen in the other, which can open the next', async ({
+  page,
+  context,
+  guard,
+}) => {
+  guard.allowConsole(/status of 40[19]/, /^\/api\/v2\/workflow\//);
+  const id = await example(page, 'proposed');
+  await open(page, at(id));
+  await act(page, 'Approve');
+  await expect(said(page)).toHaveText('Approved.');
+
+  const other = await context.newPage();
+  follow(other);
+  await open(other, '/v2/actions');
+  await press(bar(other).getByRole('button', { name: NEW }));
+  await press(bar(other).getByRole('button', { name: 'Discard and start again' }));
+  await expect(bar(other).getByText(LINE)).toBeVisible();
+
+  // Without a reload: the task as the shared copy has it, and nothing said to have ended.
+  await expect(step(page).getByRole('button', { name: 'Approve' })).toBeVisible();
+  await expect(notice(page, GONE)).toHaveCount(0);
+  await act(page, 'Approve');
+  await expect(said(page)).toHaveText('Approved.');
+  await expect(bar(other).getByRole('button', { name: NEW })).toBeVisible();
+  await other.close();
 });
 
 test('two tabs: what one opens the other shows, keeping what is typed there', async ({

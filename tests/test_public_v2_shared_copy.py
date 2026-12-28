@@ -274,6 +274,26 @@ def test_with_every_place_taken_the_pages_are_read_and_a_change_is_refused(tmp_p
     _run(main())
 
 
+def test_starting_again_needs_no_room(tmp_path, cfg):
+    """A visitor ends a workspace and reads on, also when its place is taken at once."""
+    limits = Limits(creations=ROOMY, max_sessions=1)
+    app, made = _app(cfg, tmpfs_root(tmp_path), limits)
+
+    async def main():
+        async with running(app), client(app) as visitor, client(app, "127.0.0.2") as other:
+            assert (await visitor.post(SESSION)).status_code == 201
+            assert (await visitor.delete(SESSION)).is_success
+            assert not visitor.cookies
+            assert (await other.post(SESSION)).status_code == 201
+            for path in ("/status", "/tasks"):
+                assert (await visitor.get(WORKFLOW + path, headers=SHARED)).status_code == 200
+            full = await visitor.post(SESSION, headers=SHARED)
+            assert (full.status_code, full.json()["error"]) == (503, "session_capacity_exceeded")
+            assert made[0].counts()["sessions"] == 1
+
+    _run(main())
+
+
 # --- who is never given it ------------------------------------------------------------------------
 
 
