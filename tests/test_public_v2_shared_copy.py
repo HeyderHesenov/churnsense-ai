@@ -9,6 +9,7 @@ fails for want of a value to try it with.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -180,8 +181,10 @@ def test_every_read_of_the_copy_is_that_of_a_workspace_just_opened(tmp_path, cfg
 
 
 def test_thirty_three_visitors_who_only_read_open_no_workspace(tmp_path, cfg):
-    """More than there is room for, all at once: Actions, a task and Measure are read whole,
-    nobody waits for anybody's workspace (409), and no session and no folder is made."""
+    """More than there is room for: each reads every page whole, four reads at once as a page
+    does, and no session and no folder is made. One visitor after another: all of them at once
+    would ask for the experiments' heavy reads together, which no page does, and how long the
+    last one waits for its place is then the machine's to say (the next test is the crowd)."""
     root = tmpfs_root(tmp_path)
     app, made = _app(cfg, root)
 
@@ -190,23 +193,61 @@ def test_thirty_three_visitors_who_only_read_open_no_workspace(tmp_path, cfg):
             before = _folders(root)
             values = await _values(first)
             pages = [a for route in _routes(app)[0] for a in _addresses(route, values)[:1]]
-            visitors = [client(app, f"127.0.0.{n + 1}") for n in range(1, 34)]
+            for n in range(1, 34):
+                async with client(app, f"127.0.0.{n + 1}") as visitor:
+                    for at in range(0, len(pages), 4):
+                        asked = (visitor.get(p, headers=SHARED) for p in pages[at : at + 4])
+                        answers = await asyncio.gather(*asked)
+                        assert [a.status_code for a in answers] == [200] * len(answers), n
+                    assert not visitor.cookies
+                assert made[0].counts() == NOTHING
+            assert _folders(root) == before
 
-            async def visit(visitor):
-                got = []
-                for at in range(0, len(pages), 4):  # four at once, as a page reads
-                    asked = (visitor.get(p, headers=SHARED) for p in pages[at : at + 4])
-                    got.extend(a.status_code for a in await asyncio.gather(*asked))
-                assert not visitor.cookies
-                return got
+    _run(main())
 
-            answers = await asyncio.gather(*(visit(v) for v in visitors))
-            assert len(answers) == 33
-            assert {status for got in answers for status in got} == {200}
+
+def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
+    """What Actions asks for when it opens, from all of them at once: nobody is refused, and
+    nobody waits for anybody's workspace (409). At once is counted, not timed: the copy's own
+    places are held until every read stands before them."""
+    root = tmpfs_root(tmp_path)
+    app, made = _app(cfg, root)
+    together = [
+        "/tasks/counts",
+        "/tasks?to_continue=true&sort=call_day_asc&page_size=100",
+        "/tasks?status=proposed&status=approved&status=in_progress"
+        "&sort=call_day_asc&page=1&page_size=25",
+    ]
+
+    async def main():
+        async with running(app), contextlib.AsyncExitStack() as stack:
+            before = _folders(root)
+            visitors = [
+                await stack.enter_async_context(client(app, f"127.0.0.{n + 1}"))
+                for n in range(1, 34)
+            ]
+
+            async def read(paths):
+                """Every visitor reads every path, and all of these reads wait side by side."""
+                asked = [v.get(WORKFLOW + p, headers=SHARED) for v in visitors for p in paths]
+                async with contextlib.AsyncExitStack() as places:
+                    for _ in range(LIMITS.shared_slots):
+                        await places.enter_async_context(made[0].read_shared())
+                    reads = [asyncio.ensure_future(one) for one in asked]
+                    while made[0]._shared_waiters < len(reads):
+                        assert not any(one.done() for one in reads), "one did not wait"
+                        await asyncio.sleep(0)
+                answers = await asyncio.gather(*reads)
+                assert {a.status_code for a in answers} == {200}
+                return answers
+
+            assert len(await read(["/status"])) == 33  # the page asks the date first
+            answers = await read(together)
+            assert len(answers) == 99
+            assert len({a.content for a in answers}) == 3  # the same three, to everybody
+            assert not any(v.cookies for v in visitors)
             assert made[0].counts() == NOTHING
             assert _folders(root) == before
-            for visitor in visitors:
-                await visitor.aclose()
 
     _run(main())
 
