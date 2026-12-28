@@ -19,7 +19,9 @@ from churnsense.workspace.schemas import AccountStatus
 
 Level = Literal["attention", "watch", "no_signals"]
 LevelFilter = Literal["attention", "watch", "no_signals", "not_assessed"]
-SortKey = Literal["priority", "renewal_asc", "mrr_desc"]
+SortKey = Literal["priority", "renewal_asc", "mrr_desc", "call_order"]
+#: An attention account's place in ``call_order``: ``workbench.call_group`` says which is which.
+CallGroup = Literal[1, 2, 3, 4]
 
 
 class _Model(BaseModel):
@@ -131,6 +133,21 @@ class AccountRow(_Model):
     next_step_context: str = Field(
         description="What the evidence points the team to look at first. Not a proven intervention."
     )
+    call_group: CallGroup | None = Field(
+        default=None,
+        description="Only with sort=call_order. Which attention accounts the row stands with: "
+        "1 the renewal rule and at least one other signal, 2 payment past due without a close "
+        "renewal, 3 the renewal rule alone, 4 the other signals; null outside attention. An "
+        "order of work, not a prediction.",
+    )
+
+
+class ListGroup(_Model):
+    """One heading of ``sort=call_order``: the matching accounts on every page, not on one."""
+
+    level: Level | None = Field(description="null for the accounts that are not assessed.")
+    call_group: CallGroup | None = Field(description="1 to 4 within attention, else null.")
+    accounts: int
 
 
 class AppliedFilters(_Model):
@@ -154,6 +171,11 @@ class AccountPage(_Model):
     filters: AppliedFilters
     rows: list[AccountRow]
     notes: list[str]
+    groups: list[ListGroup] | None = Field(
+        default=None,
+        description="Only with sort=call_order: every heading in the order of the list, zero "
+        "included, with its accounts among all that match. They add up to total.",
+    )
 
 
 class Subscription(_Model):

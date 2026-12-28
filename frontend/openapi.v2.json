@@ -175,6 +175,21 @@
           "filters": {
             "$ref": "#/components/schemas/AppliedFilters"
           },
+          "groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ListGroup"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with sort=call_order: every heading in the order of the list, zero included, with its accounts among all that match. They add up to total.",
+            "title": "Groups"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -205,7 +220,8 @@
             "enum": [
               "priority",
               "renewal_asc",
-              "mrr_desc"
+              "mrr_desc",
+              "call_order"
             ],
             "title": "Sort",
             "type": "string"
@@ -334,6 +350,24 @@
           },
           "assessment": {
             "$ref": "#/components/schemas/Assessment"
+          },
+          "call_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with sort=call_order. Which attention accounts the row stands with: 1 the renewal rule and at least one other signal, 2 payment past due without a close renewal, 3 the renewal rule alone, 4 the other signals; null outside attention. An order of work, not a prediction.",
+            "title": "Call Group"
           },
           "company_size_band": {
             "anyOf": [
@@ -5255,6 +5289,58 @@
           "outcome_id"
         ],
         "title": "LinkTaskOutcomeRequest",
+        "type": "object"
+      },
+      "ListGroup": {
+        "additionalProperties": false,
+        "description": "One heading of ``sort=call_order``: the matching accounts on every page, not on one.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "call_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1 to 4 within attention, else null.",
+            "title": "Call Group"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "attention",
+                  "watch",
+                  "no_signals"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for the accounts that are not assessed.",
+            "title": "Level"
+          }
+        },
+        "required": [
+          "level",
+          "call_group",
+          "accounts"
+        ],
+        "title": "ListGroup",
         "type": "object"
       },
       "MappingReport": {
@@ -12673,7 +12759,7 @@
     },
     "/api/v2/accounts": {
       "get": {
-        "description": "The accounts the rules point at first: attention, then watch, then no signals.\n\n``priority`` (the default) orders by level, then the nearest renewal, then the\naccount ID; ``renewal_asc`` by the nearest renewal; ``mrr_desc`` by MRR, and only\nwithin one ``currency``. ``renewal_within_days`` keeps assessed accounts renewing\nwithin that many days. ``q`` searches the account ID and name. A page past the\nend is the last page.",
+        "description": "The accounts the rules point at first: attention, then watch, then no signals.\n\n``priority`` (the default) orders by level, then the nearest renewal, then the\naccount ID; ``renewal_asc`` by the nearest renewal; ``mrr_desc`` by MRR, and only\nwithin one ``currency``. ``call_order`` is an order of work: the levels as in\n``priority``, and within attention the renewals with another signal, then the late\npayments, then the other renewals, then the rest; each row gives its\n``call_group`` and ``groups`` counts every heading over the whole filtered list.\n``renewal_within_days`` keeps assessed accounts renewing within that many days.\n``q`` searches the account ID and name. A page past the end is the last page.",
         "operationId": "accounts_api_v2_accounts_get",
         "parameters": [
           {
@@ -12809,7 +12895,8 @@
               "enum": [
                 "priority",
                 "renewal_asc",
-                "mrr_desc"
+                "mrr_desc",
+                "call_order"
               ],
               "title": "Sort",
               "type": "string"
