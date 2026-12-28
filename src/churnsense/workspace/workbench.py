@@ -75,6 +75,7 @@ def dataset_info(
     as_of: date = synthetic.DEFAULT_AS_OF,
 ) -> out.DatasetInfo:
     return out.DatasetInfo(
+        source="synthetic",
         generator_version=synthetic.GENERATOR_VERSION,
         seed=seed,
         accounts=accounts,
@@ -227,8 +228,49 @@ class Filters:
         return True
 
 
+#: The headings of ``call_order``, from the top: four groups of attention, then the levels.
+CALL_HEADINGS: Final[tuple[tuple[risk.Level | None, out.CallGroup | None], ...]] = (
+    ("attention", 1),
+    ("attention", 2),
+    ("attention", 3),
+    ("attention", 4),
+    ("watch", None),
+    ("no_signals", None),
+    (None, None),
+)
+
+
+def call_group(a: risk.Assessment) -> out.CallGroup | None:
+    """Which calls an attention account stands with: an order of work, not a prediction.
+
+    1. the renewal rule and at least one other signal, 2. payment past due without a close
+    renewal, 3. the renewal rule alone, 4. the other signals. The renewal rule counts at
+    either severity: a renewal 31 to 60 days away is a close one too.
+    """
+    if a.level != "attention":
+        return None
+    codes = {i.code for i in a.indicators}
+    if "renewal_due" in codes:
+        return 1 if len(codes) > 1 else 3
+    return 2 if "payment_past_due" in codes else 4
+
+
 def _ordered(entries: Sequence[Entry], sort: out.SortKey) -> list[Entry]:
     match sort:
+        case "call_order":
+            # The levels as in ``priority``. Within attention the four groups, and within a
+            # group the nearest renewal first (none last), then more signals, then the ID.
+            return sorted(
+                entries,
+                key=lambda e: (
+                    LEVEL_RANK[e.assessment.level],
+                    group := call_group(e.assessment) or 0,
+                    e.days_to_renewal is None,
+                    e.days_to_renewal or 0,
+                    -len(e.assessment.indicators) if group else 0,
+                    e.latest.account_external_id,
+                ),
+            )
         case "priority":
             # Attention, watch, no signals, not assessed; the nearest renewal first within a
             # level (none last); the account ID breaks every tie.
@@ -271,7 +313,8 @@ def account_page(
     matches = _ordered([e for e in book.entries if filters.matches(e)], sort)
     pages = max(1, -(-len(matches) // page_size))
     page = min(max(1, page), pages)
-    return out.AccountPage(
+    shown = matches[(page - 1) * page_size : page * page_size]
+    answer = out.AccountPage(
         dataset=book.dataset,
         total=len(matches),
         page=page,
@@ -286,8 +329,23 @@ def account_page(
             renewal_within_days=filters.renewal_within_days,
             q=filters.q,
         ),
-        rows=[account_row(e) for e in matches[(page - 1) * page_size : page * page_size]],
+        rows=[account_row(e) for e in shown],
         notes=[NOTE_SYNTHETIC, NOTE_RULES, NOTE_NOT_ASSESSED, NOTE_CURRENCY],
+    )
+    if sort != "call_order":
+        return answer  # without the two fields of ``call_order``, as it always was
+    held = Counter((e.assessment.level, call_group(e.assessment)) for e in matches)
+    return answer.model_copy(
+        update={
+            "rows": [
+                row.model_copy(update={"call_group": call_group(e.assessment)})
+                for row, e in zip(answer.rows, shown, strict=True)
+            ],
+            "groups": [
+                out.ListGroup(level=level, call_group=group, accounts=held[level, group])
+                for level, group in CALL_HEADINGS
+            ],
+        }
     )
 
 

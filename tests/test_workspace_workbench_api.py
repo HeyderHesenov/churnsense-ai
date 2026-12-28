@@ -14,10 +14,12 @@ import re
 import subprocess
 import sys
 import textwrap
+from collections import Counter
 from collections.abc import Iterator
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -482,6 +484,169 @@ def test_the_default_order_is_priority_with_a_stable_tie_break(client):
     assert levels.index("watch") > levels.index("attention")
     assert levels[-1] is None  # not assessed comes last
     assert _all_rows(client) == rows
+
+
+# --- the order of the calls -------------------------------------------------------------------
+
+
+def _group_by_hand(row) -> int | None:
+    """The four groups as the rules state them, read from the answer's own signals."""
+    signals = [i["code"] for i in row["assessment"]["indicators"]]
+    if row["assessment"]["level"] != "attention":
+        return None
+    if "renewal_due" in signals and len(signals) >= 2:
+        return 1
+    if "payment_past_due" in signals:
+        return 2
+    return 3 if signals == ["renewal_due"] else 4
+
+
+def _by_hand(rows) -> list[str]:
+    rank = {"attention": 0, "watch": 1, "no_signals": 2, None: 3}
+
+    def key(row):
+        group, days = _group_by_hand(row), row["days_to_renewal"]
+        more_first = -len(row["assessment"]["indicators"]) if group else 0
+        near = (days is None, days or 0)
+        return (rank[row["assessment"]["level"]], group or 0, *near, more_first, row["account_id"])
+
+    return [row["account_id"] for row in sorted(rows, key=key)]
+
+
+def test_the_call_order_puts_the_four_groups_of_attention_first(client):
+    rows = _all_rows(client, sort="call_order")
+    assert [r["account_id"] for r in rows] == _by_hand(_all_rows(client))
+    assert [r["call_group"] for r in rows] == [_group_by_hand(r) for r in rows]
+    counted = Counter(r["call_group"] for r in rows)
+    assert [counted[g] for g in (1, 2, 3, 4)] == [33, 41, 28, 82]  # counted by the owner
+    assert sum(counted[g] for g in (1, 2, 3, 4)) == 184
+    assert [r["account_id"] for r in rows[:5]] == [
+        "DEMO-ACC-000404",
+        "DEMO-ACC-000316",
+        "DEMO-ACC-000306",
+        "DEMO-ACC-000261",
+        "DEMO-ACC-000269",
+    ]
+    first = client.get(ACCOUNTS, params={"sort": "call_order"}).json()["rows"]
+    assert len(first) == 25 and {r["call_group"] for r in first} == {1}
+    late = [r for r in first if r["status"] == "past_due"]
+    assert len(late) == 6
+    # Below attention the order is ``priority``'s, more signals or not.
+    below = [r["account_id"] for r in rows[184:]]
+    assert below == [r["account_id"] for r in _all_rows(client)[184:]]
+
+
+def _entry(number: int, *codes: str, renews_in: int | None = None, watch: bool = False):
+    """An account with these signals and no other; the first is attention unless ``watch``."""
+    level = "watch" if watch else "attention"
+    indicators = tuple(
+        SimpleNamespace(code=code, severity="watch" if at else level)
+        for at, code in enumerate(codes)
+    )
+    level = level if codes else "no_signals"
+    return SimpleNamespace(
+        latest=SimpleNamespace(account_external_id=f"A-{number}"),
+        assessment=SimpleNamespace(level=level, indicators=indicators),
+        days_to_renewal=renews_in,
+    )
+
+
+def test_inside_a_group_the_nearest_renewal_then_more_signals_then_the_id():
+    listed = [
+        _entry(9, "sessions_decline"),
+        _entry(8, "sessions_decline", "inactivity"),
+        _entry(7, "sessions_decline", renews_in=200),
+        _entry(6, "payment_past_due", renews_in=90),
+        _entry(5, "payment_past_due"),
+        _entry(4, "renewal_due", renews_in=3),
+        # The renewal rule at watch, 31 to 60 days away, is the renewal rule all the same.
+        _entry(3, "payment_past_due", "renewal_due", renews_in=45),
+        _entry(2, "renewal_due", "inactivity", renews_in=12),
+        _entry(1, "renewal_due", "inactivity", "sessions_decline", renews_in=12),
+        _entry(0, "renewal_due", "inactivity", renews_in=12),
+        _entry(12, "renewal_due", "inactivity", renews_in=40, watch=True),
+        _entry(11, "inactivity", renews_in=61, watch=True),
+        _entry(10),
+    ]
+    ordered = workbench._ordered(listed, "call_order")
+    assert [e.latest.account_external_id for e in ordered] == [
+        f"A-{n}" for n in (1, 0, 2, 3, 6, 5, 4, 7, 8, 9, 12, 11, 10)
+    ]
+    groups = [workbench.call_group(e.assessment) for e in ordered]
+    assert groups == [1, 1, 1, 1, 2, 2, 3, 4, 4, 4, None, None, None]
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {},
+        {"currency": "EUR"},
+        {"level": "attention", "segment": "SMB"},
+        {"level": "watch"},
+        {"renewal_within_days": 30},
+        {"status": ["trialing", "past_due"]},
+        {"q": "no such account"},
+    ],
+    ids=lambda f: ",".join(f) or "all",
+)
+def test_every_heading_counts_the_whole_filtered_list(client, filters):
+    rows = _all_rows(client, sort="call_order", **filters)
+    held = Counter((r["assessment"]["level"], r["call_group"]) for r in rows)
+    headings = [
+        *[("attention", g) for g in (1, 2, 3, 4)],
+        *[(level, None) for level in ("watch", "no_signals", None)],
+    ]
+    for page in (1, 2):
+        params = {**filters, "sort": "call_order", "page": page, "page_size": 10}
+        body = client.get(ACCOUNTS, params=params).json()
+        assert [(g["level"], g["call_group"]) for g in body["groups"]] == headings
+        assert [g["accounts"] for g in body["groups"]] == [held[h] for h in headings]
+        assert sum(g["accounts"] for g in body["groups"]) == body["total"] == len(rows)
+
+
+@pytest.mark.parametrize("sort", [None, "priority", "renewal_asc", "mrr_desc"])
+def test_no_other_order_says_a_word_of_the_groups(client, sort):
+    """Every other answer has each field it had, at every depth, and neither of the new ones."""
+    params = {"currency": "EUR", **({"sort": sort} if sort else {})}
+    body = client.get(ACCOUNTS, params=params).json()
+    page = workbench.account_page(
+        workbench.load_book(), workbench.Filters(currency="EUR"), sort or "priority", 1, 25
+    ).model_dump(mode="json")
+    assert page.pop("groups") is None
+    assert {row.pop("call_group") for row in page["rows"]} == {None}
+    assert body == page and len(body["rows"]) == 25
+
+
+def test_the_call_order_leaves_out_none_of_the_other_fields(client):
+    def fields(value):
+        if isinstance(value, dict):
+            return {name: fields(inner) for name, inner in value.items()}
+        return [fields(value[0])] if isinstance(value, list) and value else None
+
+    ordered = client.get(ACCOUNTS, params={"sort": "call_order"}).json()
+    usual = client.get(ACCOUNTS).json()
+    assert ordered.pop("groups")
+    for shown in ordered["rows"]:
+        shown.pop("call_group")
+    by_id = {r["account_id"]: r for r in _all_rows(client)}
+    assert ordered["rows"] == [by_id[r["account_id"]] for r in ordered["rows"]]
+    assert fields({**ordered, "rows": []}) == fields({**usual, "rows": []})
+
+
+def test_the_call_order_is_called_an_order_and_never_a_better_guess(app):
+    app.openapi_schema = None
+    schema = app.openapi()
+    said = json.dumps(
+        [
+            schema["paths"][ACCOUNTS]["get"]["description"],
+            schema["components"]["schemas"]["AccountRow"]["properties"]["call_group"],
+            schema["components"]["schemas"]["AccountPage"]["properties"]["groups"],
+            schema["components"]["schemas"]["ListGroup"],
+        ]
+    ).casefold()
+    assert "order of work" in said
+    for claim in ("accura", "precis", "better", "likel", "more churn", "risk of"):
+        assert claim not in said
 
 
 def test_renewal_ascending_puts_accounts_without_a_renewal_last(client):

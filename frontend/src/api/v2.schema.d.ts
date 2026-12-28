@@ -386,9 +386,12 @@ export interface paths {
      *
      *     ``priority`` (the default) orders by level, then the nearest renewal, then the
      *     account ID; ``renewal_asc`` by the nearest renewal; ``mrr_desc`` by MRR, and only
-     *     within one ``currency``. ``renewal_within_days`` keeps assessed accounts renewing
-     *     within that many days. ``q`` searches the account ID and name. A page past the
-     *     end is the last page.
+     *     within one ``currency``. ``call_order`` is an order of work: the levels as in
+     *     ``priority``, and within attention the renewals with another signal, then the late
+     *     payments, then the other renewals, then the rest; each row gives its
+     *     ``call_group`` and ``groups`` counts every heading over the whole filtered list.
+     *     ``renewal_within_days`` keeps assessed accounts renewing within that many days.
+     *     ``q`` searches the account ID and name. A page past the end is the last page.
      */
     get: operations['accounts_api_v2_accounts_get'];
     put?: never;
@@ -1293,6 +1296,11 @@ export interface components {
     AccountPage: {
       dataset: components['schemas']['DatasetInfo'];
       filters: components['schemas']['AppliedFilters'];
+      /**
+       * Groups
+       * @description Only with sort=call_order: every heading in the order of the list, zero included, with its accounts among all that match. They add up to total.
+       */
+      groups?: components['schemas']['ListGroup'][] | null;
       /** Notes */
       notes: string[];
       /** Page */
@@ -1307,7 +1315,7 @@ export interface components {
        * Sort
        * @enum {string}
        */
-      sort: 'priority' | 'renewal_asc' | 'mrr_desc';
+      sort: 'priority' | 'renewal_asc' | 'mrr_desc' | 'call_order';
       /**
        * Total
        * @description Accounts matching the filters.
@@ -1354,6 +1362,11 @@ export interface components {
       /** Account Name */
       account_name: string | null;
       assessment: components['schemas']['Assessment'];
+      /**
+       * Call Group
+       * @description Only with sort=call_order. Which attention accounts the row stands with: 1 the renewal rule and at least one other signal, 2 payment past due without a close renewal, 3 the renewal rule alone, 4 the other signals; null outside attention. An order of work, not a prediction.
+       */
+      call_group?: (1 | 2 | 3 | 4) | null;
       /** Company Size Band */
       company_size_band: string | null;
       /** Currency */
@@ -3399,6 +3412,24 @@ export interface components {
        * Format: uuid
        */
       task_id: string;
+    };
+    /**
+     * ListGroup
+     * @description One heading of ``sort=call_order``: the matching accounts on every page, not on one.
+     */
+    ListGroup: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Call Group
+       * @description 1 to 4 within attention, else null.
+       */
+      call_group: (1 | 2 | 3 | 4) | null;
+      /**
+       * Level
+       * @description null for the accounts that are not assessed.
+       */
+      level: ('attention' | 'watch' | 'no_signals') | null;
     };
     /** MappingReport */
     MappingReport: {
@@ -6699,7 +6730,7 @@ export interface operations {
         segment?: string | null;
         renewal_within_days?: number | null;
         q?: string | null;
-        sort?: 'priority' | 'renewal_asc' | 'mrr_desc';
+        sort?: 'priority' | 'renewal_asc' | 'mrr_desc' | 'call_order';
         page?: number;
         page_size?: number;
       };

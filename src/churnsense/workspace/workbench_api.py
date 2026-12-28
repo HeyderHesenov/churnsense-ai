@@ -108,6 +108,9 @@ def portfolio_summary(
 @routes.get(
     ACCOUNTS_PATH,
     response_model=out.AccountPage,
+    # ``call_group`` and ``groups`` are left out, not null, where the order has none. Every
+    # other field is set where the answer is made, or it would be left out too.
+    response_model_exclude_unset=True,
     responses=_ERRORS,
     dependencies=[Depends(_known_parameters(LIST_SCALARS, LIST_REPEATABLE))],
 )
@@ -131,9 +134,12 @@ def accounts(
 
     ``priority`` (the default) orders by level, then the nearest renewal, then the
     account ID; ``renewal_asc`` by the nearest renewal; ``mrr_desc`` by MRR, and only
-    within one ``currency``. ``renewal_within_days`` keeps assessed accounts renewing
-    within that many days. ``q`` searches the account ID and name. A page past the
-    end is the last page.
+    within one ``currency``. ``call_order`` is an order of work: the levels as in
+    ``priority``, and within attention the renewals with another signal, then the late
+    payments, then the other renewals, then the rest; each row gives its
+    ``call_group`` and ``groups`` counts every heading over the whole filtered list.
+    ``renewal_within_days`` keeps assessed accounts renewing within that many days.
+    ``q`` searches the account ID and name. A page past the end is the last page.
     """
     filters = workbench.Filters(
         level=workbench.level_filter(level or ()),
