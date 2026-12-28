@@ -91,7 +91,10 @@ function place(signal: AbortSignal | undefined): Promise<() => void> {
 }
 
 /** ``send`` once a place is free, the place held until its answer is in. */
-async function inTurn<T>(send: () => Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+export async function inTurn<T>(
+  send: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
   const release = await place(signal);
   try {
     return await send();

@@ -21,6 +21,7 @@ import { useAccount, type AccountDetail, type Assessment, type Indicator } from 
 import { AccountTasks } from '../workflow/AccountTasks';
 import { CANCELLATION_REASON, SECTION, STATUS_LABEL } from '../copy';
 import { COPY } from '../profile';
+import { PUBLIC_PARTS } from '../public/parts';
 import { amount, count, longDate, shortDate } from '../format';
 import { ApiText, DatasetBanner, LevelBadge, Notes, SyntheticNote } from '../parts';
 import styles from '../V2.module.css';
@@ -130,6 +131,7 @@ function Frame({
         <h2 id={TITLE_ID} tabIndex={-1} className="sr">
           {t('Account')}
         </h2>
+        {PUBLIC_PARTS?.OpeningNotice && <PUBLIC_PARTS.OpeningNotice />}
         {children}
       </Page>
     </>

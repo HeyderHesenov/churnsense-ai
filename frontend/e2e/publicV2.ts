@@ -5,6 +5,7 @@
  */
 import { expect, type BrowserContext, type Cookie, type Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { press, readEnded } from './fixtures';
 
 /** The anonymous session's cookie (src/churnsense/workspace/public_sessions.py). */
@@ -61,6 +62,11 @@ export function count(sent: readonly Sent[], method: string, path: string | RegE
   ).length;
 }
 
+/** V2.5, release 1: reading opens no workspace, and the first change does. */
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
+/** What a page of that release sends with a read before there is a workspace. */
+export const READING: Record<string, string> = OPEN ? { 'X-ChurnSense-Workspace': 'shared' } : {};
+
 export const SESSION = '/api/v2/session';
 export const STATUS = '/api/v2/workflow/status';
 export const W = '/api/v2/workflow';
@@ -90,16 +96,26 @@ export type Schemas = components['schemas'];
 
 /**
  * ``path``'s answer, asked by the page itself: with its visitor's session. A read comes after
- * the page's own read of the same, if one is under way.
+ * the page's own read of the same, if one is under way. A change, like the page's own first
+ * one, opens the workspace if there is none, and tells the page as another tab would.
  */
 export async function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
   if (body === undefined) await readEnded(page, path);
   return page.evaluate(
-    async ([path, body]) => {
+    async ([path, body, reading, session]) => {
+      if (body !== undefined && Object.keys(reading).length > 0) {
+        const opened = await fetch(session, { method: 'POST' });
+        if (!opened.ok) throw new Error(`${String(opened.status)} for ${session}`);
+        if (((await opened.json()) as { created: boolean }).created) {
+          const tabs = new BroadcastChannel('churnsense:workspace');
+          tabs.postMessage('opened');
+          tabs.close();
+        }
+      }
       const answer = await fetch(
         path,
         body === undefined
-          ? {}
+          ? { headers: reading }
           : {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
@@ -109,7 +125,7 @@ export async function ask<T>(page: Page, path: string, body?: unknown): Promise<
       if (!answer.ok) throw new Error(`${String(answer.status)} for ${path}`);
       return (await answer.json()) as unknown;
     },
-    [path, body] as const,
+    [path, body, READING, SESSION] as const,
   ) as Promise<T>;
 }
 

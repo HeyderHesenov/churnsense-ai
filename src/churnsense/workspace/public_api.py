@@ -25,6 +25,18 @@ cancellation: the lease lasts until the thread's calls into the workspace are ov
 only until the request is (``public_sessions._Held``). A request with no usable session
 gets 401 and touches no workspace; nothing in a request selects one.
 
+**Reading without a workspace.** A read that says ``X-ChurnSense-Workspace: shared`` and
+carries no session cookie is answered from the one read-only copy of the starting scenario
+(``Sessions.read_shared``); the status says so (``workspace``). Only a page that knows the
+copy asks for it: without the header a request with no session gets its 401 as ever, so a
+page that does not know the copy can never show it to somebody whose own work has just
+expired. A cookie always wins: it is answered by its own workspace or refused, never by the
+copy. A page that shows the copy opens the session, by the same header, before its first
+change: a visitor whose session has ended is told so (401) instead of being given another,
+and one with a live session, opened in another tab, is told that (``created`` is false). A
+change that itself carries the header is never made: 401 without a session, and otherwise 409
+``workspace_opened``, since the page shows something else than what it would change.
+
 **The Workbench reads.** ``GET /api/v2/portfolio/summary``, ``/api/v2/accounts`` and
 ``/api/v2/accounts/{account_id}`` (``churnsense.workspace.workbench_api.routes``), behind
 the gate on every request and nothing else: each generates the documented synthetic book
@@ -46,8 +58,8 @@ Without a running registry every route here answers 503 ``storage_unavailable``.
 
 Refusals are ``ErrorResponse`` bodies with stable codes: ``session_required``,
 ``session_invalid``, ``session_expired`` (401), ``rate_limited`` (429),
-``workspace_busy`` (409), ``session_capacity_exceeded``, ``db_capacity_exceeded``,
-``storage_unavailable`` (503) and ``workspace_full`` (507).
+``workspace_busy``, ``workspace_opened`` (409), ``session_capacity_exceeded``,
+``db_capacity_exceeded``, ``storage_unavailable`` (503) and ``workspace_full`` (507).
 """
 
 from __future__ import annotations
@@ -71,6 +83,7 @@ from churnsense.workspace.public_sessions import (
     PublicError,
     Sessions,
     storage_unavailable,
+    workspace_opened,
 )
 from churnsense.workspace.workflow import WorkflowError
 from churnsense.workspace.workflow_store import StorageBusy, StorageFull, StoreError
@@ -79,6 +92,9 @@ logger = logging.getLogger(__name__)
 
 PREFIX: Final = "/api/v2"
 SESSION_PATH: Final = f"{PREFIX}/session"
+#: How a page says that it reads, or shows, the shared copy: this header with this value.
+SHARED_HEADER: Final = "x-churnsense-workspace"
+SHARED: Final = "shared"
 #: ``app.state`` attributes: the factory ``install`` registers, and the running registry.
 _FACTORY: Final = "public_v2_sessions_factory"
 _RUNNING: Final = "public_v2_sessions"
@@ -125,9 +141,14 @@ session_router = APIRouter(
     responses={201: {"model": PublicSession}, **_SESSION_ERRORS},
 )
 async def open_session(request: Request, response: Response) -> PublicSession:
-    """Keep the caller's session (200), or start a new one with its own workspace (201)."""
-    sessions = _sessions(request)
-    opened = await sessions.open(request.cookies.get(COOKIE), _client(request))
+    """Keep the caller's session (200), or start a new one with its own workspace (201).
+
+    A page that shows the shared copy says so by its header, and is not given a new session in
+    place of one that has ended: that is refused (401), for the visitor to be told."""
+    sessions, token = _sessions(request), request.cookies.get(COOKIE)
+    if _shared(request) and token is not None:
+        sessions.check(token)
+    opened = await sessions.open(token, _client(request))
     if opened.token is not None:
         response.status_code = 201
         response.set_cookie(
@@ -159,11 +180,24 @@ async def close_session(request: Request) -> Response:
 # --- the workflow, on the caller's own workspace ------------------------------------------------
 
 
+def _shared(request: Request) -> bool:
+    """Whether the page says that it reads, or shows, the shared copy."""
+    return request.headers.get(SHARED_HEADER) == SHARED
+
+
 async def _lease(request: Request) -> AsyncIterator[None]:
-    """Hold the caller's workspace for the route's work, and bind its service to the request:
-    the service as the lease hands it out, every call into it counted until the call returns."""
+    """Hold the caller's workspace - or, for a read that asks for it and has no session, the
+    shared copy - for the route's work, and bind its service to the request: the service as the
+    lease hands it out, every call into it counted until the call returns."""
+    sessions, token = _sessions(request), request.cookies.get(COOKIE)
     write = request.method not in middleware.SAFE_METHODS
-    async with _sessions(request).lease(request.cookies.get(COOKIE), write=write) as service:
+    shared = _shared(request)
+    if shared and write:
+        sessions.check(token)
+        raise workspace_opened()
+    reading = shared and token is None
+    held = sessions.read_shared() if reading else sessions.lease(token, write=write)
+    async with held as service:
         workflow_api.bind(request, lambda: service)
         yield
 
@@ -295,6 +329,8 @@ __all__ = [
     "QUERY_PATHS",
     "QUERY_PREFIXES",
     "SESSION_PATH",
+    "SHARED",
+    "SHARED_HEADER",
     "PublicError",
     "PublicSession",
     "install",

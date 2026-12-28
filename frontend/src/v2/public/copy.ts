@@ -4,12 +4,15 @@
  * and what was not saved, and never more than the server's code says.
  */
 
+import { releaseOpen } from '../../app/releases';
+
 /** The refusals of the public demo's session layer, by status and stable ``error`` code. */
 export const PUBLIC_REFUSALS = {
   session_required: 401,
   session_invalid: 401,
   session_expired: 401,
   workspace_busy: 409,
+  workspace_opened: 409,
   rate_limited: 429,
   session_capacity_exceeded: 503,
   db_capacity_exceeded: 503,
@@ -18,6 +21,12 @@ export const PUBLIC_REFUSALS = {
 } as const;
 
 export type PublicRefusal = keyof typeof PUBLIC_REFUSALS;
+
+/** V2.5, release 1: a workspace that is gone, however it went. A new one is the visitor's to start. */
+const ENDED = {
+  title: 'Your demo session has expired.',
+  body: 'What you planned and wrote in it is gone and cannot be restored.',
+};
 
 export const PROBLEM: Readonly<Record<PublicRefusal, { title: string; body: string }>> = {
   session_required: {
@@ -35,6 +44,10 @@ export const PROBLEM: Readonly<Record<PublicRefusal, { title: string; body: stri
   workspace_busy: {
     title: 'Your workspace is busy.',
     body: 'Another request is using this workspace right now. Wait a moment, then try again.',
+  },
+  workspace_opened: {
+    title: 'Your demo workspace is already open.',
+    body: 'It was opened in another tab, and this page now shows it. Nothing was changed: look again, then try again.',
   },
   rate_limited: {
     title: 'Too many requests.',
@@ -56,6 +69,11 @@ export const PROBLEM: Readonly<Record<PublicRefusal, { title: string; body: stri
     title: 'Your demo workspace is full.',
     body: 'This temporary workspace has reached its size limit, so the change was not saved. Start a new demo session to begin again with an empty workspace.',
   },
+  ...(releaseOpen(1) && {
+    session_required: ENDED,
+    session_invalid: ENDED,
+    session_expired: ENDED,
+  }),
 };
 
 export const SESSION_COPY = {
@@ -72,6 +90,11 @@ export const SESSION_COPY = {
   tasksBody:
     'This account’s retention tasks are kept in the workspace of your anonymous demo session. Showing them starts a session, if none is open yet.',
   tasksShow: 'Show retention tasks',
+  /** V2.5, release 1 (``Workspace``): reading opens no workspace, the first change does. */
+  tasksReading:
+    'This account’s retention tasks. Looking at them opens nothing: the first change opens a demo workspace of your own.',
+  firstPlan: 'The first plan opens a demo workspace of your own.',
+  toldAbove: 'Nothing was saved. The notice at the top of the page says why.',
   reviewer: 'Demo reviewer',
 } as const;
 

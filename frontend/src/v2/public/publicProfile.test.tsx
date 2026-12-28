@@ -11,7 +11,7 @@ import { http, HttpResponse } from 'msw/http';
 import { overviewApi } from '../../test/overviewApi';
 import { renderAt } from '../../test/render';
 import { recordRequests, server } from '../../test/server';
-import { workflowApi, W } from '../test/workflowApi';
+import { fx, workflowApi, W } from '../test/workflowApi';
 import { accountDetail, summary, SUMMARY, v2Answer } from '../test/v2Api';
 
 const PUBLIC = 'VITE_CHURNSENSE_V2_PUBLIC';
@@ -266,7 +266,10 @@ describe('a new session', () => {
     async (r) => {
       vi.stubEnv('VITE_CHURNSENSE_V25_RELEASES', r);
       const calls: string[] = [];
-      server.use(...sessionApi(calls), ...workflowApi());
+      const data = fx();
+      // Release 1 offers a new session only to a visitor who has one (``public/workspace``).
+      Object.assign(data.status, { mode: 'public_demo', workspace: 'own' });
+      server.use(...sessionApi(calls), ...workflowApi([], data));
       const { App } = await publicBuild();
       renderAt(<App />, '/v2/actions');
       await screen.findByRole('table', { name: 'Retention tasks' });

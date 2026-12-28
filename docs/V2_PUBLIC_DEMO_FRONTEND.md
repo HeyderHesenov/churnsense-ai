@@ -137,6 +137,34 @@ account's page the tasks are shown, and a session asked for, only when the visit
   workspace and lets four more wait; past that it answers 409 `workspace_busy` at once.
   The pages read several things together, so the rest wait in the browser instead.
 
+### With release 1 open: reading opens no workspace
+
+`src/v2/public/workspace.ts` takes the place of the bootstrap and the recovery above:
+
+- **A read** without a session carries the header `X-ChurnSense-Workspace: shared` and is
+  answered from one read-only copy of the starting scenario, the same for everybody
+  (`workflow_store.SharedCopy`: bytes in the server's memory, opened `query_only`). No session
+  is made and no cookie is set. The status names whose workspace was read (`workspace`: `own`
+  or `shared`). Without the header the same request is refused (401 `session_required`), so
+  a page that does not know the copy never shows it.
+- **The first change** sends `POST /api/v2/session` and is then made in that workspace. It
+  starts as the copy, with the same IDs, so the page stays as it is. Until then Actions says
+  "The first plan opens a demo workspace of your own.", where "Start a new demo session" will
+  be.
+- **No room**: the change is not made, the reason stands at the top of the page, and what was
+  read and typed stays.
+- **An ended workspace says so**, on a read, a change and a reload, and is followed by a new one
+  only from the visitor's button. The cookie goes with its four hours, so the browser keeps one
+  mark, `churnsense:workspace`, that there was one: no task, no date. A browser that stores
+  nothing cannot tell this once the cookie is gone and the page is loaded again: it shows the
+  copy, as to a new visitor. The same holds for a workspace opened by a page built before the
+  release was open, which leaves no mark: the four hours around the release.
+- **Two tabs** tell each other of a new workspace. A change is never sent from a page that
+  still shows something else (409 `workspace_opened`): the page reads again first. What the
+  server refuses of that reading, because both tabs read at once (409 `workspace_busy`), is
+  asked for again up to four times, a second apart; until all of it is answered the page is not
+  changed.
+
 ## Refusals
 
 Told in the page's own words, never the server's text (`src/v2/public/copy.ts`,

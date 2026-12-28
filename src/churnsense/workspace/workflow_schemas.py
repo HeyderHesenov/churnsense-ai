@@ -151,6 +151,11 @@ class PublicWorkflowStatus(_Model):
         description="Each demo session has a workspace of its own, which no other session "
         "can read or change; it is not a tenant, an account or an organization."
     )
+    workspace: Literal["own", "shared"] = Field(
+        description="own: the workspace of the caller's session. shared: the one read-only copy "
+        "of the starting scenario, given to a caller without a session, and only when the "
+        "request asks for it. A change needs a session, whose workspace starts as that copy."
+    )
     principal: DemoPerson
     assignees: tuple[DemoPerson, ...]
     clock: DemoClock

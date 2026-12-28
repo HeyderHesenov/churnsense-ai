@@ -357,6 +357,32 @@ export const PUBLIC_MESSAGES: Messages = {
     'Hazırda bu iş sahəsindən başqa sorğu istifadə edir. Bir az gözləyin, sonra yenidən cəhd edin.',
     'Сейчас эту рабочую область использует другой запрос. Подождите немного и повторите попытку.',
   ],
+  'What you planned and wrote in it is gone and cannot be restored.': [
+    'Orada planladıqlarınız və yazdıqlarınız silinib, onları bərpa etmək mümkün deyil.',
+    'Всё, что вы в ней запланировали и записали, удалено, восстановить это нельзя.',
+  ],
+  'Your demo workspace is already open.': [
+    'Demo iş sahəniz artıq açıqdır.',
+    'Ваша демо-область уже открыта.',
+  ],
+  'It was opened in another tab, and this page now shows it. Nothing was changed: look again, then try again.':
+    [
+      'O, başqa vərəqdə açılıb və bu səhifə indi onu göstərir. Heç nə dəyişdirilmədi: yenidən baxın, sonra təkrar cəhd edin.',
+      'Она открыта в другой вкладке, и эта страница теперь показывает её. Ничего не изменено: посмотрите ещё раз и повторите попытку.',
+    ],
+  'The first plan opens a demo workspace of your own.': [
+    'İlk plan sizin üçün ayrıca demo iş sahəsi açır.',
+    'Первый план откроет для вас отдельную демо-область.',
+  ],
+  'Nothing was saved. The notice at the top of the page says why.': [
+    'Heç nə saxlanılmadı. Səbəbi səhifənin yuxarısındakı bildirişdə yazılıb.',
+    'Ничего не сохранено. Причина указана в сообщении вверху страницы.',
+  ],
+  'This account’s retention tasks. Looking at them opens nothing: the first change opens a demo workspace of your own.':
+    [
+      'Bu hesabın saxlama tapşırıqları. Onlara baxmaq heç nə açmır: ilk dəyişiklik sizin üçün ayrıca demo iş sahəsi açır.',
+      'Задачи удержания этого аккаунта. Просмотр ничего не открывает: первое изменение откроет для вас отдельную демо-область.',
+    ],
   'Too many requests.': ['Çox sayda sorğu.', 'Слишком много запросов.'],
   'You have made too many requests in a short time. Wait before trying again.': [
     'Qısa müddətdə çox sayda sorğu göndərmisiniz. Yenidən cəhd etməzdən əvvəl gözləyin.',
