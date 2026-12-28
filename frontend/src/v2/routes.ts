@@ -81,7 +81,9 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'One account’s evidence',
     group: 'Synthetic demo',
     icon: 'customer',
-    page: lazy(() => import('./pages/AccountPage')),
+    page: lazy(() =>
+      releaseOpen(1) ? import('./pages/account/AccountRulesPage') : import('./pages/AccountPage'),
+    ),
     under: '/v2/accounts',
   },
   {
