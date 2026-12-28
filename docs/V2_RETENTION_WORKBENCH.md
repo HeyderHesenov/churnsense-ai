@@ -156,6 +156,8 @@ This endpoint takes no parameters. It returns:
 - `currencies`, as described under Money;
 - `renewals`: assessed accounts renewing in 0–30 and in 31–60 days;
 - `methodology`: the method, its version and every rule in words;
+- `rule_counts` (optional): how many assessed accounts each rule marks, attention and
+  watch together. An account under two rules is in both counts, so they are never added;
 - `definitions` and `notes`.
 
 ### `GET /api/v2/accounts`

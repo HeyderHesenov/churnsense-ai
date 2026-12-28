@@ -7133,6 +7133,21 @@
             "title": "Renewals",
             "type": "array"
           },
+          "rule_counts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RuleCount"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Assessed accounts each rule marks, one entry per rule, zero included. An account under several rules is counted once in each, so the counts are never added.",
+            "title": "Rule Counts"
+          },
           "total_accounts": {
             "title": "Total Accounts",
             "type": "integer"
@@ -8094,6 +8109,34 @@
           "message"
         ],
         "title": "RowIssue",
+        "type": "object"
+      },
+      "RuleCount": {
+        "additionalProperties": false,
+        "description": "How many assessed accounts one rule marks, attention and watch together.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "code": {
+            "enum": [
+              "payment_past_due",
+              "renewal_due",
+              "inactivity",
+              "sessions_decline",
+              "key_actions_decline",
+              "low_active_user_coverage"
+            ],
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "accounts"
+        ],
+        "title": "RuleCount",
         "type": "object"
       },
       "RuleDescription": {

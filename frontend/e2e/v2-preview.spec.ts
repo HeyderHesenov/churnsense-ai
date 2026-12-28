@@ -104,8 +104,10 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
   await settled(page);
   const banner = page.getByRole('note', { name: 'About this data' });
   await expect(banner).toContainText('Synthetic demo data');
-  await expect(banner).toContainText('Snapshot October 31, 2026');
-  await expect(page.getByText(/not a forecast of lost revenue/)).toBeVisible();
+  await expect(banner).toContainText(OPEN ? 'October 31, 2026' : 'Snapshot October 31, 2026');
+  await expect(
+    page.getByText(OPEN ? /It is not lost revenue/ : /not a forecast of lost revenue/),
+  ).toBeVisible();
   expect(await axe(page), 'portfolio').toEqual([]);
 
   // --- the accounts, filtered from the portfolio --------------------------------------

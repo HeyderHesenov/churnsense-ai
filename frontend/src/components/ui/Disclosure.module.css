@@ -64,3 +64,39 @@
 :global([data-look='v25']) .body {
   padding: 0 0 8px;
 }
+
+/* --- a row of a list: the summary as wide as the panel, a chevron at its end --- */
+.rowSummary {
+  position: relative;
+  display: block;
+  padding: 0 64px 0 24px;
+  color: var(--ink);
+  list-style: none;
+  cursor: pointer;
+}
+.rowSummary::-webkit-details-marker {
+  display: none;
+}
+.rowSummary:hover {
+  background: var(--row-hover);
+}
+/* Inside its panel, at whose edges it stands. */
+.rowSummary:focus-visible {
+  outline-offset: -3px;
+}
+.chevron {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+  color: var(--link);
+  transition: transform 0.15s ease;
+}
+.row[open] > .rowSummary .chevron {
+  transform: rotate(180deg);
+}
+.rowBody {
+  padding: 0 24px 16px;
+  font-size: var(--type-14);
+  line-height: 1.5;
+  color: var(--ink-2);
+}

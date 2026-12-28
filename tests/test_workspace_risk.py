@@ -495,6 +495,41 @@ def test_the_summary_matches_the_hand_worked_fixture():
     assert not any("mrr" in key for key in summary if key != "currencies")
 
 
+def test_the_rule_counts_of_a_hand_worked_book():
+    """Attention and watch count alike, an account once for each rule, and only if assessed."""
+    soon, later = AS_OF + timedelta(days=10), AS_OF + timedelta(days=45)
+    entries = [
+        # Past due, renewing soon and silent: three rules, one account.
+        _entry(
+            "DEMO-ACC-900001",
+            "USD",
+            "1",
+            status="past_due",
+            renewal_date=soon,
+            last_activity_at=AS_OF - timedelta(days=40),
+        ),
+        _entry("DEMO-ACC-900002", "EUR", "1", renewal_date=later),  # watch
+        _entry("DEMO-ACC-900003", "USD", "1", last_activity_at=AS_OF - timedelta(days=20)),
+        _entry("DEMO-ACC-900004", "GBP", "1"),  # no signals
+        # Not assessed, whatever its renewal says.
+        _entry("DEMO-ACC-900005", "USD", "0", status="paused", renewal_date=soon),
+    ]
+    book = workbench.Book(
+        dataset=workbench.dataset_info(),
+        entries=tuple(workbench.Entry(s, a) for s, a in entries),
+    )
+    counts = workbench.portfolio_summary(book).rule_counts
+    assert counts is not None
+    assert [(c.code, c.accounts) for c in counts] == [
+        ("payment_past_due", 1),
+        ("renewal_due", 2),
+        ("inactivity", 2),
+        ("sessions_decline", 0),
+        ("key_actions_decline", 0),
+        ("low_active_user_coverage", 0),
+    ]
+
+
 _MONEY_MODULES = (portfolio, risk, synthetic, workbench)
 
 

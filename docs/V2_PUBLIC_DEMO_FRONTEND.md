@@ -60,6 +60,13 @@ page, with focus on it, and Back finds the place that was left. The page about t
 work is kept, and names the data as the API does. The local preview has the same menu; there `/`
 stays the overview and `/v2` its own home.
 
+**Portfolio** has a page of its own (`src/v2/pages/portfolio/`): how many paying accounts the
+rules see a signal in, one dot for each account by level, what each currency pays, the renewals
+inside the rule's windows, and the six rules with the number of accounts each marks
+(`rule_counts` of `GET /api/v2/portfolio/summary`; without that field the page shows no count and
+no bar). The currency chosen at the top (`?currency=`) changes the top alone. No two currencies
+are ever added; the one share on the page is a currency's own exposed MRR over its own active MRR.
+
 **Actions** is in the order of the work (`src/v2/pages/actions/`). The open
 tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after
 them, on demand. The API orders by due date whatever the status, so the page asks for the two

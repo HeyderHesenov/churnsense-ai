@@ -57,7 +57,11 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'Signals and MRR by currency',
     group: 'Synthetic demo',
     icon: 'performance',
-    page: lazy(() => import('./pages/PortfolioPage')),
+    page: lazy(() =>
+      releaseOpen(1)
+        ? import('./pages/portfolio/PortfolioRulesPage')
+        : import('./pages/PortfolioPage'),
+    ),
   },
   {
     path: '/v2/accounts',

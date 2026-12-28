@@ -345,6 +345,8 @@ def portfolio_summary(book: Book) -> out.PortfolioSummary:
     )
     # Only an assessed account has a days_to_renewal (risk.days_to_renewal).
     renewing = [e.days_to_renewal for e in entries]
+    # A rule marks an account at most once, as attention or as watch (risk.assess).
+    marked = Counter(i.code for e in entries for i in e.assessment.indicators)
     return out.PortfolioSummary(
         dataset=book.dataset,
         total_accounts=len(entries),
@@ -398,6 +400,7 @@ def portfolio_summary(book: Book) -> out.PortfolioSummary:
             "currency": portfolio.CURRENCY_DEFINITION,
         },
         notes=[NOTE_SYNTHETIC, NOTE_NOT_ASSESSED, NOTE_STATELESS],
+        rule_counts=[out.RuleCount(code=c, accounts=marked[c]) for c in rules.describe()],
     )
 
 

@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { cx } from '../../lib/style';
+import { icons } from '../icons';
 import styles from './Disclosure.module.css';
 
 interface DisclosureProps {
@@ -14,17 +15,29 @@ interface DisclosureProps {
   children: ReactNode;
   /** Open when first shown. */
   defaultOpen?: boolean;
+  /** A row of a list, as wide as its panel, with a chevron at its end instead of the sign. */
+  row?: boolean;
   className?: string | undefined;
 }
 
-export function Disclosure({ summary, children, defaultOpen = false, className }: DisclosureProps) {
+export function Disclosure({
+  summary,
+  children,
+  defaultOpen = false,
+  row = false,
+  className,
+}: DisclosureProps) {
   return (
-    <details className={cx(styles.disclosure, className)} open={defaultOpen || undefined}>
-      <summary className={styles.summary}>
-        <span className={styles.marker} aria-hidden="true" />
+    <details
+      className={cx(row ? styles.row : styles.disclosure, className)}
+      open={defaultOpen || undefined}
+    >
+      <summary className={row ? styles.rowSummary : styles.summary}>
+        {!row && <span className={styles.marker} aria-hidden="true" />}
         {summary}
+        {row && <icons.chevronDown size={16} className={styles.chevron} />}
       </summary>
-      <div className={styles.body}>{children}</div>
+      <div className={row ? styles.rowBody : styles.body}>{children}</div>
     </details>
   );
 }
