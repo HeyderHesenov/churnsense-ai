@@ -8,12 +8,17 @@
  * therefore reach the public parts only through ``PUBLIC_PARTS``: in the local build it is
  * ``null`` and nothing below is bundled.
  */
+import { releaseOpen } from '../../app/releases';
 import { V2_PUBLIC } from '../flag';
 import { COPY } from '../profile';
 import { About } from './About';
 import { PUBLIC_ABOUT, SESSION_COPY } from './copy';
+import { firstPlan, OpeningNotice, RefusalText, WorkspaceProblem, WorkspaceSlot } from './Notice';
 import { NewSessionButton, PublicRefusalText, publicRefusalOf, SessionProblem } from './Problem';
 import { PublicSessionScope } from './Scope';
+
+/** V2.5, release 1: reading opens no workspace, so the pages say when there is one. */
+const reading = releaseOpen(1);
 
 export const PUBLIC_PARTS = V2_PUBLIC
   ? {
@@ -23,15 +28,16 @@ export const PUBLIC_PARTS = V2_PUBLIC
       accountTasks: {
         title: SESSION_COPY.tasksTitle,
         subtitle: COPY.accountTasksSubtitle,
-        body: SESSION_COPY.tasksBody,
+        body: reading ? SESSION_COPY.tasksReading : SESSION_COPY.tasksBody,
         show: SESSION_COPY.tasksShow,
       },
       NewSessionButton,
-      PublicRefusalText,
+      PublicRefusalText: reading ? RefusalText : PublicRefusalText,
       publicRefusalOf,
       /** The one principal's name in the public demo, told by its role (``personName``). */
       reviewer: SESSION_COPY.reviewer,
-      SessionProblem,
+      SessionProblem: reading ? WorkspaceProblem : SessionProblem,
       SessionScope: PublicSessionScope,
+      ...(reading && { firstPlan, OpeningNotice, WorkspaceSlot }),
     }
   : null;

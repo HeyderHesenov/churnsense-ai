@@ -70,6 +70,15 @@ retired nor removed, no other request enters it, and the slot it uses stays take
 ``stop`` refuses new leases and waits for those held to end (``drain_seconds`` at most)
 before it removes anything; a workspace still held then is left in place, never removed.
 
+**Reading needs no session** (``read_shared``). A request that says it reads the shared copy
+and carries no cookie is answered from one read-only copy of the starting scenario
+(``workflow_store.SharedCopy``): bytes in this process's memory, made once, the same for
+everybody, holding nothing any visitor did. It is no session and no workspace: it has no
+folder, counts against no capacity, is never swept, and takes none of the places above.
+Readers wait for places of their own (``shared_slots``, ``max_shared_waiters``), never for
+one another's lock, so none gets 409. A cookie - live, expired, revoked or unknown - always
+means the visitor had a workspace, and is never answered from the copy: ``lease`` answers it.
+
 **One process.** The registry is in this process's memory, made and stopped with the
 application (``start``, ``stop``). The deployed command runs one worker
 (``Dockerfile``, checked by ``tests/test_deploy.py``); several workers or replicas would
@@ -102,7 +111,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from churnsense.config import RateLimit
 from churnsense.workspace.public_storage import StorageUnavailable, WorkspaceRoot, new_name
-from churnsense.workspace.workflow import WorkflowService
+from churnsense.workspace.workflow import WorkflowService, shared_scenario
 from churnsense.workspace.workflow_store import Store, StoreError, public_profile
 
 logger = logging.getLogger(__name__)
@@ -143,6 +152,9 @@ class Limits:
     db_slots: int = 4
     max_waiters_per_workspace: int = 4
     max_db_waiters: int = 32
+    shared_slots: int = 4
+    #: A page reads four things at once: room for 64 such pages beside each other.
+    max_shared_waiters: int = 256
     max_pages: int = 384
     creations: RateLimit = CREATIONS
     writes: RateLimit = WRITES
@@ -156,6 +168,8 @@ class Limits:
             self.db_slots,
             self.max_waiters_per_workspace,
             self.max_db_waiters,
+            self.shared_slots,
+            self.max_shared_waiters,
             self.max_pages,
         )
         if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 1 for n in counts):
@@ -206,6 +220,14 @@ def session_capacity(retry_after: int) -> PublicError:
         "session_capacity_exceeded",
         "The demo is at capacity. Try again in a few minutes.",
         retry_after,
+    )
+
+
+def workspace_opened() -> PublicError:
+    return PublicError(
+        409,
+        "workspace_opened",
+        "Your workspace was opened elsewhere since this page was read. Nothing was changed.",
     )
 
 
@@ -469,6 +491,11 @@ class Sessions:
         self._client_key = secrets.token_bytes(32)
         self._slots: asyncio.Semaphore | None = None
         self._slot_waiters = 0
+        #: The copy read without a session, once somebody has asked for it, and its places.
+        self._shared: WorkflowService | None = None
+        self._shared_lock: asyncio.Lock | None = None
+        self._shared_slots: asyncio.Semaphore | None = None
+        self._shared_waiters = 0
         self._reconciled = False
         self._reconcile_lock: asyncio.Lock | None = None
         self._sweeper: asyncio.Task[None] | None = None
@@ -487,6 +514,8 @@ class Sessions:
     async def start(self) -> None:
         """Make the loop-bound primitives, clean up after a restart, and start the sweeper."""
         self._slots = asyncio.Semaphore(self.limits.db_slots)
+        self._shared_lock = asyncio.Lock()
+        self._shared_slots = asyncio.Semaphore(self.limits.shared_slots)
         self._reconcile_lock = asyncio.Lock()
         self._released = asyncio.Event()
         with contextlib.suppress(PublicError):
@@ -802,6 +831,46 @@ class Sessions:
                     self._retire(session)
             if self._released is not None:
                 self._released.set()  # for a stop waiting on held leases
+
+    def check(self, token: str | None) -> None:
+        """Pass a usable session, or raise its precise refusal; nothing is renewed by it."""
+        with self._mutex:
+            self._authorised(token, self._clock())
+
+    @contextlib.asynccontextmanager
+    async def read_shared(self) -> AsyncIterator[WorkflowService]:
+        """The shared copy's service, for one request that reads: no session is asked for, made,
+        held or renewed. A place among its readers, waited for as a database slot is (503 past
+        the bounds), is kept until the route's thread is done, as a lease's is (``_Held``)."""
+        slots, lock = self._shared_slots, self._shared_lock
+        assert slots is not None and lock is not None, "start() was not called"
+        loop = asyncio.get_running_loop()
+        with self._mutex:
+            if self._closed:
+                raise storage_unavailable()
+            if slots.locked() and self._shared_waiters >= self.limits.max_shared_waiters:
+                raise db_capacity()
+            self._shared_waiters += 1
+        try:
+            async with asyncio.timeout(self.limits.lock_wait_seconds):
+                await slots.acquire()
+        except TimeoutError:
+            raise db_capacity() from None
+        finally:
+            with self._mutex:
+                self._shared_waiters -= 1
+        try:
+            async with lock:
+                if self._shared is None:
+                    profile = public_profile(self.limits.max_pages)
+                    self._shared = await _in_thread(functools.partial(shared_scenario, profile))
+            held = _Held(self._shared, loop)
+            try:
+                yield cast(WorkflowService, held)
+            finally:
+                await held.end()
+        finally:
+            slots.release()
 
     @contextlib.asynccontextmanager
     async def _slot(self, deadline: float) -> AsyncIterator[None]:

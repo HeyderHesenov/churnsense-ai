@@ -50,7 +50,14 @@ export function personName(person: DemoPerson): string {
 }
 
 /** Who acts and on which date; the date moves forward here, and only here. */
-export function WorkspaceBar({ status }: { status: WorkflowStatus }) {
+export function WorkspaceBar({
+  status,
+  line,
+}: {
+  status: WorkflowStatus;
+  /** In the public demo, what stands where the way to a new workspace will be. */
+  line?: string | undefined;
+}) {
   const advance = useAdvanceClock();
   const [days, setDays] = useState<(typeof STEPS)[number]>('7');
   const { clock, principal } = status;
@@ -79,7 +86,11 @@ export function WorkspaceBar({ status }: { status: WorkflowStatus }) {
         >
           {t('Move forward')}
         </Button>
-        {PUBLIC_PARTS && <PUBLIC_PARTS.NewSessionButton />}
+        {PUBLIC_PARTS?.WorkspaceSlot ? (
+          <PUBLIC_PARTS.WorkspaceSlot status={status} line={line} />
+        ) : (
+          PUBLIC_PARTS && <PUBLIC_PARTS.NewSessionButton />
+        )}
       </span>
       {advance.isError && (
         <span role="alert" className={f.barError}>

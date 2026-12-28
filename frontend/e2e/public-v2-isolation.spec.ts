@@ -8,7 +8,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, follow, press, settled, test } from './fixtures';
-import { count, recordApi, SESSION, sessionCookie, W, type Sent } from './publicV2';
+import { count, READING, recordApi, SESSION, sessionCookie, W, type Sent } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 
@@ -44,13 +44,16 @@ async function visitor(browser: Browser, baseURL: string | undefined): Promise<V
  * request can show it (a Playwright request's call log lists the headers it sent).
  */
 async function get(page: Page, path: string): Promise<{ status: number; body: unknown }> {
-  return page.evaluate(async (url) => {
-    const answer = await fetch(url, {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    });
-    return { status: answer.status, body: answer.ok ? ((await answer.json()) as unknown) : null };
-  }, path);
+  return page.evaluate(
+    async ([url, reading]) => {
+      const answer = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { ...reading, Accept: 'application/json' },
+      });
+      return { status: answer.status, body: answer.ok ? ((await answer.json()) as unknown) : null };
+    },
+    [path, READING] as const,
+  );
 }
 
 async function read<T>(v: Visitor, path: string): Promise<T> {
@@ -98,13 +101,10 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
   const a = await visitor(browser, baseURL);
   const b = await visitor(browser, baseURL);
   try {
-    // Two anonymous sessions, each made once.
-    expect(count(a.sent, 'POST', SESSION)).toBe(1);
-    expect(count(b.sent, 'POST', SESSION)).toBe(1);
-    const cookieA = await sessionCookie(a.context);
-    const cookieB = await sessionCookie(b.context);
-    expect(cookieA).not.toBeNull();
-    expect(cookieA?.same(cookieB)).toBe(false);
+    // Two anonymous sessions, each made once: by reading, or in release 1 by a first change.
+    const made = OPEN ? 0 : 1;
+    expect(count(a.sent, 'POST', SESSION)).toBe(made);
+    expect(count(b.sent, 'POST', SESSION)).toBe(made);
 
     // Both start from the same seeded scenario, on the same date.
     const start = await today(a);
@@ -125,11 +125,11 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
       .getByRole('listitem')
       .filter({ has: a.page.getByRole('button', { name: 'Propose a task' }) })
       .first();
-    const made = a.page.waitForResponse(
+    const proposal = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === `${W}/tasks` && r.request().method() === 'POST',
     );
     await press(offer.getByRole('button', { name: 'Propose a task' }));
-    const created = await made;
+    const created = await proposal;
     expect(created.status()).toBe(201);
     const newTask = ((await created.json()) as { task: { task_id: string } }).task.task_id;
     await expect(
@@ -148,6 +148,10 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await press(a.page.getByRole('button', { name: 'Move forward' }));
     await expect.poll(() => today(a)).not.toBe(start);
     const movedA = await today(a);
+
+    const cookieA = await sessionCookie(a.context);
+    expect(cookieA).not.toBeNull();
+    expect(count(b.sent, 'POST', SESSION)).toBe(made);
 
     // A's workspace holds all three changes ...
     expect(await taskIn(a, newTask)).toBe('proposed');
@@ -171,6 +175,9 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     const movedB = await today(b);
     expect(movedB).not.toBe(movedA);
     expect(await today(a)).toBe(movedA);
+    const cookieB = await sessionCookie(b.context);
+    expect(cookieB).not.toBeNull();
+    expect(cookieA?.same(cookieB)).toBe(false);
 
     // E: A starts a new demo session from the page, and confirms it. What A's browser holds
     // now is kept aside, unread, to show afterwards that its session opens nothing any more.

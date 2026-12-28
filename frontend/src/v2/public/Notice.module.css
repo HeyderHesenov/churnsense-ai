@@ -1,0 +1,50 @@
+/* A refusal of the demo's workspace, told in place of what cannot be shown or above it. */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 24px;
+  border-radius: var(--radius-16);
+  background: var(--raised);
+}
+.notice h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--type-22);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.notice p {
+  max-width: 680px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--type-14);
+  line-height: 1.5;
+}
+.on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 4px;
+}
+
+/* One place for the line and for the button that follows it: as tall as the taller of them,
+   so what is below stays where it is when one gives way to the other. */
+.slot {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+.slot > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.away {
+  visibility: hidden;
+}
+.line {
+  color: var(--muted);
+  font-size: var(--type-12);
+  line-height: 1.5;
+}

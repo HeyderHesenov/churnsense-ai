@@ -1,6 +1,7 @@
 /**
  * The public V2 demo's answers to its session layer's refusals, in the browser: a refused
- * session is started again once and the request sent again once, never in a loop; a busy
+ * session is started again once and the request sent again once, never in a loop - with V2.5
+ * release 1 it is told as ended, and nothing is started; a busy
  * workspace and a spent budget wait for ``Retry-After`` and for the visitor; no capacity
  * says that nothing was made or saved; a full workspace offers a new session and never
  * takes one by itself. Another 409 keeps its own words. Each in English, Azerbaijani and
@@ -12,9 +13,12 @@
  */
 import type { Page, Route } from '@playwright/test';
 import { expect, press, settled, test, timePasses, type Guard } from './fixtures';
+import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { rememberLanguage, type Lang } from './languages';
 import { count, recordApi, SESSION, STATUS, W } from './publicV2';
 
+/** V2.5, release 1: a read opens no session, and nothing starts another unasked. */
+const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 const CLOCK = `${W}/clock/advance`;
 /** Long past every wait a refusal asks for: what the page would send by itself is sent by then. */
 const MINUTE = 60_000;
@@ -50,6 +54,7 @@ test('F: a refused session is started again once, and the request is sent again 
   context,
   guard,
 }) => {
+  test.skip(OPEN, 'release 1 tells its end instead (public-v2-reading.spec.ts)');
   allowRefusals(guard);
   const sent = recordApi(page);
   await openActions(page);
@@ -73,9 +78,10 @@ test('F: a session refused again is shown, not retried in a loop', async ({ page
   await expect(alert).toBeVisible();
   // Nothing more is sent by itself.
   await timePasses(page, MINUTE);
-  expect(count(sent, 'GET', STATUS)).toBe(2);
-  expect(count(sent, 'POST', SESSION)).toBe(2);
-  await expect(alert.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  expect(count(sent, 'GET', STATUS)).toBe(OPEN ? 1 : 2);
+  expect(count(sent, 'POST', SESSION)).toBe(OPEN ? 0 : 2);
+  const on = OPEN ? 'Start a new demo session' : 'Try again';
+  await expect(alert.getByRole('button', { name: on })).toBeEnabled();
 });
 
 test('F: a busy workspace waits for Retry-After, then for the visitor', async ({ page, guard }) => {
@@ -129,12 +135,18 @@ test('F: no capacity: no workspace made, nothing saved, nothing retried', async 
   await page.route(session, refusing(503, 'session_capacity_exceeded', 30));
   await page.clock.install();
   await page.goto('/v2/actions');
+  // Reading needs no session in release 1: it is the first change that finds no room.
+  if (OPEN) {
+    await settled(page);
+    await press(page.getByRole('button', { name: 'Move forward' }));
+  }
   const alert = page.getByRole('alert').filter({ hasText: 'The demo is at capacity.' });
   await expect(alert).toContainText('no workspace was created and nothing was saved');
   await timePasses(page, MINUTE);
   expect(count(sent, 'POST', SESSION)).toBe(1);
-  // No workflow request is sent without a session.
-  expect(count(sent, 'GET', /^\/api\/v2\/workflow\//)).toBe(0);
+  // No workflow request is sent without a session, or no change is.
+  if (OPEN) expect(count(sent, 'POST', CLOCK)).toBe(0);
+  else expect(count(sent, 'GET', /^\/api\/v2\/workflow\//)).toBe(0);
   await page.unroute(session);
 
   // Storage unavailable: said as such.

@@ -894,6 +894,9 @@ class Store:
     the first one included (``StoreProfile``): the local preview's unless stated.
     """
 
+    #: Whether everybody reads this one (``SharedCopy``), or it is one workspace's own.
+    shared: bool = False
+
     def __init__(
         self, path: Path, *, now: Now = _utc_now, profile: StoreProfile = LOCAL_PROFILE
     ) -> None:
@@ -1035,6 +1038,59 @@ class Store:
                 raise
             connection.execute("PRAGMA foreign_keys = ON")
         return kept[0] if kept else None
+
+
+class SharedCopy(Store):
+    """One workspace that everybody reads and nobody can change: a database kept as bytes.
+
+    ``seed`` is written once, into a database in memory, and what is kept of it is its
+    serialized image: a ``bytes`` object, which nothing can change. Each connection opens a
+    copy of its own from that image, so readers share no file, no lock and no journal, never
+    wait for one another and cannot see one another. Writing is refused by SQLite itself: every
+    connection is ``query_only`` (read back, never assumed), so ``write`` and ``reset`` fail
+    here as ``StoreError``; and what got past that would change its own copy, which goes when
+    it closes. There is no folder and no file, so none counts, none is swept and none is left.
+    """
+
+    shared = True
+
+    def __init__(
+        self,
+        seed: Callable[[sqlite3.Connection], None],
+        *,
+        profile: StoreProfile,
+        now: Now = _utc_now,
+    ) -> None:
+        self.path = Path("no-file")  # nothing opens it: every way to a file is overridden
+        self.profile = profile
+        with _reported(), contextlib.closing(self._memory()) as connection:
+            connection.execute(f"PRAGMA page_size = {PUBLIC_PAGE_SIZE}")
+            connection.execute("PRAGMA foreign_keys = ON")
+            self._migrate(connection, now)
+            connection.execute("BEGIN IMMEDIATE")
+            seed(connection)
+            connection.execute("COMMIT")
+            self._image = connection.serialize()
+
+    @staticmethod
+    def _memory() -> sqlite3.Connection:
+        connection = sqlite3.connect(":memory:", isolation_level=None)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = self._memory()
+        try:
+            connection.deserialize(self._image)
+            _identify(connection)
+            connection.execute("PRAGMA temp_store = MEMORY")
+            connection.execute("PRAGMA query_only = ON")
+            if connection.execute("PRAGMA query_only").fetchone()[0] != 1:
+                raise StoreError("the shared copy did not take the setting query_only")
+        except BaseException:
+            connection.close()
+            raise
+        return connection
 
 
 def _bound(connection: sqlite3.Connection, max_pages: int) -> None:

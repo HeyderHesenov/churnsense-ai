@@ -85,8 +85,10 @@ from churnsense.workspace.workflow_store import (
     CLOCK_ORIGIN_KEY,
     SCHEMA_VERSION,
     SIMULATED_DATE_KEY,
+    SharedCopy,
     Store,
     StoreError,
+    StoreProfile,
 )
 
 SCENARIO_VERSION: Final = "workflow_scenario.v3"
@@ -523,6 +525,7 @@ class WorkflowService:
                     tenant_isolation="none",
                     workspace_isolation="per_session",
                     storage="ephemeral_session_sqlite",
+                    workspace="shared" if self.store.shared else "own",
                     notes=(NOTE_PUBLIC, NOTE_PUBLIC_CLOCK, NOTE_EVIDENCE),
                     **common,
                 )
@@ -2712,6 +2715,11 @@ def _seed_task(
         )
         WorkflowService._insert_event(connection, record)
     return last
+
+
+def shared_scenario(profile: StoreProfile) -> WorkflowService:
+    """The starting scenario as the one copy that visitors without a workspace read."""
+    return WorkflowService(SharedCopy(_seed_scenario, profile=profile))
 
 
 def scenario_summary() -> dict[str, object]:
