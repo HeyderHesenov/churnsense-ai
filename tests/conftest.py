@@ -22,6 +22,7 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -317,18 +318,73 @@ def dashboard_parts(clean_frame: pd.DataFrame, cfg: Config):
 
 
 @pytest.fixture(scope="session")
-def dashboard_predictor(dashboard_parts, cfg: Config, tmp_path_factory):
-    """A model trained on synthetic data, recording the data and split it was trained on."""
-    from churnsense.models.predict import load_predictor
-    from churnsense.models.train import save_artifact, train_all
+def training_run(dashboard_parts, cfg: Config):
+    """One whole training run on ``dashboard_parts``, for every file that only reads what it
+    produced. A test about training itself runs its own."""
+    from churnsense.models.train import train_all
 
     parts = dashboard_parts
     outcome = train_all(parts.X_train, parts.y_train, parts.X_val, parts.y_val, cfg=cfg)
+
+    def state() -> tuple:
+        # The fitted model itself, not its answers: a forest adds its trees up in whichever order
+        # the threads finish, so the last bit of the same model's answer may differ.
+        data = [_content(part) for part in (parts.X_train, parts.X_val, parts.X_test)]
+        data += [_content(part) for part in (parts.y_train, parts.y_val, parts.y_test)]
+        return joblib.hash(outcome), data
+
+    before = state()
+    yield outcome
+    assert state() == before, "a test changed the training run or the split that others read"
+
+
+@pytest.fixture(scope="session")
+def dashboard_predictor(training_run, dashboard_parts, cfg: Config, tmp_path_factory):
+    """A model trained on synthetic data, recording the data and split it was trained on."""
+    from churnsense.models.predict import load_predictor
+    from churnsense.models.train import save_artifact
+
     directory = tmp_path_factory.mktemp("dashboard_artifacts")
     save_artifact(
-        outcome, directory, cfg, data_sha256=SYNTHETIC_SHA256, split_digest=parts.digest()
+        training_run,
+        directory,
+        cfg,
+        data_sha256=SYNTHETIC_SHA256,
+        split_digest=dashboard_parts.digest(),
     )
     return load_predictor(directory)
+
+
+def _content(frame: pd.DataFrame | pd.Series) -> tuple:
+    """What a frame holds, to tell whether a test changed it."""
+    names = list(frame.columns) if isinstance(frame, pd.DataFrame) else [frame.name]
+    return names, pd.util.hash_pandas_object(frame).tolist()
+
+
+def _read_only(made) -> Iterator:
+    """Share ``made``, a book, for the session; fail if a test changed it on the way."""
+    before = _content(made.frame), _content(made.outcomes), list(made.train_index)
+    yield made
+    after = _content(made.frame), _content(made.outcomes), list(made.train_index)
+    assert after == before, "a test changed the book that others read"
+
+
+def serving(book, scored_by, frame: pd.DataFrame, data_sha256: str):
+    """A ``state.BOOK_LOADER`` that serves ``book`` itself to the model that scored it, and
+    scores ``frame`` for any other model.
+
+    Protecting a book's training tables is by far the suite's dearest computation, and
+    ``insights.breakdowns`` keeps them for as long as the book lives. A service that scored the
+    same customers into a new book would have the same tables worked out again.
+    """
+    from churnsense.book import score_book
+
+    def load(model):
+        if (model.meta, model.config) == (scored_by.meta, scored_by.config):
+            return book
+        return score_book(frame, data_sha256, model)
+
+    return load
 
 
 @pytest.fixture(scope="session")
@@ -336,7 +392,7 @@ def book(clean_frame: pd.DataFrame, dashboard_predictor):
     """The book the dashboard and the API build from the synthetic customers."""
     from churnsense.book import score_book
 
-    return score_book(clean_frame, SYNTHETIC_SHA256, dashboard_predictor)
+    yield from _read_only(score_book(clean_frame, SYNTHETIC_SHA256, dashboard_predictor))
 
 
 #: The larger synthetic dataset a public demo's sweep is built from (E8). Eighty validation
@@ -382,7 +438,7 @@ def public_predictor(public_parts, dashboard_predictor, tmp_path_factory):
 def public_book(public_frame: pd.DataFrame, public_predictor):
     from churnsense.book import score_book
 
-    return score_book(public_frame, PUBLIC_SHA256, public_predictor)
+    yield from _read_only(score_book(public_frame, PUBLIC_SHA256, public_predictor))
 
 
 class FixedDisclosureRule(ClassifierMixin, BaseEstimator):
@@ -468,7 +524,7 @@ def fixed_disclosure_predictor(public_parts, dashboard_predictor, tmp_path_facto
 def fixed_disclosure_book(public_frame: pd.DataFrame, fixed_disclosure_predictor):
     from churnsense.book import score_book
 
-    return score_book(public_frame, PUBLIC_SHA256, fixed_disclosure_predictor)
+    yield from _read_only(score_book(public_frame, PUBLIC_SHA256, fixed_disclosure_predictor))
 
 
 @pytest.fixture

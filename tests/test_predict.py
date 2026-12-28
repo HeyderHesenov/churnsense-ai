@@ -17,7 +17,6 @@ import pytest
 from churnsense.config import Config
 from churnsense.data import schema
 from churnsense.data.loader import features_and_target
-from churnsense.data.split import make_splits
 from churnsense.exceptions import ModelNotAvailableError, SchemaValidationError
 from churnsense.models.predict import (
     Predictor,
@@ -27,16 +26,13 @@ from churnsense.models.predict import (
     upload_rules,
     validate_upload,
 )
-from churnsense.models.train import save_artifact, train_all
+from churnsense.models.train import save_artifact
 
 
 @pytest.fixture(scope="module")
-def predictor(clean_frame, cfg: Config, tmp_path_factory) -> Predictor:
-    X, y = features_and_target(clean_frame, cfg)
-    splits = make_splits(X, y, cfg)
-    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, cfg=cfg)
+def predictor(training_run, cfg: Config, tmp_path_factory) -> Predictor:
     directory = tmp_path_factory.mktemp("artifacts")
-    save_artifact(outcome, directory, cfg)
+    save_artifact(training_run, directory, cfg)
     return load_predictor(directory)
 
 

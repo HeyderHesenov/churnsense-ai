@@ -6,8 +6,6 @@ import numpy as np
 import pytest
 
 from churnsense.config import Config
-from churnsense.data.loader import features_and_target
-from churnsense.data.split import make_splits
 from churnsense.exceptions import DataError
 from churnsense.explainability.shap_explain import (
     FeatureContribution,
@@ -17,7 +15,6 @@ from churnsense.explainability.shap_explain import (
     global_importance,
     narrate,
 )
-from churnsense.models.train import train_all
 from tests.conftest import pinned_split_digest, record_provenance
 
 #: Structural tests do not need the production budget: additivity holds for
@@ -26,11 +23,8 @@ FAST = 3
 
 
 @pytest.fixture(scope="module")
-def trained(clean_frame, cfg: Config):
-    X, y = features_and_target(clean_frame, cfg)
-    splits = make_splits(X, y, cfg)
-    outcome = train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, cfg=cfg)
-    return outcome, splits
+def trained(training_run, dashboard_parts):
+    return training_run, dashboard_parts
 
 
 def test_global_importance_ranks_every_raw_feature_once(trained):

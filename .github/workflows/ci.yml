@@ -71,6 +71,10 @@ jobs:
       - name: Test
         # No -q here: pyproject's addopts already has one, and -qq hides the summary.
         # -rs prints every skipped test with its reason, so a skip is read, not counted.
+        # Coverage counts lines through sys.monitoring, Python 3.12's own way and coverage's
+        # default from 3.14: the same lines as with its tracer, in less time.
+        env:
+          COVERAGE_CORE: sysmon
         run: pytest -rs --cov=churnsense --cov-report=term-missing
 
       - name: Smoke-test the training pipeline end to end

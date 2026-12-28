@@ -39,7 +39,7 @@ from churnsense.data import schema
 from churnsense.demo import build
 from churnsense.demo import customers as demo
 from churnsense.evaluation.disclosure import MIN_CELL
-from tests.conftest import PUBLIC_SHA256
+from tests.conftest import PUBLIC_SHA256, serving
 from tests.test_api_dashboard import _write_reports
 
 LOCAL = "http://localhost"
@@ -148,7 +148,9 @@ def frontend_dist(tmp_path_factory) -> Path:
 
 
 @pytest.fixture(scope="module")
-def service(artifacts, public_frame, frontend_dist) -> Iterator[tuple[TestClient, dict[str, dict]]]:
+def service(
+    artifacts, public_frame, public_book, public_predictor, frontend_dist
+) -> Iterator[tuple[TestClient, dict[str, dict]]]:
     """The running service in public mode, and what the dataset-backed one answered.
 
     The dataset-backed answers are taken first, from the same model and the
@@ -165,7 +167,9 @@ def service(artifacts, public_frame, frontend_dist) -> Iterator[tuple[TestClient
         patch.setattr(state, "REPORTS_DIR", reports)
         patch.setattr(state, "DEPLOYMENT", DATASET)
         patch.setattr(
-            state, "BOOK_LOADER", lambda model: score_book(public_frame, PUBLIC_SHA256, model)
+            state,
+            "BOOK_LOADER",
+            serving(public_book, public_predictor, public_frame, PUBLIC_SHA256),
         )
         state.reset()
         with TestClient(api_main.app, base_url=LOCAL, client=LOOPBACK) as client:
@@ -192,7 +196,11 @@ def dataset_answers(service) -> dict[str, dict]:
 
 @pytest.fixture
 def fixed_service(
-    service, fixed_artifacts, public_frame
+    service,
+    fixed_artifacts,
+    public_frame,
+    fixed_disclosure_book,
+    fixed_disclosure_predictor,
 ) -> Iterator[tuple[TestClient, dict[str, dict]]]:
     """``service`` on the fixed rule's artifacts for one test, then on the trained model's again."""
     from churnsense.api import state
@@ -205,7 +213,11 @@ def fixed_service(
         with pytest.MonkeyPatch.context() as dataset_backed:
             dataset_backed.setattr(state, "DEPLOYMENT", DATASET)
             dataset_backed.setattr(
-                state, "BOOK_LOADER", lambda model: score_book(public_frame, PUBLIC_SHA256, model)
+                state,
+                "BOOK_LOADER",
+                serving(
+                    fixed_disclosure_book, fixed_disclosure_predictor, public_frame, PUBLIC_SHA256
+                ),
             )
             state.reset()
             answers = {

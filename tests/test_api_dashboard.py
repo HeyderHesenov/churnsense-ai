@@ -34,7 +34,7 @@ from churnsense.config import Config, RateLimit
 from churnsense.data import schema
 from churnsense.evaluation.metrics import wilson_interval
 from churnsense.evaluation.threshold import recommend_threshold
-from tests.conftest import SWEEP_ASSUMPTIONS, SYNTHETIC_SHA256
+from tests.conftest import SWEEP_ASSUMPTIONS, SYNTHETIC_SHA256, serving
 from tests.disclosure import fixed_groups, grid_equations, line_equation
 
 LOCAL = "http://localhost"
@@ -88,15 +88,15 @@ def environment(dashboard_predictor, dashboard_parts, clean_frame, cfg: Config, 
 
 
 @pytest.fixture(scope="module")
-def served(environment, clean_frame, monkeypatch_session) -> Iterator[TestClient]:
+def served(
+    environment, clean_frame, book, dashboard_predictor, monkeypatch_session
+) -> Iterator[TestClient]:
     from churnsense.api import main as api_main
     from churnsense.api import state
 
     artifacts, reports = environment
 
-    def synthetic_book(model):
-        return score_book(clean_frame, SYNTHETIC_SHA256, model)
-
+    synthetic_book = serving(book, dashboard_predictor, clean_frame, SYNTHETIC_SHA256)
     monkeypatch_session.setattr(state, "ARTIFACTS_DIR", artifacts)
     monkeypatch_session.setattr(state, "REPORTS_DIR", reports)
     monkeypatch_session.setattr(state, "BOOK_LOADER", synthetic_book)
@@ -713,7 +713,9 @@ _LISTED = ("Contract", "tenure", "InternetService", "PaymentMethod")
 
 
 @pytest.fixture
-def served_large(served, environment, public_frame, public_predictor) -> Iterator[TestClient]:
+def served_large(
+    served, environment, public_frame, public_book, public_predictor
+) -> Iterator[TestClient]:
     """The dataset-backed service on the larger synthetic book: enough customers that groups
     of twenty churners and twenty stayers exist to compare. Restores ``served`` after the
     test - function-scoped, so no later test in the module reads the larger book."""
@@ -725,7 +727,9 @@ def served_large(served, environment, public_frame, public_predictor) -> Iterato
         patch.setattr(state, "ARTIFACTS_DIR", public_predictor.source)
         patch.setattr(state, "REPORTS_DIR", reports)
         patch.setattr(
-            state, "BOOK_LOADER", lambda model: score_book(public_frame, PUBLIC_SHA256, model)
+            state,
+            "BOOK_LOADER",
+            serving(public_book, public_predictor, public_frame, PUBLIC_SHA256),
         )
         state.reset()
         yield served
