@@ -24,6 +24,11 @@ def train(public_parts, public_frame) -> pd.DataFrame:
 
 
 @pytest.fixture(scope="module")
+def reasons(train) -> dict:
+    return insights.training_reasons(train)
+
+
+@pytest.fixture(scope="module")
 def report(train, cfg, tmp_path_factory) -> str:
     ranking = an.association_ranking(train.drop(columns=[schema.ID_COLUMN]))
     figures = {
@@ -64,7 +69,7 @@ def test_two_year_contracts_churn_is_withheld_with_its_complement(report, train)
 @pytest.mark.parametrize(
     "key", ["Contract", "PaymentMethod", "tenure", "monthly", "InternetService"]
 )
-def test_a_report_table_withholds_what_the_public_demo_withholds(train, public_book, key):
+def test_a_report_table_withholds_what_the_public_demo_withholds(train, reasons, public_book, key):
     """The report's tables, from the training frame, hide exactly what the demo's tables,
     from the book of the same customers, hide - every table guarded together in both."""
     column = next(c for c, k in eda._DIMENSION_OF.items() if k == key)
@@ -73,7 +78,7 @@ def test_a_report_table_withholds_what_the_public_demo_withholds(train, public_b
         frame = train.assign(tenure_bucket=an.tenure_bucket(train["tenure"]))
     if column == "charge_band":
         frame = train.assign(charge_band=an.charge_band(train["MonthlyCharges"]))
-    table = eda.guarded(an.churn_rate_by(frame, column), key, insights.training_reasons(train))
+    table = eda.guarded(an.churn_rate_by(frame, column), key, reasons)
     by_level = table.set_index(table[column].astype(str))
     demo = {c.row: c for c in insights.breakdown(public_book, key).row_totals}
     for level in insights.DIMENSIONS[key].levels:

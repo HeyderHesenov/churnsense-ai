@@ -20,8 +20,6 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.pipeline import Pipeline
 
 from churnsense.config import Config
-from churnsense.data.loader import features_and_target
-from churnsense.data.split import make_splits
 from churnsense.evaluation.metrics import expected_calibration_error
 from churnsense.exceptions import ModelNotAvailableError
 from churnsense.models import train as train_module
@@ -37,14 +35,13 @@ from tests.conftest import DROP, edit_sidecar, tracked_report
 
 
 @pytest.fixture(scope="module")
-def splits(clean_frame, cfg: Config):
-    X, y = features_and_target(clean_frame, cfg)
-    return make_splits(X, y, cfg)
+def splits(dashboard_parts):
+    return dashboard_parts
 
 
 @pytest.fixture(scope="module")
-def outcome(splits, cfg: Config) -> TrainingOutcome:
-    return train_all(splits.X_train, splits.y_train, splits.X_val, splits.y_val, cfg=cfg)
+def outcome(training_run) -> TrainingOutcome:
+    return training_run
 
 
 def test_train_all_cannot_reach_the_test_partition():
