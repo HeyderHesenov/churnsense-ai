@@ -263,3 +263,135 @@ test('C: a workflow deep link shows the demo workspace, and one session is kept 
   expect(cookie?.same(await sessionCookie(context))).toBe(true);
   expect(await localWords(page)).toEqual([]);
 });
+
+/**
+ * What may not change with a release: an address somebody keeps, a code the API is sent and a
+ * column of somebody's file. CI runs this on a build with release 1 closed and on one with it
+ * open, against the same lists, so the two are the same; ``OPEN`` stands only where the release
+ * brings an address of its own.
+ */
+const ADDRESSES = [
+  ...['/', '/overview', '/explorer', '/patterns', '/performance'],
+  ...['/explainability', '/customer', '/simulator', '/batch'],
+  ...['/v2', '/v2/about', '/v2/data-hub', '/v2/portfolio', '/v2/accounts', '/v2/account'],
+  ...['/v2/actions', '/v2/measure'],
+];
+const NEW_ADDRESS = '/v2/actions/task';
+const COLUMNS = [
+  ...['account_external_id', 'as_of_date', 'status', 'mrr', 'currency', 'account_name'],
+  ...['customer_since', 'renewal_date', 'canceled_at', 'cancellation_reason', 'segment'],
+  ...['company_size_band', 'industry', 'active_users', 'seats_purchased', 'sessions_30d'],
+  ...['key_actions_30d', 'last_activity_at', 'usage_period_start', 'usage_period_end'],
+];
+
+test('the addresses are the same in either build, but for the release’s own', async ({
+  page,
+  guard,
+}) => {
+  test.setTimeout(90_000);
+  guard.allowConsole(/status of 404/, new RegExp(`^${NEW_ADDRESS}$`));
+  const led = new Set<string>();
+  const nowhere = page.getByRole('heading', { level: 1, name: /There is no demo page here/ });
+  for (const address of ADDRESSES) {
+    // An account's page is opened with one, as from the list.
+    await page.goto(address === '/v2/account' ? `${address}?id=DEMO-ACC-000188` : address);
+    await settled(page);
+    await expect(nowhere, address).toHaveCount(0);
+    const links = await page
+      .locator('a[href^="/"]')
+      .evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+    for (const path of links) led.add(path);
+  }
+  // Nor does any of these pages lead to an address the lists do not name.
+  // The one link that is a file: the customers as CSV, whose columns are the API's.
+  const known = [...ADDRESSES, ...(OPEN ? [NEW_ADDRESS] : []), '/api/customers/export'];
+  expect([...led].filter((path) => !known.includes(path))).toEqual([]);
+  await page.goto(NEW_ADDRESS);
+  await settled(page);
+  await expect(nowhere).toHaveCount(OPEN ? 0 : 1);
+});
+
+test('the codes sent to the API are the same in either build', async ({ page }) => {
+  test.setTimeout(60_000);
+  const asked: URL[] = [];
+  const bodies: unknown[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET') asked.push(url);
+    else if (url.pathname.startsWith('/api/v2/workflow/')) bodies.push(request.postDataJSON());
+  });
+  /** What the page asked ``path`` for, under each of ``keys``. */
+  const codes = (path: string, ...keys: string[]) =>
+    asked
+      .filter((url) => url.pathname === path)
+      .map((url) => keys.map((key) => url.searchParams.getAll(key).sort().join()));
+
+  const levels = 'level=attention&level=watch&level=no_signals&level=not_assessed';
+  const statuses = 'status=active&status=canceled&status=past_due&status=paused&status=trialing';
+  for (const sort of ['mrr_desc', 'renewal_asc', 'priority']) {
+    asked.length = 0;
+    await page.goto(
+      `/v2/accounts?${levels}&${statuses}&currency=EUR&renewal_within_days=90&sort=${sort}`,
+    );
+    await settled(page);
+    const keys = ['level', 'status', 'currency', 'renewal_within_days', 'sort'];
+    expect(codes('/api/v2/accounts', ...keys)).toEqual([
+      [
+        'attention,no_signals,not_assessed,watch',
+        'active,canceled,past_due,paused,trialing',
+        ...['EUR', '90', sort],
+      ],
+    ]);
+  }
+  for (const status of ['proposed', 'approved', 'in_progress', 'completed', 'dismissed']) {
+    asked.length = 0;
+    await page.goto(`/v2/actions?status=${status}`);
+    await settled(page);
+    expect(codes('/api/v2/workflow/tasks', 'status')).toContainEqual([status]);
+  }
+
+  // What a person decides about a task, in the API's own words.
+  await page.goto('/v2/actions?status=proposed');
+  await settled(page);
+  await page.getByRole('table').getByRole('link').first().click();
+  await settled(page);
+  for (const [button, body] of [
+    ['Approve', { to_status: 'approved' }],
+    ['Start work', { to_status: 'in_progress' }],
+  ] as const) {
+    bodies.length = 0;
+    await press(page.getByRole('button', { name: button, exact: true }));
+    await expect.poll(() => bodies).toEqual([body]);
+  }
+});
+
+test('the columns of a file are the same in either build', async ({ page }) => {
+  const csv = (header: readonly string[], row: readonly string[]) => ({
+    name: 'accounts.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`${header.join()}\n${row.join()}\n`),
+  });
+  const file = page.getByLabel('Choose a CSV file to check', { exact: true });
+  await page.goto('/v2/data-hub');
+  await settled(page);
+  // Read by its own names, whole: nothing is left to map.
+  const row = [
+    ...['A-1', '2026-10-31', 'active', '10.50', 'USD', 'Example', '2025-01-01', '2027-01-01'],
+    ...['', '', 'SMB', '1-10', 'Software', '3', '5', '20', '40', '2026-10-30'],
+    ...['2026-10-01', '2026-10-31'],
+  ];
+  expect(row).toHaveLength(COLUMNS.length);
+  await file.setInputFiles(csv(COLUMNS, row));
+  await expect(page.getByText('Every row passed')).toBeVisible();
+  // And each of them can be chosen for a column of another name, in the same order.
+  await page.goto('/v2/data-hub');
+  await settled(page);
+  await file.setInputFiles(csv(['a', 'b'], ['1', '2']));
+  await expect(page.getByText('Map the required fields')).toBeVisible();
+  const choices = await page
+    .locator('main select')
+    .first()
+    .locator('option')
+    .evaluateAll((all) => all.map((option) => (option as HTMLOptionElement).value));
+  expect(choices.filter(Boolean)).toEqual(COLUMNS);
+});
