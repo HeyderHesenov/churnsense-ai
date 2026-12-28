@@ -17,8 +17,8 @@ import type {
 } from '../../workflow/api';
 import { RESULT, SAID } from '../../workflow/copy';
 import { t } from './messages';
-import { dayProblem, NextCallFields, WhoCalls, type Plan } from './NextCall';
-import { offeredDay } from './nextDays';
+import { NextCallFields, WhoCalls, type Plan } from './NextCall';
+import { dayProblem, offeredDay } from './nextDays';
 import styles from './Task.module.css';
 
 const RESULTS = Object.keys(RESULT) as CallResult[];

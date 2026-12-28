@@ -3,7 +3,7 @@
  * queue; "/" anywhere on the page puts the cursor in it), the provenance of
  * the data and model, and the scored export.
  */
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { exportUrl } from '../../api/client';
 import type { ModelInfo } from '../../api/queries';
 import { icons } from '../../components/icons';
@@ -13,6 +13,7 @@ import { SearchField } from '../../components/ui/Field';
 import { Popover } from '../../components/ui/Popover';
 import { cleanCustomerId, MAX_CUSTOMER_ID } from '../../lib/customerId';
 import { useSettledDraft } from '../../app/useSettledDraft';
+import { useSearchKey } from '../../lib/searchKey';
 import { ServerText } from '../../components/ui/ServerText';
 import { t } from './messages';
 import styles from './Overview.module.css';
@@ -41,17 +42,6 @@ export function OverviewHeader({ info, query, onSearch }: OverviewHeaderProps) {
   );
 }
 
-/** Whether a key pressed in ``target`` is someone typing: "/" is then a character, not a shortcut. */
-export function typingIn(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return (
-    target.isContentEditable ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement
-  );
-}
-
 /**
  * Typed text settles for 250 ms before it reaches the address (and so the
  * queue's request). A search cleared elsewhere (the queue's chip) clears the
@@ -60,20 +50,7 @@ export function typingIn(target: EventTarget | null): boolean {
 function Search({ query, onSearch }: { query: string; onSearch: (query: string) => void }) {
   const [draft, setDraft] = useSettledDraft(query, onSearch);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const input = box.current?.querySelector('input');
-    if (!input) return;
-    input.setAttribute('aria-keyshortcuts', '/');
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.defaultPrevented || typingIn(event.target)) return;
-      event.preventDefault();
-      input.focus();
-      input.select();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  useSearchKey(box);
   return (
     <div ref={box} className={styles.searchBox}>
       <SearchField

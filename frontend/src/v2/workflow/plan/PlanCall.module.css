@@ -1,0 +1,92 @@
+/* The form of a call as on the Task page: the same panel, labels, fields and buttons. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  padding: 20px 22px 22px;
+  border-radius: var(--radius-16);
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    0 18px 40px rgb(6 9 13 / 60%);
+  text-align: left;
+  scroll-margin: 16px;
+}
+.panel:focus {
+  outline: none;
+}
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* As high as the form it gives way to. */
+.loading {
+  gap: 14px;
+  min-height: 284px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.field strong {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.field input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-input);
+  border-radius: 12px;
+  background: var(--well);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  color-scheme: dark;
+}
+.panel select {
+  width: 100%;
+  min-width: 0;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.said {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.error {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--critical-ink);
+}
+/* Russian has no room for both buttons in one row of a phone. */
+@media (max-width: 480px) {
+  .buttons:lang(ru) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .loading:lang(ru) {
+    min-height: 336px;
+  }
+}
