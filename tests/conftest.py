@@ -361,6 +361,70 @@ def _content(frame: pd.DataFrame | pd.Series) -> tuple:
     return names, pd.util.hash_pandas_object(frame).tolist()
 
 
+class _KeptTables(dict):
+    """``insights._TABLES`` for the session, remembering what each entry held when it was kept.
+
+    Every reader of a book is handed the same tables. A test that changed them, or dropped
+    them while their book lives, would change what the tests after it read, or make them work
+    the tables out again, and nothing else would say so.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._as_kept: dict = {}
+        self.wrong: list[str] = []
+
+    def __setitem__(self, key, value) -> None:
+        content = joblib.hash(value[2])
+        if key in self:
+            self.check(key)
+            # Two readers may work the same tables out at once; other ones are never put here.
+            if self._lives(key) and content != self._as_kept[key]:
+                self.wrong.append("a test replaced the kept tables of a book that is still in use")
+        self._as_kept[key] = content
+        super().__setitem__(key, value)
+
+    def _lives(self, key) -> bool:
+        return self[key][0]() is not None and self[key][1]() is not None
+
+    def check(self, key) -> None:
+        if joblib.hash(self[key][2]) != self._as_kept[key]:
+            self.wrong.append("a test changed the kept tables of a book that others read")
+
+    def _dropped(self, key) -> None:
+        self.check(key)
+        if self._lives(key):
+            self.wrong.append("a test dropped the kept tables of a book that is still in use")
+
+    def pop(self, key, *default):
+        if key in self:
+            self._dropped(key)
+        return super().pop(key, *default)
+
+    def __delitem__(self, key) -> None:
+        self._dropped(key)
+        super().__delitem__(key)
+
+    def clear(self) -> None:
+        for key in list(self):
+            self._dropped(key)
+        super().clear()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _kept_tables(monkeypatch_session) -> Iterator[None]:
+    """Fail if a test changed what ``insights.breakdowns`` keeps for the shared books. A test
+    that needs tables of its own puts an empty ``_TABLES`` in place, for itself alone."""
+    from churnsense import insights
+
+    kept = _KeptTables()
+    monkeypatch_session.setattr(insights, "_TABLES", kept)
+    yield
+    for key in list(kept):
+        kept.check(key)
+    assert not kept.wrong, "; ".join(sorted(set(kept.wrong)))
+
+
 def _read_only(made) -> Iterator:
     """Share ``made``, a book, for the session; fail if a test changed it on the way."""
     before = _content(made.frame), _content(made.outcomes), list(made.train_index)
