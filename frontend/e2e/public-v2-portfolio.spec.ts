@@ -115,7 +115,7 @@ test('each link leads to as many accounts as it says', async ({ page }) => {
         `/v2/accounts?level=${level}${currency ? `&currency=${currency}` : ''}`,
       );
       await settled(page);
-      await expect(page.locator('main')).toContainText(`${said} accounts match`);
+      await expect(page.getByRole('heading', { name: `${said} accounts` })).toBeVisible();
     }
   }
 });

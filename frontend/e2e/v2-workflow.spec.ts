@@ -85,18 +85,8 @@ const ENROLL = {
   ru: 'Включить следующие подходящие аккаунты',
 } as const;
 
-test.describe.configure({ mode: 'serial' });
-
-test('Journey A: from an account’s signals to a completed task, kept across a reload', async ({
-  page,
-  request,
-}) => {
-  test.setTimeout(120_000);
-  const sent = recordChanges(page);
-  const account = await freshAccount(request);
-
-  await page.goto(`/v2/account?id=${account}`);
-  await settled(page);
+/** Before release 1: a playbook's own button in the account's task card. */
+async function proposeAsBefore(page: Page): Promise<void> {
   const card = page.getByRole('region', { name: 'Retention tasks' });
   const lead = card.getByText('Manual, and approved first.');
   await expect(lead).toBeVisible();
@@ -112,6 +102,33 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
   await expect(card.getByText('Task proposed. It waits for a person to approve it.')).toBeVisible();
   expect(await axe(page), 'account with its tasks').toEqual([]);
   await card.getByRole('link', { name: 'Open task' }).last().click();
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('Journey A: from an account’s signals to a completed task, kept across a reload', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const sent = recordChanges(page);
+  const account = await freshAccount(request);
+
+  await page.goto(`/v2/account?id=${account}`);
+  await settled(page);
+  if (OPEN) {
+    // The first field has the focus, everything is filled in: Enter plans the call.
+    await press(page.getByRole('button', { name: 'Plan a call' }));
+    await expect(page.getByLabel('Due date', { exact: true })).not.toHaveValue('');
+    expect(await axe(page), 'account with the form of a call').toEqual([]);
+    await page.keyboard.press('Enter');
+    const planned = page.getByRole('link', { name: 'Task: Proposed' });
+    await expect(planned).toBeFocused();
+    await page.getByText('All tasks of this account (1)').click();
+    await expect(page.getByText('Manual, and approved first.')).toBeVisible();
+    expect(await axe(page), 'account with its tasks').toEqual([]);
+    await planned.click();
+  } else await proposeAsBefore(page);
   await settled(page);
 
   // With release 1 open the task has a page of its own; before it, a card above the list.

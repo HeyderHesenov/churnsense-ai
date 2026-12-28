@@ -206,6 +206,44 @@ def test_thirty_three_visitors_who_only_read_open_no_workspace(tmp_path, cfg):
     _run(main())
 
 
+def test_thirty_three_visitors_who_read_the_accounts_open_no_workspace(tmp_path, cfg):
+    """Portfolio, Accounts and an account, by the very requests those pages send."""
+    root = tmpfs_root(tmp_path)
+    app, made = _app(cfg, root)
+    account = "DEMO-ACC-000404"  # the first of the calls
+    pages = [
+        ["/api/v2/portfolio/summary"],
+        [
+            "/api/v2/portfolio/summary",
+            "/api/v2/accounts?sort=call_order&page=1&page_size=25",
+            f"{WORKFLOW}/status",
+            f"{WORKFLOW}/tasks?status=proposed&status=approved&status=in_progress"
+            "&sort=call_day_asc&page_size=100",
+        ],
+        [
+            f"/api/v2/accounts/{account}",
+            f"{WORKFLOW}/status",
+            f"{WORKFLOW}/accounts/{account}/playbooks",
+        ],
+    ]
+
+    async def main():
+        async with running(app):
+            before = _folders(root)
+            for n in range(1, 34):
+                async with client(app, f"127.0.0.{n + 1}") as visitor:
+                    for page in pages:
+                        answers = await asyncio.gather(
+                            *(visitor.get(path, headers=SHARED) for path in page)
+                        )
+                        assert [a.status_code for a in answers] == [200] * len(page), n
+                    assert not visitor.cookies
+            assert made[0].counts() == NOTHING
+            assert _folders(root) == before
+
+    _run(main())
+
+
 def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
     """What Actions asks for when it opens, from all of them at once: nobody is refused, and
     nobody waits for anybody's workspace (409). At once is counted, not timed: the copy's own

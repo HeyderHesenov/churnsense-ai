@@ -120,22 +120,29 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     const account = await freshAccount(a);
     await a.page.goto(`/v2/account?id=${account}`);
     await settled(a.page);
-    const card = a.page.getByRole('region', { name: 'Retention tasks' });
-    await card.getByRole('button', { name: 'Show retention tasks' }).click();
-    const offer = card
-      .getByRole('list', { name: 'Playbooks that apply' })
-      .getByRole('listitem')
-      .filter({ has: a.page.getByRole('button', { name: 'Propose a task' }) })
-      .first();
+    const card = OPEN
+      ? a.page.getByRole('main')
+      : a.page.getByRole('region', { name: 'Retention tasks' });
+    if (OPEN) await press(card.getByRole('button', { name: 'Plan a call' }));
+    else await card.getByRole('button', { name: 'Show retention tasks' }).click();
+    const offer = OPEN
+      ? card.getByRole('group', { name: /^Plan a call with/ })
+      : card
+          .getByRole('list', { name: 'Playbooks that apply' })
+          .getByRole('listitem')
+          .filter({ has: a.page.getByRole('button', { name: 'Propose a task' }) })
+          .first();
     const proposal = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === `${W}/tasks` && r.request().method() === 'POST',
     );
-    await press(offer.getByRole('button', { name: 'Propose a task' }));
+    await press(offer.getByRole('button', { name: OPEN ? 'Plan a call' : 'Propose a task' }));
     const created = await proposal;
     expect(created.status()).toBe(201);
     const newTask = ((await created.json()) as { task: { task_id: string } }).task.task_id;
     await expect(
-      card.getByText('Task proposed. It waits for a person to approve it.'),
+      card.getByText(
+        `${OPEN ? 'The call is planned' : 'Task proposed'}. It waits for a person to approve it.`,
+      ),
     ).toBeVisible();
 
     // ... approves a seeded task, and moves the simulated date forward.

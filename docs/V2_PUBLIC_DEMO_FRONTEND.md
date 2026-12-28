@@ -67,6 +67,17 @@ inside the rule's windows, and the six rules with the number of accounts each ma
 no bar). The currency chosen at the top (`?currency=`) changes the top alone. No two currencies
 are ever added; the one share on the page is a currency's own exposed MRR over its own active MRR.
 
+**Accounts** and **Account** have pages of their own (`src/v2/pages/accounts/`,
+`src/v2/pages/account/`). Accounts asks for the order of the calls (`sort=call_order`) unless the
+address names another; the headings and their counts are the API's `groups`, the counts of the five
+views the summary's. The views are combinations of the address's own keys, so every earlier address
+opens the same accounts. Account says the strongest signal first, then draws each signal on the
+scale of its rule; a rule whose sentence the page does not know gets its words and no scale. Both
+pages are read without the workspace: an open task, or the way to plan a call, comes when the
+workflow answers and moves nothing. "Plan a call" (`src/v2/workflow/plan/`) is one form for both,
+filled in from the start: the first playbook that applies, nobody yet, and the first Friday from
+the workspace's date, or the last working day before an earlier renewal.
+
 **Actions** is in the order of the work (`src/v2/pages/actions/`). The open
 tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after
 them, on demand. The API orders by due date whatever the status, so the page asks for the two

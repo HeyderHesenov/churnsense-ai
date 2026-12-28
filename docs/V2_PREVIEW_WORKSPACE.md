@@ -21,7 +21,8 @@ pages, and the task card on an account, ask only for routes under
 `/api/v2/workflow`, which the API serves only with its local workflow switch
 on (`CHURNSENSE_V2_WORKFLOW_PREVIEW=1`, [V2_PREVIEW_RUNTIME.md](V2_PREVIEW_RUNTIME.md)).
 With that switch off, the account page shows no task card and Actions and
-Measure say that the workflow is not available.
+Measure say that the workflow is not available. With release 1 of V2.5 open, Accounts reads the
+open tasks too, in one request, and shows neither a task nor a form with that switch off.
 
 **Local only.** The preview is switched off in every default and deployed build.
 It runs on this machine, against a local API: on the Vite dev server, or from a
@@ -259,8 +260,9 @@ An account's page shows:
 - the API's "where to look first" context;
 - every snapshot with the level the rules gave it then.
 
-An unknown ID gets "There is no such account" (`404`). With no ID, the page asks
-for nothing.
+An unknown ID gets "There is no such account" (`404`), or, with release 1 of V2.5
+open, that the account is not in the demo data. With no ID, the page asks for
+nothing.
 
 ## Types
 

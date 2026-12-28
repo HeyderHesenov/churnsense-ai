@@ -135,11 +135,13 @@ test('a visitor who only reads opens no workspace, and is told when one opens', 
     '/v2/actions?tab=week',
     at(task),
     '/v2/measure',
+    '/v2/portfolio',
+    '/v2/accounts',
     `/v2/account?id=${account}`,
   ]) {
     await open(page, address);
-    if (address.startsWith('/v2/account')) {
-      await press(page.getByRole('button', { name: 'Show retention tasks' }));
+    if (address.startsWith('/v2/account?')) {
+      await page.getByText(/^All tasks of this account/).click();
       await expect(page.getByRole('list', { name: 'Tasks for this account' })).toBeVisible();
       await readEnded(page);
     }
