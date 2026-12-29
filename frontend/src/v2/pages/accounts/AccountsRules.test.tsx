@@ -260,7 +260,28 @@ describe('the five views and the filters', () => {
     expect(screen.getByRole('button', { name: 'Fewer filters (3 on)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '45 days' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /^Watch/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('textbox', { name: /Segment/ })).toHaveValue('smb');
+    expect(screen.getByRole('textbox', { name: /Segment/ })).toHaveValue('SMB');
+  });
+
+  it('a segment typed by its name in the language is asked for, and addressed, by the API’s value', async () => {
+    const asked = recordRequests();
+    const { speak } = await list();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
+    speak('az');
+    const field = document.querySelector<HTMLInputElement>('main input[maxlength="64"]');
+    if (!field) throw new Error('no field for the segment');
+    await user.type(field, 'Kiçik biznes');
+    await waitFor(() => expect(window.location.search).toBe('?segment=SMB'));
+    await waitFor(() =>
+      expect(
+        asked
+          .filter((url) => url.pathname === ACCOUNTS)
+          .at(-1)
+          ?.searchParams.get('segment'),
+      ).toBe('SMB'),
+    );
+    expect(field).toHaveValue('Kiçik biznes');
   });
 
   it('“/” goes to the search, but not from a field nor with Ctrl, Cmd or Alt', async () => {

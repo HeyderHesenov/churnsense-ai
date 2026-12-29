@@ -1,28 +1,4 @@
 /* Accounts (V2.5, release 1). */
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px 32px;
-}
-.top > div {
-  flex: 1 1 420px;
-}
-.data {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  min-height: 1.5em;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-/* After a part, not before it: a line that wraps never begins with the dot. */
-.data > span:not(:last-child)::after {
-  content: '·';
-  margin-left: 6px;
-}
 .small {
   font-size: 12px;
   line-height: 1.5;
@@ -405,9 +381,6 @@
 }
 /* On a phone each account is a card of its own; the roles keep it a row of a table. */
 @media (max-width: 760px) {
-  .data {
-    min-height: 3em;
-  }
   .views {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

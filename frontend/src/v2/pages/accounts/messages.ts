@@ -72,10 +72,6 @@ export const ACCOUNTS: Messages = {
     'Əvvəlcə MRR-i ən yüksək olanlar, bir valyuta üzrə.',
     'Сначала самый высокий MRR, в одной валюте.',
   ],
-  'Choose a currency to order by amount.': [
-    'Məbləğə görə sıralamaq üçün valyuta seçin.',
-    'Чтобы упорядочить по сумме, выберите валюту.',
-  ],
   'Days to renewal are counted from {0}, the date of the data.': [
     'Yenilənməyə qalan günlər məlumatın tarixindən, {0} günündən sayılır.',
     'Дни до продления считаются от даты данных ({0}).',

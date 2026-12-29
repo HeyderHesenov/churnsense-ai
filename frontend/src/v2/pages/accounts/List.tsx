@@ -13,6 +13,7 @@ import { LEVEL_LABEL, STATUS_LABEL } from '../../copy';
 import { amount, shortDate } from '../../format';
 import { nameOf } from '../../names';
 import { PUBLIC_PARTS } from '../../public/parts';
+import { profileLine } from '../../segments';
 import type { Task } from '../../workflow/api';
 import { STATUS_LABEL as TASK_STATUS } from '../../workflow/copy';
 import type { Planning } from '../../workflow/plan/offer';
@@ -219,18 +220,13 @@ function Heading({ group, columns }: { group: Group; columns: number }) {
 
 function Facts({ row, level }: { row: AccountRow; level: boolean }) {
   const shown = row.assessment.level ?? 'not_assessed';
-  const profile = [row.segment, row.industry].filter((word) => word !== null);
   const days = row.days_to_renewal;
   return (
     <>
       <span role="rowheader">
-        <Link
-          to={`/v2/account?id=${encodeURIComponent(row.account_id)}`}
-          className={styles.name}
-          translate="no"
-        >
-          <span>{nameFor(row)}</span>
-          <small>{profile.join(' · ')}</small>
+        <Link to={`/v2/account?id=${encodeURIComponent(row.account_id)}`} className={styles.name}>
+          <span translate="no">{nameFor(row)}</span>
+          <small>{profileLine(row.segment, row.industry)}</small>
         </Link>
       </span>
       <span role="cell" className={styles.see}>

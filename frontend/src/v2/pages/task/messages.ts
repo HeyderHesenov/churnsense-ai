@@ -48,18 +48,6 @@ export const TASK: Messages = {
     'Son tarix {0} idi, üstündən {1} gün keçib',
     'Срок был {0}, {1} {1|день|дня|дней} назад',
   ],
-  SMB: ['Kiçik biznes', 'Малый бизнес'],
-  'Mid-Market': ['Orta biznes', 'Средний бизнес'],
-  Enterprise: ['İri biznes', 'Крупный бизнес'],
-  Software: ['Proqram təminatı', 'Разработка ПО'],
-  Healthcare: ['Səhiyyə', 'Здравоохранение'],
-  'Financial services': ['Maliyyə xidmətləri', 'Финансовые услуги'],
-  Retail: ['Pərakəndə ticarət', 'Розничная торговля'],
-  Manufacturing: ['İstehsal', 'Производство'],
-  Education: ['Təhsil', 'Образование'],
-  Logistics: ['Logistika', 'Логистика'],
-  Media: ['Media', 'Медиа'],
-  'Professional services': ['Peşəkar xidmətlər', 'Профессиональные услуги'],
   // --- before the call ---
   'Before the call': ['Zəngdən əvvəl', 'Перед звонком'],
   'The account’s facts could not be loaded.': [
