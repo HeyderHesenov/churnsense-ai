@@ -280,12 +280,16 @@ describe('a new session', () => {
         }),
       );
       const seen = recordRequests();
+      // There, it is read from the shared copy: starting again opens none (``startOver``).
+      if (r === '1') Object.assign(data.status, { workspace: 'shared' });
       act(() => screen.getByRole('button', { name: 'Start a new demo session' }).click());
       act(() => screen.getByRole('button', { name: 'Discard and start again' }).click());
       await screen.findByText('Loading the workflow…');
       await screen.findByRole('table', { name: 'Retention tasks' });
-      const [end, start, first, ...rest] = seen.map((url) => url.pathname + url.search);
-      expect([end, start, first]).toEqual(['/api/v2/session', '/api/v2/session', `${W}/status`]);
+      const paths = seen.map((url) => url.pathname + url.search);
+      const before = ['/api/v2/session', ...(r === '1' ? [] : ['/api/v2/session'])];
+      expect(paths.splice(0, before.length + 1)).toEqual([...before, `${W}/status`]);
+      const rest = paths;
       expect(rest).toHaveLength(r === '1' ? 3 : 2);
       expect(new Set(rest).size).toBe(rest.length);
       expect(rest.every((path) => path.startsWith(`${W}/tasks`))).toBe(true);

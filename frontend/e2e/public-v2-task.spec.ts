@@ -631,8 +631,12 @@ test.describe('with release 1 open', () => {
     const { proposed } = await examples(page);
     await page.goto(`/v2/account?id=${proposed?.account_id ?? ''}`);
     await settled(page);
-    await page.getByRole('button', { name: 'Show retention tasks' }).click();
-    await page.getByRole('link', { name: 'Open task' }).first().click();
+    await page.getByText(/^All tasks of this account/).click();
+    await page
+      .getByRole('list', { name: 'Tasks for this account' })
+      .getByRole('link')
+      .first()
+      .click();
     await expect(page).toHaveURL(new RegExp(`${TASK}\\?id=`));
     await page.locator('main').getByRole('link', { name: 'The account', exact: true }).click();
     await expect(page).toHaveURL(/\/v2\/account\?id=/);

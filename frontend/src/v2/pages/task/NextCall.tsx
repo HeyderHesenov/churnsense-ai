@@ -8,24 +8,16 @@ import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
 import { shortDate } from '../../format';
 import type { DemoPerson } from '../../workflow/api';
-import { addDays, daysBetween, personName } from '../../workflow/parts';
+import { addDays, personName } from '../../workflow/parts';
 import { t } from './messages';
-import { beforeRenewal, QUICK_DAYS, workingDayIn } from './nextDays';
+import { beforeRenewal, dayProblem, MAX_DAYS, QUICK_DAYS, workingDayIn } from './nextDays';
 import styles from './Task.module.css';
 
-/** The API's own limit (``action_lifecycle.MAX_NEXT_CALL_DAYS``). */
-const MAX_DAYS = 366;
 const NOBODY = 'none';
 
 export interface Plan {
   day: string;
   who: string | null;
-}
-
-/** Why ``day`` cannot be a next call, in the page's words; null when it can. */
-export function dayProblem(day: string, today: string): string | null {
-  if (day === '' || day < today) return 'Choose a day, today or later.';
-  return daysBetween(today, day) > MAX_DAYS ? 'Choose a day within a year.' : null;
 }
 
 /** What to know of the day beside the renewal; null when the renewal has passed or is later. */

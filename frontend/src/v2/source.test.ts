@@ -28,6 +28,7 @@ const WORKFLOW_FILES = new Set([
   './pages/ActionsPage.tsx',
   './pages/MeasurePage.tsx',
   './pages/TaskPage.tsx',
+  './pages/account/Tasks.tsx',
   './pages/actions/TaskTable.tsx',
   './pages/actions/WorkList.tsx',
   './pages/actions/list.ts',
@@ -42,6 +43,10 @@ const WORKFLOW_FILES = new Set([
   './workflow/copy.ts',
   './workflow/messages.ts',
   './workflow/parts.tsx',
+  './workflow/plan/PlanCall.tsx',
+  './workflow/plan/WorkspaceNotices.tsx',
+  './workflow/plan/messages.ts',
+  './workflow/plan/offer.ts',
 ]);
 
 /** ``source`` without its comments: what runs, not what explains it. */

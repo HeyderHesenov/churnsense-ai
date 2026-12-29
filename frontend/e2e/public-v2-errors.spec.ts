@@ -186,7 +186,7 @@ test('F: a full workspace offers a new session, and never takes one by itself', 
   await expect(date).toContainText('October 31, 2026');
   expect(
     sent.filter((s) => s.path === SESSION).map((s) => `${s.method} ${String(s.status)}`),
-  ).toEqual(['POST 201', 'DELETE 204', 'POST 201']);
+  ).toEqual(['POST 201', 'DELETE 204', ...(OPEN ? [] : ['POST 201'])]);
 });
 
 /** The refusals' titles, as each language says them (src/v2/profileMessages.ts). */

@@ -14,20 +14,10 @@ import { amount, shortDate } from '../../format';
 import { LevelBadge } from '../../parts';
 import type { Task, WorkflowStatus } from '../../workflow/api';
 import { daysBetween, EvidenceAge } from '../../workflow/parts';
+import { CODES, SIGNAL_SHORT } from '../workbench/short';
 import { SIGNAL_TITLE, type Code } from '../workbench/signals';
 import { t } from './messages';
 import styles from './Task.module.css';
-
-/** Each rule by what it looks at, for the list of those with nothing to say. */
-const RULE: Readonly<Record<Code, string>> = {
-  payment_past_due: 'Payment past due',
-  renewal_due: 'Renewal date',
-  inactivity: 'No recent activity',
-  sessions_decline: 'Fewer sessions',
-  key_actions_decline: 'Fewer key actions',
-  low_active_user_coverage: 'Few seats in use',
-};
-const CODES = Object.keys(RULE) as Code[];
 
 /** A question for what the rules point at; the last one fits every call. */
 const QUESTIONS: readonly (readonly [codes: readonly Code[], question: string])[] = [
@@ -153,7 +143,7 @@ export function Prepare({
             <h3 id="quiet-title">{t('No signal from')}</h3>
             <ul aria-labelledby="quiet-title" className={styles.plain}>
               {quiet.map((code) => (
-                <li key={code}>{t(RULE[code])}</li>
+                <li key={code}>{t(SIGNAL_SHORT[code])}</li>
               ))}
             </ul>
           </div>

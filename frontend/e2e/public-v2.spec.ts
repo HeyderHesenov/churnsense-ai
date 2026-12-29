@@ -45,7 +45,10 @@ test('A: every V2 address opens directly as the public demo, with no local-only 
   };
   for (const { path, heading } of [
     ...PAGES,
-    { path: `/v2/account?id=${account}`, heading: detail.account_name ?? account },
+    {
+      path: `/v2/account?id=${account}`,
+      heading: (detail.account_name ?? account).replace(OPEN ? /^Synthetic / : /^$/, ''),
+    },
   ]) {
     const opened = await page.goto(path);
     expect(opened?.status(), path).toBe(200);
@@ -169,8 +172,12 @@ test('B: the stateless pages work without a session, and start none', async ({
     await page.goto(path);
     await settled(page);
   }
-  // The account page offers its tasks; it asks for none until the visitor does.
-  await expect(page.getByRole('button', { name: 'Show retention tasks' })).toBeVisible();
+  // The account page offers its tasks; it asks for none until the visitor does. In release 1
+  // it reads them from the shared copy, which opens nothing.
+  const offer = OPEN ? /^All tasks of this account/ : 'Show retention tasks';
+  await expect(
+    OPEN ? page.getByText(offer) : page.getByRole('button', { name: offer }),
+  ).toBeVisible();
 
   // The Data Hub checks a synthetic file in memory and keeps nothing of it.
   const before = await (await request.get('/api/v2/portfolio/summary')).text();
@@ -194,7 +201,7 @@ test('B: the stateless pages work without a session, and start none', async ({
   expect(sent.filter((s) => s.path.startsWith('/api/v2/'))).not.toEqual([]);
   expect(sent.filter((s) => s.path.startsWith('/api/v2/') && s.status !== 200)).toEqual([]);
   expect(count(sent, 'POST', SESSION)).toBe(0);
-  expect(count(sent, 'GET', /^\/api\/v2\/workflow\//)).toBe(0);
+  if (!OPEN) expect(count(sent, 'GET', /^\/api\/v2\/workflow\//)).toBe(0);
   expect(await sessionCookie(context)).toBeNull();
 });
 

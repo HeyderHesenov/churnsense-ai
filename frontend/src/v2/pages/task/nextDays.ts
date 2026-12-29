@@ -3,7 +3,16 @@
  * takes any day from today to a year ahead. A day at the weekend becomes Monday.
  */
 import type { CallResult, CustomerSaid } from '../../workflow/api';
-import { addDays } from '../../workflow/parts';
+import { addDays, daysBetween } from '../../workflow/parts';
+
+/** The API's own limit for a planned day (``action_lifecycle.MAX_NEXT_CALL_DAYS``). */
+export const MAX_DAYS = 366;
+
+/** Why ``day`` cannot be the day of a call, in the page's words; null when it can. */
+export function dayProblem(day: string, today: string): string | null {
+  if (day === '' || day < today) return 'Choose a day, today or later.';
+  return daysBetween(today, day) > MAX_DAYS ? 'Choose a day within a year.' : null;
+}
 
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 const isWeekend = (day: string) => weekday(day) === 0 || weekday(day) === 6;
@@ -27,9 +36,26 @@ export const QUICK_DAYS = [
  */
 export function beforeRenewal(day: string, renewal: string | null, today: string): string {
   if (renewal === null || renewal <= today || day < renewal) return day;
-  let last = addDays(renewal, -1);
-  while (isWeekend(last)) last = addDays(last, -1);
+  const last = lastWorkingDayBefore(renewal);
   return last >= today ? last : day;
+}
+
+function lastWorkingDayBefore(date: string): string {
+  let last = addDays(date, -1);
+  while (isWeekend(last)) last = addDays(last, -1);
+  return last;
+}
+
+/**
+ * The day a first call is due: the Friday that is today or comes next, or the last working day
+ * before a renewal that comes first. With no such day left, or the renewal passed, today: a
+ * day in the past is never offered.
+ */
+export function firstCallDay(today: string, renewal: string | null): string {
+  const friday = addDays(today, (5 - weekday(today) + 7) % 7);
+  if (renewal === null || friday < renewal) return friday;
+  const last = lastWorkingDayBefore(renewal);
+  return last > today ? last : today;
 }
 
 /** In how many days a call is offered, by how this one went; none after "plans to stay". */

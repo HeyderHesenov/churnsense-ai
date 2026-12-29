@@ -17,7 +17,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 /**
  * M1's preview and M2's three reads, and the two reads an account page makes of
- * the local workflow for its task card: the only API routes this path may ask for.
+ * the local workflow for its tasks: the only API routes this path may ask for.
  * Nothing here changes the workflow (v2-workflow.spec.ts does).
  */
 const ALLOWED = [
@@ -27,6 +27,8 @@ const ALLOWED = [
   /^\/api\/v2\/accounts\/[^/]+$/,
   /^\/api\/v2\/workflow\/status$/,
   /^\/api\/v2\/workflow\/accounts\/[^/]+\/playbooks$/,
+  // Release 1 names each account's open task in the list too.
+  ...(OPEN ? [/^\/api\/v2\/workflow\/tasks$/] : []),
 ];
 
 /** A file whose required columns the server cannot match by name, and one status to translate. */
@@ -117,37 +119,43 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
     .click();
   await settled(page);
   await expect(page).toHaveURL(/\/v2\/accounts\?level=attention$/);
-  await expect(page.getByRole('button', { name: 'Attention' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  // Release 1 has the level as a view with its count, the page before it as a filter.
+  await expect(
+    page.getByRole('button', { name: OPEN ? /^\d+ ?Attention/ : 'Attention' }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await page
     .getByRole('group', { name: 'Currency' })
     .getByRole('button', { name: 'USD', exact: true })
     .click();
   await expect(page).toHaveURL(/currency=USD/);
-  const rows = page.getByRole('table').getByRole('row');
-  await expect(rows.nth(1)).toContainText('Attention');
-  await expect(rows.nth(1)).toContainText('$');
+  const rows = page
+    .getByRole('table')
+    .getByRole('row')
+    .filter({ has: page.getByRole('link') });
+  const list = page.getByRole('table');
+  await expect(OPEN ? list : rows.first()).toContainText('Attention');
+  await expect(rows.first()).toContainText('$');
   await page
     .getByRole('group', { name: 'Order' })
-    .getByRole('button', { name: 'Highest MRR', exact: true })
+    .getByRole('button', { name: OPEN ? 'MRR' : 'Highest MRR', exact: true })
     .click();
   await expect(page).toHaveURL(/sort=mrr_desc/);
   expect(await axe(page), 'accounts').toEqual([]);
   await expect(page.getByText('UPLOAD-ONLY-1')).toHaveCount(0);
 
   // --- one account --------------------------------------------------------------------
-  const first = rows.nth(1).getByRole('link');
-  const name = (await first.textContent()) ?? '';
+  const first = rows.first().getByRole('link').first();
+  const name = (await (OPEN ? first.locator('span').first() : first).textContent()) ?? '';
   await first.click();
   await settled(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
-  await expect(page.getByRole('heading', { name: 'Why this level' })).toBeVisible();
+  const why = OPEN ? 'What the rules see' : 'Why this level';
+  await expect(page.getByRole('heading', { name: why })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Snapshot history' })).toBeVisible();
-  await expect(
-    page.getByRole('list', { name: 'Signals' }).getByRole('listitem').first(),
-  ).toBeVisible();
+  const signals = OPEN
+    ? page.getByRole('region', { name: why })
+    : page.getByRole('list', { name: 'Signals' });
+  await expect(signals.getByRole('listitem').first()).toBeVisible();
   expect(await axe(page), 'account').toEqual([]);
 
   // Every request the preview made, before the dashboard's own begin.

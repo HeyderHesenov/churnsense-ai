@@ -6,6 +6,7 @@
 import { SHARED } from '../../../i18n/shared';
 import { translator, type Messages } from '../../../i18n/translate';
 import { V2_SHARED } from '../../messages';
+import { SHORT_WORDS } from '../workbench/short';
 import { WORKFLOW } from '../../workflow/messages';
 
 export const TASK: Messages = {
@@ -87,10 +88,6 @@ export const TASK: Messages = {
     'Aktiv istifadəçi əhatəsi aşağıdır',
     'Низкий охват активными пользователями',
   ],
-  'Renewal date': ['Yenilənmə tarixi', 'Дата продления'],
-  'No recent activity': ['Son vaxtlar fəallıq yoxdur', 'Нет недавней активности'],
-  'Fewer key actions': ['Əsas əməliyyatlar azalıb', 'Меньше ключевых действий'],
-  'Few seats in use': ['Yerlərin az hissəsi istifadə olunur', 'Используется мало мест'],
   'What to ask': ['Nə soruşmalı', 'О чём спросить'],
   'Is something holding up the invoice on your side?': [
     'Hesab-fakturanı sizin tərəfdə nəsə ləngidir?',
@@ -245,4 +242,4 @@ export const TASK: Messages = {
   '{0} left it without an assignee': ['{0} icraçını götürdü', '{0}: исполнитель снят'],
 };
 
-export const t = /* @__PURE__ */ translator(TASK, WORKFLOW, V2_SHARED, SHARED);
+export const t = /* @__PURE__ */ translator(TASK, SHORT_WORDS, WORKFLOW, V2_SHARED, SHARED);
