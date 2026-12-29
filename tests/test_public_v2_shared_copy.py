@@ -206,6 +206,44 @@ def test_thirty_three_visitors_who_only_read_open_no_workspace(tmp_path, cfg):
     _run(main())
 
 
+def test_thirty_three_visitors_who_read_the_accounts_open_no_workspace(tmp_path, cfg):
+    """Portfolio, Accounts and an account, by the very requests those pages send."""
+    root = tmpfs_root(tmp_path)
+    app, made = _app(cfg, root)
+    account = "DEMO-ACC-000404"  # the first of the calls
+    pages = [
+        ["/api/v2/portfolio/summary"],
+        [
+            "/api/v2/portfolio/summary",
+            "/api/v2/accounts?sort=call_order&page=1&page_size=25",
+            f"{WORKFLOW}/status",
+            f"{WORKFLOW}/tasks?status=proposed&status=approved&status=in_progress"
+            "&sort=call_day_asc&page_size=100",
+        ],
+        [
+            f"/api/v2/accounts/{account}",
+            f"{WORKFLOW}/status",
+            f"{WORKFLOW}/accounts/{account}/playbooks",
+        ],
+    ]
+
+    async def main():
+        async with running(app):
+            before = _folders(root)
+            for n in range(1, 34):
+                async with client(app, f"127.0.0.{n + 1}") as visitor:
+                    for page in pages:
+                        answers = await asyncio.gather(
+                            *(visitor.get(path, headers=SHARED) for path in page)
+                        )
+                        assert [a.status_code for a in answers] == [200] * len(page), n
+                    assert not visitor.cookies
+            assert made[0].counts() == NOTHING
+            assert _folders(root) == before
+
+    _run(main())
+
+
 def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
     """What Actions asks for when it opens, from all of them at once: nobody is refused, and
     nobody waits for anybody's workspace (409). At once is counted, not timed: the copy's own
@@ -270,6 +308,26 @@ def test_with_every_place_taken_the_pages_are_read_and_a_change_is_refused(tmp_p
             assert (full.status_code, full.json()["error"]) == (503, "session_capacity_exceeded")
             assert (await reader.get(f"{WORKFLOW}/tasks", headers=SHARED)).status_code == 200
             assert made[0].counts()["sessions"] == 2
+
+    _run(main())
+
+
+def test_starting_again_needs_no_room(tmp_path, cfg):
+    """A visitor ends a workspace and reads on, also when its place is taken at once."""
+    limits = Limits(creations=ROOMY, max_sessions=1)
+    app, made = _app(cfg, tmpfs_root(tmp_path), limits)
+
+    async def main():
+        async with running(app), client(app) as visitor, client(app, "127.0.0.2") as other:
+            assert (await visitor.post(SESSION)).status_code == 201
+            assert (await visitor.delete(SESSION)).is_success
+            assert not visitor.cookies
+            assert (await other.post(SESSION)).status_code == 201
+            for path in ("/status", "/tasks"):
+                assert (await visitor.get(WORKFLOW + path, headers=SHARED)).status_code == 200
+            full = await visitor.post(SESSION, headers=SHARED)
+            assert (full.status_code, full.json()["error"]) == (503, "session_capacity_exceeded")
+            assert made[0].counts()["sessions"] == 1
 
     _run(main())
 

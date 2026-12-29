@@ -118,10 +118,16 @@ for (const width of [1440, 375] as const) {
     const account = (await addresses(request)).find((path) => path.includes('?id=')) ?? '';
     await page.goto(account);
     await settled(page);
-    await page.getByRole('button', { name: 'Show retention tasks' }).click();
-    await expect(page.getByText('Loading the workflow')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Show retention tasks' })).toHaveCount(0);
-    await wearsTheLook(page, 'Account, its tasks shown');
+    for (const summary of await page.locator('main summary').all()) await summary.click();
+    await press(page.getByRole('button', { name: 'Plan a call' }));
+    await expect(page.getByLabel('Due date', { exact: true })).toBeVisible();
+    await wearsTheLook(page, 'Account, its tasks shown and a call to plan');
+    await page.goto('/v2/accounts');
+    await settled(page);
+    await page.getByRole('button', { name: 'More filters' }).click();
+    await press(page.getByRole('button', { name: /^Plan a call with/ }).first());
+    await expect(page.getByLabel('Due date', { exact: true })).toBeVisible();
+    await wearsTheLook(page, 'Accounts, more filters and a call to plan');
 
     await page.goto('/v2/actions');
     await settled(page);

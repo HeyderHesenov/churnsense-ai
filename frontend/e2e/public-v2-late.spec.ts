@@ -20,8 +20,8 @@ const task = async (page: Page) => {
   const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=in_progress`);
   return `/v2/actions/task?id=${rows[0]?.task_id ?? ''}`;
 };
-const account = async (page: Page) => {
-  const { rows } = await ask<Schemas['AccountPage']>(page, '/api/v2/accounts?page_size=1');
+const account = async (page: Page, by = 'level=attention') => {
+  const { rows } = await ask<Schemas['AccountPage']>(page, `/api/v2/accounts?page_size=1&${by}`);
   return `/v2/account?id=${rows[0]?.account_id ?? ''}`;
 };
 
@@ -36,8 +36,22 @@ const PAGES: Record<string, Part> = {
   About: { address: '/v2/about' },
   'Data Hub': { address: '/v2/data-hub' },
   Portfolio: { address: '/v2/portfolio' },
-  Accounts: { address: '/v2/accounts', moves: { reads: /./, step: 10 } },
+  Accounts: { address: '/v2/accounts' },
+  'Accounts, a call to plan': {
+    address: '/v2/accounts',
+    then: (page) =>
+      page
+        .getByRole('button', { name: /^Plan a call with/ })
+        .first()
+        .click(),
+  },
   Account: { address: account },
+  'Account, a call to plan': {
+    address: account,
+    then: (page) => page.getByRole('button', { name: 'Plan a call' }).click(),
+  },
+  'Account, no rule fired': { address: (page) => account(page, 'level=no_signals') },
+  'Account, canceled': { address: (page) => account(page, 'status=canceled') },
   Actions: { address: '/v2/actions' },
   'Actions, last 7 days': { address: '/v2/actions?tab=week' },
   Task: { address: task },

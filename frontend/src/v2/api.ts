@@ -22,9 +22,7 @@ export type PortfolioSummary = Schemas['PortfolioSummary'];
 export type CurrencySummary = Schemas['CurrencySummary'];
 export type DatasetInfo = Schemas['DatasetInfo'];
 /** One page of the list, in an order this front end asks for: ``call_order`` is not one yet. */
-export type AccountPage = Schemas['AccountPage'] & {
-  sort: Exclude<Schemas['AccountPage']['sort'], 'call_order'>;
-};
+export type AccountPage = Schemas['AccountPage'];
 export type AccountRow = Schemas['AccountRow'];
 export type AccountDetail = Schemas['AccountDetail'];
 export type Assessment = Schemas['Assessment'];

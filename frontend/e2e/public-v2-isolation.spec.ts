@@ -50,7 +50,9 @@ async function get(page: Page, path: string): Promise<{ status: number; body: un
         credentials: 'same-origin',
         headers: { ...reading, Accept: 'application/json' },
       });
-      return { status: answer.status, body: answer.ok ? ((await answer.json()) as unknown) : null };
+      // A refusal is read to its end too: until then the page has a request under way.
+      const body = (await answer.json()) as unknown;
+      return { status: answer.status, body: answer.ok ? body : null };
     },
     [path, READING] as const,
   );
@@ -118,22 +120,29 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     const account = await freshAccount(a);
     await a.page.goto(`/v2/account?id=${account}`);
     await settled(a.page);
-    const card = a.page.getByRole('region', { name: 'Retention tasks' });
-    await card.getByRole('button', { name: 'Show retention tasks' }).click();
-    const offer = card
-      .getByRole('list', { name: 'Playbooks that apply' })
-      .getByRole('listitem')
-      .filter({ has: a.page.getByRole('button', { name: 'Propose a task' }) })
-      .first();
+    const card = OPEN
+      ? a.page.getByRole('main')
+      : a.page.getByRole('region', { name: 'Retention tasks' });
+    if (OPEN) await press(card.getByRole('button', { name: 'Plan a call' }));
+    else await card.getByRole('button', { name: 'Show retention tasks' }).click();
+    const offer = OPEN
+      ? card.getByRole('group', { name: /^Plan a call with/ })
+      : card
+          .getByRole('list', { name: 'Playbooks that apply' })
+          .getByRole('listitem')
+          .filter({ has: a.page.getByRole('button', { name: 'Propose a task' }) })
+          .first();
     const proposal = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === `${W}/tasks` && r.request().method() === 'POST',
     );
-    await press(offer.getByRole('button', { name: 'Propose a task' }));
+    await press(offer.getByRole('button', { name: OPEN ? 'Plan a call' : 'Propose a task' }));
     const created = await proposal;
     expect(created.status()).toBe(201);
     const newTask = ((await created.json()) as { task: { task_id: string } }).task.task_id;
     await expect(
-      card.getByText('Task proposed. It waits for a person to approve it.'),
+      card.getByText(
+        `${OPEN ? 'The call is planned' : 'Task proposed'}. It waits for a person to approve it.`,
+      ),
     ).toBeVisible();
 
     // ... approves a seeded task, and moves the simulated date forward.
@@ -194,17 +203,26 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     );
     await press(bar.getByRole('button', { name: 'Discard and start again' }));
     expect((await ended).status()).toBe(204);
-    expect((await begun).status()).toBe(201);
+    if (!OPEN) expect((await begun).status()).toBe(201);
     // The page reads the new workspace: the scenario's first date again.
     await expect(a.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
 
-    // A new cookie, a new workspace: none of A's changes are in it ...
-    const renewed = await sessionCookie(a.context);
-    expect(renewed).not.toBeNull();
-    expect(renewed?.same(cookieA)).toBe(false);
+    // None of A's changes are there ...
+    if (OPEN) expect(await sessionCookie(a.context)).toBeNull();
     expect(await today(a)).toBe(start);
     expect(await taskIn(a, newTask)).toBe('HTTP 404');
     expect(await taskIn(a, proposed)).toBe('proposed');
+    // With release 1 open the workspace itself comes with the next change, as a first one does.
+    if (OPEN) {
+      await press(bar.getByRole('button', { name: 'Move forward' }));
+      expect((await begun).status()).toBe(201);
+      await expect.poll(() => today(a)).toBe(movedA);
+      expect(await taskIn(a, newTask)).toBe('HTTP 404');
+    }
+    // ... in a new workspace, under a new cookie ...
+    const renewed = await sessionCookie(a.context);
+    expect(renewed).not.toBeNull();
+    expect(renewed?.same(cookieA)).toBe(false);
     // ... and the old session is gone: its cookie opens nothing any more.
     const stale = await browser.newContext({ baseURL, storageState: before });
     try {

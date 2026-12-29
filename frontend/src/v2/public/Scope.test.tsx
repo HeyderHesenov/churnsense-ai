@@ -9,7 +9,7 @@ import { ApiError } from '../../api/client';
 import { createQueryClient } from '../../api/queries';
 import { server } from '../../test/server';
 import { useTask, useWorkflowStatus, workflowKeys } from '../workflow/api';
-import { forgetWorkspaceForTests, startNewWorkspace, workspaceRequest } from './workspace';
+import { forgetWorkspaceForTests, startOver, workspaceRequest } from './workspace';
 
 vi.hoisted(() => {
   vi.stubEnv('VITE_CHURNSENSE_V25_RELEASES', '1');
@@ -160,10 +160,10 @@ it('a workspace that this page never showed is not ended, nor called a new one',
   opened(1);
   await pause(1500);
   refusals = [];
-  await expect(startNewWorkspace()).rejects.toMatchObject({ code: 'workspace_opened' });
-  expect(asked).toEqual(['open']);
+  await expect(startOver()).rejects.toMatchObject({ code: 'workspace_opened' });
+  expect(asked).toEqual([]);
   await screen.findByText('of workspace 1');
   // Now it is shown, and ended when the visitor asks.
-  await act(() => startNewWorkspace());
-  expect(asked).toEqual(['open', 'end', 'open']);
+  await act(() => startOver());
+  expect(asked).toEqual(['end']);
 });

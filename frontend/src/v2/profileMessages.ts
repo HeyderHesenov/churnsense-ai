@@ -315,6 +315,11 @@ export const PUBLIC_MESSAGES: Messages = {
       'Yeni demo sessiyası başladılsın? Bu iş sahəsinin tapşırıqları, nəticələri və eksperimentləri atılır və ssenarinin ilk tarixində yeni, boş iş sahəsi başlayır.',
       'Начать новую демо-сессию? Задачи, исходы и эксперименты этой рабочей области будут отброшены, и новая пустая рабочая область начнётся с первой даты сценария.',
     ],
+  'Start a new demo session? The tasks, notes, outcomes and experiments you made here are deleted, and the demo goes back to its first day, with the example tasks only.':
+    [
+      'Yeni demo sessiyası başladılsın? Burada yaratdığınız tapşırıqlar, qeydlər, nəticələr və eksperimentlər silinəcək, demo isə ilk gününə, yalnız nümunə tapşırıqlarla qayıdacaq.',
+      'Начать новую демо-сессию? Созданные вами задачи, заметки, исходы и эксперименты будут удалены, а демо вернётся к первому дню, только с примерами задач.',
+    ],
   'Discard and start again': [
     V25_WORDS ? 'Sil və yenidən başla' : 'At və yenidən başla',
     V25_WORDS ? 'Удалить и начать заново' : 'Отбросить и начать заново',

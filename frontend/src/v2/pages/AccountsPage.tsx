@@ -76,13 +76,13 @@ const SORT_LABEL = {
   mrr_desc: 'Highest MRR',
 } as const;
 
-/** The caption's second sentence, by the order the API applied. */
-const ORDER_LINE = {
+/** The caption's second sentence, by the order the API applied: this page asks for no other. */
+const ORDER_LINE: Readonly<Partial<Record<Listing['sort'], string>>> = {
   priority:
     'Ordered by priority (rule level, then nearest renewal). Levels, order and amounts are the API’s.',
   renewal_asc: 'Ordered by nearest renewal. Levels, order and amounts are the API’s.',
   mrr_desc: 'Ordered by highest MRR (one currency). Levels, order and amounts are the API’s.',
-} as const;
+};
 
 /** The API's query for this state: empty filters left out. */
 export function accountQuery(state: State): AccountQuery {
@@ -380,7 +380,7 @@ function Results({
     <Card titleId={TITLE_ID} variant="flush">
       <div className={w.tableHead} aria-hidden="true">
         <span className={styles.strong}>{t('{0} {0|account|accounts} match', listing.total)}</span>
-        <span className={styles.muted}>{t(ORDER_LINE[listing.sort])}</span>
+        <span className={styles.muted}>{t(ORDER_LINE[listing.sort] ?? '')}</span>
       </div>
       {/* The roles keep the table a table for screen readers where its rows are laid out as
           cards (a narrow frame), since a changed `display` drops the native table semantics. */}
@@ -388,7 +388,8 @@ function Results({
         <table role="table" className={cx(styles.table, w.accounts)}>
           {/* Shown above the table as its head line; here for the table's own name. */}
           <caption className="sr">
-            {t('{0} {0|account|accounts} match.', listing.total)} {t(ORDER_LINE[listing.sort])}
+            {t('{0} {0|account|accounts} match.', listing.total)}{' '}
+            {t(ORDER_LINE[listing.sort] ?? '')}
           </caption>
           <thead role="rowgroup">
             <tr role="row">

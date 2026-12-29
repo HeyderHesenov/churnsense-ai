@@ -11,13 +11,16 @@
  * - **A workspace that ended is told as ended**, on a read and on a change alike. The browser
  *   keeps one mark, that this visitor has had a workspace (``preferences``: no task, no date),
  *   because the cookie goes with its four hours: with the mark a read no longer asks for the
- *   shared copy, and is refused. A new workspace is opened only when the visitor asks.
+ *   shared copy, and is refused.
+ * - **Starting again opens nothing either** (``startOver``), and only the visitor asks for it: the
+ *   workspace is ended, with its cookie, the mark goes, and the page shows the shared copy. The
+ *   next change opens a new workspace, as a first one does; so no place is needed to go on.
  * - **Another tab may open the workspace.** While this one still shows something else, its
  *   changes are not sent (``workspace_opened``, as the server answers one that is); the page
  *   reads again and can then change. Tabs tell each other, and open one at a time.
  */
 import { ApiError, request, requestEmpty, type RequestOptions } from '../../api/client';
-import { readPreference, writePreference } from '../../lib/preferences';
+import { forgetPreference, readPreference, writePreference } from '../../lib/preferences';
 import { WORKFLOW_ROOT } from '../workflow/api';
 import { inTurn, isSessionError, SESSION_PATH, type PublicSession } from './session';
 
@@ -37,6 +40,8 @@ let shows: 'own' | 'other' | null = null;
 let marked = false;
 /** This page asked for a workspace and the answer was lost: one it finds may be that one. */
 let lost = false;
+/** How often the visitor started again: an answer to what was asked before says nothing of now. */
+let life = 0;
 
 function hadWorkspace(): boolean {
   marked ||= readPreference('workspace') === 'opened';
@@ -44,8 +49,19 @@ function hadWorkspace(): boolean {
 }
 
 function remember(): void {
+  // Known already: writing it again could bring back what another tab has just forgotten.
+  if (marked) return;
   marked = true;
   writePreference('workspace', 'opened');
+}
+
+/** There is no workspace, and none that ended: the visitor is as new. */
+function forget(): void {
+  life += 1;
+  marked = false;
+  lost = false;
+  shows = 'other';
+  forgetPreference('workspace');
 }
 
 // --- what the page is told ------------------------------------------------------------------
@@ -92,8 +108,11 @@ export function onWorkspaceChanged(reread: Reread): () => void {
 /** The reading under way, if any: only the last one asked for says what the page shows. */
 let rereading: symbol | null = null;
 
-/** Read the visitor's own workspace, and only then let this page change it. */
-function showOwn(anew = false): void {
+/**
+ * Read everything again; and only then let this page change the visitor's own workspace, if
+ * there is one.
+ */
+function showAgain(anew = false): void {
   // Another workspace may have come since the reading under way began: begin again.
   if (rereading && !anew) return;
   const mine = Symbol();
@@ -104,7 +123,7 @@ function showOwn(anew = false): void {
     void Promise.all([...rereads].map((reread) => reread(anew))).then((read) => {
       if (rereading !== mine) return;
       rereading = null;
-      if (shows === 'other' && read.every(Boolean)) shows = 'own';
+      if (shows === 'other' && hadWorkspace() && read.every(Boolean)) shows = 'own';
     });
   }, 0);
 }
@@ -116,15 +135,19 @@ let channel: BroadcastChannel | null = null;
 function joinTabs(): BroadcastChannel | null {
   if (typeof BroadcastChannel === 'undefined') return null;
   const joined = new BroadcastChannel(TABS);
-  joined.addEventListener('message', () => {
-    marked = true;
-    if (shows !== null) showOwn(true);
+  joined.addEventListener('message', ({ data }: MessageEvent<Told>) => {
+    const page = shows;
+    if (data === 'ended') forget();
+    else marked = true;
+    if (page === null) shows = null;
+    else showAgain(true);
   });
   return joined;
 }
 
-/** Another workspace is the visitor's now: every other tab reads it. */
-const tellTabs = () => channel?.postMessage('opened');
+/** A workspace is the visitor's now, or none is any more: every other tab reads again. */
+type Told = 'opened' | 'ended';
+const tellTabs = (what: Told) => channel?.postMessage(what);
 
 let turn: Promise<void> = Promise.resolve();
 
@@ -139,9 +162,12 @@ function alone(work: () => Promise<void>): Promise<void> {
 
 // --- requests -------------------------------------------------------------------------------
 
-/** A refusal for want of a session means that there was one, and that it is gone. */
-function ended(error: unknown): never {
-  if (isSessionError(error)) {
+/**
+ * A refusal for want of a session means that there was one, and that it is gone; unless the
+ * visitor started again since it was ``sent``.
+ */
+function ended(error: unknown, sent = life): never {
+  if (isSessionError(error) && sent === life) {
     remember();
     shows = 'other';
   }
@@ -149,25 +175,32 @@ function ended(error: unknown): never {
 }
 
 function read<T>(path: string, options: RequestOptions): Promise<T> {
-  const send = () => request<T>(path, hadWorkspace() ? options : { ...options, headers: SHARED });
-  return inTurn(send, options.signal).then((answer) => {
-    if (isStatus(path)) saw((answer as { workspace?: string }).workspace);
-    return answer;
-  }, ended);
+  let sent = life;
+  const send = () => {
+    sent = life;
+    return request<T>(path, hadWorkspace() ? options : { ...options, headers: SHARED });
+  };
+  return inTurn(send, options.signal).then(
+    (answer) => {
+      if (isStatus(path) && sent === life) saw((answer as { workspace?: string }).workspace);
+      return answer;
+    },
+    (error: unknown) => ended(error, sent),
+  );
 }
 
 function saw(workspace: string | undefined): void {
   if (workspace === 'own') {
     remember();
-    if (shows === 'other') showOwn();
+    if (shows === 'other') showAgain();
     else shows = 'own';
   } else if (!hadWorkspace()) shows = 'other';
 }
 
-/** Ask for a session; with ``headers``, only if there never was one. */
-async function open(headers = {}): Promise<PublicSession> {
+/** Ask for a session: by the header, only if there never was one. */
+async function open(): Promise<PublicSession> {
   try {
-    const session = await request<PublicSession>(SESSION_PATH, { method: 'POST', headers });
+    const session = await request<PublicSession>(SESSION_PATH, { method: 'POST', headers: SHARED });
     remember();
     return session;
   } catch (error) {
@@ -184,8 +217,8 @@ async function openFirst(): Promise<void> {
   // There was one, here or in another tab: read whether there still is.
   if (had) await read(`${WORKFLOW_ROOT}/status`, {});
   const mayBeOurs = lost && !had;
-  if (had || !((await open(SHARED).catch(ended)).created || mayBeOurs)) {
-    showOwn();
+  if (had || !((await open().catch((error: unknown) => ended(error))).created || mayBeOurs)) {
+    showAgain();
     throw new ApiError(409, 'workspace_opened');
   }
   lost = false;
@@ -196,12 +229,13 @@ async function change<T>(path: string, options: RequestOptions): Promise<T> {
   tellRefusal(null);
   const first = shows !== 'own';
   if (first) await alone(openFirst);
+  const sent = life;
   try {
     return await inTurn(() => request<T>(path, options), options.signal);
   } catch (error) {
-    return ended(error);
+    return ended(error, sent);
   } finally {
-    if (first) tellTabs();
+    if (first) tellTabs('opened');
   }
 }
 
@@ -210,27 +244,37 @@ export function workspaceRequest<T>(path: string, options: RequestOptions = {}):
   return (options.method ?? 'GET') === 'GET' ? read<T>(path, options) : change<T>(path, options);
 }
 
+/** Whether the visitor has a workspace that can be used: one that ended is refused. */
+async function stillThere(): Promise<boolean> {
+  try {
+    await request(`${WORKFLOW_ROOT}/status`);
+    return true;
+  } catch (error) {
+    if (isSessionError(error)) return false;
+    throw error;
+  }
+}
+
 /**
- * A new workspace, only ever because the visitor asked: the one this page shows is ended
- * first. One that has already ended is not: the visitor may have a new one in another tab,
- * which is then shown and not taken for a new one.
+ * Back to the shared copy, only ever because the visitor asked: the workspace this page shows
+ * is ended, and none is opened in its place. What this page shows may have ended already. Then
+ * the visitor may have a new one from another tab, which is not ended for that, but shown.
  */
-export async function startNewWorkspace(): Promise<void> {
+export async function startOver(): Promise<void> {
   tellRefusal(null);
   await alone(async () => {
-    if (shows === 'own') {
-      await requestEmpty(SESSION_PATH, { method: 'DELETE' });
-      shows = 'other';
-    }
-    const { created } = await open();
-    if (!created && !lost) {
-      showOwn(true);
+    if (shows !== 'own' && (await stillThere())) {
+      showAgain(true);
       throw new ApiError(409, 'workspace_opened');
     }
-    lost = false;
-    shows = 'own';
+    // Also for one that has ended: with it goes the cookie, and with the cookie the refusal.
+    await requestEmpty(SESSION_PATH, { method: 'DELETE' });
+    forget();
+  }).catch((error: unknown) => {
+    tellRefusal(error);
+    throw error;
   });
-  tellTabs();
+  tellTabs('ended');
 }
 
 /** For tests: forget everything, as a new page load in a new browser would. */
@@ -239,6 +283,7 @@ export function forgetWorkspaceForTests(): void {
   marked = false;
   lost = false;
   rereading = null;
+  life = 0;
   turn = Promise.resolve();
   refusal = null;
   refusalListeners.clear();

@@ -28,3 +28,11 @@ export function writePreference(key: PreferenceKey, value: string): void {
     // A preference that cannot be saved is simply not remembered.
   }
 }
+
+export function forgetPreference(key: PreferenceKey): void {
+  try {
+    window.localStorage.removeItem(PREFIX + key);
+  } catch {
+    // Nothing is kept where nothing can be.
+  }
+}

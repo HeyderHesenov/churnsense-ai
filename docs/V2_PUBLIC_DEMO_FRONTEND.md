@@ -67,6 +67,17 @@ inside the rule's windows, and the six rules with the number of accounts each ma
 no bar). The currency chosen at the top (`?currency=`) changes the top alone. No two currencies
 are ever added; the one share on the page is a currency's own exposed MRR over its own active MRR.
 
+**Accounts** and **Account** have pages of their own (`src/v2/pages/accounts/`,
+`src/v2/pages/account/`). Accounts asks for the order of the calls (`sort=call_order`) unless the
+address names another; the headings and their counts are the API's `groups`, the counts of the five
+views the summary's. The views are combinations of the address's own keys, so every earlier address
+opens the same accounts. Account says the strongest signal first, then draws each signal on the
+scale of its rule; a rule whose sentence the page does not know gets its words and no scale. Both
+pages are read without the workspace: an open task, or the way to plan a call, comes when the
+workflow answers and moves nothing. "Plan a call" (`src/v2/workflow/plan/`) is one form for both,
+filled in from the start: the first playbook that applies, nobody yet, and the first Friday from
+the workspace's date, or the last working day before an earlier renewal.
+
 **Actions** is in the order of the work (`src/v2/pages/actions/`). The open
 tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after
 them, on demand. The API orders by due date whatever the status, so the page asks for the two
@@ -153,13 +164,18 @@ account's page the tasks are shown, and a session asked for, only when the visit
   be.
 - **No room**: the change is not made, the reason stands at the top of the page, and what was
   read and typed stays.
-- **An ended workspace says so**, on a read, a change and a reload, and is followed by a new one
-  only from the visitor's button. The cookie goes with its four hours, so the browser keeps one
+- **An ended workspace says so**, on a read, a change and a reload, until the visitor presses
+  "Start a new demo session". The cookie goes with its four hours, so the browser keeps one
   mark, `churnsense:workspace`, that there was one: no task, no date. A browser that stores
   nothing cannot tell this once the cookie is gone and the page is loaded again: it shows the
   copy, as to a new visitor. The same holds for a workspace opened by a page built before the
   release was open, which leaves no mark: the four hours around the release.
-- **Two tabs** tell each other of a new workspace. A change is never sent from a page that
+- **"Start a new demo session" opens nothing either.** It ends the workspace (`DELETE
+  /api/v2/session`, which takes the cookie away too; a workspace that is still there after a
+  confirmation), takes the mark away, and the page shows the shared copy as to a new visitor.
+  The next change opens a new workspace. So the button works also when the demo is full, and a
+  visitor who comes back only to read takes no place.
+- **Two tabs** tell each other of a new workspace, and of one that was ended. A change is never sent from a page that
   still shows something else (409 `workspace_opened`): the page reads again first. What the
   server refuses of that reading, because both tabs read at once (409 `workspace_busy`), is
   asked for again up to four times, a second apart; until all of it is answered the page is not

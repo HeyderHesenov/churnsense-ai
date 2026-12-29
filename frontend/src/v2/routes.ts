@@ -69,7 +69,11 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'Prioritised by the rules',
     group: 'Synthetic demo',
     icon: 'explorer',
-    page: lazy(() => import('./pages/AccountsPage')),
+    page: lazy(() =>
+      releaseOpen(1)
+        ? import('./pages/accounts/AccountsRulesPage')
+        : import('./pages/AccountsPage'),
+    ),
   },
   {
     path: '/v2/account',
@@ -77,7 +81,9 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'One account’s evidence',
     group: 'Synthetic demo',
     icon: 'customer',
-    page: lazy(() => import('./pages/AccountPage')),
+    page: lazy(() =>
+      releaseOpen(1) ? import('./pages/account/AccountRulesPage') : import('./pages/AccountPage'),
+    ),
     under: '/v2/accounts',
   },
   {

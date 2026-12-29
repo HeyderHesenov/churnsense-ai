@@ -11,7 +11,7 @@ import {
   forgetWorkspaceForTests,
   onWorkspaceChanged,
   openingRefusal,
-  startNewWorkspace,
+  startOver,
   workspaceRequest,
 } from './workspace';
 
@@ -211,43 +211,101 @@ describe('a workspace that is gone', () => {
     expect(await refused(read())).toBe('session_expired');
   });
 
-  it('is followed by a new one only when asked, and one opened elsewhere is not ended', async () => {
-    window.localStorage.setItem(MARK, 'opened');
-    const demo = new Demo('expired');
-    await refused(read());
-    demo.since();
-    await startNewWorkspace();
-    expect(demo.since()).toEqual(['open']);
-    expect(await plan()).toEqual({ saved: 1 });
-    // From one that is still there: that one is ended first, as the visitor confirmed.
-    demo.since();
-    await startNewWorkspace();
-    expect(demo.since()).toEqual(['end', 'open']);
-  });
+  it.each(['none', 'expired'] as const)(
+    'gives way to the shared copy when asked, with none opened (cookie: %s)',
+    async (session) => {
+      window.localStorage.setItem(MARK, 'opened');
+      const demo = new Demo(session);
+      // No room for another one: none is needed to read on.
+      demo.refusals = [() => refusal(503, 'session_capacity_exceeded')];
+      await refused(read());
+      demo.since();
+      await startOver();
+      expect(demo.since()).toEqual(['read', 'end']);
+      expect(window.localStorage.getItem(MARK)).toBeNull();
+      expect(await read()).toEqual({ workspace: 'shared' });
+      expect(demo.since()).toEqual(['read, shared']);
+      // The next change opens one, as a first one does, and is refused as that one is.
+      expect(await refused(plan())).toBe('session_capacity_exceeded');
+      expect(await read()).toEqual({ workspace: 'shared' });
+      demo.since();
+      expect(await plan()).toEqual({ saved: 1 });
+      expect(demo.since()).toEqual(['open, first', 'change']);
+      expect(window.localStorage.getItem(MARK)).toBe('opened');
+    },
+  );
 
-  it('is the new one when only the answer to its opening was lost', async () => {
-    window.localStorage.setItem(MARK, 'opened');
-    const demo = new Demo('expired');
-    await refused(read());
-    demo.refusals = [
-      () => {
-        demo.session = 'live';
-        return HttpResponse.error();
-      },
-    ];
-    expect(await refused(startNewWorkspace())).toBe('network_error');
-    await startNewWorkspace();
-    expect(await plan()).toEqual({ saved: 1 });
-  });
-
-  it('stays told when no new one can be opened', async () => {
+  it('one that is still there is ended first, as the visitor confirmed', async () => {
     const demo = new Demo();
     await read();
     await plan();
-    demo.refusals = [() => refusal(503, 'session_capacity_exceeded')];
-    expect(await refused(startNewWorkspace())).toBe('session_capacity_exceeded');
-    expect(code(openingRefusal())).toBe('session_capacity_exceeded');
+    demo.since();
+    await startOver();
+    expect(demo.since()).toEqual(['end']);
+    expect(await read()).toEqual({ workspace: 'shared' });
+    expect(window.localStorage.getItem(MARK)).toBeNull();
+    // Told again once the next one ends.
+    await plan();
+    demo.session = 'none';
     expect(await refused(read())).toBe('session_required');
+  });
+
+  it('one opened elsewhere meanwhile is not ended, but shown', async () => {
+    window.localStorage.setItem(MARK, 'opened');
+    const demo = new Demo('expired');
+    const reread = page();
+    await refused(read());
+    demo.session = 'live';
+    demo.since();
+    expect(await refused(startOver())).toBe('workspace_opened');
+    expect(code(openingRefusal())).toBe('workspace_opened');
+    expect(demo.calls).not.toContain('end');
+    await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => expect(await plan()).toEqual({ saved: 1 }));
+  });
+
+  it('stays told when it is not known to be over', async () => {
+    window.localStorage.setItem(MARK, 'opened');
+    const demo = new Demo('expired');
+    await refused(read());
+    server.use(http.delete(SESSION, () => refusal(429, 'rate_limited'), { once: true }));
+    expect(await refused(startOver())).toBe('rate_limited');
+    expect(code(openingRefusal())).toBe('rate_limited');
+    expect(await refused(read())).toBe('session_expired');
+    await startOver();
+    expect(demo.session).toBe('none');
+    expect(await read()).toEqual({ workspace: 'shared' });
+  });
+
+  it('an answer to what was asked before starting again says nothing of now', async () => {
+    window.localStorage.setItem(MARK, 'opened');
+    const demo = new Demo('live');
+    expect(await read()).toEqual({ workspace: 'own' });
+    for (const late of [
+      () => HttpResponse.json({ workspace: 'own' }),
+      () => refusal(401, 'session_required'),
+    ]) {
+      let answer = () => {};
+      const held = new Promise<void>((go) => (answer = go));
+      server.use(
+        http.get(
+          `${W}/status`,
+          async () => {
+            await held;
+            return late();
+          },
+          { once: true },
+        ),
+      );
+      const asked = read().catch(() => undefined);
+      await startOver();
+      answer();
+      await asked;
+      expect(window.localStorage.getItem(MARK)).toBeNull();
+      expect(await read()).toEqual({ workspace: 'shared' });
+      await plan();
+    }
+    expect(demo.saved).toBe(2);
   });
 });
 
@@ -288,9 +346,34 @@ describe('two tabs', () => {
     await plan();
     await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(1));
     await plan();
-    await startNewWorkspace();
-    // The second message is of the new workspace: the change before it sent none.
+    await startOver();
+    // The second message is of its end: the change before it sent none.
     await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(2));
+    await plan();
+    await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(3));
+    expect(told.mock.calls.map(([event]) => (event as MessageEvent).data as unknown)).toEqual([
+      'opened',
+      'ended',
+      'opened',
+    ]);
+    other.close();
+  });
+
+  it('a tab told that the visitor started again reads the shared copy, and can open the next', async () => {
+    const demo = new Demo();
+    const reread = page();
+    await read();
+    await plan();
+    // The other tab: it ended the session, and took the mark away.
+    demo.session = 'none';
+    window.localStorage.removeItem(MARK);
+    demo.since();
+    const other = new BroadcastChannel(MARK);
+    other.postMessage('ended');
+    await vi.waitFor(() => expect(reread).toHaveBeenCalledWith(true));
+    await vi.waitFor(() => expect(demo.since()).toEqual(['read, shared']));
+    expect(await plan()).toEqual({ saved: 2 });
+    expect(demo.since()).toEqual(['open, first', 'change']);
     other.close();
   });
 

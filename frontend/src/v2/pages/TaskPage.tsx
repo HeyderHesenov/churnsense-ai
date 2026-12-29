@@ -8,7 +8,7 @@
 import { useEffect, useRef } from 'react';
 import { ApiError } from '../../api/client';
 import { param, useParams } from '../../app/params';
-import { goBack, Link, opensHere, useCameFrom } from '../../app/router';
+import { Link } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { ButtonLink } from '../../components/ui/Button';
 import { Page } from '../../components/ui/Page';
@@ -16,8 +16,10 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader } from '../../components/ui/Surface';
 import { arrive } from '../../lib/arrive';
 import { useAccount, type AccountDetail } from '../api';
+import { BackLink } from '../BackLink';
 import { SECTION } from '../copy';
 import { longDate, shortDate } from '../format';
+import { nameOf } from '../names';
 import { PUBLIC_PARTS } from '../public/parts';
 import styles from '../V2.module.css';
 import { useTask, useWorkflowStatus, type TaskDetail, type WorkflowStatus } from '../workflow/api';
@@ -49,9 +51,6 @@ const TITLE_ID = 'task-title';
 /** The demo's own tasks are written with name-based IDs (version 5); a visitor's are random. */
 const isExample = (taskId: string) => taskId[14] === '5';
 
-/** "Synthetic Copper Works #188" -> "Copper Works #188": the page says once that all is synthetic. */
-const nameOf = (name: string) => name.replace(/^Synthetic /, '');
-
 export default function TaskPage() {
   const [{ id }] = useParams(TASK_PARAMS);
   const status = useWorkflowStatus();
@@ -78,7 +77,15 @@ export default function TaskPage() {
       <Header section={t(SECTION)} page={name || t('Task')} pageAsWritten={Boolean(name)} />
       <Page>
         <div className={f.top}>
-          <BackLink />
+          <BackLink
+            className={f.link}
+            home={{ path: '/v2/actions', label: t('Actions') }}
+            origins={[
+              { path: '/v2/accounts', label: t('Accounts') },
+              { path: '/v2/account', label: t('The account') },
+              { path: '/v2/measure', label: t('Measure') },
+            ]}
+          />
           {/* Told in one piece: a line that grew would move its own beginning, and the title. */}
           <p role="note" aria-label={t('About this data')} className={f.data}>
             {!waiting && <span>{t('Synthetic demo data')}</span>}
@@ -127,38 +134,6 @@ export default function TaskPage() {
         </WithWorkflow>
       </Page>
     </>
-  );
-}
-
-/** Where a reader may have come from; from anywhere else, the task list. */
-const ACTIONS = { path: '/v2/actions', label: 'Actions' };
-const ORIGINS = [
-  ACTIONS,
-  { path: '/v2/account', label: 'The account' },
-  { path: '/v2/measure', label: 'Measure' },
-];
-
-/**
- * The way back. When the reader came from the page it names, by one task or by several, it is
- * the browser's own Back, so a list is found as it was left: its filters, its page and its
- * place.
- */
-function BackLink() {
-  const from = useCameFrom();
-  const origin = ORIGINS.find(({ path }) => from?.split('?', 1)[0] === path);
-  const { path, label } = origin ?? ACTIONS;
-  return (
-    <Link
-      className={f.link}
-      to={origin && from ? from : path}
-      onClick={(event) => {
-        if (!origin || !opensHere(event)) return;
-        event.preventDefault();
-        goBack();
-      }}
-    >
-      <span aria-hidden="true">←</span> {t(label)}
-    </Link>
   );
 }
 
