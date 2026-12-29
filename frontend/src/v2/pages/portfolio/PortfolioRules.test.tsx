@@ -507,11 +507,21 @@ describe('the page', () => {
     await waitFor(() => expect(seen.map((url) => url.pathname)).toEqual([SUMMARY, SUMMARY]));
   });
 
-  it('speaks of no forecast', async () => {
-    await shown(demo());
+  // "Risk" is part of the measure's own name in Azerbaijani and Russian ("Risk altındakı MRR").
+  it.each([
+    ['en', 'Definitions and notes', /forecast|predict|probab|at risk|expected to/i],
+    ['az', 'Təriflər və qeydlər', /proqnoz|ehtimal|gözlənil|öncəgör/i],
+    ['ru', 'Определения и примечания', /прогноз|вероятн|предсказ|предскаж|ожидаем/i],
+  ] as const)('speaks of no forecast, in %s', async (lang, notes, words) => {
+    const { speak } = await shown(demo());
+    speak(lang);
     const main = screen.getByRole('main').cloneNode(true) as HTMLElement;
-    within(main).getByText('Definitions and notes').closest('details')?.remove();
-    expect(text(main)).not.toMatch(/forecast|predict|probab|at risk|expected to/i);
+    // The notes are the API's own: they say what the rules are not.
+    const definitions = within(main).getByText(notes).closest('details');
+    expect(definitions).not.toBeNull();
+    definitions?.remove();
+    expect(text(main).length).toBeGreaterThan(1000);
+    expect(text(main)).not.toMatch(words);
   });
 });
 
