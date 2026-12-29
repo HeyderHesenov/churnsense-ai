@@ -187,7 +187,8 @@ account's page the tasks are shown, and a session asked for, only when the visit
   confirmation), takes the mark away, and the page shows the shared copy as to a new visitor.
   The next change opens a new workspace. So the button works also when the demo is full, and a
   visitor who comes back only to read takes no place.
-- **Two tabs** tell each other of a new workspace, and of one that was ended. A change is never sent from a page that
+- **Two tabs** tell each other of a new workspace, of one that was ended, and of every step of the
+  date, so each shows the day of the demo by itself. A change is never sent from a page that
   still shows something else (409 `workspace_opened`): the page reads again first, and until
   all of it is answered it is not changed.
 - **A read refused as busy is asked for again by itself.** Two tabs that read one workspace at

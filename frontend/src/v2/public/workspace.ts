@@ -18,6 +18,9 @@
  * - **Another tab may open the workspace.** While this one still shows something else, its
  *   changes are not sent (``workspace_opened``, as the server answers one that is); the page
  *   reads again and can then change. Tabs tell each other, and open one at a time.
+ * - **The date in the demo is moved for every tab** (``movesTheDay``): the others are told, read
+ *   again and show the new day. They still show the visitor's own workspace, so they can be
+ *   changed meanwhile. No other change is told.
  * - **A read refused as busy is asked for again**, a few times, each about a second later
  *   (``retryBusy``). One tab keeps under what the server lets wait (``session.MAX_IN_FLIGHT``);
  *   two that read at once do not, on any page and at any moment. What the pages read is asked
@@ -33,6 +36,8 @@ import { inTurn, isSessionError, SESSION_PATH, type PublicSession } from './sess
 const SHARED = { 'X-ChurnSense-Workspace': 'shared' };
 /** The workflow's one answer that says whose workspace it is of. */
 const isStatus = (path: string) => path.endsWith('/status');
+/** The one change that every page of the workflow shows: the date in the demo. */
+const movesTheDay = (path: string) => path === `${WORKFLOW_ROOT}/clock/advance`;
 /** The name the tabs of one visitor share: of the lock they open under and of their channel. */
 const TABS = 'churnsense:workspace';
 
@@ -143,6 +148,10 @@ function joinTabs(): BroadcastChannel | null {
   const joined = new BroadcastChannel(TABS);
   joined.addEventListener('message', ({ data }: MessageEvent<Told>) => {
     const page = shows;
+    if (data === 'moved' && page !== 'other') {
+      for (const reread of rereads) void reread(true);
+      return;
+    }
     if (data === 'ended') forget();
     else marked = true;
     if (page === null) shows = null;
@@ -151,8 +160,11 @@ function joinTabs(): BroadcastChannel | null {
   return joined;
 }
 
-/** A workspace is the visitor's now, or none is any more: every other tab reads again. */
-type Told = 'opened' | 'ended';
+/**
+ * A workspace is the visitor's now, or none is any more, or its date has moved: every other tab
+ * reads again.
+ */
+type Told = 'opened' | 'ended' | 'moved';
 const tellTabs = (what: Told) => channel?.postMessage(what);
 
 let turn: Promise<void> = Promise.resolve();
@@ -265,12 +277,16 @@ async function change<T>(path: string, options: RequestOptions): Promise<T> {
   const first = shows !== 'own';
   if (first) await alone(openFirst);
   const sent = life;
+  let moved = movesTheDay(path);
   try {
     return await inTurn(() => request<T>(path, options), options.signal);
   } catch (error) {
+    // Refused, the date stands; with the answer lost it may have moved.
+    moved &&= error instanceof ApiError && error.status === 0;
     return ended(error, sent);
   } finally {
     if (first) tellTabs('opened');
+    else if (moved) tellTabs('moved');
   }
 }
 
