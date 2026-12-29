@@ -724,9 +724,13 @@ test.describe('with release 1 open', () => {
         status: 'past_due',
         renewal_date: null,
       });
-      account.dataset.accounts = 77;
       account.latest.industry = 'Media';
       await route.fulfill({ response, json: account });
+    });
+    await page.route(at('/api/v2/portfolio/summary'), async (route) => {
+      const response = await route.fetch();
+      const summary = (await response.json()) as Schemas['PortfolioSummary'];
+      await route.fulfill({ response, json: { ...summary, eligible_accounts: 77 } });
     });
     await page.route(at(`${W}/tasks/${proposed?.task_id ?? ''}`), async (route) => {
       const response = await route.fetch();
@@ -741,7 +745,7 @@ test.describe('with release 1 open', () => {
       '€1,234.50',
       'Past due',
       'No renewal date',
-      '77 generated accounts',
+      '77 paying accounts',
       ' · Media',
       'Was due Oct 29, 2026, 2 days ago',
     ]) {
@@ -902,7 +906,7 @@ test.describe('with release 1 open', () => {
       await look('a talk, with its next call');
       await save();
       await expect(said(page)).toBeFocused();
-      await expect(page.getByRole('link', { name: /DEMO-ACC/ }).first()).toBeVisible();
+      await expect(step(page).locator('a[href*="/v2/actions/task"]').first()).toBeVisible();
       await look('completed by a talk');
       // Two ways on, and never both to the call just planned.
       const ways = await step(page)

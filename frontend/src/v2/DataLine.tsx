@@ -10,13 +10,17 @@ import styles from './DataLine.module.css';
 import { longDate, shortDate } from './format';
 import { t } from './messages';
 import type { useWorkflowStatus } from './workflow/api';
+import { isGone } from './workflow/parts';
 
 /** The workspace's day; ``undefined`` while it is awaited, ``null`` where there is none to tell. */
 type Today = string | null | undefined;
 
-/** The day on a page that lives by it: one that cannot be read leaves the rest of the line. */
-export const dayOf = ({ data, isPending }: ReturnType<typeof useWorkflowStatus>): Today =>
-  isPending ? undefined : (data?.clock.today ?? null);
+/**
+ * The day on a page that lives by it. One that cannot be read leaves the rest of the line, and
+ * so does the day of a workspace that has ended: it is of nothing the page shows.
+ */
+export const dayOf = ({ data, error, isPending }: ReturnType<typeof useWorkflowStatus>): Today =>
+  isPending ? undefined : ((isGone(error) ? null : data?.clock.today) ?? null);
 
 export function DataLine({ today }: { today: Today }) {
   const { data } = usePortfolioSummary();

@@ -273,6 +273,8 @@ describe('a new session', () => {
       const { App } = await publicBuild();
       renderAt(<App />, '/v2/actions');
       await screen.findByRole('table', { name: 'Retention tasks' });
+      // With release 1 it stands at the end of the page, once what is above it is answered.
+      const again = await screen.findByRole('button', { name: 'Start a new demo session' });
       // Every answer takes a moment, as on a network: the page is empty until the workspace is there.
       server.use(
         http.get(`${W}/*`, async () => {
@@ -282,7 +284,7 @@ describe('a new session', () => {
       const seen = recordRequests();
       // There, it is read from the shared copy: starting again opens none (``startOver``).
       if (r === '1') Object.assign(data.status, { workspace: 'shared' });
-      act(() => screen.getByRole('button', { name: 'Start a new demo session' }).click());
+      act(() => again.click());
       act(() => screen.getByRole('button', { name: 'Discard and start again' }).click());
       await screen.findByText('Loading the workflow…');
       await screen.findByRole('table', { name: 'Retention tasks' });

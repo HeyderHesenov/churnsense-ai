@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
+import { rememberLanguage } from './languages';
 import { lateAnswers } from './late';
 import { ask, W, type Schemas } from './publicV2';
 
@@ -30,6 +31,8 @@ interface Part {
   address: string | ((page: Page) => Promise<string>);
   /** What brings the part to check, once the page stands. */
   then?: (page: Page) => Promise<void>;
+  /** English when not said: a word is longer in another language, and so is its room. */
+  lang?: 'az' | 'ru';
   /** The reads that still move something, and the step of the design that rebuilds that part. */
   moves?: { reads: RegExp; step: number };
 }
@@ -54,6 +57,8 @@ const PAGES: Record<string, Part> = {
   'Account, no rule fired': { address: (page) => account(page, 'level=no_signals') },
   'Account, canceled': { address: (page) => account(page, 'status=canceled') },
   Actions: { address: '/v2/actions' },
+  'Actions, in az': { address: '/v2/actions', lang: 'az' },
+  'Actions, in ru': { address: '/v2/actions', lang: 'ru' },
   'Actions, one currency by amount': {
     address: '/v2/actions?currency=USD&sort=mrr&finished=shown',
   },
@@ -77,11 +82,12 @@ const PAGES: Record<string, Part> = {
   },
 };
 
-for (const [name, { address, then, moves }] of Object.entries(PAGES)) {
+for (const [name, { address, then, lang, moves }] of Object.entries(PAGES)) {
   for (const width of [1440, 375] as const) {
     test(`nothing moves when an answer is late: ${name}, ${String(width)} px`, async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width, height: 900 });
+      if (lang) await rememberLanguage(page, lang);
       await page.goto('/v2/actions');
       await expect(taskRows(page.getByRole('table')).first()).toBeVisible();
       await settled(page);

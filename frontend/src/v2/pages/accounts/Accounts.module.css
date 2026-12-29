@@ -150,9 +150,15 @@
   color: var(--placeholder);
   cursor: not-allowed;
 }
-/* Room for the three currencies before the summary names them. */
+/* Room for the three currencies before the summary names them, beside "All" in each language. */
 .currency > div {
   min-width: 229px;
+}
+.currency:lang(az) > div {
+  min-width: 257px;
+}
+.currency:lang(ru) > div {
+  min-width: 238px;
 }
 .chips {
   display: flex;

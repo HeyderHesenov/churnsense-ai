@@ -98,7 +98,7 @@ export function WorkList({
       ...(isOpen(value) ? {} : { calls: null }),
     });
   const clear = () => {
-    choose({ status: [], calls: null, assignee: '', currency: '', sort });
+    choose({ status: [], calls: null, assignee: '', currency: '', sort: dated(sort) });
     // The button goes with the filters; the list it brings back has this title.
     document.getElementById(TITLE_ID)?.focus();
   };

@@ -267,6 +267,28 @@ describe('Actions in the order of work', () => {
     );
   });
 
+  it('lets the order by amount go with its currency when the filters are cleared', async () => {
+    workspace('2026-10-31', [['proposed', '2026-11-06']]);
+    const user = userEvent.setup();
+    await actions('1', '/v2/actions?currency=GBP&sort=mrr&calls=overdue');
+    await user.click(await screen.findByRole('button', { name: 'Clear the filters' }));
+    expect(await screen.findByRole('link', { name: /Ember Works #0/ })).toBeVisible();
+    expect(window.location.search).toBe('');
+  });
+
+  it('tells no day of a workspace that has ended', async () => {
+    workspace('2026-11-07', [['proposed', '2026-11-13']]);
+    const user = userEvent.setup();
+    await actions('1');
+    const line = await screen.findByRole('note', { name: 'About this data' });
+    await waitFor(() => expect(line).toHaveTextContent('Today in this demo: Nov 7, 2026'));
+    const gone = () => HttpResponse.json({ detail: 'gone' }, { status: 404 });
+    server.use(http.get(`${W}/status`, gone), http.post(`${W}/clock/advance`, gone));
+    await user.click(await screen.findByRole('button', { name: '1 day' }));
+    await waitFor(() => expect(line).not.toHaveTextContent('Today in this demo'));
+    expect(line).toHaveTextContent('paying accounts');
+  });
+
   it('reads an order or a person it does not know as none chosen', async () => {
     workspace('2026-11-10', MIXED);
     const seen = recordRequests();
