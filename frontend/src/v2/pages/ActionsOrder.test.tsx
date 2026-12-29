@@ -30,6 +30,7 @@ function workspace(
     ...first,
     task_id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
     account_id: `ACC-${String(n)}`,
+    account_name: `Synthetic Ember Works #${String(n)}`,
     status,
     due_date: due,
     assignee_id: data.status.assignees[n % 2]?.member_id ?? null,
@@ -109,9 +110,12 @@ const list = (name = 'Retention tasks') => screen.findByRole('table', { name });
 const accounts = (table: HTMLElement) =>
   within(table)
     .getAllByRole('rowheader')
-    .map((cell) => cell.textContent);
+    // The account's name stands first, its ID (in the closed release the only text) last.
+    .map((cell) => /ACC-\d+$/.exec(cell.textContent)?.[0]);
 const row = (table: HTMLElement, account: string) =>
-  within(table).getByRole('rowheader', { name: account }).closest('tr');
+  within(table)
+    .getByRole('rowheader', { name: (name) => name.endsWith(account) })
+    .closest('[role="row"], tr');
 const listRequests = (seen: URL[]) =>
   seen.filter((url) => url.pathname === `${W}/tasks` && !url.searchParams.has('to_continue'));
 
@@ -314,9 +318,9 @@ describe('Actions in the order of work', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      expect.stringMatching(/^ACC-3.*Not called yetNov 9, 2026, overdue$/),
-      expect.stringMatching(/^ACC-1.*Asked to call back, Nov 5, 2026Today$/),
-      expect.stringMatching(/^ACC-2.*No answer, Nov 6, 2026Nov 11, 2026$/),
+      expect.stringMatching(/^Ember Works #3.*Not called yetNov 9, 2026, overdue$/),
+      expect.stringMatching(/^Ember Works #1.*Asked to call back, Nov 5, 2026Today$/),
+      expect.stringMatching(/^Ember Works #2.*No answer, Nov 6, 2026Nov 11, 2026$/),
     ]);
     expect(within(first).getAllByRole('link')[0]).toHaveAttribute(
       'href',

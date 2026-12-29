@@ -191,11 +191,11 @@ describe('the last 7 days', () => {
       Array.from(line.children, (part) => part.textContent).join(' | '),
     );
     expect(said).toEqual([
-      'DEMO-ACC-000048Demo CSM 2 (fictional) | No answer | No note | Oct 30, 2026',
-      'DEMO-ACC-000107Demo CSM 1 (fictional) | We talked · Plans to leave | The price is too high (synthetic). | Oct 30, 2026',
-      'DEMO-ACC-000014Demo account manager (fictional) | Asked to call back | Asked for a call on Thursday (synthetic). | Oct 29, 2026',
-      "DEMO-ACC-000015Demo account manager (fictional) | We talked · Not sure yet | Waiting for next year's budget (synthetic). | Oct 29, 2026",
-      'DEMO-ACC-000024Nobody yet | We talked · Plans to stay | They want to renew (synthetic). | Oct 28, 2026',
+      'Basalt Learning #48Demo CSM 2 (fictional) | No answer | No note | Oct 30, 2026',
+      'Willow Robotics #107Demo CSM 1 (fictional) | We talked · Plans to leave | The price is too high (synthetic). | Oct 30, 2026',
+      'Lumen Learning #14Demo account manager (fictional) | Asked to call back | Asked for a call on Thursday (synthetic). | Oct 29, 2026',
+      "Ember Supply #15Demo account manager (fictional) | We talked · Not sure yet | Waiting for next year's budget (synthetic). | Oct 29, 2026",
+      'Ember Works #24Nobody yet | We talked · Plans to stay | They want to renew (synthetic). | Oct 28, 2026',
     ]);
     const [first] = lines();
     expect(within(first as HTMLElement).getByRole('link')).toHaveAttribute(
@@ -283,7 +283,7 @@ describe('the last 7 days', () => {
     await heading('How each one went');
     await userEvent.click(button('Show the agreed calls'));
     expect(window.location.search).toBe('?calls=agreed');
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tasks' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: '16 tasks' })).toHaveFocus());
     const list = asked(seen, '/tasks').filter((url) => !url.searchParams.has('to_continue'));
     expect(list).toHaveLength(1);
     expect(list[0]?.searchParams.get('agreed')).toBe('true');
@@ -307,7 +307,7 @@ describe('the last 7 days', () => {
     const whole = figures();
     expect(screen.getByText('2 calls shown of 5')).toBeVisible();
     await userEvent.click(button('Next page'));
-    await screen.findByText('DEMO-ACC-000014');
+    await screen.findByText('Lumen Learning #14');
     expect(window.location.search).toBe('?tab=week&wpage=2');
     expect(figures()).toEqual(whole);
     expect(

@@ -233,20 +233,6 @@
   color: var(--moderate-ink);
   font-weight: 500;
 }
-/* An open task past its due date: the words say it, under the date. */
-.overdue {
-  display: block;
-  font-size: var(--type-12);
-  color: var(--ink);
-  font-weight: 500;
-}
-
-/* Who gave the day of a call: the customer, or nobody yet. */
-.given {
-  display: block;
-  font-size: var(--type-12);
-  color: var(--ink-2);
-}
 .aside {
   font-size: var(--type-12);
   color: var(--muted);
@@ -443,25 +429,6 @@
   }
 }
 
-/* The filters of the task list: beside the title on a wide page; on a phone the order and
-   the statuses wait behind one button. */
-.filterBar,
-.filters {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-}
-.filterBar {
-  padding: 0 20px;
-}
-.finished {
-  padding: 0 20px 20px;
-}
-.more {
-  display: none;
-}
-
 /* The whole workspace's evidence is stale: said once, under the bar, with the way back. */
 .expired {
   display: grid;
@@ -532,18 +499,6 @@
 @media (max-width: 600px) {
   .flushHeader {
     padding: 0 16px;
-  }
-  .filterBar {
-    padding: 0 16px;
-  }
-  .finished {
-    padding: 0 16px 16px;
-  }
-  .more {
-    display: inline-flex;
-  }
-  .filters:not([data-open]) {
-    display: none;
   }
   .rowCards thead {
     position: absolute;
@@ -645,22 +600,32 @@
   background: transparent;
   color: var(--muted);
 }
-/* Only a task's status keeps its outline. */
+/* Only a task's status keeps its outline. No status is good or bad news, so none is in a colour:
+   the work under way and the work done are filled, and what was called off is dashed. */
 :global([data-look='v25']) .status {
+  box-sizing: border-box;
   min-height: 24px;
   padding: 1px 10px;
-  border-color: var(--line-hover);
+  border-color: #66768a;
   background: transparent;
-  color: var(--ink-2);
+  font-weight: 550;
+  color: var(--ink);
 }
-:global([data-look='v25']) .status[data-status='approved'],
+:global([data-look='v25']) .status[data-status='proposed'] {
+  border-color: #56667b;
+}
 :global([data-look='v25']) .status[data-status='in_progress'] {
-  border-color: var(--accent);
-  color: var(--link);
+  background: var(--line-input);
 }
 :global([data-look='v25']) .status[data-status='completed'] {
-  border-color: var(--ok);
-  color: var(--ok);
+  border-color: #334050;
+  background: rgb(86 102 123 / 24%);
+  color: #c3ccd6;
+}
+:global([data-look='v25']) .status[data-status='dismissed'],
+:global([data-look='v25']) .status[data-status='cancelled'] {
+  border-color: #3a4552;
+  color: var(--muted);
 }
 :global([data-look='v25']) .code {
   padding: 0;

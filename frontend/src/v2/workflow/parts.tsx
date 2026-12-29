@@ -49,15 +49,11 @@ export function personName(person: DemoPerson): string {
   return t(person.display_name);
 }
 
-/** Who acts and on which date; the date moves forward here, and only here. */
-export function WorkspaceBar({
-  status,
-  line,
-}: {
-  status: WorkflowStatus;
-  /** In the public demo, what stands where the way to a new workspace will be. */
-  line?: string | undefined;
-}) {
+/**
+ * Who acts and on which date; the date moves forward here, and only here. With V2.5 release 1
+ * the pages end with ``DemoDay`` instead.
+ */
+export function WorkspaceBar({ status }: { status: WorkflowStatus }) {
   const advance = useAdvanceClock();
   const [days, setDays] = useState<(typeof STEPS)[number]>('7');
   const { clock, principal } = status;
@@ -86,11 +82,7 @@ export function WorkspaceBar({
         >
           {t('Move forward')}
         </Button>
-        {PUBLIC_PARTS?.WorkspaceSlot ? (
-          <PUBLIC_PARTS.WorkspaceSlot status={status} line={line} />
-        ) : (
-          PUBLIC_PARTS && <PUBLIC_PARTS.NewSessionButton />
-        )}
+        {PUBLIC_PARTS && <PUBLIC_PARTS.NewSessionButton />}
       </span>
       {advance.isError && (
         <span role="alert" className={f.barError}>

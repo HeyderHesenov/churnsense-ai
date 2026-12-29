@@ -7,6 +7,7 @@ import { Link } from '../../../app/router';
 import { ErrorState } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import { shortDate } from '../../format';
+import { nameOf } from '../../names';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { TaskPage, TaskRow } from '../../workflow/api';
 import { RESULT, SAID } from '../../workflow/copy';
@@ -22,7 +23,7 @@ export function ContinueFirst({
   today,
 }: {
   tasks: UseQueryResult<TaskPage>;
-  people: Map<string, string>;
+  people: ReadonlyMap<string, string>;
   today: string;
 }) {
   if (tasks.isError) {
@@ -42,14 +43,14 @@ export function ContinueFirst({
         <CardHeader
           id="continue-title"
           title={t('Continue these first')}
-          aside={<span className={f.aside}>{t('{0} {0|task|tasks}', tasks.data.total)}</span>}
+          aside={<span className={f.aside}>{howMany(tasks.data)}</span>}
         />
       </div>
       <ul aria-labelledby="continue-title" className={f.continue}>
         {tasks.data.rows.map((task) => (
           <li key={task.task_id}>
             <Link to={taskAddress(task.task_id)}>
-              <strong translate="no">{task.account_id}</strong>
+              <strong translate="no">{nameOf(task.account_name ?? task.account_id)}</strong>
               <small>
                 {task.assignee_id ? (people.get(task.assignee_id) ?? '—') : t('Nobody yet')}
               </small>
@@ -61,6 +62,12 @@ export function ContinueFirst({
       </ul>
     </Card>
   );
+}
+
+/** An account may wait with two tasks: it is counted once. Of a longer list only the tasks. */
+function howMany({ rows, total }: TaskPage): string {
+  if (rows.length < total) return t('{0} {0|task|tasks}', total);
+  return t('{0} {0|account|accounts}', new Set(rows.map((task) => task.account_id)).size);
 }
 
 function lastTime({ last_contact: last }: TaskRow): string {
