@@ -1564,10 +1564,14 @@ def test_a_call_without_a_talk_keeps_the_task_in_progress_until_its_next_day(svc
     # Read again from the file, and in the list.
     assert svc.task(task.task_id) == detail
     (row,) = svc.tasks(m3.TaskListQuery()).rows
+    account = _latest(task.account_id)
     assert row.model_dump() == {
         **detail.task.model_dump(),
         "agreed": result == "call_back",
         "last_contact": {"on": TODAY, "result": result, "said": None},
+        "account_name": account.account_name,
+        "mrr": account.mrr,
+        "currency": account.currency,
     }
 
 

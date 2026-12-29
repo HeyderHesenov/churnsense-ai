@@ -28,6 +28,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { demoDate, skipAhead } from './demoDay';
 import { expect, press, readEnded, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
 import { late } from './late';
@@ -263,11 +264,10 @@ async function send(
   );
 }
 
-async function moveForward(page: Page, days: '1' | '7' | '30'): Promise<void> {
-  const shown = await page.getByText(/^Simulated date/).innerText();
-  await page.getByRole('combobox', { name: 'Move the date forward' }).selectOption(days);
-  await press(page.getByRole('button', { name: 'Move forward' }));
-  await expect(page.getByText(/^Simulated date/)).not.toHaveText(shown);
+async function moveForward(page: Page, days: 1 | 7 | 30): Promise<void> {
+  const shown = await demoDate(page).innerText();
+  await skipAhead(page, days);
+  await expect(demoDate(page)).not.toHaveText(shown);
   await settled(page);
 }
 
@@ -311,13 +311,13 @@ test('Journey O: one experiment at a time per account, free again once its windo
   expect(refused.text).not.toContain(firstId);
 
   // Its 7-day window still meets a new one on its last day; the day after, it is free.
-  await moveForward(page, '7');
+  await moveForward(page, 7);
   const third = await declare(page, trials, `E2E third ${String(Date.now())}`, '7');
   const stillRefused = await send(page, `/experiments/${third}/versions/1/assignments`, {
     account_ids: [account],
   });
   expect(stillRefused.status).toBe(409);
-  await moveForward(page, '1');
+  await moveForward(page, 1);
   const later = await declare(page, trials, `E2E later ${String(Date.now())}`, '7');
   const accepted = await send(page, `/experiments/${later}/versions/1/assignments`, {
     account_ids: [account],
@@ -371,8 +371,7 @@ test('Journey B: an experiment declared, enrolled, matured and described', async
   ).toBeVisible();
 
   // Move the simulated date past the 14-day window, then the outcomes can be drawn.
-  await page.getByRole('combobox', { name: 'Move the date forward' }).selectOption('30');
-  await press(page.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(page, 30);
   await settled(page);
   await press(trials.getByRole('button', { name: 'Generate synthetic outcomes' }));
   const result = trials.getByRole('status').filter({ hasText: /recorded,/ });
@@ -474,7 +473,7 @@ test('Journey T: the simulated date stays put across a wait, a reload and an API
   expect(database, 'the run’s own temporary workflow file').toBeTruthy();
   await page.goto('/v2/actions');
   await settled(page);
-  const shown = await page.getByText(/^Simulated date/).innerText();
+  const shown = await demoDate(page).innerText();
   const clock = async () =>
     (JSON.parse((await send(page, '/status')).text) as { clock: unknown }).clock;
   const before = await clock();
@@ -485,7 +484,7 @@ test('Journey T: the simulated date stays put across a wait, a reload and an API
   expect(await clock()).toEqual(before);
   await page.reload();
   await settled(page);
-  await expect(page.getByText(/^Simulated date/)).toHaveText(shown);
+  await expect(demoDate(page)).toHaveText(shown);
   expect(await clock()).toEqual(before);
 
   // A restart: a second API process reads the same file and tells the same date.
@@ -522,5 +521,5 @@ test('Journey T: the simulated date stays put across a wait, a reload and an API
   }
   await page.reload();
   await settled(page);
-  await expect(page.getByText(/^Simulated date/)).toHaveText(shown);
+  await expect(demoDate(page)).toHaveText(shown);
 });

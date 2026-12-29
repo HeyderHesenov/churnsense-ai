@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -22,7 +23,7 @@ from starlette.datastructures import State
 
 from churnsense.config import PROJECT_ROOT, load_config
 from churnsense.workspace import api as preview_api
-from churnsense.workspace import workflow, workflow_api, workflow_store
+from churnsense.workspace import workflow, workflow_api, workflow_schemas, workflow_store
 
 PREFIX = workflow_api.PREFIX
 LOCAL = "http://localhost"
@@ -986,3 +987,10 @@ def test_the_clock_moves_only_by_a_whole_json_number_of_days(client, days):
     answer = client.post(f"{PREFIX}/clock/advance", json={"days": days})
     assert answer.status_code == 422
     assert client.get(f"{PREFIX}/status").json()["clock"]["today"] == before
+
+
+def test_the_frontend_skips_ahead_no_further_than_the_api_moves_the_date():
+    """The page says the limit beside its field, so its number is the API's."""
+    copy = PROJECT_ROOT / "frontend" / "src" / "v2" / "workflow" / "copy.ts"
+    found = re.findall(r"export const MAX_SKIP_DAYS = (\d+);", copy.read_text("utf-8"))
+    assert found == [str(workflow_schemas.MAX_CLOCK_ADVANCE_DAYS)]

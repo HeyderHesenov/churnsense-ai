@@ -17,6 +17,8 @@ const COLOURS = [
   ...['#eef2f6', '#a9b4c0', '#8e99a6', '#c4eef6', '#04141a'],
   ...['#1c9fb7', '#38bcd4', '#7fd3e3', '#9fe6f2', '#f0b45c', '#7fcf98', '#f08a7b'],
   ...['#3a4552', '#05080c/0.62'],
+  // The outlines and the grounds of a task's status (RulesActions).
+  ...['#56667b', '#66768a', '#334050', '#c3ccd6', '#56667b/0.24'],
 ];
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];

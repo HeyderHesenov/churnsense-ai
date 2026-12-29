@@ -259,7 +259,9 @@ on this machine ([V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md),
 - **The simulated date** is kept in the file as a date. It never follows the machine's
   clock: waiting, a reload, a restart or a changed system date leave it where it is. Only
   "Move forward" on Actions or Measure moves it, by 1, 7 or 30 days, each move one
-  transaction, so two moves at once both count; it never moves back. Changes on one
+  transaction, so two moves at once both count; it never moves back. With release 1 of V2.5
+  open "Skip ahead", at the end of the two pages, takes its place, also with another number of
+  days up to 120; it names the day it starts from, so the same step sent twice counts once. Changes on one
   simulated day are stamped from 09:00 UTC, one second apart, so their order is kept.
   A version 1 file, which stored an offset from the machine's clock, is migrated to the
   date it showed at that moment, and the file notes that its date was carried over

@@ -5,6 +5,8 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { nameOf } from '../src/v2/names';
+import { skipAhead, taskRows } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import {
   chooseLanguage,
@@ -21,19 +23,13 @@ import { ask, plus, propose, W, type Schemas } from './publicV2';
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
 
-const rows = (page: Page) =>
-  page.getByRole('table', { name: 'Retention tasks' }).locator('tbody tr');
+const rows = (page: Page) => taskRows(page.getByRole('table', { name: 'Retention tasks' }));
 /** The counts of each status: only a person's act changes them, never the date. */
 const statuses = (page: Page) =>
   page
     .getByRole('group', { name: 'Filter by status' })
     .getByRole('button', { name: /^(?!Overdue|Agreed)/ })
     .allInnerTexts();
-
-async function move(page: Page, days: number): Promise<void> {
-  await page.getByLabel('Move the date forward', { exact: true }).selectOption(String(days));
-  await press(page.getByRole('button', { name: 'Move forward' }));
-}
 
 test('tasks due yesterday, today and next week stand in that order, and the first says it is overdue', async ({
   page,
@@ -49,7 +45,7 @@ test('tasks due yesterday, today and next week stand in that order, and the firs
   await expect(page.locator('main')).not.toContainText('overdue');
   const before = await statuses(page);
 
-  await move(page, 1);
+  await skipAhead(page, 1);
   await expect(rows(page).nth(0)).toContainText('1 day overdue');
   await expect(rows(page).nth(0)).toContainText(yesterday);
   await expect(rows(page).nth(1)).toContainText(today);
@@ -59,7 +55,7 @@ test('tasks due yesterday, today and next week stand in that order, and the firs
   await expect(later).not.toContainText('overdue');
 
   // A week on, the first is a week later still, and nothing changed its status.
-  await move(page, 7);
+  await skipAhead(page, 7);
   await expect(rows(page).nth(0)).toContainText('8 days overdue');
   await expect(rows(page).nth(1)).toContainText('7 days overdue');
   await expect(later).toHaveCount(1);
@@ -77,18 +73,18 @@ test('one person’s tasks, the finished on demand and the newest first keep to 
 
   await page.getByRole('button', { name: 'Show finished tasks (5)' }).press('Enter');
   const finished = page.getByRole('table', { name: 'Finished tasks' });
-  await expect(finished.locator('tbody tr')).toHaveCount(5);
+  await expect(taskRows(finished)).toHaveCount(5);
   await expect(page.getByRole('button', { name: 'Hide finished tasks' })).toBeFocused();
 
   const person = 'Demo CSM 1 (fictional)';
   await page.getByLabel('Assignee', { exact: true }).selectOption({ label: person });
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).filter({ hasText: person })).toHaveCount(3);
-  await expect(finished.locator('tbody tr')).toHaveCount(2);
+  await expect(taskRows(finished)).toHaveCount(2);
   await page.reload();
   await settled(page);
   await expect(rows(page)).toHaveCount(3);
-  await expect(finished.locator('tbody tr')).toHaveCount(2);
+  await expect(taskRows(finished)).toHaveCount(2);
 
   await page.getByLabel('Assignee', { exact: true }).selectOption({ label: 'Everyone' });
   await page.getByRole('button', { name: 'Newest first' }).click();
@@ -107,7 +103,7 @@ for (const lang of LANGS) {
     const statuses = page.locator('main [role="group"] button[aria-pressed="true"]');
     await expect(statuses.first()).toBeHidden();
     await more.press('Enter');
-    await expect(statuses).toHaveCount(3); // the order and the two statuses
+    await expect(statuses).toHaveCount(4); // the currency, the order and the two statuses
     await expect(statuses.first()).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     if (lang === 'ru') expect(await latinWords(page)).toEqual([]);
@@ -133,7 +129,7 @@ test('changing the language keeps the order, the person, the statuses and the op
 
 /** The first task in progress, called back tomorrow by the customer's wish. */
 async function agree(page: Page): Promise<Schemas['RetentionTask']> {
-  await expect(page.locator('main table tbody tr')).toHaveCount(11); // the page has its session
+  await expect(taskRows(page.getByRole('table'))).toHaveCount(11); // the page has its session
   const working = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=in_progress`);
   const { clock } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
   const { task } = await ask<Schemas['TaskDetail']>(
@@ -195,7 +191,11 @@ test('what to continue and its counts are the API’s: another answer, another p
   await settled(page);
   const first = page.getByRole('list', { name: 'Continue these first' }).getByRole('listitem');
   await expect(first).toHaveCount(2);
-  await expect(first.first()).toContainText(task.account_id);
+  const { account_name: name } = await ask<Schemas['AccountDetail']>(
+    page,
+    `/api/v2/accounts/${task.account_id}`,
+  );
+  await expect(first.first()).toContainText(nameOf(name ?? ''));
   await expect(first.first()).toContainText('We talked · Plans to leave, Oct 7, 2026');
   await expect(first.first()).toContainText('Oct 8, 2026, overdue');
   await expect(page.getByRole('button', { name: /^Agreed calls/ })).toContainText('41');
@@ -240,5 +240,183 @@ for (const lang of LANGS) {
       if (lang === 'az') expect(await englishInAzerbaijani(page)).toEqual([]);
     }
     expect(untranslated).toEqual([]);
+  });
+}
+
+/** An account as its own page writes it: the name of its heading, and its MRR. */
+async function ownPage(page: Page, id: string): Promise<{ name: string; mrr: string }> {
+  await page.goto(`/v2/account?id=${id}`);
+  await settled(page);
+  const mrr = page
+    .getByRole('region', { name: 'Contract and use' })
+    .locator('div, dl > div')
+    .filter({ has: page.getByText('MRR', { exact: true }) })
+    .last();
+  return {
+    name: (await page.getByRole('heading', { level: 1 }).innerText()).trim(),
+    mrr: /[€£$][\d,.]+/.exec(await mrr.innerText())?.[0] ?? 'no MRR',
+  };
+}
+
+test('an account has one name and one MRR: on Actions, in the week, on its task and on its own page', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const read = async (address: string) => {
+    await page.goto(address);
+    await settled(page);
+  };
+  await read('/v2/actions?finished=shown');
+  const lines = taskRows(page.getByRole('table'));
+  await expect(lines).toHaveCount(16);
+  const listed = await lines.evaluateAll((rows) =>
+    rows.map((row) => ({
+      id: row.querySelector('small')?.textContent ?? '',
+      name: row.querySelector('[role="rowheader"] span, [role="rowheader"] a')?.firstChild
+        ?.textContent,
+      mrr: row.lastElementChild?.textContent,
+    })),
+  );
+  const { rows: tasks } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?page_size=100`);
+  const continued = page.getByRole('list', { name: 'Continue these first' }).getByRole('listitem');
+  const first = await continued.locator('a strong').allInnerTexts();
+  await read('/v2/actions?tab=week');
+  const week = await page
+    .getByRole('list', { name: 'How each one went' })
+    .locator('a strong')
+    .allInnerTexts();
+  const { rows: calls } = await ask<Schemas['PeriodEventPage']>(
+    page,
+    `${W}/events?calls_only=true`,
+  );
+  const { rows: next } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?to_continue=true`);
+
+  // Of one in work the task's page says the amount before the call.
+  const inWork = ({ status }: Schemas['TaskRow']) =>
+    ['proposed', 'approved', 'in_progress'].includes(status);
+  // One account of each currency, and each that the two shorter lists name.
+  const chosen = new Set([
+    ...['EUR', 'GBP', 'USD'].map(
+      (c) => tasks.find((task) => task.currency === c && inWork(task))?.account_id,
+    ),
+    ...next.map((task) => task.account_id),
+  ]);
+  chosen.delete(undefined);
+  const own = new Map<string, { name: string; mrr: string }>();
+  for (const id of chosen) own.set(id ?? '', await ownPage(page, id ?? ''));
+  for (const [id, account] of own) {
+    expect(listed.find((row) => row.id === id)).toEqual({ id, ...account });
+    const task = tasks.find((one) => one.account_id === id);
+    await read(`/v2/actions/task?id=${task?.task_id ?? ''}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(account.name);
+    await expect(page.getByRole('region', { name: 'Before the call' })).toContainText(account.mrr);
+  }
+  expect(first).toEqual(next.map((task) => own.get(task.account_id)?.name));
+  expect(week).toEqual(
+    calls.map(({ account_id }) => listed.find((row) => row.id === account_id)?.name),
+  );
+});
+
+/** The amounts of the list, page after page, each with its currency's sign. */
+async function amounts(page: Page): Promise<string[]> {
+  const all: string[] = [];
+  for (;;) {
+    all.push(
+      ...(await rows(page).evaluateAll((lines) =>
+        lines.map((line) => line.lastElementChild?.textContent ?? ''),
+      )),
+    );
+    const next = page.getByRole('button', { name: 'Next page' });
+    if (await next.isDisabled()) return all;
+    const seen = await rows(page).first().innerText();
+    await next.click();
+    await expect(rows(page).first()).not.toHaveText(seen, { useInnerText: true });
+    await settled(page);
+  }
+}
+
+test('in one currency the largest amount comes first, over every page, and no other currency is in it', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/v2/actions');
+  await settled(page);
+  const mrr = page.getByRole('button', { name: 'MRR', exact: true });
+  await expect(mrr).toBeDisabled();
+  await expect(page.getByText('Choose a currency to order by amount.')).toBeVisible();
+  // More open tasks in one currency than a page holds.
+  const { rows: list } = await ask<Schemas['AccountPage']>(
+    page,
+    '/api/v2/accounts?page_size=100&currency=USD&level=attention',
+  );
+  const { clock } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
+  let made = 0;
+  for (const { account_id } of list) {
+    if (made === 26) break;
+    const offer = await ask<Schemas['AccountPlaybooks']>(
+      page,
+      `${W}/accounts/${account_id}/playbooks`,
+    );
+    const [first] = offer.applicable;
+    if (!first || offer.tasks.length > 0) continue;
+    await ask(page, `${W}/tasks`, {
+      account_id,
+      playbook_id: first.playbook.playbook_id,
+      due_date: plus(clock.today, 5),
+    });
+    made += 1;
+  }
+  expect(made).toBe(26);
+  await page.reload();
+  await settled(page);
+  // The tasks made here are the visitor's; the examples are as many as they were.
+  await expect(page.getByRole('heading', { name: '42 tasks' })).toBeVisible();
+  await expect(page.getByText(/^The 16 example tasks and the people are made up\./)).toBeVisible();
+
+  await page.getByRole('button', { name: 'USD', exact: true }).click();
+  await mrr.click();
+  await expect(page).toHaveURL(/currency=USD/);
+  await expect(page).toHaveURL(/sort=mrr/);
+  await settled(page);
+  const seen = await amounts(page);
+  const { total } = await ask<Schemas['TaskPage']>(
+    page,
+    `${W}/tasks?currency=USD&status=proposed&status=approved&status=in_progress`,
+  );
+  expect(seen).toHaveLength(total);
+  expect(total).toBeGreaterThan(25);
+  expect(seen.filter((text) => !text.startsWith('$'))).toEqual([]);
+  const values = seen.map((text) => Number(text.replace(/[^\d.]/g, '')));
+  expect(values).toEqual([...values].sort((a, b) => b - a));
+  // The counts are of every currency, so beside one there are none.
+  await expect(page.getByRole('button', { name: 'Proposed', exact: true })).toBeVisible();
+
+  // Without a currency there is no order by amount: the list goes back to the due date.
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page).toHaveURL(/\/v2\/actions$/);
+  await expect(page.getByRole('button', { name: 'Due date' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(mrr).toBeDisabled();
+});
+
+for (const [address, kept] of [
+  ['sort=mrr', 'an order by amount without a currency'],
+  ['currency=XXX', 'a currency nobody has'],
+  ['currency=usd&sort=MRR&status=nothing&calls=none&assignee=nobody&page=-2', 'unknown values'],
+  ['sort=newest&status=proposed&finished=shown', 'an address of before'],
+] as const) {
+  test(`the address may hold ${kept}: the page stands`, async ({ page }) => {
+    await page.goto(`/v2/actions?${address}`);
+    await settled(page);
+    await expect(page.getByRole('heading', { name: '16 tasks' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    if (address === 'currency=XXX') {
+      await expect(page.getByText('No task fits the filters chosen.').first()).toBeVisible();
+      await press(page.getByRole('button', { name: 'Clear the filters' }).first());
+      await expect(page).toHaveURL(/\/v2\/actions$/);
+    }
+    await expect(rows(page).first()).toBeVisible();
   });
 }

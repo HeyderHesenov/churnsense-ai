@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { taskRows } from './demoDay';
 import { expect, press, readEnded, settled, test, timePasses, type Guard } from './fixtures';
 import {
   chooseLanguage,
@@ -29,7 +30,7 @@ type Task = Schemas['RetentionTask'];
 async function examples(page: Page): Promise<Record<string, Task>> {
   await page.goto('/v2/actions');
   await settled(page);
-  await expect(page.locator('main table tbody tr').first()).toBeVisible();
+  await expect(taskRows(page.getByRole('table')).first()).toBeVisible();
   const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?page_size=25`);
   // Of the open ones, those nobody has called about yet.
   const fresh = rows.filter((task) => task.status === 'completed' || task.last_contact === null);

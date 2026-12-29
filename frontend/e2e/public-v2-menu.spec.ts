@@ -312,7 +312,8 @@ test('on a phone the menu holds focus, shuts the page out and gives focus back',
 
 for (const width of [1440, 375] as const) {
   // The bar with the menu's button is at the top of a phone's page: the menu is opened there.
-  const place = width === 1440 ? 300 : 0;
+  // Elsewhere it is a place that the shortest of the pages can be moved to.
+  const place = width === 1440 ? 120 : 0;
   test(`another language keeps the part, the filters, what is typed and the place, ${String(width)} px`, async ({
     page,
   }) => {

@@ -5,6 +5,8 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { nameOf } from '../src/v2/names';
+import { taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import { act, ask, plus, step, W, type Schemas } from './publicV2';
 
@@ -69,7 +71,7 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   test.setTimeout(120_000);
   await page.goto('/v2/actions');
   await settled(page);
-  await expect(page.locator('main table tbody tr').first()).toBeVisible();
+  await expect(taskRows(page.getByRole('table')).first()).toBeVisible();
 
   // 1. Three accounts with a planned call for one person, none renewing within three weeks;
   //    and a fourth whose renewal is near.
@@ -148,7 +150,7 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Actions' }).first().click();
   const first = page.getByRole('list', { name: 'Continue these first' });
   const line = (account: Row) =>
-    first.getByRole('listitem').filter({ hasText: account.account_id });
+    first.getByRole('listitem').filter({ hasText: nameOf(account.account_name ?? '') });
   for (const account of [a, b, c]) {
     await expect(line(account)).toBeVisible();
     await expect(line(account)).toContainText('Today');
@@ -203,7 +205,7 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
   await filters.getByRole('button', { name: /^Agreed calls/ }).click();
   await expect(row(a)).toBeVisible();
   await expect(row(c)).toHaveCount(0);
-  await expect(page.locator('main table tbody tr')).toHaveCount(counts.agreed);
+  await expect(taskRows(page.getByRole('table'))).toHaveCount(counts.agreed);
 
   // 8. The evidence is older than 30 days: what was begun can be finished, and a talk can
   //    still have its next call; no other new task starts.
