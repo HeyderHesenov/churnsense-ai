@@ -128,6 +128,8 @@ for (const lang of LANGS) {
       await page.setViewportSize({ width, height: 900 });
       const release = await hold(page, `**${SUMMARY}`);
       await page.goto(PORTFOLIO);
+      // The page's own place for the answer: before its code is there, a shorter one stands.
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.locator('main [role="status"]')).toBeAttached();
       await page.evaluate(() => document.fonts.ready);
       const before = await length();

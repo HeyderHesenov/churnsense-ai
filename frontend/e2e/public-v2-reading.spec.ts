@@ -505,6 +505,31 @@ test('two tabs: what one opens the other shows, keeping what is typed there', as
   await other.close();
 });
 
+test('a change whose own reading is refused as busy shows by itself once that is answered', async ({
+  page,
+  guard,
+}) => {
+  // As when another tab reads the workspace at the same time, and takes its places.
+  guard.allowConsole(/status of 409/, /^\/api\/v2\/workflow\//);
+  await open(page, '/v2/actions');
+  let refused = 0;
+  await page.route(
+    (url) => url.pathname === STATUS,
+    async (route) => {
+      if (refused >= 2) return route.fallback();
+      refused += 1;
+      return route.fulfill({
+        status: 409,
+        headers: { 'Retry-After': '1' },
+        json: { error: 'workspace_busy', detail: 'Refused by a test.' },
+      });
+    },
+  );
+  await skipAhead(page, 7);
+  await expect(demoDate(page)).toContainText('Nov 7, 2026');
+  expect(refused).toBe(2);
+});
+
 test('two tabs: a page refused as busy asks again, and is changed only once it shows the truth', async ({
   page,
   context,
