@@ -328,7 +328,7 @@ jobs:
       # fails this job on an advisory of any severity. --audit-level=high
       # audits the whole tree, dev toolchain included, and fails it on a high
       # or critical advisory; a moderate dev-only advisory is assessed and
-      # listed in SECURITY.md ("Dependency audits"), GHSA-g3hv-75wg-m249 today.
+      # listed in SECURITY.md ("Dependency audits").
       # This job is not a required check in the `Protect main` ruleset, so a
       # failure here does not stop a merge in GitHub; the maintainer's merge
       # rule requires it to pass. The Python audit is the separate, required
