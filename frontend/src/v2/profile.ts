@@ -50,6 +50,10 @@ export interface ProfileCopy {
   readonly accountFailed: string;
   // --- the workflow pages -----------------------------------------------------------------
   readonly workflowTag: string;
+  /** V2.5, release 1: whose workspace it is; {0} the fictional person who acts. */
+  readonly actingAs: string;
+  /** V2.5, release 1, once the date has moved: {0} the date of the data, {1} its age in days. */
+  readonly dataStays: string;
   readonly workspace: Note;
   readonly simulatedDate: Note;
   /** The way back from expired evidence: {0} the command (local), or the start date (public). */
@@ -110,6 +114,9 @@ export const LOCAL_COPY: ProfileCopy = {
   accountFailed:
     'The account could not be loaded. The local server may be unreachable, or its V2 preview switch may be off.',
   workflowTag: 'Local workflow',
+  actingAs: 'Local workflow, acting as {0}.',
+  dataStays:
+    'The data stays as of {0}, {1} {1|day|days} ago. The date does not move back; only a reset starts there again.',
   workspace: {
     title: 'Local workflow preview.',
     body: 'Tasks, outcomes and experiments are kept in a SQLite file on this machine. One fictional reviewer acts, with no sign-in and no organization; the assignees are fictional too. Nothing is sent to a customer, and nothing runs by itself.',
@@ -179,6 +186,9 @@ export const PUBLIC_COPY: ProfileCopy = {
   accountsFailed: 'The accounts could not be loaded. The demo server may be busy or unreachable.',
   accountFailed: 'The account could not be loaded. The demo server may be busy or unreachable.',
   workflowTag: 'Demo workspace',
+  actingAs: 'Demo workspace, acting as {0}.',
+  dataStays:
+    'The data stays as of {0}, {1} {1|day|days} ago. The date does not move back; a new session starts there again.',
   workspace: {
     title: 'Your anonymous demo workspace.',
     body: 'Tasks, outcomes and experiments are kept in a temporary SQLite database of this anonymous session alone, on memory-backed storage. It is removed when the session ends or the service restarts, and no other visitor can read or change it. One fictional reviewer acts, with no sign-in, account or organization; the assignees are fictional too. Enter synthetic or test data only. Nothing is sent to a customer, and nothing runs by itself.',

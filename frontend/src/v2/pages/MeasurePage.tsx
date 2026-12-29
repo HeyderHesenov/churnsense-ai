@@ -60,6 +60,7 @@ import {
   STALE_EVIDENCE,
   TEMPORAL_LINK,
 } from '../workflow/copy';
+import { DemoDay } from '../workflow/DemoDay';
 import { t } from '../workflow/messages';
 import {
   addDays,
@@ -112,10 +113,10 @@ function Body({ status }: { status: WorkflowStatus }) {
   const today = status.clock.today;
   return (
     <div className={`${styles.stack} ${f.fitControls}`}>
-      <WorkspaceBar status={status} />
+      {!releaseOpen(1) && <WorkspaceBar status={status} />}
       <ExpiredWorkspace status={status} />
       <SyntheticFactsBanner />
-      <LocalNote />
+      {!releaseOpen(1) && <LocalNote />}
       <Measures today={today} chosen={state.window} onWindow={(window) => set({ window })} />
       <Trials
         today={today}
@@ -127,6 +128,7 @@ function Body({ status }: { status: WorkflowStatus }) {
       <RecordFact today={today} />
       <Facts page={state.page} onPage={(page) => set({ page })} />
       <LinksCard />
+      {releaseOpen(1) && <DemoDay status={status} />}
     </div>
   );
 }

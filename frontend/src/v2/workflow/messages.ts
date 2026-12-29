@@ -31,6 +31,21 @@ export const WORKFLOW: Messages = {
   'Move the date forward': ['Tarixi irəli çək', 'Сдвинуть дату вперёд'],
   'Move forward': ['İrəli çək', 'Сдвинуть'],
   '{0} {0|day|days}': ['{0} gün', '{0} {0|день|дня|дней}'],
+  // --- the end of the page (V2.5, release 1) ---------------------------------------------
+  'ChurnSense sends nothing to a customer, and no work starts before a person approves the task.': [
+    'ChurnSense müştəriyə heç nə göndərmir və insan tapşırığı təsdiqləməyincə iş başlamır.',
+    'ChurnSense ничего не отправляет клиентам, и работа не начинается, пока человек не одобрит задачу.',
+  ],
+  'Time in this demo': ['Bu demoda vaxt', 'Время в этом демо'],
+  'Skip ahead in time': ['Vaxtı irəli çək', 'Перемотать время вперёд'],
+  'Skip ahead': ['Vaxtı irəli çək', 'Перемотать вперёд'],
+  'another number': ['başqa gün sayı', 'другое число'],
+  'Days, 1 to {0}': ['Gün sayı, 1–{0}', 'Дней, от 1 до {0}'],
+  'What comes of a call or an experiment is seen only weeks later. Skip ahead to see it without waiting.':
+    [
+      'Zəngin və ya eksperimentin nə verdiyi yalnız həftələr sonra görünür. Gözləmədən görmək üçün vaxtı irəli çəkin.',
+      'Что дал звонок или эксперимент, видно только через несколько недель. Чтобы увидеть это без ожидания, перемотайте время вперёд.',
+    ],
   'Loading the workflow…': ['İş axını yüklənir…', 'Загрузка процесса…'],
   'The workflow is not available.': ['İş axını əlçatan deyil.', 'Процесс недоступен.'],
   'About these outcomes': ['Bu nəticələr haqqında', 'Об этих исходах'],
@@ -399,6 +414,34 @@ export const WORKFLOW: Messages = {
     'Предложите задачу на странице аккаунта или сбросьте фильтр статуса.',
   ],
   // V2.5, release 1: the list in the order of work.
+  // --- Actions (V2.5, release 1) ------------------------------------------------------------
+  'Plan a call, make it, and write down how it went.': [
+    'Zəngi planlayın, edin və necə keçdiyini yazın.',
+    'Запланируйте звонок, позвоните и запишите, как он прошёл.',
+  ],
+  'The {0} example tasks and the people are made up. The accounts and amounts are from the demo data.':
+    [
+      'Nümunə üçün verilən {0} tapşırıq və oradakı adamlar uydurmadır. Hesablar və məbləğlər demo məlumatlarından götürülüb.',
+      'Эти {0} {0|задача|задачи|задач} и люди в них придуманы для примера. Аккаунты и суммы взяты из демо-данных.',
+    ],
+  'Finished tasks stand among the others.': [
+    'Bitmiş tapşırıqlar qalanların arasındadır.',
+    'Завершённые задачи стоят среди остальных.',
+  ],
+  'Choose a currency to order by amount.': [
+    'Məbləğə görə sıralamaq üçün valyuta seçin.',
+    'Чтобы упорядочить по сумме, выберите валюту.',
+  ],
+  'Choose whom to call': ['Kimə zəng edəcəyinizi seçin', 'Выбрать, кому звонить'],
+  'No task has been planned': ['Heç bir tapşırıq planlanmayıb', 'Ни одна задача не запланирована'],
+  'Plan a call from the list of accounts, or from one account.': [
+    'Zəngi hesablar siyahısından və ya bir hesabdan planlayın.',
+    'Запланируйте звонок из списка аккаунтов или со страницы одного аккаунта.',
+  ],
+  'MRR is the amount on {0}, the date of the data, not on the day a task was planned.': [
+    'MRR məlumatların tarixindəki ({0}) məbləğdir, tapşırığın planlandığı günün deyil.',
+    'MRR — это сумма на {0}, дату данных, а не на день, когда задачу запланировали.',
+  ],
   'Finished tasks come last.': ['Bitmiş tapşırıqlar sondadır.', 'Завершённые задачи — в конце.'],
   Everyone: ['Hamısı', 'Все'],
   Order: ['Sıralama', 'Порядок'],
@@ -861,6 +904,15 @@ export const WORKFLOW: Messages = {
     [
       'Nəticə pəncərəsi ölçmə tarixində və ya ondan əvvəl bitib və nəticə həmin tarixdə və ya ondan əvvəl müşahidə olunub.',
       'Окно исхода завершилось не позже даты измерения, и исход наблюдался не позже этой даты.',
+    ],
+  'The date cannot move past the end of the demo.': [
+    'Tarix demonun sonundan o yana keçə bilməz.',
+    'Дата не может выйти за конец демо.',
+  ],
+  'This demo is on an earlier day now, so the date was not moved. Look at the day and skip ahead again.':
+    [
+      'Bu demo indi daha əvvəlki gündədir, ona görə tarix dəyişmədi. Günə baxın və vaxtı yenidən irəli çəkin.',
+      'Сейчас в этом демо более ранний день, поэтому дата не сдвинута. Посмотрите на день и перемотайте ещё раз.',
     ],
   'The simulated date cannot move past the end of the demo timeline.': [
     'Simulyasiya tarixi demo zaman xəttinin sonundan o yana keçə bilməz.',

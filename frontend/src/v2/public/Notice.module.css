@@ -40,6 +40,10 @@
   grid-area: 1 / 1;
   min-width: 0;
 }
+/* In a line of text buttons it stands as one of them; the question it asks keeps its buttons. */
+.start > span:not([role]) > button {
+  padding: 0 2px;
+}
 .away {
   visibility: hidden;
 }

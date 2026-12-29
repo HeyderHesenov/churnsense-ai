@@ -4,6 +4,7 @@
  * claim of impact, synthetic outcomes always marked as such, and a link between
  * a task and an outcome described as what it is: an order in time.
  */
+import { releaseOpen } from '../../app/releases';
 import { V2_PUBLIC } from '../flag';
 import { COPY } from '../profile';
 import type { CallResult, CustomerSaid, TaskStatus } from './api';
@@ -91,6 +92,9 @@ export const ARM_LABEL = { control: 'Control', treatment: 'Treatment' } as const
  */
 export const SMALL_ARM_MATURED = 30;
 
+/** How far the date moves at once: the API's ``MAX_CLOCK_ADVANCE_DAYS``, which a pytest keeps equal. */
+export const MAX_SKIP_DAYS = 120;
+
 /** How a call went, and what the customer said about staying: neither is an outcome. */
 export const RESULT: Record<CallResult, string> = {
   talked: 'We talked',
@@ -147,7 +151,11 @@ export const REFUSAL: Readonly<Record<string, string>> = {
   stale_assessment:
     'The evidence is more than 30 days old on the simulated date, so nothing new is based on it.',
   as_of_after_today: 'The measurement date is after the workflow’s simulated date.',
-  clock_limit: 'The simulated date cannot move past the end of the demo timeline.',
+  clock_limit: releaseOpen(1)
+    ? 'The date cannot move past the end of the demo.'
+    : 'The simulated date cannot move past the end of the demo timeline.',
+  clock_changed:
+    'This demo is on an earlier day now, so the date was not moved. Look at the day and skip ahead again.',
   enrollment_not_started: 'Enrollment has not started yet.',
   enrollment_closed: 'Enrollment has ended.',
   version_superseded: 'Only the newest version of an experiment enrolls accounts.',

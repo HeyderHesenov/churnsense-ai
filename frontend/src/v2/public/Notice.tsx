@@ -137,8 +137,8 @@ export function WorkspaceSlot({
   return (
     <span className={styles.slot}>
       {line && <span className={cx(styles.line, own && styles.away)}>{line}</span>}
-      <span className={cx(!own && styles.away)}>
-        <NewSessionButton />
+      <span className={cx(styles.start, !own && styles.away)}>
+        <NewSessionButton variant="quiet" size="md" />
       </span>
     </span>
   );
