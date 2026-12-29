@@ -9,7 +9,8 @@
  *   old workspace is read again, from the new one. With V2.5 release 1 the same is asked for
  *   when another tab opened or replaced the workspace (``workspace``). Both tabs then read it
  *   at once, and the server refuses some of that as busy: those reads alone are asked for
- *   again, a few times, since the page cannot be changed before it shows them.
+ *   again, a few times, since the page cannot be changed before it shows them. The tab that
+ *   made the change reads beside them, and asks again for what it was refused in the same way.
  */
 import { useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
@@ -46,15 +47,29 @@ async function readAgain(client: QueryClient, anew: boolean): Promise<boolean> {
   // What other pages left behind is of the other workspace, and would be shown first there.
   client.removeQueries({ ...all, type: 'inactive' });
   await client.invalidateQueries(all, { cancelRefetch: anew });
-  const shown = () => client.getQueryCache().findAll({ ...all, type: 'active' });
-  for (let i = 0; i < BUSY_TRIES && shown().some(isBusy); i += 1) {
+  await askBusyAgain(client);
+  return !shown(client).some(isUnread);
+}
+
+const shown = (client: QueryClient) =>
+  client.getQueryCache().findAll({ queryKey: workflowKeys.all, type: 'active' });
+
+async function askBusyAgain(client: QueryClient): Promise<void> {
+  for (let i = 0; i < BUSY_TRIES && shown(client).some(isBusy); i += 1) {
     await new Promise((go) => setTimeout(go, BUSY_WAIT_MS));
     await client.refetchQueries(
-      { ...all, type: 'active', predicate: isBusy },
+      { queryKey: workflowKeys.all, type: 'active', predicate: isBusy },
       { cancelRefetch: false },
     );
   }
-  return !shown().some(isUnread);
+}
+
+/** Once a change is over, and with it its own reading of the page (``workflow/api``). */
+function onChanged(client: QueryClient, then: () => void): () => void {
+  return client.getMutationCache().subscribe((event) => {
+    if (event.type !== 'updated') return;
+    if (event.action.type === 'success' || event.action.type === 'error') then();
+  });
 }
 
 export function PublicSessionScope({ children }: { children: ReactNode }) {
@@ -62,15 +77,20 @@ export function PublicSessionScope({ children }: { children: ReactNode }) {
   // Set while rendering, before any page below asks: the pages' queries start in their own
   // effects, which run before this component's. Setting the same defaults again is a no-op.
   client.setQueryDefaults(workflowKeys.all, { retry });
-  useEffect(
-    () =>
-      releaseOpen(1)
-        ? onWorkspaceChanged((anew) => readAgain(client, anew))
-        : onSessionReplaced(() => {
-            // A read already under way (a change's own refresh) is not sent again.
-            void client.invalidateQueries({ queryKey: workflowKeys.all }, { cancelRefetch: false });
-          }),
-    [client],
-  );
+  useEffect(() => {
+    if (!releaseOpen(1)) {
+      return onSessionReplaced(() => {
+        // A read already under way (a change's own refresh) is not sent again.
+        void client.invalidateQueries({ queryKey: workflowKeys.all }, { cancelRefetch: false });
+      });
+    }
+    const stops = [
+      onWorkspaceChanged((anew) => readAgain(client, anew)),
+      onChanged(client, () => void askBusyAgain(client)),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [client]);
   return <>{children}</>;
 }
