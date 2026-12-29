@@ -8,7 +8,7 @@
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { demoDate, skipAhead } from './demoDay';
-import { expect, settled, test } from './fixtures';
+import { expect, press, settled, test } from './fixtures';
 import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
 
 type AccountPage = components['schemas']['AccountPage'];

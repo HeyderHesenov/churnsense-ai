@@ -915,6 +915,7 @@ def test_the_m3_modules_serve_store_send_and_time_nothing(name):
         "collections",
         "dataclasses",
         "datetime",
+        "decimal",
         "itertools",
         "pydantic",
         "re",

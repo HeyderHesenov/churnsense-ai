@@ -309,7 +309,7 @@ test('F2. what did we promise: the head of the team, without the message', async
   expect(promised.map((task) => task.task_id)).not.toContain(taskC); // a try is no promise
   expect(late.map((task) => task.task_id)).toContain(taskB);
   const filters = page.getByRole('group', { name: 'Filter by status' });
-  const listed = page.locator('main table tbody tr');
+  const listed = taskRows(page.getByRole('table', { name: 'Retention tasks' }));
   for (const [name, wanted] of [
     [/^Agreed calls/, promised],
     [/^Overdue/, late],
