@@ -13,7 +13,8 @@ import { renderAt } from '../../test/render';
 import { recordRequests, server } from '../../test/server';
 import { ACCOUNT, accountDetail, v2Answer, v2Refuse } from '../test/v2Api';
 import { fx, refuseChange, W, workflowApi, type Sent } from '../test/workflowApi';
-import type { TaskTarget } from '../workflow/api';
+import { nameOf } from '../names';
+import type { TaskDetail, TaskRow, TaskTarget } from '../workflow/api';
 
 type Data = ReturnType<typeof fx>;
 const { task: proposed } = fx().proposedDetail;
@@ -22,6 +23,15 @@ const TASK = '/v2/actions/task';
 /** Each save of a call has an ID of its own. */
 const ID: unknown = expect.stringMatching(/^[0-9a-f-]{36}$/);
 
+/** A task's row in the list, which says more than the task: whose it is, how much, its last call. */
+const listed = (task: TaskDetail['task']): TaskRow => ({
+  ...task,
+  account_name: 'Synthetic Ember Systems #20641',
+  mrr: '100.00',
+  currency: 'USD',
+  agreed: false,
+  last_contact: null,
+});
 const account = () => ({ ...accountDetail(), account_id: proposed.account_id });
 
 async function open(address: string, releases = '1') {
@@ -83,8 +93,8 @@ describe('the Task page', () => {
     const main = screen.getByRole('main');
     expect(main).toHaveTextContent(`${proposed.account_id} · Mid-Market · Professional services`);
     expect(main).toHaveTextContent('Due Nov 20, 2026');
-    expect(main).toHaveTextContent('500 generated accounts');
-    expect(main).toHaveTextContent('November 3, 2026');
+    expect(main).toHaveTextContent('Synthetic demo data');
+    expect(main).toHaveTextContent('Today in this demo: Nov 3, 2026');
     const card = screen.getByRole('region', { name: 'Before the call' });
     expect(card).toHaveTextContent('€2,890.38');
     // Oct 31, 2026 in the fixture: before the workspace's date.
@@ -366,10 +376,9 @@ describe('a closed task', () => {
     // The list read before the task was closed still has it first: it is not the next one.
     const [itself, next] = data.tasks.rows;
     expect(itself?.task_id).toBe(data.completedDetail.task.task_id);
-    expect(screen.getByRole('link', { name: `Next: ${next?.account_id ?? ''}` })).toHaveAttribute(
-      'href',
-      `${TASK}?id=${next?.task_id ?? ''}`,
-    );
+    expect(
+      screen.getByRole('link', { name: `Next: ${nameOf(next?.account_name ?? '')}` }),
+    ).toHaveAttribute('href', `${TASK}?id=${next?.task_id ?? ''}`);
     const asked = seen.find((url) => url.pathname === `${W}/tasks`);
     expect(asked?.searchParams.getAll('status')).toEqual(['proposed', 'approved', 'in_progress']);
     expect(asked?.searchParams.get('sort')).toBe('call_day_asc');
@@ -1368,7 +1377,9 @@ describe('where the page is reached from', () => {
     server.use(v2Answer('get', ACCOUNT, account()), ...workflowApi());
     await open('/v2/actions?sort=newest&status=proposed');
     const table = await screen.findByRole('table', { name: 'Retention tasks' });
-    await userEvent.click(within(table).getByRole('link', { name: proposed.account_id }));
+    await userEvent.click(
+      within(table).getByRole('link', { name: (name) => name.endsWith(proposed.account_id) }),
+    );
     await screen.findByRole('list', { name: 'Task history' });
     const main = screen.getByRole('main');
     const back = within(main).getByRole('link', { name: 'Actions' });
@@ -1381,15 +1392,17 @@ describe('where the page is reached from', () => {
   it('after one task and the next, the way back is still the list as it was', async () => {
     const data = fx();
     data.tasks.rows = [
-      { ...data.completedDetail.task, agreed: false, last_contact: null },
+      listed(data.completedDetail.task),
       ...data.tasks.rows.filter(({ task_id }) => task_id !== completed.task_id),
     ];
     server.use(v2Answer('get', ACCOUNT, account()), ...workflowApi([], data));
     const address = '/v2/actions?sort=newest&page=1';
     await open(address);
     const table = await screen.findByRole('table', { name: 'Retention tasks' });
-    await userEvent.click(within(table).getByRole('link', { name: completed.account_id }));
-    data.tasks.rows = [{ ...data.proposedDetail.task, agreed: false, last_contact: null }];
+    await userEvent.click(
+      within(table).getByRole('link', { name: (name) => name.endsWith(completed.account_id) }),
+    );
+    data.tasks.rows = [listed(data.proposedDetail.task)];
     await userEvent.click(await screen.findByRole('link', { name: /^Next: / }));
     await screen.findByRole('button', { name: 'Approve' });
     const back = within(screen.getByRole('main')).getByRole('link', { name: 'Actions' });
@@ -1474,7 +1487,9 @@ describe('with release 1 closed', () => {
     data.links = { ...data.links, associations: [association], total: 1 };
     server.use(...workflowApi([], data));
     const { unmount } = await open(`/v2/actions?task=${proposed.task_id}`, '');
-    expect(await screen.findByRole('region', { name: proposed.account_id })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: (name) => name.endsWith(proposed.account_id) }),
+    ).toBeInTheDocument();
     expect(window.location.search).toBe(`?task=${proposed.task_id}`);
     const table = await screen.findByRole('table', { name: 'Retention tasks' });
     for (const link of within(table).getAllByRole('link')) {

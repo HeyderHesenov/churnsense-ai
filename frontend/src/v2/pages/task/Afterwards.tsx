@@ -6,14 +6,24 @@ import { Button, ButtonLink } from '../../../components/ui/Button';
 import { ErrorState, Skeleton } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import { amount, shortDate } from '../../format';
-import { useLink, useLinkCandidates, type LinkCandidates, type Task } from '../../workflow/api';
+import {
+  useLink,
+  type LinkCandidates,
+  type Task,
+  type useLinkCandidates,
+} from '../../workflow/api';
 import { FACT_STATUS_LABEL, SOURCE_LABEL, TEMPORAL_LINK } from '../../workflow/copy';
 import { WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Task.module.css';
 
-export function Afterwards({ task }: { task: Task }) {
-  const found = useLinkCandidates(task.task_id);
+export function Afterwards({
+  task,
+  found,
+}: {
+  task: Task;
+  found: ReturnType<typeof useLinkCandidates>;
+}) {
   return (
     <Card titleId="after-title">
       <CardHeader id="after-title" title={t('What happened afterwards')} focusable />
@@ -26,9 +36,11 @@ export function Afterwards({ task }: { task: Task }) {
       ) : (
         <Outcomes task={task} found={found.data} />
       )}
-      <ButtonLink to="/v2/measure" className={styles.start}>
-        {t('Record an outcome')} <span aria-hidden="true">→</span>
-      </ButtonLink>
+      {!found.isPending && (
+        <ButtonLink to="/v2/measure" className={styles.start}>
+          {t('Record an outcome')} <span aria-hidden="true">→</span>
+        </ButtonLink>
+      )}
     </Card>
   );
 }
