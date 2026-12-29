@@ -6,7 +6,7 @@
 import { expect, type BrowserContext, type Cookie, type Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { press, readEnded } from './fixtures';
+import { press, tabsEnded } from './fixtures';
 
 /** The anonymous session's cookie (src/churnsense/workspace/public_sessions.py). */
 export const COOKIE = '__Host-churnsense-v2';
@@ -96,11 +96,12 @@ export type Schemas = components['schemas'];
 
 /**
  * ``path``'s answer, asked by the page itself: with its visitor's session. A read comes after
- * the page's own read of the same, if one is under way. A change, like the page's own first
- * one, opens the workspace if there is none, and tells the page as another tab would.
+ * the page's own read of the same, if one is under way, and after every read of the visitor's
+ * other tabs. A change, like the page's own first one, opens the workspace if there is none, and
+ * tells the page as another tab would.
  */
 export async function ask<T>(page: Page, path: string, body?: unknown): Promise<T> {
-  if (body === undefined) await readEnded(page, path);
+  if (body === undefined) await tabsEnded(page, path);
   return page.evaluate(
     async ([path, body, reading, session]) => {
       if (body !== undefined && Object.keys(reading).length > 0) {
