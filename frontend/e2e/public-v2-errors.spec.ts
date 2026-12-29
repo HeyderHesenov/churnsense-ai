@@ -2,7 +2,8 @@
  * The public V2 demo's answers to its session layer's refusals, in the browser: a refused
  * session is started again once and the request sent again once, never in a loop - with V2.5
  * release 1 it is told as ended, and nothing is started; a busy
- * workspace and a spent budget wait for ``Retry-After`` and for the visitor; no capacity
+ * workspace and a spent budget wait for ``Retry-After`` and for the visitor - with release 1 a
+ * read has been asked for four times more before a busy workspace is told; no capacity
  * says that nothing was made or saved; a full workspace offers a new session and never
  * takes one by itself. Another 409 keeps its own words. Each in English, Azerbaijani and
  * Russian.
@@ -11,7 +12,7 @@
  * answered by the test (``page.route``) for one path, so each refusal is met exactly when
  * the test needs it.
  */
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, press, settled, test, timePasses, type Guard } from './fixtures';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { rememberLanguage, type Lang } from './languages';
@@ -45,6 +46,30 @@ function allowRefusals(guard: Guard): void {
 async function openActions(page: Page): Promise<void> {
   await page.goto('/v2/actions');
   await settled(page);
+}
+
+/** How often the page asks a busy workspace before it says so: with release 1 four times more. */
+const ASKED = OPEN ? 5 : 1;
+
+/**
+ * The page's own way to that notice: ``ASKED`` questions, and no notice before the last is
+ * refused. ``page.clock`` is installed, so its waits are over here as fast as the page goes.
+ */
+async function untilBusyIsTold(page: Page, notice: Locator, asked: () => number): Promise<void> {
+  for (let n = 1; n < ASKED; n += 1) {
+    await expect.poll(asked).toBe(n);
+    await expect(notice).toHaveCount(0);
+    await page.clock.runFor(900); // too early for the next one, which waits a second or more
+    expect(asked()).toBe(n);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(100);
+        return asked();
+      })
+      .toBeGreaterThan(n);
+  }
+  await expect(notice).toBeVisible();
+  expect(asked()).toBe(ASKED);
 }
 
 const bar = (page: Page) => page.getByRole('region', { name: 'Workflow workspace' });
@@ -87,18 +112,21 @@ test('F: a session refused again is shown, not retried in a loop', async ({ page
 test('F: a busy workspace waits for Retry-After, then for the visitor', async ({ page, guard }) => {
   allowRefusals(guard);
   const sent = recordApi(page);
-  await page.route(at(STATUS), refusing(409, 'workspace_busy', 2), { times: 1 });
+  const asked = () => count(sent, 'GET', STATUS);
+  await page.route(at(STATUS), refusing(409, 'workspace_busy', 2), { times: ASKED });
+  if (OPEN) await page.clock.install();
   await page.goto('/v2/actions');
   const alert = page.getByRole('alert').filter({ hasText: 'Your workspace is busy.' });
-  await expect(alert).toBeVisible();
+  await untilBusyIsTold(page, alert, asked);
   await expect(alert).toContainText('You can try again in');
   const retry = alert.getByRole('button', { name: 'Try again' });
   await expect(retry).toBeDisabled();
+  if (OPEN) await timePasses(page, MINUTE); // and nothing more is asked meanwhile
   await expect(retry).toBeEnabled({ timeout: 5_000 });
-  expect(count(sent, 'GET', STATUS)).toBe(1);
+  expect(asked()).toBe(ASKED);
   await retry.click();
   await expect(bar(page)).toBeVisible();
-  expect(count(sent, 'GET', STATUS)).toBe(2);
+  expect(asked()).toBe(ASKED + 1);
 });
 
 test('F: another conflict keeps its own words', async ({ page, guard }) => {
@@ -217,6 +245,7 @@ for (const lang of ['az', 'ru'] as const) {
     // makes Playwright stop intercepting in the background, and a new route added in that
     // moment is lost with it: the request then reaches the real server.
     let refuse = refusing(409, 'workspace_busy');
+    if (OPEN) await page.clock.install();
     await page.route(at(STATUS), (route) => refuse(route));
     for (const [code, status] of [
       ['workspace_busy', 409],
@@ -227,14 +256,20 @@ for (const lang of ['az', 'ru'] as const) {
       refuse = refusing(status, code);
       await page.goto('/v2/actions');
       const alert = page.locator(`[data-refusal="${code}"]`);
+      if (code === 'workspace_busy') {
+        await untilBusyIsTold(page, alert, () => count(sent, 'GET', STATUS));
+      }
       await expect(alert, code).toContainText(words[code] ?? '');
       if (code === 'workspace_full') {
         await expect(alert.getByRole('button', { name: words['newSession'] ?? '' })).toBeVisible();
       }
     }
-    // Each page asked once: no refusal was retried by itself.
+    // Each page asked once: no refusal was retried by itself, with release 1 but the busy one.
     expect(sent.filter((s) => s.path === STATUS).map((s) => s.status)).toEqual([
-      409, 429, 503, 507,
+      ...Array<number>(ASKED).fill(409),
+      429,
+      503,
+      507,
     ]);
   });
 }

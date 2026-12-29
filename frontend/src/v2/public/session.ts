@@ -26,6 +26,8 @@
  *   ``workspace_busy`` at once. A page reads several things together (Measure does), so
  *   without this queue it would be refused by its own reads. Waiting here costs nothing the
  *   server would not have made it wait anyway; an aborted request leaves the queue unsent.
+ *   Two tabs that read at once can still be refused: the queue is each tab's own. With V2.5
+ *   release 1 such a read is asked for again (``workspace.retryBusy``), from a new place here.
  */
 import { ApiError, request, requestEmpty, type RequestOptions } from '../../api/client';
 

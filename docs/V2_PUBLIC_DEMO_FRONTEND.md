@@ -176,10 +176,14 @@ account's page the tasks are shown, and a session asked for, only when the visit
   The next change opens a new workspace. So the button works also when the demo is full, and a
   visitor who comes back only to read takes no place.
 - **Two tabs** tell each other of a new workspace, and of one that was ended. A change is never sent from a page that
-  still shows something else (409 `workspace_opened`): the page reads again first. What the
-  server refuses of that reading, because both tabs read at once (409 `workspace_busy`), is
-  asked for again up to four times, a second apart; until all of it is answered the page is not
-  changed.
+  still shows something else (409 `workspace_opened`): the page reads again first, and until
+  all of it is answered it is not changed.
+- **A read refused as busy is asked for again by itself.** Two tabs that read one workspace at
+  once pass the four that may wait, and some of what they ask is refused (409
+  `workspace_busy`). Every read of the workflow, on any page and after any change, is then asked
+  for again up to four times, 1 to 1.5 seconds apart, another time for each read, so that the
+  two do not come back together (`Scope.tsx`: the `retry` of the queries); only then is the page
+  told. A change is never sent again by itself.
 
 ## Refusals
 
@@ -189,7 +193,7 @@ Told in the page's own words, never the server's text (`src/v2/public/copy.ts`,
 | Status | Code | What the page offers |
 |---|---|---|
 | 401 | `session_*` | Recovered once by itself; then "Try again". |
-| 409 | `workspace_busy` | "Try again", enabled once `Retry-After` has passed. |
+| 409 | `workspace_busy` | "Try again", enabled once `Retry-After` has passed. With release 1 open a read has been asked for four times more by then. |
 | 429 | `rate_limited` | The same. |
 | 503 | `session_capacity_exceeded`, `db_capacity_exceeded`, `storage_unavailable` | Says nothing was created or saved; "Try again" after `Retry-After`. |
 | 507 | `workspace_full` | "Start a new demo session", with a confirmation. Never taken unasked. |
