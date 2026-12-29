@@ -5,32 +5,31 @@
  *   one, a spent budget, no capacity) is never retried by itself: the page says why, and the
  *   visitor retries once the server's ``Retry-After`` has passed. Any other failure is
  *   retried as everywhere else (``api/queries.shouldRetry``).
+ * - With V2.5 release 1 a busy workspace is the exception: another tab reads it at the same
+ *   moment, as a rule, so the read is asked for again a few times before the page says so
+ *   (``workspace.retryBusy``). This holds for every read of the workflow, whatever asked for
+ *   it: a page that opens, a change, another tab.
  * - When a refused session was replaced by a new one (``session``), everything read from the
  *   old workspace is read again, from the new one. With V2.5 release 1 the same is asked for
- *   when another tab opened or replaced the workspace (``workspace``). Both tabs then read it
- *   at once, and the server refuses some of that as busy: those reads alone are asked for
- *   again, a few times, since the page cannot be changed before it shows them.
+ *   when another tab opened or replaced the workspace (``workspace``).
  */
 import { useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
-import { shouldRetry } from '../../api/queries';
+import { retryDelay, shouldRetry } from '../../api/queries';
 import { releaseOpen } from '../../app/releases';
 import { workflowKeys } from '../workflow/api';
 import { publicRefusalOf } from './Problem';
 import { isSessionError, onSessionReplaced } from './session';
-import { onWorkspaceChanged } from './workspace';
+import { busyDelay, isBusy, onWorkspaceChanged, retryBusy } from './workspace';
 
-function retry(failures: number, error: unknown): boolean {
+function retry(failures: number, error: Error): boolean {
+  if (retryBusy(failures, error)) return true;
   return publicRefusalOf(error) === null && shouldRetry(failures, error);
 }
 
-/** How often a busy workspace is asked again, and how long the page waits before each. */
-const BUSY_TRIES = 4;
-const BUSY_WAIT_MS = 1000;
-
-const isBusy = ({ state }: Query) =>
-  state.error instanceof ApiError && state.error.code === 'workspace_busy';
+const delay = (failures: number, error: unknown) =>
+  isBusy(error) ? busyDelay() : retryDelay(failures, error);
 
 /** Not answered: what the page shows of it may be of another workspace. */
 function isUnread({ state }: Query): boolean {
@@ -46,22 +45,17 @@ async function readAgain(client: QueryClient, anew: boolean): Promise<boolean> {
   // What other pages left behind is of the other workspace, and would be shown first there.
   client.removeQueries({ ...all, type: 'inactive' });
   await client.invalidateQueries(all, { cancelRefetch: anew });
-  const shown = () => client.getQueryCache().findAll({ ...all, type: 'active' });
-  for (let i = 0; i < BUSY_TRIES && shown().some(isBusy); i += 1) {
-    await new Promise((go) => setTimeout(go, BUSY_WAIT_MS));
-    await client.refetchQueries(
-      { ...all, type: 'active', predicate: isBusy },
-      { cancelRefetch: false },
-    );
-  }
-  return !shown().some(isUnread);
+  return !client
+    .getQueryCache()
+    .findAll({ ...all, type: 'active' })
+    .some(isUnread);
 }
 
 export function PublicSessionScope({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   // Set while rendering, before any page below asks: the pages' queries start in their own
   // effects, which run before this component's. Setting the same defaults again is a no-op.
-  client.setQueryDefaults(workflowKeys.all, { retry });
+  client.setQueryDefaults(workflowKeys.all, { retry, retryDelay: delay });
   useEffect(
     () =>
       releaseOpen(1)

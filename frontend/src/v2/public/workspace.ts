@@ -18,9 +18,15 @@
  * - **Another tab may open the workspace.** While this one still shows something else, its
  *   changes are not sent (``workspace_opened``, as the server answers one that is); the page
  *   reads again and can then change. Tabs tell each other, and open one at a time.
+ * - **A read refused as busy is asked for again**, a few times, each about a second later
+ *   (``retryBusy``). One tab keeps under what the server lets wait (``session.MAX_IN_FLIGHT``);
+ *   two that read at once do not, on any page and at any moment. What the pages read is asked
+ *   for again by React Query (``Scope``), the workspace's own questions here (``patiently``).
+ *   A change is never sent again: whether to press again is the visitor's to say.
  */
 import { ApiError, request, requestEmpty, type RequestOptions } from '../../api/client';
 import { forgetPreference, readPreference, writePreference } from '../../lib/preferences';
+import { releaseOpen } from '../../app/releases';
 import { WORKFLOW_ROOT } from '../workflow/api';
 import { inTurn, isSessionError, SESSION_PATH, type PublicSession } from './session';
 
@@ -174,6 +180,35 @@ function ended(error: unknown, sent = life): never {
   throw error;
 }
 
+/** How often a read is asked for again while the workspace is busy with other requests. */
+const BUSY_TRIES = 4;
+
+export const isBusy = (error: unknown) =>
+  error instanceof ApiError && error.status === 409 && error.code === 'workspace_busy';
+
+/** Whether a read that failed ``failures`` times before is asked for again: only for that. */
+export function retryBusy(failures: number, error: Error): boolean {
+  return releaseOpen(1) && isBusy(error) && failures < BUSY_TRIES;
+}
+
+/**
+ * The server's own second, and up to half a second more, another time for each read: two tabs
+ * refused together do not come back together.
+ */
+export const busyDelay = () => 1000 + Math.random() * 500;
+
+/** A question of the workspace's own, which no page reads and React Query so does not repeat. */
+async function patiently<T>(ask: () => Promise<T>): Promise<T> {
+  for (let failures = 0; ; failures += 1) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (!retryBusy(failures, error as Error)) throw error;
+      await new Promise((go) => setTimeout(go, busyDelay()));
+    }
+  }
+}
+
 function read<T>(path: string, options: RequestOptions): Promise<T> {
   let sent = life;
   const send = () => {
@@ -215,7 +250,7 @@ async function openFirst(): Promise<void> {
   if (shows === 'own') return; // the change before this one opened it
   const had = hadWorkspace();
   // There was one, here or in another tab: read whether there still is.
-  if (had) await read(`${WORKFLOW_ROOT}/status`, {});
+  if (had) await patiently(() => read(`${WORKFLOW_ROOT}/status`, {}));
   const mayBeOurs = lost && !had;
   if (had || !((await open().catch((error: unknown) => ended(error))).created || mayBeOurs)) {
     showAgain();
@@ -247,7 +282,7 @@ export function workspaceRequest<T>(path: string, options: RequestOptions = {}):
 /** Whether the visitor has a workspace that can be used: one that ended is refused. */
 async function stillThere(): Promise<boolean> {
   try {
-    await request(`${WORKFLOW_ROOT}/status`);
+    await patiently(() => request(`${WORKFLOW_ROOT}/status`));
     return true;
   } catch (error) {
     if (isSessionError(error)) return false;

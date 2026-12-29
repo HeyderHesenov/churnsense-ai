@@ -8,12 +8,15 @@ import { http, HttpResponse } from 'msw/http';
 import { ApiError } from '../../api/client';
 import { server } from '../../test/server';
 import {
+  busyDelay,
   forgetWorkspaceForTests,
   onWorkspaceChanged,
   openingRefusal,
   startOver,
   workspaceRequest,
 } from './workspace';
+
+vi.hoisted(() => vi.stubEnv('VITE_CHURNSENSE_V25_RELEASES', '1'));
 
 const W = '/api/v2/workflow';
 const SESSION = '/api/v2/session';
@@ -386,5 +389,83 @@ describe('two tabs', () => {
     other.postMessage('opened');
     await vi.waitFor(() => expect(reread).toHaveBeenCalledWith(true));
     other.close();
+  });
+});
+
+describe('a workspace that is busy with another request', () => {
+  /** The server refuses the next ``times`` requests as busy; answers how many it has refused. */
+  function busy(times: number) {
+    let count = 0;
+    const refuse = () => {
+      if (count === times) return undefined; // on to the server's own answer
+      count += 1;
+      return refusal(409, 'workspace_busy');
+    };
+    server.use(http.get(`${W}/status`, refuse), http.post(`${W}/tasks`, refuse));
+    return () => count;
+  }
+
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => vi.useRealTimers());
+
+  /** ``asked``, with every wait on the way over at once. */
+  async function waited<T>(asked: Promise<T>): Promise<T> {
+    const way = { over: false };
+    void asked.catch(() => undefined).finally(() => (way.over = true));
+    while (!way.over) await vi.advanceTimersByTimeAsync(100);
+    return asked;
+  }
+
+  it('is never asked again for a change', async () => {
+    const demo = new Demo('live');
+    expect(await read()).toEqual({ workspace: 'own' }); // so the change is sent at once
+    const refusals = busy(1);
+    expect(await waited(refused(plan()))).toBe('workspace_busy');
+    expect(refusals()).toBe(1);
+    expect(demo.saved).toBe(0);
+  });
+
+  it('a page read is left to React Query: here it is asked once', async () => {
+    new Demo('live');
+    const refusals = busy(1);
+    expect(await waited(refused(read()))).toBe('workspace_busy');
+    expect(refusals()).toBe(1);
+  });
+
+  it('is asked again before the visitor starts again, and what another tab opened is shown', async () => {
+    window.localStorage.setItem(MARK, 'opened');
+    const demo = new Demo('expired');
+    page();
+    await refused(read());
+    demo.session = 'live'; // the other tab opened it, and reads it now
+    const refusals = busy(4);
+    expect(await waited(refused(startOver()))).toBe('workspace_opened');
+    expect(refusals()).toBe(4);
+    expect(demo.calls).not.toContain('end');
+  });
+
+  it('is asked again whether it is still there, before the first change of a page', async () => {
+    window.localStorage.setItem(MARK, 'opened');
+    const demo = new Demo('live');
+    let refusals = 0;
+    server.use(
+      http.get(`${W}/status`, () => {
+        if (refusals === 2) return undefined;
+        refusals += 1;
+        return refusal(409, 'workspace_busy');
+      }),
+    );
+    // What the page shows is not known, so the change is not made; and not for being busy.
+    expect(await waited(refused(plan()))).toBe('workspace_opened');
+    expect(refusals).toBe(2);
+    expect(demo.saved).toBe(0);
+  });
+
+  it('each wait is about a second, and another one for each read', () => {
+    const random = vi.spyOn(Math, 'random');
+    random.mockReturnValueOnce(0).mockReturnValueOnce(0.999);
+    expect(busyDelay()).toBe(1000);
+    expect(busyDelay()).toBeCloseTo(1499.5);
+    random.mockRestore();
   });
 });

@@ -331,6 +331,8 @@ test('loading, an error and an empty list are the page’s own, for a screen rea
       await route.fulfill({ status: 503, json: { error: 'unavailable', detail: 'Down.' } });
     });
     await page.goto(address);
+    // The page's own loading, not the one that stands before its code is there.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.locator('main [role="status"]').first()).toBeAttached();
     expect(await axe(page), `${address}, loading`).toEqual([]);
     release();
