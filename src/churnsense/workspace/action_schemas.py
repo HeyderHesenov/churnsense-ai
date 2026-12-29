@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
+from decimal import Decimal
 from itertools import pairwise
 from typing import Annotated, Final, Literal
 from uuid import UUID
@@ -127,7 +128,8 @@ IsoDate = Annotated[date, BeforeValidator(_iso_date)]
 #: How many days a period of events may span, both ends included.
 MAX_EVENT_DAYS: Final = 366
 #: ``call_day_asc``: the day of the next call, else the due date; then the nearest renewal.
-TaskSortKey = Literal["due_date_asc", "created_desc", "call_day_asc"]
+#: ``mrr_desc``: the account's MRR now, within one currency only; then the account's ID.
+TaskSortKey = Literal["due_date_asc", "created_desc", "call_day_asc", "mrr_desc"]
 AuditAction = Literal[
     "task_proposed", "task_assigned", "task_unassigned", "status_changed", "contact_tried"
 ]
@@ -298,6 +300,12 @@ class TaskFilters(_Model):
         description="Overdue, or a next call whose day is no later than this week's Friday. "
         "Next calls come first in the list.",
     )
+    currency: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{3}$",
+        description="Tasks of the accounts whose MRR is in this currency in the data's latest "
+        "snapshot. An account the data does not have is in none.",
+    )
 
     @field_validator("status")
     @classmethod
@@ -312,6 +320,15 @@ class TaskListQuery(TaskFilters):
     sort: TaskSortKey = "due_date_asc"
     page: int = Field(default=1, ge=1, le=10_000)
     page_size: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+
+    @model_validator(mode="after")
+    def _amounts_in_one_currency(self) -> TaskListQuery:
+        if self.sort == "mrr_desc" and self.currency is None:
+            raise ValueError(
+                "sort=mrr_desc compares amounts, so it needs a currency filter: amounts in "
+                "different currencies are not comparable"
+            )
+        return self
 
 
 # --- responses: what the server recorded -------------------------------------------------------
@@ -453,12 +470,29 @@ class LastTry(_Model):
 
 
 class TaskRow(RetentionTask):
-    """A task in a list, with what the server derives from its calls."""
+    """A task in a list, with what the server derives from its calls, and with what the data
+    says of its account now. The name and the MRR are read with every request and never kept
+    with the task: they are of the data's latest snapshot, not of the day the task was made."""
 
+    account_name: str | None = Field(
+        description="The account's name in the data; null when it has none, or the data has no "
+        "such account."
+    )
+    mrr: Decimal | None = Field(
+        description="The account's MRR in the data's latest snapshot, in ``currency``; null when "
+        "the data has no such account."
+    )
+    currency: str | None = Field(description="The currency of ``mrr``; null with it.")
     agreed: bool = Field(description="As the filter of the same name.")
     last_contact: LastTry | None = Field(
         description="The task's last try; without one, the talk it follows."
     )
+
+    @model_validator(mode="after")
+    def _an_amount_has_its_currency(self) -> TaskRow:
+        if (self.mrr is None) != (self.currency is None):
+            raise ValueError("mrr and currency are given together, or neither is")
+        return self
 
 
 class NextCall(_Model):
@@ -694,6 +728,10 @@ class PeriodEvent(_Model):
     """One event of any task, with the account and who had the task when it happened."""
 
     account_id: AccountId
+    account_name: str | None = Field(
+        description="The account's name in the data now; null when it has none, or the data has "
+        "no such account."
+    )
     assigned_to: UUID | None = Field(
         description="Who the task was assigned to at that moment; a later change is not shown."
     )

@@ -638,8 +638,17 @@ def test_task_detail_shows_the_lifecycle_moves_and_the_playbook_version():
 
 def test_a_task_page_is_bounded():
     task = contracts.TaskRow.model_validate(
-        {**_task("proposed"), "agreed": False, "last_contact": None}
+        {
+            **_task("proposed"),
+            "agreed": False,
+            "last_contact": None,
+            "account_name": None,
+            "mrr": None,
+            "currency": None,
+        }
     )
+    with pytest.raises(ValidationError, match="given together"):
+        contracts.TaskRow.model_validate({**task.model_dump(), "mrr": "10.00"})
     page = {
         "total": 2,
         "page": 1,

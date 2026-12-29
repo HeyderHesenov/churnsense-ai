@@ -395,6 +395,69 @@ def test_a_next_call_is_planned_and_found_again_over_http(client):
     assert client.get(f"{PREFIX}/tasks", params={"overdue": "maybe"}).status_code == 422
 
 
+def _all_tasks(client, **query) -> list[dict]:
+    rows, page = [], 1
+    while True:
+        answer = client.get(f"{PREFIX}/tasks", params={**query, "page": page, "page_size": 3})
+        assert answer.status_code == 200, answer.text
+        rows += answer.json()["rows"]
+        if page == answer.json()["pages"]:
+            assert answer.json()["total"] == len(rows)
+            return rows
+        page += 1
+
+
+def test_a_task_and_its_events_name_the_account_as_the_accounts_own_page_does(client):
+    """The same name, amount and currency, byte for byte: both pages show the one answer."""
+    tasks = _all_tasks(client)
+    assert tasks
+    for row in tasks:
+        account = client.get(f"/api/v2/accounts/{row['account_id']}").json()["latest"]
+        assert row["account_name"] is not None
+        assert {k: row[k] for k in ("account_name", "mrr", "currency")} == {
+            k: account[k] for k in ("account_name", "mrr", "currency")
+        }
+    names = {t["account_id"]: t["account_name"] for t in tasks}
+    events = client.get(f"{PREFIX}/events", params={"page_size": 100}).json()["rows"]
+    assert events
+    assert all(e["account_name"] == names[e["account_id"]] for e in events)
+
+
+def test_tasks_are_filtered_by_currency_and_ordered_by_amount_only_within_one(client):
+    from decimal import Decimal
+
+    tasks = _all_tasks(client)
+    currencies = {t["currency"] for t in tasks}
+    assert len(currencies) > 1
+    for currency in currencies:
+        rows = _all_tasks(client, currency=currency, sort="mrr_desc")
+        assert {r["task_id"] for r in rows} == {
+            t["task_id"] for t in tasks if t["currency"] == currency
+        }
+        amounts = [Decimal(r["mrr"]) for r in rows]
+        assert amounts == sorted(amounts, reverse=True)
+    refused = client.get(f"{PREFIX}/tasks", params={"sort": "mrr_desc"})
+    assert (refused.status_code, refused.json()["error"]) == (422, "invalid_input")
+    assert "needs a currency filter" in refused.text
+    for wrong in ("usd", "EURO", ""):
+        assert client.get(f"{PREFIX}/tasks", params={"currency": wrong}).status_code == 422
+    twice = client.get(f"{PREFIX}/tasks", params=[("currency", "EUR"), ("currency", "USD")])
+    assert twice.status_code == 422
+
+
+def test_a_date_moved_twice_from_one_day_moves_once_over_http(client):
+    from datetime import date, timedelta
+
+    today = _today(client)
+    path = f"{PREFIX}/clock/advance"
+    answers = [client.post(path, json={"days": 7, "from_day": today}) for _ in range(2)]
+    assert [a.status_code for a in answers] == [200, 200]
+    after = (date.fromisoformat(today) + timedelta(days=7)).isoformat()
+    assert [a.json()["today"] for a in answers] == [after, after] == [_today(client)] * 2
+    for wrong in ("", "tomorrow", 5):
+        assert client.post(path, json={"days": 1, "from_day": wrong}).status_code == 422
+
+
 def test_the_last_seven_days_are_the_events_every_task_has_in_them(client):
     from datetime import date, timedelta
 

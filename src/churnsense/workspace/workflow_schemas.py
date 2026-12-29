@@ -26,6 +26,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from churnsense.workspace.action_schemas import (
+    IsoDate,
     Playbook,
     RequestId,
     RetentionTask,
@@ -185,6 +186,12 @@ class AdvanceClockRequest(_Model):
     """Move the simulated date forward. It never moves back."""
 
     days: int = Field(ge=1, le=MAX_CLOCK_ADVANCE_DAYS, strict=True)  # a JSON number, not true
+    from_day: IsoDate | None = Field(
+        default=None,
+        description="Optional: the simulated date the person saw. The date then moves to "
+        "``days`` after it and no further, so a request sent twice, or again after an answer "
+        "that was lost, moves it once; a date already there or later is answered as it is.",
+    )
 
 
 # --- M3 around the contract -------------------------------------------------------------------
@@ -204,6 +211,11 @@ class TaskStatusCounts(_Model):
     agreed: int = Field(ge=0, description="Open tasks whose day was agreed with the customer.")
     agreed_overdue: int = Field(ge=0, description="Agreed calls whose day has passed.")
     overdue: int = Field(ge=0, description="Open tasks whose day has passed.")
+    examples: int = Field(
+        ge=0,
+        description="How many of ``total`` are the example tasks the workspace started with; "
+        "the others were planned in it.",
+    )
 
     @model_validator(mode="after")
     def _adds_up(self) -> TaskStatusCounts:
@@ -217,6 +229,8 @@ class TaskStatusCounts(_Model):
         )
         if sum(parts) != self.total:
             raise ValueError("the status counts must add up to the total")
+        if self.examples > self.total:
+            raise ValueError("the example tasks are among the tasks")
         return self
 
 

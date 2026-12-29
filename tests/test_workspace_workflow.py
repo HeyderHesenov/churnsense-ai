@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import dataclasses
 import functools
 import inspect
 import itertools
@@ -991,6 +992,39 @@ def test_the_simulated_date_only_moves_forward(svc):
             wf.AdvanceClockRequest(days=days)
 
 
+def test_a_date_moved_from_the_day_a_person_saw_moves_once(svc):
+    """A second press, or a request sent again after its answer was lost."""
+    week = wf.AdvanceClockRequest(days=7, from_day=TODAY)
+    for _ in range(3):
+        assert svc.advance_clock(week).today == TODAY + timedelta(days=7)
+    # A page still on the first day asks for less than has passed: the date does not go back.
+    late = wf.AdvanceClockRequest(days=1, from_day=TODAY)
+    assert svc.advance_clock(late).today == TODAY + timedelta(days=7)
+    # And for more: to its own day, not a week and a month on.
+    month = wf.AdvanceClockRequest(days=30, from_day=TODAY)
+    assert svc.advance_clock(month).today == TODAY + timedelta(days=30)
+    assert svc.status().clock.today == TODAY + timedelta(days=30)
+    # Without the day, as ever: each request moves it.
+    assert _advance(svc, 1) == TODAY + timedelta(days=31)
+    assert _advance(svc, 1) == TODAY + timedelta(days=32)
+
+
+def test_two_moves_from_one_day_at_once_move_the_date_once(svc):
+    request = wf.AdvanceClockRequest(days=7, from_day=TODAY)
+    with ThreadPoolExecutor(8) as pool:
+        moved = list(pool.map(svc.advance_clock, [request] * 16))
+    assert {m.today for m in moved} == {TODAY + timedelta(days=7)}
+    assert svc.status().clock.today == TODAY + timedelta(days=7)
+
+
+def test_a_move_from_a_day_the_workspace_has_not_reached_is_refused(svc):
+    """The page showed another workspace: one that has started again since."""
+    ahead = wf.AdvanceClockRequest(days=1, from_day=TODAY + timedelta(days=1))
+    error = _refusal(lambda: svc.advance_clock(ahead))
+    assert (error.status, error.code) == (409, "clock_changed")
+    assert svc.status().clock.today == TODAY
+
+
 def test_the_status_says_local_preview_without_authentication(svc):
     status = svc.status()
     assert (status.mode, status.authentication, status.tenant_isolation) == (
@@ -1094,6 +1128,7 @@ def test_the_scenario_shows_a_week_of_work(tmp_path):
         "agreed": 1,
         "agreed_overdue": 0,
         "overdue": 0,
+        "examples": 16,
     }
     first = service.tasks(m3.TaskListQuery(to_continue=True)).rows
     assert [(r.status, r.last_contact.result, r.agreed) for r in first] == [
@@ -1974,6 +2009,153 @@ def test_what_to_continue_first_is_late_or_promised_this_week_with_planned_calls
     # An overdue task with no call behind it comes after the promised ones.
     assert _list(svc, to_continue=True) == [this_week.task_id, other.task_id]
     assert {late.task_id, untouched.task_id}.isdisjoint(_list(svc, to_continue=True))
+
+
+# --- what the data says of a task's account ------------------------------------------------------
+
+
+def _latest(account_id: str):
+    return synthetic.find(account_id).latest
+
+
+def _task_of_every_account(svc, currency: str | None = None) -> list[m3.RetentionTask]:
+    """One task for each account that a playbook applies to: of one currency, or of all."""
+    return [
+        _propose(svc, account, matches[0].playbook.playbook_id).task
+        for account, matches in _with_playbook()
+        if currency in (None, _latest(account).currency)
+    ]
+
+
+def _all_pages(svc, page_size: int, **query) -> list[m3.TaskRow]:
+    rows, page = [], 1
+    while True:
+        found = svc.tasks(m3.TaskListQuery(page=page, page_size=page_size, **query))
+        rows += found.rows
+        if page == found.pages:
+            assert found.total == len(rows)
+            return rows
+        assert len(found.rows) == page_size
+        page += 1
+
+
+def _forget_account(svc, task: m3.RetentionTask, account_id: str) -> None:
+    """The task's account becomes one the data does not have, as after new data came."""
+    with contextlib.closing(sqlite3.connect(svc.store.path)) as connection, connection:
+        connection.execute(
+            "UPDATE tasks SET account_id = :new, record = json_set(record, '$.account_id', :new) "
+            "WHERE task_id = :task",
+            {"new": account_id, "task": str(task.task_id)},
+        )
+
+
+def test_a_listed_task_names_its_account_and_its_mrr_as_the_data_has_them_now(svc):
+    tasks = _task_of_every_account(svc, "EUR")
+    rows = _all_pages(svc, 100)
+    assert len(rows) == len(tasks) > 1
+    for row in rows:
+        latest = _latest(row.account_id)
+        assert (row.account_name, row.mrr, row.currency) == (
+            latest.account_name,
+            latest.mrr,
+            latest.currency,
+        )
+    # Asked of the data each time: the workspace's file has none of it.
+    kept = str(_dump(svc.store.path))
+    assert not any(row.account_name in kept or "mrr" in kept for row in rows)
+
+
+def test_an_account_the_data_does_not_have_leaves_its_task_listed_by_id(svc):
+    known, gone = _several(svc, 2)
+    _forget_account(svc, gone, "OTHER-1")
+    svc.record_call(gone.task_id, _call("no_answer", next_call_on=TODAY))
+    row = next(r for r in svc.tasks(m3.TaskListQuery()).rows if r.task_id == gone.task_id)
+    assert (row.account_id, row.account_name, row.mrr, row.currency) == (
+        "OTHER-1",
+        None,
+        None,
+        None,
+    )
+    events = svc.events(m3.EventQuery(page_size=100)).rows
+    names = {e.account_id: e.account_name for e in events}
+    assert names == {
+        "OTHER-1": None,
+        known.account_id: _latest(known.account_id).account_name,
+    }
+    currencies = {e.latest.currency for e in _book().entries}
+    for currency in currencies:  # it is of no currency, and in no order of amounts
+        listed = _list(svc, currency=currency, sort="mrr_desc")
+        assert gone.task_id not in listed
+
+
+def test_a_currency_lists_the_tasks_of_its_accounts_and_the_three_hold_them_all(svc):
+    tasks = {t.task_id for t in _task_of_every_account(svc)}
+    currencies = {e.latest.currency for e in _book().entries}
+    assert len(currencies) > 1
+    listed = {c: _all_pages(svc, 25, currency=c) for c in currencies}
+    for currency, rows in listed.items():
+        assert rows and {r.currency for r in rows} == {currency}
+    ids = [r.task_id for rows in listed.values() for r in rows]
+    assert len(ids) == len(tasks) and set(ids) == tasks
+    assert svc.tasks(m3.TaskListQuery(currency="JPY")).total == 0
+    # With the other filters, not in their place.
+    first = listed["USD"][0]
+    assert _list(svc, currency="USD", account_id=first.account_id) == [first.task_id]
+    assert _list(svc, currency="EUR", account_id=first.account_id) == []
+    for wrong in ("usd", "US", "USDX", ""):
+        with pytest.raises(ValidationError):
+            m3.TaskListQuery(currency=wrong)
+
+
+def test_tasks_by_mrr_are_in_order_over_every_page_and_equal_ones_stay_put(svc):
+    tasks = _task_of_every_account(svc, "USD")
+    # Two tasks of one account have the same MRR: the talk's own, and the call planned after it.
+    talked = tasks[len(tasks) // 2]
+    svc.transition(talked.task_id, m3.TransitionTaskRequest(to_status="approved"))
+    svc.record_call(talked.task_id, _call("talked", said="not_sure"))
+    svc.plan_next_call(talked.task_id, m3.PlanNextCallRequest(due_date=TODAY))
+    whole = _all_pages(svc, 100, currency="USD", sort="mrr_desc")
+    amounts = [r.mrr for r in whole]
+    assert len(set(amounts)) > 10
+    assert amounts == sorted(amounts, reverse=True)
+    assert [(r.account_id, r.created.at) for r in whole] == sorted(
+        ((r.account_id, r.created.at) for r in whole),
+        key=lambda k: (-_latest(k[0]).mrr, k[0], k[1]),
+    )
+    for page_size in (1, 7, 25):
+        again = _all_pages(svc, page_size, currency="USD", sort="mrr_desc")
+        assert [r.task_id for r in again] == [r.task_id for r in whole]
+
+
+def test_an_order_by_amount_is_exact_and_not_by_the_digits_text(monkeypatch):
+    amounts = ["0", "0.0001", "9", "10", "999.99", "1000", "123456789012.3456", "999999999999.9999"]
+    orders = []
+    for amount in amounts:
+        latest = _latest("DEMO-ACC-000001")
+        account = synthetic.Account(
+            "X", "none", (dataclasses.replace(latest, mrr=Decimal(amount)),)
+        )
+        monkeypatch.setattr(synthetic, "find", lambda _, account=account: account)
+        orders.append(workflow._mrr_order("X"))
+    assert orders == sorted(orders, reverse=True)
+    assert len(set(orders)) == len(amounts)
+
+
+def test_tasks_are_not_ordered_by_amount_without_a_currency():
+    with pytest.raises(ValidationError, match="needs a currency filter"):
+        m3.TaskListQuery(sort="mrr_desc")
+
+
+def test_the_example_tasks_are_counted_apart_from_the_ones_planned_later(tmp_path):
+    service = WorkflowService(Store(tmp_path / "s.sqlite3"))
+    service.ensure_scenario()
+    before = service.task_counts()
+    assert before.examples == before.total == len(workflow._SCENARIO_TASKS)
+    busy = {r.account_id for r in service.tasks(m3.TaskListQuery(page_size=100)).rows}
+    account, matches = next((a, m) for a, m in _with_playbook() if a not in busy)
+    _propose(service, account, matches[0].playbook.playbook_id)
+    after = service.task_counts()
+    assert (after.total, after.examples) == (before.total + 1, before.examples)
 
 
 def test_the_new_filters_and_order_leave_an_old_request_as_it_was(svc):

@@ -255,6 +255,8 @@ def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
         "/tasks?to_continue=true&sort=call_day_asc&page_size=100",
         "/tasks?status=proposed&status=approved&status=in_progress"
         "&sort=call_day_asc&page=1&page_size=25",
+        "/tasks?status=proposed&status=approved&status=in_progress"
+        "&currency=USD&sort=mrr_desc&page=1&page_size=25",
     ]
 
     async def main():
@@ -281,8 +283,9 @@ def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
 
             assert len(await read(["/status"])) == 33  # the page asks the date first
             answers = await read(together)
-            assert len(answers) == 99
-            assert len({a.content for a in answers}) == 3  # the same three, to everybody
+            assert len(answers) == 33 * len(together)
+            # The same answers, to everybody.
+            assert len({a.content for a in answers}) == len(together)
             assert not any(v.cookies for v in visitors)
             assert made[0].counts() == NOTHING
             assert _folders(root) == before

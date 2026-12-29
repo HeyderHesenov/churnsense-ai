@@ -357,7 +357,14 @@ _ORDER: Final[dict[m3.TaskSortKey, str]] = {
     "created_desc": "created_at DESC, task_id",
     "call_day_asc": f"{_CALL_DAY} IS NULL, {_CALL_DAY}, renewal_of(account_id) IS NULL, "
     "renewal_of(account_id), created_at, task_id",
+    # Within one currency only: ``TaskListQuery`` refuses it without the filter.
+    "mrr_desc": "mrr_order(account_id), account_id, created_at, task_id",
 }
+#: The example tasks of every version of the scenario have an ID made from a name (``_sid``,
+#: a UUID of version 5); a task planned later has a random one (version 4).
+_IS_EXAMPLE: Final = "substr(tasks.task_id, 15, 1) = '5'"
+#: Above every MRR the contract accepts, counted in its smallest fraction.
+_MRR_ABOVE_ALL: Final = 10 ** (contract.MRR_INTEGER_DIGITS + contract.MRR_FRACTION_DIGITS)
 
 
 def _days(today: date) -> dict[str, str]:
@@ -371,6 +378,35 @@ def _renewal_of(account_id: str) -> str | None:
     found = synthetic.find(account_id)
     day = None if found is None else found.latest.renewal_date
     return None if day is None else day.isoformat()
+
+
+def _currency_of(account_id: str) -> str | None:
+    found = synthetic.find(account_id)
+    return None if found is None else found.latest.currency
+
+
+def _mrr_order(account_id: str) -> str | None:
+    """A text that comes first for the highest MRR. Exact: in SQLite an amount would be a
+    binary fraction."""
+    found = synthetic.find(account_id)
+    if found is None:
+        return None
+    amount = int(found.latest.mrr.scaleb(contract.MRR_FRACTION_DIGITS))
+    return str(_MRR_ABOVE_ALL - amount).zfill(len(str(_MRR_ABOVE_ALL)))
+
+
+def _name_of(account_id: str) -> str | None:
+    found = synthetic.find(account_id)
+    return None if found is None else found.latest.account_name
+
+
+#: What the data says of a task's account, for the filter and the orders above: asked of the
+#: data with every request, and in no file of the workspace.
+_OF_THE_ACCOUNT: Final = {
+    "renewal_of": _renewal_of,
+    "currency_of": _currency_of,
+    "mrr_order": _mrr_order,
+}
 
 
 def _account(account_id: str) -> _Account:
@@ -551,15 +587,25 @@ class WorkflowService:
 
     def advance_clock(self, request: wf.AdvanceClockRequest) -> wf.DemoClock:
         """Move the simulated date forward by whole days: read and written in one transaction,
-        so two moves at once both count. The time of day of the last change is kept."""
+        so two moves at once both count, unless they name the day they start from
+        (``from_day``): two moves from one day end on the later of their two days. The time of
+        day of the last change is kept."""
 
         def work(connection: sqlite3.Connection) -> wf.DemoClock:
             clock = _clock(connection)
-            if (LAST_SIMULATED_DATE - clock.today).days < request.days:
+            start = clock.today if request.from_day is None else request.from_day
+            if start > clock.today:
+                raise WorkflowError(
+                    409, "clock_changed", "The simulated date is before the day this move starts."
+                )
+            if (LAST_SIMULATED_DATE - start).days < request.days:
                 raise WorkflowError(
                     422, "clock_limit", "The simulated date cannot move past the contracts' range."
                 )
-            moved = SimulatedClock(clock.today + timedelta(days=request.days), clock.last)
+            day = start + timedelta(days=request.days)
+            if day <= clock.today:
+                return self._clock_out(clock)
+            moved = SimulatedClock(day, clock.last)
             _set_meta(connection, SIMULATED_DATE_KEY, moved.today.isoformat())
             return self._clock_out(moved)
 
@@ -918,6 +964,7 @@ class WorkflowService:
                 rows=tuple(
                     m3.PeriodEvent(
                         account_id=r["account_id"],
+                        account_name=_name_of(r["account_id"]),
                         assigned_to=None if r["assigned_to"] is None else UUID(r["assigned_to"]),
                         event=_load(m3.TaskAuditEvent, r["record"]),
                     )
@@ -942,6 +989,9 @@ class WorkflowService:
             if value is not None:
                 where.append(f"{column} = :{column}")
                 values[column] = value
+        if query.currency is not None:
+            where.append("currency_of(account_id) = :currency")
+            values["currency"] = query.currency
         for expression, wanted in (
             (_AGREED, query.agreed),
             (_OVERDUE, query.overdue),
@@ -955,7 +1005,8 @@ class WorkflowService:
         clause = " AND ".join(where)
 
         def work(connection: sqlite3.Connection) -> m3.TaskPage:
-            connection.create_function("renewal_of", 1, _renewal_of, deterministic=True)
+            for name, answer in _OF_THE_ACCOUNT.items():
+                connection.create_function(name, 1, answer, deterministic=True)
             params = {**values, **_days(self._today(connection))}
             total = connection.execute(
                 f"SELECT COUNT(*) FROM tasks WHERE {clause}", params
@@ -984,8 +1035,13 @@ class WorkflowService:
     @classmethod
     def _row(cls, connection: sqlite3.Connection, row: sqlite3.Row) -> m3.TaskRow:
         task = _load(m3.RetentionTask, row["record"])
+        found = synthetic.find(task.account_id)
+        latest = None if found is None else found.latest
         return m3.TaskRow(
             **task.model_dump(),
+            account_name=None if latest is None else latest.account_name,
+            mrr=None if latest is None else latest.mrr,
+            currency=None if latest is None else latest.currency,
             agreed=bool(row["agreed"]),
             last_contact=cls._last_contact(connection, task),
         )
@@ -1000,7 +1056,8 @@ class WorkflowService:
             calls = connection.execute(
                 f"SELECT COALESCE(SUM({_AGREED}), 0) AS agreed, "
                 f"COALESCE(SUM({_AGREED} AND {_OVERDUE}), 0) AS agreed_overdue, "
-                f"COALESCE(SUM({_OVERDUE}), 0) AS overdue FROM tasks",
+                f"COALESCE(SUM({_OVERDUE}), 0) AS overdue, "
+                f"COALESCE(SUM({_IS_EXAMPLE}), 0) AS examples FROM tasks",
                 _days(self._today(connection)),
             ).fetchone()
             return wf.TaskStatusCounts(
@@ -1008,6 +1065,7 @@ class WorkflowService:
                 agreed=calls["agreed"],
                 agreed_overdue=calls["agreed_overdue"],
                 overdue=calls["overdue"],
+                examples=calls["examples"],
                 **counts,
             )
 
