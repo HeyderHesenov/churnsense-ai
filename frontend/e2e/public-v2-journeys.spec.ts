@@ -1,7 +1,8 @@
 /**
  * The journeys of V2.5 (release 1) in the public demo, whole: what a manager does over days,
  * with the workspace's own date moved and never waited for. Journey F1: nobody is lost over
- * the weekend.
+ * the weekend. Journey F2, without its message part, which is of release 6: the head of the
+ * team reads what was promised and what was done.
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
@@ -253,4 +254,115 @@ test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
     ] as const,
   );
   expect(refused).toBe('stale_assessment');
+});
+
+test('F2. what did we promise: the head of the team, without the message', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/v2/actions');
+  await settled(page);
+
+  // 1. Two weeks of work: talks, tries, and an agreed call that is late.
+  const first = await now(page);
+  const { assignees } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
+  const people = new Map(assignees.map((p) => [p.member_id, p.display_name]));
+  const [person] = assignees;
+  const stays = ({ status, renewal_date: on }: Row) =>
+    status !== 'canceled' && (on === null || on > plus(first, 30));
+  const [a, b, c] = await free(page, stays, 3);
+  if (!a || !b || !c || !person) throw new Error('the demo has no such accounts');
+  const call = async (task: string, made: Schemas['RecordCallRequest']) =>
+    (await ask<Schemas['TaskDetail']>(page, `${W}/tasks/${task}/calls`, made)).task;
+  const begin = async (account: Row) => {
+    const id = await plan(page, account, person.member_id);
+    await ask(page, `${W}/tasks/${id}/transitions`, { to_status: 'in_progress' });
+    return id;
+  };
+  const [taskA, taskB, taskC] = [await begin(a), await begin(b), await begin(c)];
+  await call(taskA, { result: 'no_answer', next_call_on: plus(first, 1) });
+  await call(taskB, { result: 'call_back', next_call_on: plus(first, 5) }); // late by then
+  await later(page, 7);
+  const second = await now(page);
+  await call(taskA, { result: 'talked', said: 'not_sure' });
+  const { task: next } = await ask<Schemas['TaskDetail']>(page, `${W}/tasks/${taskA}/next-call`, {
+    due_date: plus(second, 6),
+  });
+  await call(taskC, { result: 'no_answer', next_call_on: plus(second, 2) });
+
+  // 2. The head opens Actions.
+  await page.goto('/v2/actions');
+  await settled(page);
+
+  // 3. Agreed and overdue are counts; one press shows exactly those tasks, with day and person.
+  const { rows, total } = await ask<Schemas['TaskPage']>(
+    page,
+    `${W}/tasks?status=proposed&status=approved&status=in_progress&page_size=100`,
+  );
+  expect(rows, 'every open task is read').toHaveLength(total);
+  const dayOf = (task: Schemas['TaskPage']['rows'][number]) => task.next_call_on ?? task.due_date;
+  const promised = rows.filter((task) => task.agreed);
+  const late = rows.filter((task) => (dayOf(task) ?? second) < second);
+  expect(promised.map((task) => task.task_id)).toEqual(
+    expect.arrayContaining([taskB, next.task_id]),
+  );
+  expect(promised.map((task) => task.task_id)).not.toContain(taskC); // a try is no promise
+  expect(late.map((task) => task.task_id)).toContain(taskB);
+  const filters = page.getByRole('group', { name: 'Filter by status' });
+  const listed = page.locator('main table tbody tr');
+  for (const [name, wanted] of [
+    [/^Agreed calls/, promised],
+    [/^Overdue/, late],
+  ] as const) {
+    const filter = filters.getByRole('button', { name });
+    await expect(filter).toContainText(String(wanted.length));
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'true');
+    await expect(listed).toHaveCount(wanted.length);
+    for (const task of wanted) {
+      const row = listed.filter({ hasText: task.account_id });
+      await expect(row).toContainText(written(dayOf(task) ?? ''));
+      await expect(row).toContainText(people.get(task.assignee_id ?? '') ?? 'Nobody yet');
+    }
+    await filter.click();
+    await expect(filter).toHaveAttribute('aria-pressed', 'false');
+  }
+
+  // 4. This week and the week before are read apart, and each count is of that week's events.
+  await page.getByRole('tab', { name: 'Last 7 days' }).click();
+  const figure = (words: RegExp) =>
+    page
+      .locator('dl > div')
+      .filter({ has: page.locator('dt', { hasText: words }) })
+      .locator('dd');
+  const events: Schemas['TaskAuditEvent'][] = [];
+  const everybody = await ask<Schemas['TaskPage']>(page, `${W}/tasks?page_size=100`);
+  expect(everybody.rows, 'every task is read').toHaveLength(everybody.total);
+  const accounts = new Map(everybody.rows.map((task) => [task.task_id, task.account_id]));
+  for (const id of accounts.keys()) {
+    const path = `${W}/tasks/${id}/events?page_size=100`;
+    events.push(...(await ask<Schemas['TaskEventPage']>(page, path)).events);
+  }
+  for (const last of [second, first]) {
+    if (last === first) await page.getByRole('button', { name: 'Earlier 7 days' }).click();
+    await expect(page.locator('#week-title')).toContainText(
+      `${written(plus(last, -6))} to ${written(last)}`,
+    );
+    const calls = events.filter(({ result, occurred_at: at }) => {
+      const on = at.slice(0, 10);
+      return result && plus(last, -6) <= on && on <= last;
+    });
+    const talks = calls.filter(({ result }) => result === 'talked');
+    expect(calls.length).toBeGreaterThan(1);
+    await expect(figure(/^customers? talked to$/)).toHaveText(
+      String(new Set(talks.map(({ task_id: id }) => accounts.get(id))).size),
+    );
+    await expect(figure(/^calls? without a talk$/)).toHaveText(String(calls.length - talks.length));
+    await expect(page.locator('ul[aria-labelledby="calls-title"] > li')).toHaveCount(calls.length);
+
+    // 6. What customers said is counted: never a rate, and an outcome only as what comes later.
+    const told = await page.getByRole('tabpanel').innerText();
+    expect(told).toContain('This is what customers said. Who really stayed is seen later.');
+    expect(told.replace('See the outcomes in Measure', '')).not.toMatch(
+      /%|percent|rate\b|outcome/i,
+    );
+  }
 });
