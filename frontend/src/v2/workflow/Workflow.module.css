@@ -287,14 +287,21 @@
   /* Each row by itself: one long day must not narrow the names of the others. */
   .continue {
     display: block;
+    container-type: inline-size;
   }
   .continue li {
     grid-template-columns: minmax(min-content, 1fr) auto;
     column-gap: 18px;
     padding: 10px 16px;
   }
+  /* A name stands on one line before its day does. One too long for the row wraps, and leaves
+     the day 80 px beside the row's own 50. */
   .continue a strong {
-    white-space: nowrap;
+    width: max-content;
+    max-width: calc(100cqw - 130px);
+  }
+  .continue li > :last-child {
+    overflow-wrap: anywhere;
   }
   .continue li > :nth-child(2) {
     grid-row: 2;

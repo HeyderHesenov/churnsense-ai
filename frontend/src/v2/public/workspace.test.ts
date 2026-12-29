@@ -366,6 +366,11 @@ describe('two tabs', () => {
     ['moved', () => HttpResponse.json({ today: '2026-11-07' }), ['moved', 'ended']],
     ['refused as busy', () => refusal(409, 'workspace_busy'), ['ended']],
     ['perhaps moved, its answer lost', () => HttpResponse.error(), ['moved', 'ended']],
+    [
+      'perhaps moved, a proxy answered for the API',
+      () => new HttpResponse('Gateway Timeout', { status: 504 }),
+      ['moved', 'ended'],
+    ],
   ] as const)('the date is told to the other tabs when it is %s', async (_, answer, messages) => {
     new Demo('live');
     page();

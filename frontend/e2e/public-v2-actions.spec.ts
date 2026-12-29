@@ -9,6 +9,7 @@ import { nameOf } from '../src/v2/names';
 import { skipAhead, taskRows } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import {
+  axe,
   chooseLanguage,
   englishInAzerbaijani,
   LANGS,
@@ -241,6 +242,100 @@ for (const lang of LANGS) {
     }
     expect(untranslated).toEqual([]);
   });
+}
+
+test('a long account name wraps wherever it stands, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  // Longer than any of the demo's own; the API allows 200 characters.
+  const long = 'Northern Consolidated Manufacturing and Distribution Services International #1234';
+  const named = (rows: { account_name?: string | null }[]) =>
+    rows.forEach((row) => (row.account_name = long));
+  await page.route(
+    (url) => /^\/api\/v2\/workflow\/(tasks|events)$/.test(url.pathname),
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      const body = (await response.json()) as { rows?: object[]; events?: object[] };
+      named(body.rows ?? body.events ?? []);
+      await route.fulfill({ response, json: body });
+    },
+  );
+  await page.goto('/v2/about');
+  await settled(page);
+  const { rows: finished } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=completed`);
+  for (const [address, at] of [
+    ['/v2/actions', 'ul[aria-labelledby="continue-title"] a strong'],
+    ['/v2/actions', '[role="rowheader"], th[scope="row"]'],
+    ['/v2/actions?tab=week', 'main'],
+    // It names the next task's account.
+    [`/v2/actions/task?id=${finished[0]?.task_id ?? ''}`, 'main'],
+  ] as const) {
+    await page.goto(address);
+    await settled(page);
+    await expect(page.locator(at).filter({ hasText: long }).first()).toBeVisible();
+    for (const width of [1440, 768, 375, 320] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const where = `${address}, ${String(width)} px`;
+      expect.soft(await sidewaysInside(page), where).toEqual([]);
+      expect.soft(await overflow(page), where).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+for (const [part, address] of [
+  ['Tasks', '/v2/actions'],
+  ['Last 7 days', '/v2/actions?tab=week'],
+] as const) {
+  for (const what of ['the whole page', 'its lists'] as const) {
+    test(`${part}: loading and an error of ${what} pass axe and wear the look`, async ({
+      page,
+      guard,
+    }) => {
+      guard.allowConsole(/status of 503/, /^\/api\/v2\/workflow\//);
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let down = true;
+      const held = (url: URL) =>
+        what === 'the whole page'
+          ? url.pathname === `${W}/status`
+          : /\/workflow\/(tasks|tasks\/counts|events)$/.test(url.pathname);
+      await page.route(held, async (route) => {
+        if (!down) return route.fallback();
+        await gate;
+        await route.fulfill({ status: 503, json: { error: 'unavailable', detail: 'Down.' } });
+      });
+      const clean = async (state: string) => {
+        for (const width of [1440, 375] as const) {
+          await page.setViewportSize({ width, height: 900 });
+          expect(await axe(page), `${state}, ${String(width)} px`).toEqual([]);
+        }
+      };
+      await page.goto(address);
+      // The page's own loading, not the one that stands before its code is there.
+      await expect(page.getByRole('heading', { level: 1, name: 'Retention tasks' })).toBeVisible();
+      await expect(page.locator('main').getByText('Loading the').first()).toBeAttached();
+      await clean('loading');
+      release();
+      const again = page.getByRole('button', { name: 'Try again' });
+      // Without the workspace's status there is no list to ask for again: the page says why.
+      const gone = page.getByText('The workflow is not available.');
+      await expect(what === 'the whole page' ? gone : again.first()).toBeVisible();
+      await settled(page);
+      await clean('an error');
+      await wearsTheLook(page, `${part}, an error of ${what}`);
+      down = false;
+      if (what === 'the whole page') await page.reload();
+      await settled(page);
+      while ((await again.count()) > 0) {
+        await again.first().click();
+        await settled(page);
+      }
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(gone).toHaveCount(0);
+    });
+  }
 }
 
 /** An account as its own page writes it: the name of its heading, and its MRR. */

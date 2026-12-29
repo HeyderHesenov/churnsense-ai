@@ -281,8 +281,9 @@ async function change<T>(path: string, options: RequestOptions): Promise<T> {
   try {
     return await inTurn(() => request<T>(path, options), options.signal);
   } catch (error) {
-    // Refused, the date stands; with the answer lost it may have moved.
-    moved &&= error instanceof ApiError && error.status === 0;
+    // Refused, the date stands. With the answer lost, on the way or behind a proxy's 502 or 504,
+    // it may have moved.
+    moved &&= !(error instanceof ApiError) || error.status === 0 || error.status >= 500;
     return ended(error, sent);
   } finally {
     if (first) tellTabs('opened');
