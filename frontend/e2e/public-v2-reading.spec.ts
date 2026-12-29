@@ -505,6 +505,123 @@ test('two tabs: what one opens the other shows, keeping what is typed there', as
   await other.close();
 });
 
+for (const [name, address, ...reads] of [
+  ['Accounts', '/v2/accounts'],
+  ['Account', 'account'],
+  ['Actions', '/v2/actions', /to_continue=true/, /sort=call_day_asc/],
+  [
+    'Actions, one currency by amount, with the finished tasks',
+    '/v2/actions?currency=EUR&sort=mrr&finished=shown',
+    /status=approved&.*sort=mrr_desc&currency=EUR/,
+    /status=completed&.*sort=mrr_desc&currency=EUR/,
+  ],
+  ['Last 7 days', '/v2/actions?tab=week'],
+  ['Task', 'in_progress'],
+  ['Task, a finished one', 'completed'],
+  ['Measure', '/v2/measure'],
+] as const) {
+  test(`every read refused once as busy is asked for again by itself: ${name}`, async ({
+    page,
+    guard,
+  }) => {
+    // As when two tabs open at the same time, on any page.
+    guard.allowConsole(/status of 409/, /^\/api\/v2\/workflow\//);
+    await open(page, '/v2/about');
+    const first = async (path: string) =>
+      (await ask<{ rows: Record<string, string>[] }>(page, path)).rows[0] ?? {};
+    const { account_id: account = '' } = await first('/api/v2/accounts?level=attention');
+    const to = address.startsWith('/')
+      ? address
+      : address === 'account'
+        ? `/v2/account?id=${account}`
+        : at((await first(`${W}/tasks?status=${address}`))['task_id'] ?? '');
+    await open(page, to);
+    const whole = await page.locator('main').innerText();
+
+    const refused = new Set<string>();
+    const answered = new Set<string>();
+    await page.route(
+      (url) => url.pathname.startsWith(`${W}/`),
+      async (route) => {
+        const read = route.request().url();
+        if (refused.has(read)) {
+          answered.add(read);
+          return route.fallback();
+        }
+        refused.add(read);
+        return route.fulfill({
+          status: 409,
+          headers: { 'Retry-After': '1' },
+          json: { error: 'workspace_busy', detail: 'Refused by a test.' },
+        });
+      },
+    );
+    await page.goto(to);
+    // The page as without a refusal: nobody pressed anything.
+    await expect.poll(() => page.locator('main').innerText(), { timeout: 20_000 }).toBe(whole);
+    await expect(page.locator('[data-refusal]')).toHaveCount(0);
+    expect(refused.size).toBeGreaterThan(0);
+    expect([...answered].sort()).toEqual([...refused].sort());
+    // Among them what the page is here for, not only what every page reads.
+    for (const part of reads) expect([...refused].join('\n')).toMatch(part);
+  });
+}
+
+/** Refuse the next read of each of ``paths`` as busy, once; answers which were asked again. */
+async function busyOnce(page: Page, paths: (string | RegExp)[]): Promise<() => number[]> {
+  const asked = paths.map(() => 0);
+  const which = (path: string) =>
+    paths.findIndex((one) => (typeof one === 'string' ? one === path : one.test(path)));
+  await page.route(
+    (url) => which(url.pathname) >= 0,
+    async (route) => {
+      const i = which(new URL(route.request().url()).pathname);
+      if (route.request().method() !== 'GET') return route.fallback();
+      asked[i] = (asked[i] ?? 0) + 1;
+      if (asked[i] > 1) return route.fallback();
+      return route.fulfill({
+        status: 409,
+        headers: { 'Retry-After': '1' },
+        json: { error: 'workspace_busy', detail: 'Refused by a test.' },
+      });
+    },
+  );
+  return () => asked;
+}
+
+test('a task whose reading after Approve is refused as busy shows it by itself', async ({
+  page,
+  guard,
+}) => {
+  guard.allowConsole(/status of 409/, /^\/api\/v2\/workflow\//);
+  const id = await example(page, 'proposed');
+  await open(page, at(id));
+  const lines = page.locator('ol[aria-labelledby="history-title"] > li');
+  const before = await lines.count();
+  const asked = await busyOnce(page, [`${W}/tasks/${id}/events`, STATUS]);
+  await act(page, 'Approve');
+  await expect(said(page)).toHaveText('Approved.');
+  // The change is said at once, and the history follows it with nobody pressing anything.
+  await expect(lines).toHaveCount(before + 1);
+  await expect(page.getByText('could not be loaded')).toHaveCount(0);
+  await expect(page.locator('[data-refusal]')).toHaveCount(0);
+  await expect.poll(asked).toEqual([2, 2]);
+});
+
+test('one part of Measure refused as busy when the page opens shows by itself', async ({
+  page,
+  guard,
+}) => {
+  guard.allowConsole(/status of 409/, /^\/api\/v2\/workflow\//);
+  await open(page, '/v2/measure');
+  const whole = await page.locator('main').innerText();
+  const asked = await busyOnce(page, [`${W}/retention-metrics`]);
+  await page.goto('/v2/measure');
+  await expect.poll(() => page.locator('main').innerText()).toBe(whole);
+  await expect(page.locator('[data-refusal]')).toHaveCount(0);
+  expect(asked()).toEqual([2]);
+});
+
 test('a change whose own reading is refused as busy shows by itself once that is answered', async ({
   page,
   guard,

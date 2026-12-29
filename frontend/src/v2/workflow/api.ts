@@ -24,7 +24,7 @@ import type { components, operations } from '../../api/v2.schema';
 import { releaseOpen } from '../../app/releases';
 import { V2_PUBLIC } from '../flag';
 import { sessionRequest } from '../public/session';
-import { workspaceRequest } from '../public/workspace';
+import { retryBusy, workspaceRequest } from '../public/workspace';
 
 type Schemas = components['schemas'];
 
@@ -281,7 +281,7 @@ export function useAccountPlaybooks(accountId: string | null): UseQueryResult<Ac
         ? skipToken
         : ({ signal }) =>
             request<AccountPlaybooks>(`${P.accounts}/${id(accountId)}/playbooks`, { signal }),
-    retry: false,
+    retry: retryBusy,
   });
 }
 
@@ -379,7 +379,7 @@ export function useTrialAnalysis(
               `${P.trials}/${id(trialId)}/versions/${String(version)}/analysis`,
               { query: { as_of: asOf }, signal },
             ).catch(onLaterDate(client)),
-    retry: false,
+    retry: retryBusy,
   });
 }
 

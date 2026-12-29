@@ -8,7 +8,13 @@ import { delay, http, HttpResponse } from 'msw';
 import { ApiError } from '../../api/client';
 import { createQueryClient } from '../../api/queries';
 import { server } from '../../test/server';
-import { useTask, useWorkflowStatus, workflowKeys } from '../workflow/api';
+import {
+  useAccountPlaybooks,
+  useTask,
+  useTrialAnalysis,
+  useWorkflowStatus,
+  workflowKeys,
+} from '../workflow/api';
 import { forgetWorkspaceForTests, startOver, workspaceRequest } from './workspace';
 
 vi.hoisted(() => {
@@ -115,8 +121,56 @@ it('a page refused while another tab reads the same workspace asks again, and sh
   expect(changed).toEqual([1]);
 });
 
+it('a page refused as busy to the end is never changed', async () => {
+  await shown();
+  refusals = Array.from({ length: 50 }, () => refusal(409, 'workspace_busy'));
+  opened(1);
+  // Four times more, and no fifth.
+  await waitFor(() => expect(50 - refusals.length).toBe(5), { timeout: 12_000 });
+  await pause(1600);
+  expect(50 - refusals.length).toBe(5);
+  expect(screen.getByText('of workspace 0')).toBeInTheDocument();
+  expect(await call()).toBe('workspace_opened');
+  expect(changed).toEqual([]);
+}, 20_000);
+
+describe('the two reads with a rule of their own', () => {
+  function Reads() {
+    const { data: known, error: refused } = useAccountPlaybooks('A');
+    const { data: worked, error: failed } = useTrialAnalysis('T', 1, '2026-11-01');
+    const say = (data: unknown, error: Error | null) =>
+      data !== undefined ? 'there' : error instanceof ApiError ? error.code : 'reading';
+    return <p>{`playbooks ${say(known, refused)}, analysis ${say(worked, failed)}`}</p>;
+  }
+
+  it.each([
+    [409, 'workspace_busy', 'there', 2],
+    [503, 'storage_unavailable', 'storage_unavailable', 1],
+    [409, 'conflict', 'conflict', 1],
+    [500, 'internal_error', 'internal_error', 1], // any other read asks again for this one
+  ])('are asked for again only when busy: %s %s', async (status, error, end, times) => {
+    const sent = { playbooks: 0, analysis: 0 };
+    const once = (which: keyof typeof sent) => () => {
+      sent[which] += 1;
+      return sent[which] === 1 ? refusal(status, error) : HttpResponse.json({});
+    };
+    server.use(
+      http.get(`${W}/accounts/:id/playbooks`, once('playbooks')),
+      http.get(`${W}/experiments/:id/versions/:version/analysis`, once('analysis')),
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <PublicSessionScope>
+          <Reads />
+        </PublicSessionScope>
+      </QueryClientProvider>,
+    );
+    await screen.findByText(`playbooks ${end}, analysis ${end}`, undefined, { timeout: 5000 });
+    expect(sent).toEqual({ playbooks: times, analysis: times });
+  });
+});
+
 it.each([
-  [409, 'workspace_busy', 4500], // past the last time it is asked again
   [429, 'rate_limited', 300],
   [503, 'db_capacity_exceeded', 1500], // past the one retry
 ])(

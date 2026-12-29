@@ -320,6 +320,21 @@ export async function readEnded(page: Page, path?: string): Promise<void> {
 }
 
 /**
+ * ``readEnded`` for every tab of the page's visitor. A page alone is waited for as there:
+ * ``path``, or all it reads. Tabs have one workspace, and it refuses as busy some of what comes
+ * while two of them read it. A page asks again for such a read; a test's own question, or a
+ * change, is not repeated.
+ */
+export async function tabsEnded(page: Page, path?: string): Promise<void> {
+  const tabs = page
+    .context()
+    .pages()
+    .filter((tab) => ASKED.has(tab));
+  if (tabs.length > 1) for (const tab of tabs) await readEnded(tab);
+  else await readEnded(page, path);
+}
+
+/**
  * Lets ``ms`` go by for the page while nobody does anything, on its own clock: the test calls
  * ``page.clock.install()`` before it opens the page. What the page has set to happen by itself,
  * a retry say, happens, and what that asks of the API is answered.
@@ -330,9 +345,9 @@ export async function timePasses(page: Page, ms: number): Promise<void> {
   await readEnded(page);
 }
 
-/** A person's press: it comes once the page has read what the last answer made it read. */
+/** A person's press: it comes once the page, and each other tab, has read what it had to. */
 export async function press(control: Locator, key?: string): Promise<void> {
-  await readEnded(control.page());
+  await tabsEnded(control.page());
   if (key === undefined) await control.click();
   else await control.press(key);
 }
