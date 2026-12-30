@@ -23,6 +23,8 @@ import {
   type TaskTarget,
 } from '../../workflow/api';
 import { MOVE_LABEL, RESULT, SAID, STATUS_LABEL } from '../../workflow/copy';
+import { CharactersLeft } from '../../workflow/form/CharactersLeft';
+import { forgetForm, heldFor, isUnsaved, useField, useFormLife } from '../../workflow/form/unsaved';
 import { useOnce } from '../../workflow/once';
 import { personName, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
@@ -36,7 +38,16 @@ import { AccountLink } from './Prepare';
 import styles from './Task.module.css';
 
 type Closing = 'dismissed' | 'cancelled';
+const CLOSINGS: readonly Closing[] = ['dismissed', 'cancelled'];
 const closes = (to: TaskTarget): to is Closing => to === 'dismissed' || to === 'cancelled';
+
+/** The names the task's forms are kept under: no other task has them. */
+const formsOf = (taskId: string) => ({
+  call: `call:${taskId}`,
+  next: `next:${taskId}`,
+  why: (to: Closing) => `${to}:${taskId}`,
+});
+const REASON = 500;
 
 const QUESTION: Record<Closing, string> = {
   dismissed: 'Why is this task not needed?',
@@ -81,26 +92,31 @@ export function NextStep({
   const plan = usePlanNextCall();
   const once = useOnce();
   const pending = move.isPending || call.isPending || plan.isPending;
+  const forms = formsOf(task.task_id);
+  const callSaved = useFormLife(forms.call);
+  const nextSaved = useFormLife(forms.next);
   /**
    * The ID of each save that has not been answered yet. Sent again as it was, it is the same
    * save, which the API writes once. A next call is another save with anything changed; a call
    * keeps its ID also when the form was changed, since nobody knows whether the first one was
    * written: if it was, the API refuses the changed one, and the person reads that, instead
-   * of one call standing as two tries. They last as long as the form they were sent from:
-   * opened again, it starts another save, also one that says the same.
+   * of one call standing as two tries. They last as long as the form they were sent from, also
+   * when the page is left and its form is there again: given up and opened again, it starts
+   * another save, also one that says the same.
    */
-  const unsettled = useRef(new Map<string, string>());
+  const held = `saves:${task.task_id}`;
+  const unsettled = heldFor(held, 'ids', () => new Map<string, string>());
   /** The answer whose save was lost: chosen anew, it is a form opened again. */
-  const lost = useRef<CallResult | null>(null);
+  const lost = heldFor(held, 'lost', () => new Map<'answer', CallResult>());
   const keyOf = (content: CallAnswer | NextCallPlan) =>
     JSON.stringify([task.task_id, 'result' in content ? 'call' : content]);
   const withId = <C extends CallAnswer | NextCallPlan>(content: C): C => {
     const key = keyOf(content);
-    const id = unsettled.current.get(key) ?? crypto.randomUUID();
-    unsettled.current.set(key, id);
+    const id = unsettled.get(key) ?? crypto.randomUUID();
+    unsettled.set(key, id);
     return { ...content, request_id: id };
   };
-  const settled = (content: CallAnswer | NextCallPlan) => unsettled.current.delete(keyOf(content));
+  const settled = (content: CallAnswer | NextCallPlan) => unsettled.delete(keyOf(content));
 
   // A save whose answer was lost, and which the task as read again shows to be done.
   const nextError = plan.error ?? call.data?.refused;
@@ -115,13 +131,19 @@ export function NextStep({
     detail.followed_by.on === wanted?.due_date &&
     detail.followed_by.assignee_id === wanted.assignee_id;
   const error = move.error ?? (talkFound ? null : call.error) ?? (nextFound ? null : nextError);
-  const [answer, setAnswer] = useState<CallResult | null>(null);
+  const [answer, setAnswer] = useField<CallResult | null>(forms.call, 'answer', null, false);
   /** How many tries were saved here: each starts the next one's form empty. */
   const [saved, setSaved] = useState(0);
-  const [closing, setClosing] = useState<Closing | null>(null);
+  const [closing, setClosing] = useState<Closing | null>(
+    () => CLOSINGS.find((to) => isUnsaved(forms.why(to))) ?? null,
+  );
   const [done, setDone] = useState<TaskTarget | { back: string } | null>(null);
   /** The next call being planned after a saved talk; with what was chosen, if it was not sent. */
-  const [planning, setPlanning] = useState<{ day: string | null; who: string | null } | null>(null);
+  const [planning, setPlanning] = useField<{ day: string | null; who: string | null } | null>(
+    forms.next,
+    'start',
+    null,
+  );
   const title = useRef<HTMLHeadingElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
   const problem = useRef<HTMLDivElement>(null);
@@ -149,6 +171,7 @@ export function NextStep({
   const ask = (to: Closing | null) => {
     if (pending) return;
     clear();
+    if (closing) forgetForm(forms.why(closing));
     setClosing(to);
     send('title');
   };
@@ -161,6 +184,7 @@ export function NextStep({
           onSettled: settle,
           onSuccess: () => {
             setDone(to);
+            if (closing) forgetForm(forms.why(closing));
             setClosing(null);
             send('message');
           },
@@ -173,47 +197,62 @@ export function NextStep({
   const planNext = (next: Plan) => {
     clear();
     setPlanning(next); // as chosen, to be sent again if it is refused
-    plan.mutate(
-      { talk: detail, next: withId(asked(next)) },
-      {
-        onSuccess: () => {
-          settled(asked(next));
-          setPlanning(null);
-          send('message');
+    nextSaved(
+      plan.mutateAsync(
+        { talk: detail, next: withId(asked(next)) },
+        {
+          onSuccess: () => {
+            settled(asked(next));
+            forgetForm(forms.next);
+            send('message');
+          },
+          onError: () => send('problem'),
         },
-        onError: () => send('problem'),
-      },
+      ),
     );
   };
   const record = (made: CallAnswer, next: Plan | null) => {
     clear();
-    call.mutate(
-      { taskId: task.task_id, call: withId(made), next: next && withId(asked(next)) },
-      {
-        onSuccess: ({ refused }) => {
-          settled(made);
-          lost.current = null;
-          if (next && !refused) settled(asked(next));
-          setDone(made.result === 'talked' ? 'completed' : { back: made.next_call_on ?? '' });
-          setAnswer(null);
-          setSaved((n) => n + 1);
-          // The talk is saved: its next call waits here, as chosen, to be sent again.
-          setPlanning(refused ? next : null);
-          send(refused ? 'problem' : 'message');
+    callSaved(
+      call.mutateAsync(
+        { taskId: task.task_id, call: withId(made), next: next && withId(asked(next)) },
+        {
+          onSuccess: ({ refused }) => {
+            settled(made);
+            lost.clear();
+            if (next && !refused) settled(asked(next));
+            setDone(made.result === 'talked' ? 'completed' : { back: made.next_call_on ?? '' });
+            forgetForm(forms.call);
+            setSaved((n) => n + 1);
+            // The talk is saved: its next call waits here, as chosen, to be sent again.
+            setPlanning(refused ? next : null);
+            send(refused ? 'problem' : 'message');
+          },
+          onError: (failed) => {
+            if (unanswered(failed)) lost.set('answer', lost.get('answer') ?? made.result);
+            // The earlier try is saved and stands above: pressed again, this is another call.
+            else if (earlierSaved(failed)) settled(made);
+            // Should the talk turn out to be saved, the next call was never asked for: it waits.
+            setPlanning(next);
+            send('problem');
+          },
         },
-        onError: (failed) => {
-          if (unanswered(failed)) lost.current ??= made.result;
-          // The earlier try is saved and stands above: pressed again, this is another call.
-          else if (earlierSaved(failed)) settled(made);
-          // Should the talk turn out to be saved, the next call was never asked for: it waits.
-          setPlanning(next);
-          send('problem');
-        },
-      },
+      ),
     );
   };
 
   const ended = !isOpen(task.status);
+  // Nothing more can be said of a closed task, whoever closed it.
+  useEffect(() => {
+    if (!ended) return;
+    const { call: tried, why: reason } = formsOf(task.task_id);
+    for (const form of [tried, ...CLOSINGS.map(reason)]) forgetForm(form);
+  }, [ended, task.task_id]);
+  // Nor planned twice: the next call is there, also when the answer to its plan was lost.
+  const followed = detail.followed_by !== null;
+  useEffect(() => {
+    if (followed) forgetForm(formsOf(task.task_id).next);
+  }, [followed, task.task_id]);
   // A task closed meanwhile (in another tab, say) has nothing left to give a reason for.
   const why = closing !== null && next.includes(closing) ? closing : null;
   // A task in progress asks how the call went, not only whether it is done.
@@ -224,8 +263,12 @@ export function NextStep({
   const plans = canPlan && planning !== null;
   // On a phone the card leaves the bottom edge for its own place, and the reader goes with it.
   const narrow = useMediaQuery('(max-width: 860px)');
+  // Not for an answer that stood there when the page was opened: Back has its own place.
+  const stood = useRef(answered);
   useEffect(() => {
-    if (narrow && answered) title.current?.closest('section')?.scrollIntoView({ block: 'start' });
+    if (narrow && answered && answered !== stood.current)
+      title.current?.closest('section')?.scrollIntoView({ block: 'start' });
+    if (answered !== stood.current) stood.current = null;
   }, [narrow, answered]);
   return (
     <Card
@@ -260,6 +303,7 @@ export function NextStep({
       {why ? (
         <Why
           key={why}
+          form={forms.why(why)}
           to={why}
           reasons={commonReasons(detail)}
           pending={pending}
@@ -280,14 +324,17 @@ export function NextStep({
               <Tries detail={detail} />
               <Call
                 key={saved}
+                form={forms.call}
                 answer={answer}
                 onAnswer={(to) => {
                   clear();
                   // Another answer in the same form may still be about the same call.
-                  if (to === null || to === lost.current) {
-                    unsettled.current.clear();
-                    lost.current = null;
+                  if (to === null || to === lost.get('answer')) {
+                    unsettled.clear();
+                    lost.clear();
                   }
+                  // Given up, and with it the next call it was to be followed by.
+                  if (to === null) forgetForm(forms.next);
                   setAnswer(to);
                 }}
                 today={today}
@@ -329,6 +376,7 @@ export function NextStep({
             <Ended detail={detail} assignees={assignees}>
               {plans ? (
                 <PlanNextCall
+                  form={forms.next}
                   start={planning}
                   today={today}
                   renewal={renewal}
@@ -341,7 +389,7 @@ export function NextStep({
                   <Button
                     onClick={() => {
                       clear();
-                      setPlanning({ day: null, who: task.assignee_id });
+                      setPlanning({ day: null, who: task.assignee_id }, false);
                       send('title');
                     }}
                   >
@@ -374,19 +422,21 @@ export function NextStep({
 
 /** Why the task is closed: a common reason, or the person's own words. */
 function Why({
+  form,
   to,
   reasons,
   pending,
   onSend,
   onKeep,
 }: {
+  form: string;
   to: Closing;
   reasons: readonly string[];
   pending: boolean;
   onSend: (reason: string) => void;
   onKeep: () => void;
 }) {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useField(form, 'reason', '');
   const [missing, setMissing] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const problem = useId();
@@ -419,21 +469,24 @@ function Why({
           </button>
         ))}
       </div>
-      <label className={styles.field}>
-        {t('Reason (required)')}
-        {/* A person's own words: kept as written, never machine-translated. */}
-        <textarea
-          ref={field}
-          translate="no"
-          value={reason}
-          rows={2}
-          maxLength={500}
-          required
-          aria-invalid={missing}
-          aria-describedby={missing ? problem : undefined}
-          onChange={(event) => write(event.target.value)}
-        />
-      </label>
+      <div>
+        <label className={styles.field}>
+          {t('Reason (required)')}
+          {/* A person's own words: kept as written, never machine-translated. */}
+          <textarea
+            ref={field}
+            translate="no"
+            value={reason}
+            rows={2}
+            maxLength={REASON}
+            required
+            aria-invalid={missing}
+            aria-describedby={missing ? problem : undefined}
+            onChange={(event) => write(event.target.value)}
+          />
+        </label>
+        <CharactersLeft text={reason} max={REASON} />
+      </div>
       {missing && (
         <p id={problem} role="alert" className={styles.error}>
           {t('Write a reason first.')}

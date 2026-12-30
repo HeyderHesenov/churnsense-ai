@@ -23,7 +23,7 @@ import { profileLine } from '../../segments';
 import { useWorkspace } from '../../workflow/plan/offer';
 import { WorkspaceNotices } from '../../workflow/plan/WorkspaceNotices';
 import { HISTORY_METRICS, HistoryChart, type HistoryMetric } from '../workbench/HistoryChart';
-import { percentText } from '../workbench/signals';
+import { cutPercent } from '../../percent';
 import styles from './Account.module.css';
 import { Changed } from './Changed';
 import { t } from './messages';
@@ -217,7 +217,7 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
         )}
         {typeof users === 'number' && typeof seats === 'number' && seats > 0 && (
           <Fact term={t('Seats in use')}>
-            {t('{0} of {1} ({2})', count(users), count(seats), share(users, seats))}
+            {t('{0} of {1} ({2})', count(users), count(seats), cutPercent(users, seats))}
           </Fact>
         )}
         <Fact term={t('Last activity')}>
@@ -231,12 +231,6 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
       </dl>
     </section>
   );
-}
-
-/** A share cut to one decimal, never rounded up, as the rule on seats cuts it. */
-function share(part: number, whole: number): string {
-  const tenths = Math.floor((part * 1000) / whole);
-  return percentText(`${String(Math.floor(tenths / 10))}.${String(tenths % 10)}`);
 }
 
 function Fact({ term, children }: { term: string; children: ReactNode }) {

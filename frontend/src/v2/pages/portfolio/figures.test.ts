@@ -48,7 +48,12 @@ describe('the currencies', () => {
 
   it('have an exposed share only of their own active MRR, and none of nothing', () => {
     expect(exposedShare(currency({ exposed_mrr: '1237413.44', active_mrr: '2180361.10' }))).toBe(
-      '56.8%',
+      '56.7%',
+    );
+    // 0.57 * 1000 is 569.99… in floating point: the share is worked out in whole cents.
+    expect(exposedShare(currency({ exposed_mrr: '0.57', active_mrr: '1.00' }))).toBe('57.0%');
+    expect(exposedShare(currency({ exposed_mrr: '99999.99', active_mrr: '100000.00' }))).toBe(
+      '99.9%',
     );
     expect(exposedShare(currency({ exposed_mrr: '0', active_mrr: '10.00' }))).toBe('0.0%');
     expect(exposedShare(currency({ exposed_mrr: '0', active_mrr: '0.00' }))).toBeNull();

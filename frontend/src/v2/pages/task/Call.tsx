@@ -16,6 +16,8 @@ import type {
   TaskDetail,
 } from '../../workflow/api';
 import { RESULT, SAID } from '../../workflow/copy';
+import { CharactersLeft } from '../../workflow/form/CharactersLeft';
+import { useField } from '../../workflow/form/unsaved';
 import { t } from './messages';
 import { NextCallFields, WhoCalls, type Plan } from './NextCall';
 import { dayProblem, offeredDay } from './nextDays';
@@ -40,7 +42,11 @@ export function Tries({ detail: { task, tries } }: { detail: TaskDetail }) {
   );
 }
 
+const NOTE = 500;
+
 interface CallProps {
+  /** The name what is entered here is kept under until it is saved. */
+  form: string;
   /** The answer chosen so far; pressing it again takes it back. */
   answer: CallResult | null;
   onAnswer: (answer: CallResult | null) => void;
@@ -56,6 +62,7 @@ interface CallProps {
 }
 
 export function Call({
+  form,
   answer,
   onAnswer,
   today,
@@ -65,11 +72,11 @@ export function Call({
   pending,
   onSave,
 }: CallProps) {
-  const [said, setSaid] = useState<CustomerSaid | null>(null);
+  const [said, setSaid] = useField<CustomerSaid | null>(form, 'said', null);
   // What a person chose; until then the day and the caller the page offers.
-  const [chosenDay, setChosenDay] = useState<string | null>(null);
-  const [chosenWho, setChosenWho] = useState<string | null | undefined>(undefined);
-  const [note, setNote] = useState('');
+  const [chosenDay, setChosenDay] = useField<string | null>(form, 'day', null);
+  const [chosenWho, setChosenWho] = useField<string | null | undefined>(form, 'who', undefined);
+  const [note, setNote] = useField(form, 'note', '');
   const [problem, setProblem] = useState<string | null>(null);
   const saidGroup = useRef<HTMLDivElement>(null);
   const dayField = useRef<HTMLInputElement>(null);
@@ -147,17 +154,20 @@ export function Call({
       )}
       {answer !== null && (
         <>
-          <label className={styles.field}>
-            {t(talked ? 'What was said and agreed? (optional)' : 'Note (optional)')}
-            {/* A person's own words: kept as written, never machine-translated. */}
-            <textarea
-              translate="no"
-              value={note}
-              rows={3}
-              maxLength={500}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          </label>
+          <div>
+            <label className={styles.field}>
+              {t(talked ? 'What was said and agreed? (optional)' : 'Note (optional)')}
+              {/* A person's own words: kept as written, never machine-translated. */}
+              <textarea
+                translate="no"
+                value={note}
+                rows={3}
+                maxLength={NOTE}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </label>
+            <CharactersLeft text={note} max={NOTE} />
+          </div>
           <NextCallFields
             ref={dayField}
             day={day}

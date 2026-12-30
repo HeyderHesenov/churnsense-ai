@@ -3,8 +3,8 @@
  * and one share. Every figure it writes is the API's own; an amount is only ever set against
  * another amount of the same currency.
  */
-import { pct } from '../../../lib/format';
 import type { CurrencySummary, PortfolioSummary } from '../../api';
+import { cents, cutPercent } from '../../percent';
 
 /** The levels in the order they are drawn and listed. */
 export const LEVELS = ['attention', 'watch', 'no_signals'] as const;
@@ -40,8 +40,8 @@ export function dots(counts: LevelCounts, rows: number): Record<LevelKey, string
  * active. It takes one currency's summary, so two currencies cannot meet in it.
  */
 export function exposedShare({ exposed_mrr, active_mrr }: CurrencySummary): string | null {
-  const active = Number(active_mrr);
-  return active > 0 ? pct(Number(exposed_mrr) / active) : null;
+  const active = cents(active_mrr);
+  return active > 0 ? cutPercent(cents(exposed_mrr), active) : null;
 }
 
 export interface Rule {
