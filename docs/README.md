@@ -52,6 +52,7 @@ Dated documents say when they were written. Where one records the state of a pas
 | [Preview runtime (M6)](V2_PREVIEW_RUNTIME.md) | Run the preview locally, from the dev server or a build |
 | [Action Center (M3)](V2_RETENTION_ACTION_CENTER.md) | Propose, approve and track retention tasks in the local workflow (local SQLite, one fictional reviewer) |
 | [Impact & Experiments (M4)](V2_RETENTION_IMPACT_EXPERIMENTS.md) | Record outcomes, read retention per currency and describe experiments by assigned arm, locally and descriptively |
+| [SaaS history (V2.5)](V2_SAAS_HISTORY.md) | Learn the generated 104-week history: its seven tables, what may be known on a date, and the one file it is kept in |
 
 ## Data Hub
 

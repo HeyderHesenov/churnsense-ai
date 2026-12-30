@@ -188,8 +188,17 @@ IMAGE_TOP_LEVEL = frozenset(
     {"src", "configs", "governance", "reports", "artifacts", "frontend", "scripts", LOCK}
 )
 #: File names that must never appear anywhere in an image: ``make explain``'s
-#: cache holds rows of the dataset's validation partition.
-FORBIDDEN_NAMES = frozenset({"shap_global.json"})
+#: cache holds rows of the dataset's validation partition, and the generator of the synthetic
+#: SaaS history writes what it hides from every reader (``saas_history.generate``) under these.
+FORBIDDEN_NAMES = frozenset(
+    {
+        "shap_global.json",
+        "accounts_truth.csv",
+        "churn_truth.csv",
+        "hidden_states.csv",
+        "raw_defects.csv",
+    }
+)
 #: Path parts that must never appear anywhere in an image.
 FORBIDDEN_PARTS = frozenset(
     {
@@ -201,6 +210,9 @@ FORBIDDEN_PARTS = frozenset(
         "notebooks",
         "tests",
         "docs",
+        # The generator's folders of hidden truth and of damaged tables.
+        "truth",
+        "raw",
         ".pytest_cache",
         ".ruff_cache",
         ".vitest-cache",
