@@ -103,10 +103,7 @@ export const MEASURE: Messages = {
   'Waiting for outcomes': ['Nəticələr gözlənilir', 'Ожидание исходов'],
   Result: ['Yekun', 'Результат'],
   'It opens on {0}.': ['Açılır: {0}.', 'Начало: {0}'],
-  'Enrollment is open until {0}.': [
-    'Hesabların qoşulması {0} tarixinədək açıqdır.',
-    'До {0} набор открыт.',
-  ],
+  'Enrollment is open until {0}.': ['Qoşulma {0} tarixinədək açıqdır.', 'До {0} набор открыт.'],
   'No account is enrolled yet.': [
     'Hələ heç bir hesab qoşulmayıb.',
     'Пока не включён ни один аккаунт.',
@@ -116,7 +113,7 @@ export const MEASURE: Messages = {
     'Пока включено аккаунтов: {0}.',
   ],
   'Enrollment ended on {0} without an account.': [
-    'Hesabların qoşulması {0} tarixində bitdi, heç bir hesab qoşulmadı.',
+    'Qoşulma {0} tarixində bitdi, heç bir hesab qoşulmadı.',
     'Набор закончился {0}, ни один аккаунт не включён.',
   ],
   'Declare a new version with later dates.': [
