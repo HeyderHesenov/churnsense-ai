@@ -13,7 +13,6 @@ import { Header } from '../../../components/shell/Header';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { Disclosure } from '../../../components/ui/Disclosure';
 import { Page } from '../../../components/ui/Page';
-import { PageHeader } from '../../../components/ui/PageHeader';
 import { Pagination } from '../../../components/ui/Pagination';
 import { Skeleton } from '../../../components/ui/States';
 import { Segmented, ToggleChip } from '../../../components/ui/Toggle';
@@ -29,7 +28,9 @@ import { LEVEL_LABEL, SECTION, STATUS_LABEL } from '../../copy';
 import { STATUSES } from '../../fields';
 import { V2_PUBLIC } from '../../flag';
 import { count, longDate } from '../../format';
+import { PageTop } from '../../DataLine';
 import { DatasetBanner, Notes, Refusal } from '../../parts';
+import { profileName, segmentValue } from '../../segments';
 import { usePlanning } from '../../workflow/plan/offer';
 import { WorkspaceNotices } from '../../workflow/plan/WorkspaceNotices';
 import styles from './Accounts.module.css';
@@ -91,29 +92,15 @@ export default function AccountsRulesPage() {
     <>
       <Header section={t(SECTION)} page={t('Accounts')} />
       <Page>
-        <div className={styles.top}>
-          <PageHeader
-            title={
-              <span id={TITLE_ID} tabIndex={-1}>
-                {t('Accounts')}
-              </span>
-            }
-          >
-            {t('Who needs a call first, and what the rules see there.')}
-          </PageHeader>
-          <p role="note" aria-label={t('About this data')} className={styles.data}>
-            {/* Told in one piece: a line that grew would move its own beginning. */}
-            {summary.data && (
-              <>
-                <span>{t('Synthetic demo data')}</span>
-                <span>
-                  {t('{0} {0|paying account|paying accounts}', summary.data.eligible_accounts)}
-                </span>
-                <span>{longDate(summary.data.dataset.as_of_date)}</span>
-              </>
-            )}
-          </p>
-        </div>
+        <PageTop
+          title={
+            <span id={TITLE_ID} tabIndex={-1}>
+              {t('Accounts')}
+            </span>
+          }
+        >
+          {t('Who needs a call first, and what the rules see there.')}
+        </PageTop>
         <WorkspaceNotices planning={planning} />
         <Views state={state} set={set} summary={summary.data} />
         <Filters state={state} set={set} summary={summary.data} />
@@ -400,15 +387,20 @@ function Search({ value, onSettle }: { value: string; onSettle: (q: string) => v
   );
 }
 
-/** The segment name the API filters by (any letter case), written once typing pauses. */
+/**
+ * The segment by its name on the screen or in the API, in any letter case, written once typing
+ * pauses: the address gets the API's value, and the box shows the name.
+ */
 function SegmentField({ value, onSettle }: { value: string; onSettle: (value: string) => void }) {
-  const [text, setText] = useSettledDraft(value, (next) => onSettle(next.trim()));
+  const [text, setText] = useSettledDraft(profileName(segmentValue(value)), (next) =>
+    onSettle(segmentValue(next.trim())),
+  );
   return (
     <TextField
       label={t('Segment (whole name, any case)')}
       type="text"
       maxLength={64}
-      placeholder={t('e.g. {=0}', 'Enterprise')}
+      placeholder={t('e.g. {=0}', profileName('Enterprise'))}
       value={text}
       onChange={setText}
     />

@@ -34,6 +34,13 @@ registry that folder and a mount table naming it a tmpfs, as arguments, exactly 
 session tests do (``tests/public_v2.py``). Nothing the production code reads is changed:
 no environment variable, no production root, no storage check.
 
+One line in this server's log looks like a fault and is none: "the disclosure check failed:
+hiding every count the table may hide". It comes with the first ``GET /api/segments``, whose
+breakdown is guarded in two ways at once (``suppression.guard_two_way``). The synthetic book
+is so small that hiding one more group cannot protect the small ones, so the guard hides
+every count of the table, as it is meant to (``tests/test_suppression_guard.py``). The two
+public servers do not log it; from one of them it would be a fault.
+
 With ``E2E_DELAY_SEED`` set to a whole number, every read of ``/api/v2`` is late by a time of
 its own that follows from it (``LateReads``). Unset, nothing is.
 

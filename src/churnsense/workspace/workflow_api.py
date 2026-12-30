@@ -241,7 +241,8 @@ def advance_clock(body: wf.AdvanceClockRequest, svc: Service) -> wf.DemoClock:
     """Move the simulated date forward by whole days, so outcome windows can mature.
 
     The only way the date changes: it is kept in the local file, never read from the
-    machine's clock, and never moves back.
+    machine's clock, and never moves back. A request that names the date it starts from
+    (``from_day``) moves it once, however often it is sent.
     """
     return svc.advance_clock(body)
 
@@ -279,6 +280,7 @@ _TASK_SCALARS: Final = frozenset(
         "agreed",
         "overdue",
         "to_continue",
+        "currency",
         "sort",
         "page",
         "page_size",
@@ -303,12 +305,18 @@ def tasks(
     agreed: bool | None = None,
     overdue: bool | None = None,
     to_continue: bool | None = None,
+    currency: Annotated[str | None, Query(pattern=r"^[A-Z]{3}$")] = None,
     sort: m3.TaskSortKey = "due_date_asc",
     page: _PAGE = 1,
     page_size: _PAGE_SIZE = m3.DEFAULT_PAGE_SIZE,
 ) -> m3.TaskPage:
-    """Tasks, filtered by status, account, assignee and playbook, and by whether their call is
-    agreed, overdue or to be continued; by due date, by the next call's day or newest first."""
+    """Tasks, filtered by status, account, assignee, playbook and the currency of the account's
+    MRR, and by whether their call is agreed, overdue or to be continued; by due date, by the
+    next call's day, newest first or by MRR.
+
+    An account's name, MRR and currency are those of the data's latest snapshot, not of the day
+    the task was made. Amounts in different currencies are not comparable, so ``sort=mrr_desc``
+    needs ``currency``: without it the answer is 422."""
     query = _validated(
         m3.TaskListQuery,
         {
@@ -319,6 +327,7 @@ def tasks(
             "agreed": agreed,
             "overdue": overdue,
             "to_continue": to_continue,
+            "currency": currency,
             "sort": sort,
             "page": page,
             "page_size": page_size,

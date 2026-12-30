@@ -96,7 +96,13 @@ export async function englishInAzerbaijani(page: Page): Promise<string[]> {
     copy
       .querySelectorAll('[lang="en"], [translate="no"], code, kbd, pre')
       .forEach((node) => node.remove());
-    return copy.innerText;
+    // Out of the document a clone's parts have no space between them: "ticarət" and "Heç" would
+    // read as one word with an English "the" in it, and an English one glued to its neighbour
+    // would be missed.
+    const words: string[] = [];
+    const parts = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    while (parts.nextNode()) words.push(parts.currentNode.textContent ?? '');
+    return words.join('\n');
   });
   return [...new Set(text.match(ENGLISH) ?? [])];
 }

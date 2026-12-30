@@ -30,6 +30,7 @@ import { Call, Tries } from './Call';
 import { t } from './messages';
 import { PlanNextCall, type Plan } from './NextCall';
 import { shortDate } from '../../format';
+import { nameOf } from '../../names';
 import { AccountLink } from './Prepare';
 import styles from './Task.module.css';
 
@@ -492,7 +493,7 @@ function Ended({
  */
 function NextTask({ closed, planned }: { closed: string; planned: string | undefined }) {
   const open = useTasks({ status: [...OPEN_STATUSES], page_size: 3, sort: 'call_day_asc' });
-  if (!open.data) return null;
+  if (!open.data) return <div className={styles.awaited} />;
   const task = open.data.rows.find(({ task_id: id }) => id !== planned && id !== closed);
   if (!task) {
     return (
@@ -506,8 +507,8 @@ function NextTask({ closed, planned }: { closed: string; planned: string | undef
       <span>
         {t.rich(
           'Next: {0}',
-          <span key="id" translate="no">
-            {task.account_id}
+          <span key="name" translate="no">
+            {nameOf(task.account_name ?? task.account_id)}
           </span>,
         )}
       </span>

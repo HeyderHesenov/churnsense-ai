@@ -10,6 +10,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import { LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
@@ -136,8 +137,7 @@ for (const width of [1440, 375] as const) {
     await wearsTheLook(page, 'Actions, a task open');
     await page.goto('/v2/actions?finished=shown');
     await settled(page);
-    await page.getByLabel('Move the date forward', { exact: true }).selectOption('30');
-    await press(page.getByRole('button', { name: 'Move forward' }));
+    await skipAhead(page, 30);
     await expect(page.getByText('9 days overdue').first()).toBeVisible();
     const more = page.getByRole('button', { name: 'More filters' });
     if (width === 375) await more.click();

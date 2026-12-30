@@ -72,7 +72,13 @@ export function useNewSession() {
 }
 
 /** The visitor's way to a new demo session: a button, then a confirmation, never a reset unasked. */
-export function NewSessionButton({ size = 'sm' }: { size?: 'sm' | 'md' }) {
+export function NewSessionButton({
+  size = 'sm',
+  variant = 'secondary',
+}: {
+  size?: 'sm' | 'md';
+  variant?: 'secondary' | 'quiet';
+}) {
   const renew = useNewSession();
   const [asking, setAsking] = useState(false);
   const question = useId();
@@ -86,7 +92,7 @@ export function NewSessionButton({ size = 'sm' }: { size?: 'sm' | 'md' }) {
   if (!asking) {
     return (
       <span className={styles.row}>
-        <Button size={size} variant="secondary" onClick={() => setAsking(true)}>
+        <Button size={size} variant={variant} onClick={() => setAsking(true)}>
           {t(SESSION_COPY.newSession)}
         </Button>
         {renew.isError && (

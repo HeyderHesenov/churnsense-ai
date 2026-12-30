@@ -30,6 +30,7 @@ function workspace(
     ...first,
     task_id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
     account_id: `ACC-${String(n)}`,
+    account_name: `Synthetic Ember Works #${String(n)}`,
     status,
     due_date: due,
     assignee_id: data.status.assignees[n % 2]?.member_id ?? null,
@@ -109,9 +110,12 @@ const list = (name = 'Retention tasks') => screen.findByRole('table', { name });
 const accounts = (table: HTMLElement) =>
   within(table)
     .getAllByRole('rowheader')
-    .map((cell) => cell.textContent);
+    // The account's name stands first, its ID (in the closed release the only text) last.
+    .map((cell) => /ACC-\d+$/.exec(cell.textContent)?.[0]);
 const row = (table: HTMLElement, account: string) =>
-  within(table).getByRole('rowheader', { name: account }).closest('tr');
+  within(table)
+    .getByRole('rowheader', { name: (name) => name.endsWith(account) })
+    .closest('[role="row"], tr');
 const listRequests = (seen: URL[]) =>
   seen.filter((url) => url.pathname === `${W}/tasks` && !url.searchParams.has('to_continue'));
 
@@ -263,6 +267,28 @@ describe('Actions in the order of work', () => {
     );
   });
 
+  it('lets the order by amount go with its currency when the filters are cleared', async () => {
+    workspace('2026-10-31', [['proposed', '2026-11-06']]);
+    const user = userEvent.setup();
+    await actions('1', '/v2/actions?currency=GBP&sort=mrr&calls=overdue');
+    await user.click(await screen.findByRole('button', { name: 'Clear the filters' }));
+    expect(await screen.findByRole('link', { name: /Ember Works #0/ })).toBeVisible();
+    expect(window.location.search).toBe('');
+  });
+
+  it('tells no day of a workspace that has ended', async () => {
+    workspace('2026-11-07', [['proposed', '2026-11-13']]);
+    const user = userEvent.setup();
+    await actions('1');
+    const line = await screen.findByRole('note', { name: 'About this data' });
+    await waitFor(() => expect(line).toHaveTextContent('Today in this demo: Nov 7, 2026'));
+    const gone = () => HttpResponse.json({ detail: 'gone' }, { status: 404 });
+    server.use(http.get(`${W}/status`, gone), http.post(`${W}/clock/advance`, gone));
+    await user.click(await screen.findByRole('button', { name: '1 day' }));
+    await waitFor(() => expect(line).not.toHaveTextContent('Today in this demo'));
+    expect(line).toHaveTextContent('paying accounts');
+  });
+
   it('reads an order or a person it does not know as none chosen', async () => {
     workspace('2026-11-10', MIXED);
     const seen = recordRequests();
@@ -314,9 +340,9 @@ describe('Actions in the order of work', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      expect.stringMatching(/^ACC-3.*Not called yetNov 9, 2026, overdue$/),
-      expect.stringMatching(/^ACC-1.*Asked to call back, Nov 5, 2026Today$/),
-      expect.stringMatching(/^ACC-2.*No answer, Nov 6, 2026Nov 11, 2026$/),
+      expect.stringMatching(/^Ember Works #3.*Not called yetNov 9, 2026, overdue$/),
+      expect.stringMatching(/^Ember Works #1.*Asked to call back, Nov 5, 2026Today$/),
+      expect.stringMatching(/^Ember Works #2.*No answer, Nov 6, 2026Nov 11, 2026$/),
     ]);
     expect(within(first).getAllByRole('link')[0]).toHaveAttribute(
       'href',

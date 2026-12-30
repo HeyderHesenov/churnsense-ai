@@ -505,7 +505,8 @@ export interface paths {
      * @description Move the simulated date forward by whole days, so outcome windows can mature.
      *
      *     The only way the date changes: it is kept in the local file, never read from the
-     *     machine's clock, and never moves back.
+     *     machine's clock, and never moves back. A request that names the date it starts from
+     *     (``from_day``) moves it once, however often it is sent.
      */
     post: operations['advance_clock_api_v2_workflow_clock_advance_post'];
     delete?: never;
@@ -915,8 +916,13 @@ export interface paths {
     };
     /**
      * Tasks
-     * @description Tasks, filtered by status, account, assignee and playbook, and by whether their call is
-     *     agreed, overdue or to be continued; by due date, by the next call's day or newest first.
+     * @description Tasks, filtered by status, account, assignee, playbook and the currency of the account's
+     *     MRR, and by whether their call is agreed, overdue or to be continued; by due date, by the
+     *     next call's day, newest first or by MRR.
+     *
+     *     An account's name, MRR and currency are those of the data's latest snapshot, not of the day
+     *     the task was made. Amounts in different currencies are not comparable, so ``sort=mrr_desc``
+     *     needs ``currency``: without it the answer is 422.
      */
     get: operations['tasks_api_v2_workflow_tasks_get'];
     put?: never;
@@ -1456,6 +1462,11 @@ export interface components {
     AdvanceClockRequest: {
       /** Days */
       days: number;
+      /**
+       * From Day
+       * @description Optional: the simulated date the person saw. The date then moves to ``days`` after it and no further, so a request sent twice, or again after an answer that was lost, moves it once; a date already there or later is answered as it is.
+       */
+      from_day?: string | null;
     };
     /**
      * AmountRatio
@@ -3984,6 +3995,11 @@ export interface components {
       /** Account Id */
       account_id: string;
       /**
+       * Account Name
+       * @description The account's name in the data now; null when it has none, or the data has no such account.
+       */
+      account_name: string | null;
+      /**
        * Assigned To
        * @description Who the task was assigned to at that moment; a later change is not shown.
        */
@@ -5194,6 +5210,11 @@ export interface components {
       /** Assignee Id */
       assignee_id?: string | null;
       /**
+       * Currency
+       * @description Tasks of the accounts whose MRR is in this currency in the data's latest snapshot. An account the data does not have is in none.
+       */
+      currency?: string | null;
+      /**
        * Overdue
        * @description Open, and the day of its next call, else its due date, has passed.
        */
@@ -5314,17 +5335,24 @@ export interface components {
        * Sort
        * @enum {string}
        */
-      sort: 'due_date_asc' | 'created_desc' | 'call_day_asc';
+      sort: 'due_date_asc' | 'created_desc' | 'call_day_asc' | 'mrr_desc';
       /** Total */
       total: number;
     };
     /**
      * TaskRow
-     * @description A task in a list, with what the server derives from its calls.
+     * @description A task in a list, with what the server derives from its calls, and with what the data
+     *     says of its account now. The name and the MRR are read with every request and never kept
+     *     with the task: they are of the data's latest snapshot, not of the day the task was made.
      */
     TaskRow: {
       /** Account Id */
       account_id: string;
+      /**
+       * Account Name
+       * @description The account's name in the data; null when it has none, or the data has no such account.
+       */
+      account_name: string | null;
       /**
        * Agreed
        * @description As the filter of the same name.
@@ -5336,6 +5364,11 @@ export interface components {
       closed?: components['schemas']['Closure'] | null;
       completed?: components['schemas']['Completion'] | null;
       created: components['schemas']['Stamp'];
+      /**
+       * Currency
+       * @description The currency of ``mrr``; null with it.
+       */
+      currency: string | null;
       /** Due Date */
       due_date: string | null;
       evidence: components['schemas']['TaskEvidence'];
@@ -5346,6 +5379,11 @@ export interface components {
       follows?: string | null;
       /** @description The task's last try; without one, the talk it follows. */
       last_contact: components['schemas']['LastTry'] | null;
+      /**
+       * Mrr
+       * @description The account's MRR in the data's latest snapshot, in ``currency``; null when the data has no such account.
+       */
+      mrr: string | null;
       /**
        * Next Call On
        * @description The day of the next call, set by the last try; only while the task is in progress. The due date never changes with it.
@@ -5393,6 +5431,11 @@ export interface components {
       completed: number;
       /** Dismissed */
       dismissed: number;
+      /**
+       * Examples
+       * @description How many of ``total`` are the example tasks the workspace started with; the others were planned in it.
+       */
+      examples: number;
       /** In Progress */
       in_progress: number;
       /**
@@ -9466,7 +9509,8 @@ export interface operations {
         agreed?: boolean | null;
         overdue?: boolean | null;
         to_continue?: boolean | null;
-        sort?: 'due_date_asc' | 'created_desc' | 'call_day_asc';
+        currency?: string | null;
+        sort?: 'due_date_asc' | 'created_desc' | 'call_day_asc' | 'mrr_desc';
         page?: number;
         page_size?: number;
       };

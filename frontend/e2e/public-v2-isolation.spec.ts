@@ -7,6 +7,7 @@
  */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { demoDate, demoTime, FIRST_DAY, skipAhead } from './demoDay';
 import { expect, follow, press, settled, test } from './fixtures';
 import { count, READING, recordApi, SESSION, sessionCookie, W, type Sent } from './publicV2';
 
@@ -34,7 +35,7 @@ async function visitor(browser: Browser, baseURL: string | undefined): Promise<V
   const sent = recordApi(page);
   await page.goto('/v2/actions');
   await settled(page);
-  await expect(page.getByRole('region', { name: 'Workflow workspace' })).toBeVisible();
+  await expect(demoTime(page)).toBeVisible();
   return { context, page, sent };
 }
 
@@ -154,7 +155,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     ).toBeVisible();
     // A task's own page (release 1) has no clock: the date moves on the list's.
     if (OPEN) await a.page.goto('/v2/actions');
-    await press(a.page.getByRole('button', { name: 'Move forward' }));
+    await skipAhead(a.page);
     await expect.poll(() => today(a)).not.toBe(start);
     const movedA = await today(a);
 
@@ -175,11 +176,10 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     await settled(b.page);
     await expect(b.page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
     if (OPEN) await b.page.goto('/v2/actions');
-    await expect(b.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
+    await expect(demoDate(b.page)).toContainText(FIRST_DAY);
 
     // B changes its own date: A's does not move with it.
-    await b.page.getByLabel('Move the date forward', { exact: true }).selectOption('1');
-    await press(b.page.getByRole('button', { name: 'Move forward' }));
+    await skipAhead(b.page, 1);
     await expect.poll(() => today(b)).not.toBe(start);
     const movedB = await today(b);
     expect(movedB).not.toBe(movedA);
@@ -193,7 +193,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     const before = await a.context.storageState();
     await a.page.goto('/v2/actions');
     await settled(a.page);
-    const bar = a.page.getByRole('region', { name: 'Workflow workspace' });
+    const bar = demoTime(a.page);
     await press(bar.getByRole('button', { name: 'Start a new demo session' }));
     const ended = a.page.waitForResponse(
       (r) => new URL(r.url()).pathname === SESSION && r.request().method() === 'DELETE',
@@ -205,7 +205,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     expect((await ended).status()).toBe(204);
     if (!OPEN) expect((await begun).status()).toBe(201);
     // The page reads the new workspace: the scenario's first date again.
-    await expect(a.page.getByText(/^Simulated date/)).toContainText('October 31, 2026');
+    await expect(demoDate(a.page)).toContainText(FIRST_DAY);
 
     // None of A's changes are there ...
     if (OPEN) expect(await sessionCookie(a.context)).toBeNull();
@@ -214,7 +214,7 @@ test('D and E: two visitors have separate workspaces; a new session starts an em
     expect(await taskIn(a, proposed)).toBe('proposed');
     // With release 1 open the workspace itself comes with the next change, as a first one does.
     if (OPEN) {
-      await press(bar.getByRole('button', { name: 'Move forward' }));
+      await skipAhead(a.page);
       expect((await begun).status()).toBe(201);
       await expect.poll(() => today(a)).toBe(movedA);
       expect(await taskIn(a, newTask)).toBe('HTTP 404');

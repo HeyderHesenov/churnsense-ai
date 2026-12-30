@@ -12,6 +12,7 @@ import { Pagination } from '../../../components/ui/Pagination';
 import { ErrorState, Skeleton } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import { count, shortDate } from '../../format';
+import { nameOf } from '../../names';
 import styles from '../../V2.module.css';
 import { useTaskCounts, useWeek, type PeriodEvent, type TaskCounts } from '../../workflow/api';
 import { RESULT, SAID } from '../../workflow/copy';
@@ -212,7 +213,7 @@ function Figure({ value, children }: { value: number; children: ReactNode }) {
 }
 
 function Call({
-  row: { account_id, assigned_to, event },
+  row: { account_id, account_name, assigned_to, event },
   people,
 }: {
   row: PeriodEvent;
@@ -221,7 +222,7 @@ function Call({
   return (
     <li>
       <Link to={taskAddress(event.task_id)}>
-        <strong translate="no">{account_id}</strong>
+        <strong translate="no">{nameOf(account_name ?? account_id)}</strong>
         <small>{assigned_to ? (people.get(assigned_to) ?? '—') : t('Nobody yet')}</small>
       </Link>
       <span className={f.went}>

@@ -9,6 +9,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { demoDate, demoTime, skipAhead } from './demoDay';
 import { expect, follow, press, readEnded, settled, test, type Guard } from './fixtures';
 import { englishInAzerbaijani, latinWords, rememberLanguage, type Lang } from './languages';
 import { wearsTheLook } from './look';
@@ -37,7 +38,7 @@ const GONE = 'Your demo session has expired.';
 const FULL = 'The demo is at capacity.';
 const NEW = 'Start a new demo session';
 
-const bar = (page: Page) => page.getByRole('region', { name: 'Workflow workspace' });
+const bar = demoTime;
 const said = (page: Page) => step(page).locator('h2 + [role="status"]');
 const words = (page: Page) => step(page).locator('textarea');
 const notice = (page: Page, text: string) => page.getByRole('alert', { name: text });
@@ -216,7 +217,10 @@ for (const width of WIDTHS) {
       expect(moved(before, after)).toEqual(moved(from, await own()));
     });
   }
+}
 
+// Between the two the line on the data still stands beside the title, with the least room.
+for (const width of [...WIDTHS, 1200] as const) {
   for (const lang of ['en', 'az', 'ru'] as const) {
     test(`nothing moves when the line gives way to the button, in ${lang}, ${String(width)} px`, async ({
       page,
@@ -225,17 +229,27 @@ for (const width of WIDTHS) {
       await rememberLanguage(page, lang);
       await open(page, '/v2/actions');
       const held = await hold({
-        controls: page.locator('main select').first(),
         tabs: page.getByRole('tablist'),
         first: page.locator('main h2').first(),
       });
       const before = await held();
-      const button = page.locator('main button', { hasText: NEW_IN[lang] });
+      // A later date may bring more to continue above the strip: its parts are measured in it.
+      const strip = page.locator('main footer > section');
+      const places = () =>
+        strip.evaluate((el) =>
+          Array.from(el.children, (part) => part.getBoundingClientRect())
+            .filter(({ height }) => height > 0)
+            .slice(0, 4)
+            .map(({ top }) => Math.round(top - el.getBoundingClientRect().top)),
+        );
+      const stood = await places();
+      const button = strip.locator('button', { hasText: NEW_IN[lang] });
       await expect(button).toBeHidden();
-      await press(page.locator('main button', { hasText: MOVE_IN[lang] }));
+      await press(strip.locator('button', { hasText: MOVE_IN[lang] }));
       await expect(button).toBeVisible();
       await settled(page);
       expect(await held()).toEqual(before);
+      expect(await places()).toEqual(stood);
     });
   }
 }
@@ -246,9 +260,9 @@ const NEW_IN: Record<Lang, string> = {
   ru: 'Начать новую демо-сессию',
 };
 const MOVE_IN: Record<Lang, RegExp> = {
-  en: /^Move forward$/,
-  az: /^İrəli çək$/,
-  ru: /^Сдвинуть$/,
+  en: /^7 days$/,
+  az: /^7 gün$/,
+  ru: /^7 дней$/,
 };
 
 test('no room: the change is not saved and says so above a page that is still read', async ({
@@ -396,16 +410,16 @@ test('starting again needs no room: the page is read on, and only a change is re
 }) => {
   guard.allowConsole(/status of 401/, /^\/api\/v2\/workflow\//);
   await open(page, '/v2/actions');
-  const date = bar(page).getByText(/^Simulated date/);
+  const date = demoDate(page);
   const first = await date.innerText();
-  await press(page.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(page);
   await expect(bar(page).getByRole('button', { name: NEW })).toBeVisible();
   await expect(date).not.toHaveText(first);
   const room = await noRoom(page, guard);
 
   // From a workspace that is still there, which goes with all that is in it.
   await press(bar(page).getByRole('button', { name: NEW }));
-  await expect(bar(page).getByRole('group')).toContainText('goes back to its first day');
+  await expect(bar(page)).toContainText('goes back to its first day');
   await press(bar(page).getByRole('button', { name: 'Discard and start again' }));
   await expect(bar(page).getByText(LINE)).toBeVisible();
   await expect(date).toHaveText(first);
@@ -415,13 +429,13 @@ test('starting again needs no room: the page is read on, and only a change is re
   expect(await kept(page)).toEqual([]);
 
   // A change needs a place, and says so.
-  await press(page.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(page);
   await expect(notice(page, FULL)).toBeVisible();
   await expect(date).toHaveText(first);
 
   // From one that has ended: the same.
   await room();
-  await press(page.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(page);
   await expect(bar(page).getByRole('button', { name: NEW })).toBeVisible();
   await context.clearCookies();
   await noRoom(page, guard);
@@ -474,13 +488,13 @@ test('two tabs: what one opens the other shows, keeping what is typed there', as
   const other = await context.newPage();
   follow(other);
   await open(other, '/v2/actions');
-  await press(other.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(other);
   await expect(bar(other).getByRole('button', { name: NEW })).toBeVisible();
   const today = (await ask<Schemas['WorkflowStatus']>(other, STATUS)).clock.today;
   expect(today).toBe('2026-11-07');
 
   // The first tab reads the workspace of the second, and its form is as it was.
-  await expect(page.locator('main p[role="note"]').first()).toContainText('November 7, 2026');
+  await expect(page.locator('main p[role="note"]').first()).toContainText('Nov 7, 2026');
   await expect(words(page)).toHaveValue('Asked about the price');
   // A change from it is made there, in the one workspace both have.
   await open(page, at(proposed));
@@ -491,10 +505,16 @@ test('two tabs: what one opens the other shows, keeping what is typed there', as
   await other.close();
 });
 
-for (const [name, address] of [
+for (const [name, address, ...reads] of [
   ['Accounts', '/v2/accounts'],
   ['Account', 'account'],
-  ['Actions', '/v2/actions'],
+  ['Actions', '/v2/actions', /to_continue=true/, /sort=call_day_asc/],
+  [
+    'Actions, one currency by amount, with the finished tasks',
+    '/v2/actions?currency=EUR&sort=mrr&finished=shown',
+    /status=approved&.*sort=mrr_desc&currency=EUR/,
+    /status=completed&.*sort=mrr_desc&currency=EUR/,
+  ],
   ['Last 7 days', '/v2/actions?tab=week'],
   ['Task', 'in_progress'],
   ['Task, a finished one', 'completed'],
@@ -542,6 +562,8 @@ for (const [name, address] of [
     await expect(page.locator('[data-refusal]')).toHaveCount(0);
     expect(refused.size).toBeGreaterThan(0);
     expect([...answered].sort()).toEqual([...refused].sort());
+    // Among them what the page is here for, not only what every page reads.
+    for (const part of reads) expect([...refused].join('\n')).toMatch(part);
   });
 }
 
@@ -620,8 +642,8 @@ test('a change whose own reading is refused as busy shows by itself once that is
       });
     },
   );
-  await press(page.getByRole('button', { name: 'Move forward' }));
-  await expect(bar(page)).toContainText('November 7, 2026');
+  await skipAhead(page, 7);
+  await expect(demoDate(page)).toContainText('Nov 7, 2026');
   expect(refused).toBe(2);
 });
 

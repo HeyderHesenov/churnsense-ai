@@ -18,11 +18,19 @@ import { arrive } from '../../lib/arrive';
 import { useAccount, type AccountDetail } from '../api';
 import { BackLink } from '../BackLink';
 import { SECTION } from '../copy';
-import { longDate, shortDate } from '../format';
+import { DataLine } from '../DataLine';
+import { shortDate } from '../format';
 import { nameOf } from '../names';
 import { PUBLIC_PARTS } from '../public/parts';
+import { profileLine } from '../segments';
 import styles from '../V2.module.css';
-import { useTask, useWorkflowStatus, type TaskDetail, type WorkflowStatus } from '../workflow/api';
+import {
+  useLinkCandidates,
+  useTask,
+  useWorkflowStatus,
+  type TaskDetail,
+  type WorkflowStatus,
+} from '../workflow/api';
 import { REFUSAL, RESULT, SAID } from '../workflow/copy';
 import {
   daysBetween,
@@ -70,7 +78,6 @@ export default function TaskPage() {
   // after the workspace they were in is gone.
   const gone = isGone(status.error);
   const ready = !gone && status.data && task.data && !account.isPending;
-  const waiting = status.isLoading || task.isLoading || account.isLoading;
   const name = ready && nameOf(account.data?.account_name ?? task.data.task.account_id);
   return (
     <>
@@ -86,14 +93,8 @@ export default function TaskPage() {
               { path: '/v2/measure', label: t('Measure') },
             ]}
           />
-          {/* Told in one piece: a line that grew would move its own beginning, and the title. */}
-          <p role="note" aria-label={t('About this data')} className={f.data}>
-            {!waiting && <span>{t('Synthetic demo data')}</span>}
-            {ready && account.data && (
-              <span>{t('{0} generated accounts', account.data.dataset.accounts)}</span>
-            )}
-            {ready && <span>{longDate(status.data.clock.today)}</span>}
-          </p>
+          {/* With the task: a page that has none to show tells no figure. */}
+          <DataLine today={ready ? status.data.clock.today : undefined} />
         </div>
         <section>
           {/* Here in every state, so a retry leaves focus somewhere that stays. */}
@@ -192,12 +193,12 @@ function Facts({
   account: AccountDetail | undefined;
 }) {
   const { task, playbook } = detail;
-  const profile = [account?.latest.segment, account?.latest.industry].filter(Boolean);
+  const profile = profileLine(account?.latest.segment, account?.latest.industry);
   return (
     <>
       <p className={f.profile}>
         <span translate="no">{task.account_id}</span>
-        {profile.map((word) => ` · ${t.known(word ?? '')}`)}
+        {profile && ` · ${profile}`}
       </p>
       <div className={f.facts}>
         <StatusBadge status={task.status} />
@@ -249,6 +250,8 @@ function Body({
 }) {
   const { task, playbook } = detail;
   const open = isOpen(task.status);
+  const completed = task.status === 'completed';
+  const outcomes = useLinkCandidates(completed ? task.task_id : null);
   const people = new Map<string, string>(
     [status.principal, ...status.assignees].map((p) => [p.member_id, personName(p)]),
   );
@@ -271,25 +274,28 @@ function Body({
         assignees={status.assignees}
       />
       <div className={f.more}>
-        {task.status === 'completed' && <Afterwards task={task} />}
-        {open && (
-          <Assignee task={task} assignees={status.assignees} late={lateBy(detail, status) > 0} />
-        )}
-        {!open && (
-          <Card titleId="signals-title">
-            <CardHeader id="signals-title" title={t('Signals behind this task')} />
-            <div className={styles.stack}>
-              <Signals
-                codes={task.evidence.indicators.map(({ code }) => code)}
-                task={task}
-                status={status}
-                labelledBy="signals-title"
-              />
-            </div>
-          </Card>
-        )}
-        <Steps playbook={playbook} />
-        <History taskId={task.task_id} planned={Boolean(task.follows)} people={people} />
+        {completed && <Afterwards task={task} found={outcomes} />}
+        {/* As long as the outcomes are awaited nothing stands below them, to be pushed down. */}
+        <div className={f.below} hidden={completed && outcomes.isPending}>
+          {open && (
+            <Assignee task={task} assignees={status.assignees} late={lateBy(detail, status) > 0} />
+          )}
+          {!open && (
+            <Card titleId="signals-title">
+              <CardHeader id="signals-title" title={t('Signals behind this task')} />
+              <div className={styles.stack}>
+                <Signals
+                  codes={task.evidence.indicators.map(({ code }) => code)}
+                  task={task}
+                  status={status}
+                  labelledBy="signals-title"
+                />
+              </div>
+            </Card>
+          )}
+          <Steps playbook={playbook} />
+          <History taskId={task.task_id} planned={Boolean(task.follows)} people={people} />
+        </div>
       </div>
     </div>
   );

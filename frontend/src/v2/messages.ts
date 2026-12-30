@@ -80,6 +80,14 @@ export const V2_SHARED: Messages = {
   // --- the parts every page shares (``parts``) and the copy behind them --------
   'About this data': ['Bu məlumatlar haqqında', 'Об этих данных'],
   'Synthetic demo data': ['Sintetik demo məlumatları', 'Синтетические демо-данные'],
+  '{0} {0|paying account|paying accounts}': [
+    '{0} ödəyən hesab',
+    '{0} {0|платящий аккаунт|платящих аккаунта|платящих аккаунтов}',
+  ],
+  All: ['Hamısı', 'Все'],
+  'Clear the filters': ['Filtrləri təmizlə', 'Сбросить фильтры'],
+  '{0} {0|account|accounts}': ['{0} hesab', '{0} {0|аккаунт|аккаунта|аккаунтов}'],
+  'Today in this demo: {0}': ['Bu demoda bu gün: {0}', 'Сегодня в этом демо: {0}'],
   'Snapshot {0}': ['Vəziyyət tarixi {0}', 'Срез {0}'],
   '{0} generated accounts': ['{0} yaradılmış hesab', 'Сгенерировано аккаунтов: {0}'],
   '{0} · seed {1} · {2} snapshots, {3} days apart': [

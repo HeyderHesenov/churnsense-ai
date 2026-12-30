@@ -438,6 +438,16 @@ export function useAdvanceClock() {
   );
 }
 
+/**
+ * Skip ahead ``days`` from the day the page shows. That day goes with the request, so the same
+ * step asked for twice, or again after its answer was lost, moves the date once.
+ */
+export function useSkipAhead() {
+  return useChange((step: Schemas['AdvanceClockRequest'] & { from_day: string }) =>
+    request<DemoClock>(P.clock, { method: 'POST', json: step }),
+  );
+}
+
 export interface ProposeArgs {
   account_id: string;
   playbook_id: PlaybookId;

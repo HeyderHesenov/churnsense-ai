@@ -1,0 +1,61 @@
+.top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+}
+.top > div {
+  flex: 1 1 420px;
+}
+.data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-height: 1.5em;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+/* After a part, not before it: a line that wraps never begins with the dot. */
+.data > span:not(:last-child)::after {
+  content: '·';
+  margin-left: 6px;
+}
+/* The line holds its height before it is told, so nothing below it moves. How many lines it
+   takes was measured in each language, with the day of the demo and without: where that day is
+   told it takes the place of the number of accounts. */
+@media (max-width: 1180px) {
+  .top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .top > div {
+    flex: none;
+  }
+  .accounts:has(+ span + span) {
+    display: none;
+  }
+}
+/* The Russian words are the longest: beside the title they stand from a wider window on. */
+@media (max-width: 1400px) {
+  .top:lang(ru) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .top:lang(ru) > div {
+    flex: none;
+  }
+}
+.accounts:lang(ru):has(+ span + span) {
+  display: none;
+}
+@media (max-width: 600px) {
+  .data {
+    min-height: 3em;
+  }
+}
+@media (max-width: 350px) {
+  .data:lang(ru) {
+    min-height: 4.5em;
+  }
+}

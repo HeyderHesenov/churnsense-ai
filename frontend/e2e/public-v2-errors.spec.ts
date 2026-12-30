@@ -13,6 +13,7 @@
  * the test needs it.
  */
 import type { Locator, Page, Route } from '@playwright/test';
+import { demoDate, demoTime, FIRST_DAY, skipAhead } from './demoDay';
 import { expect, press, settled, test, timePasses, type Guard } from './fixtures';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { rememberLanguage, type Lang } from './languages';
@@ -72,8 +73,6 @@ async function untilBusyIsTold(page: Page, notice: Locator, asked: () => number)
   expect(asked()).toBe(ASKED);
 }
 
-const bar = (page: Page) => page.getByRole('region', { name: 'Workflow workspace' });
-
 test('F: a refused session is started again once, and the request is sent again once', async ({
   page,
   context,
@@ -83,11 +82,11 @@ test('F: a refused session is started again once, and the request is sent again 
   allowRefusals(guard);
   const sent = recordApi(page);
   await openActions(page);
-  const date = page.getByText(/^Simulated date/);
+  const date = demoDate(page);
   const shown = await date.innerText();
   // The session is gone (the cookie is cleared): the next change is refused for it.
   await context.clearCookies();
-  await press(page.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(page);
   await expect(date).not.toHaveText(shown);
   expect(sent.filter((s) => s.path === CLOCK).map((s) => s.status)).toEqual([401, 200]);
   expect(sent.filter((s) => s.path === SESSION).map((s) => s.status)).toEqual([201, 201]);
@@ -125,7 +124,7 @@ test('F: a busy workspace waits for Retry-After, then for the visitor', async ({
   await expect(retry).toBeEnabled({ timeout: 5_000 });
   expect(asked()).toBe(ASKED);
   await retry.click();
-  await expect(bar(page)).toBeVisible();
+  await expect(demoTime(page)).toBeVisible();
   expect(asked()).toBe(ASKED + 1);
 });
 
@@ -133,8 +132,8 @@ test('F: another conflict keeps its own words', async ({ page, guard }) => {
   allowRefusals(guard);
   await openActions(page);
   await page.route(at(CLOCK), refusing(409, 'conflict'), { times: 1 });
-  await press(page.getByRole('button', { name: 'Move forward' }));
-  await expect(bar(page)).toContainText('It conflicts with a record that already exists.');
+  await skipAhead(page);
+  await expect(demoTime(page)).toContainText('It conflicts with a record that already exists.');
   await expect(page.getByText('Your workspace is busy.')).toHaveCount(0);
 });
 
@@ -166,7 +165,7 @@ test('F: no capacity: no workspace made, nothing saved, nothing retried', async 
   // Reading needs no session in release 1: it is the first change that finds no room.
   if (OPEN) {
     await settled(page);
-    await press(page.getByRole('button', { name: 'Move forward' }));
+    await skipAhead(page);
   }
   const alert = page.getByRole('alert').filter({ hasText: 'The demo is at capacity.' });
   await expect(alert).toContainText('no workspace was created and nothing was saved');
@@ -193,14 +192,14 @@ test('F: a full workspace offers a new session, and never takes one by itself', 
   const sent = recordApi(page);
   await page.clock.install();
   await openActions(page);
-  const date = page.getByText(/^Simulated date/);
-  await press(page.getByRole('button', { name: 'Move forward' }));
-  await expect(date).not.toContainText('October 31, 2026');
+  const date = demoDate(page);
+  await skipAhead(page);
+  await expect(date).not.toContainText(FIRST_DAY);
   const moved = await date.innerText();
 
   await page.route(at(CLOCK), refusing(507, 'workspace_full'), { times: 1 });
-  await press(page.getByRole('button', { name: 'Move forward' }));
-  const full = bar(page).getByText('Your demo workspace is full.');
+  await skipAhead(page);
+  const full = demoTime(page).getByText('Your demo workspace is full.');
   await expect(full).toBeVisible();
   // The workspace is kept as it was: nothing is reset unasked.
   await timePasses(page, MINUTE);
@@ -208,10 +207,10 @@ test('F: a full workspace offers a new session, and never takes one by itself', 
   await expect(date).toHaveText(moved);
 
   // The visitor asks for a new session, and confirms it.
-  const offer = bar(page).locator('[data-refusal="workspace_full"]');
+  const offer = demoTime(page).locator('[data-refusal="workspace_full"]');
   await press(offer.getByRole('button', { name: 'Start a new demo session' }));
   await press(offer.getByRole('button', { name: 'Discard and start again' }));
-  await expect(date).toContainText('October 31, 2026');
+  await expect(date).toContainText(FIRST_DAY);
   expect(
     sent.filter((s) => s.path === SESSION).map((s) => `${s.method} ${String(s.status)}`),
   ).toEqual(['POST 201', 'DELETE 204', ...(OPEN ? [] : ['POST 201'])]);

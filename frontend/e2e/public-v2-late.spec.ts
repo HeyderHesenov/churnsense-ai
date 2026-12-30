@@ -7,7 +7,9 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
+import { rememberLanguage } from './languages';
 import { lateAnswers } from './late';
 import { ask, W, type Schemas } from './publicV2';
 
@@ -16,8 +18,8 @@ test.skip(!OPEN, 'release 1 is closed in this build');
 // Every test has its own visitor, and most of its time is waiting.
 test.describe.configure({ mode: 'parallel' });
 
-const task = async (page: Page) => {
-  const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=in_progress`);
+const task = async (page: Page, status = 'in_progress') => {
+  const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=${status}`);
   return `/v2/actions/task?id=${rows[0]?.task_id ?? ''}`;
 };
 const account = async (page: Page, by = 'level=attention') => {
@@ -29,6 +31,8 @@ interface Part {
   address: string | ((page: Page) => Promise<string>);
   /** What brings the part to check, once the page stands. */
   then?: (page: Page) => Promise<void>;
+  /** English when not said: a word is longer in another language, and so is its room. */
+  lang?: 'az' | 'ru';
   /** The reads that still move something, and the step of the design that rebuilds that part. */
   moves?: { reads: RegExp; step: number };
 }
@@ -53,8 +57,14 @@ const PAGES: Record<string, Part> = {
   'Account, no rule fired': { address: (page) => account(page, 'level=no_signals') },
   'Account, canceled': { address: (page) => account(page, 'status=canceled') },
   Actions: { address: '/v2/actions' },
+  'Actions, in az': { address: '/v2/actions', lang: 'az' },
+  'Actions, in ru': { address: '/v2/actions', lang: 'ru' },
+  'Actions, one currency by amount': {
+    address: '/v2/actions?currency=USD&sort=mrr&finished=shown',
+  },
   'Actions, last 7 days': { address: '/v2/actions?tab=week' },
-  Task: { address: task },
+  Task: { address: (page) => task(page) },
+  'Task, a finished one and the next': { address: (page) => task(page, 'completed') },
   Measure: {
     address: '/v2/measure',
     moves: {
@@ -72,13 +82,14 @@ const PAGES: Record<string, Part> = {
   },
 };
 
-for (const [name, { address, then, moves }] of Object.entries(PAGES)) {
+for (const [name, { address, then, lang, moves }] of Object.entries(PAGES)) {
   for (const width of [1440, 375] as const) {
     test(`nothing moves when an answer is late: ${name}, ${String(width)} px`, async ({ page }) => {
       test.setTimeout(90_000);
       await page.setViewportSize({ width, height: 900 });
+      if (lang) await rememberLanguage(page, lang);
       await page.goto('/v2/actions');
-      await expect(page.locator('main table tbody tr').first()).toBeVisible();
+      await expect(taskRows(page.getByRole('table')).first()).toBeVisible();
       await settled(page);
       const to = typeof address === 'string' ? address : await address(page);
       for (const { read, moved, nowhere } of await lateAnswers(page, to, then)) {

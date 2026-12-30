@@ -82,8 +82,20 @@ the workspace's date, or the last working day before an earlier renewal.
 tasks come first, by due date; the finished ones (completed, dismissed, cancelled) come after
 them, on demand. The API orders by due date whatever the status, so the page asks for the two
 apart, with the status filter. An open task whose due date is before the workspace's date says
-how many days it is overdue. The list can be kept to one assignee; the API counts the tasks of
-everybody, so the counts by status are not shown then. "Newest first" is the one list of before.
+how many days it is overdue. The list can be kept to one assignee and to one currency; the API
+counts the tasks of everybody in every currency, so the counts by status are not shown then. "Newest
+first" is one list of every status. Within one currency, and only there, the list can be ordered by
+MRR (`currency` and `sort=mrr_desc`): amounts of several currencies are never compared. A row names
+the account and its MRR on the date of the data, not on the day the task was planned, and the page
+says so. "Continue these first" is what is due in every currency, whatever the filter.
+
+**The end of Actions and Measure** (`src/v2/workflow/DemoDay.tsx`) takes the place of the bar at
+their top: whose workspace it is, the day of the demo, "Skip ahead" by 1, 7, 30 or another number of
+days (at most 120, the API's own limit), and the way to a new session. A step sends the day it starts
+from (`from_day`), so a double press, or a second one after an answer was lost, moves the date once.
+The line on the data beside a page's title (`src/v2/DataLine.tsx`) says the day of the demo too, once
+it is ahead of the data. Segments and industries have one set of names for every page
+(`src/v2/segments.ts`); the address, the API and the files keep the API's own value.
 
 A **task** has a page of its own, `/v2/actions/task?id=…` (`src/v2/pages/TaskPage.tsx`): the
 account and what the rules see of it, the one step that is next, and the task's record. The
@@ -175,7 +187,8 @@ account's page the tasks are shown, and a session asked for, only when the visit
   confirmation), takes the mark away, and the page shows the shared copy as to a new visitor.
   The next change opens a new workspace. So the button works also when the demo is full, and a
   visitor who comes back only to read takes no place.
-- **Two tabs** tell each other of a new workspace, and of one that was ended. A change is never sent from a page that
+- **Two tabs** tell each other of a new workspace, of one that was ended, and of every step of the
+  date, so each shows the day of the demo by itself. A change is never sent from a page that
   still shows something else (409 `workspace_opened`): the page reads again first, and until
   all of it is answered it is not changed.
 - **A read refused as busy is asked for again by itself.** Two tabs that read one workspace at

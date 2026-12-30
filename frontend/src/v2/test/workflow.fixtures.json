@@ -58,7 +58,8 @@
     "cancelled": 1,
     "agreed": 1,
     "agreed_overdue": 0,
-    "overdue": 0
+    "overdue": 0,
+    "examples": 16
   },
   "tasks": {
     "total": 16,
@@ -73,7 +74,8 @@
       "playbook_id": null,
       "agreed": null,
       "overdue": null,
-      "to_continue": null
+      "to_continue": null,
+      "currency": null
     },
     "rows": [
       {
@@ -136,6 +138,9 @@
           "said": "plans_to_stay"
         },
         "closed": null,
+        "account_name": "Synthetic Ember Works #24",
+        "mrr": "1199.27",
+        "currency": "USD",
         "agreed": false,
         "last_contact": {
           "on": "2026-10-28",
@@ -196,6 +201,9 @@
           "at": "2026-10-20T16:15:00Z",
           "reason": "Duplicate of an existing account review (synthetic)."
         },
+        "account_name": "Synthetic Maple Systems #200",
+        "mrr": "5604.80",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -259,6 +267,9 @@
           "said": "not_sure"
         },
         "closed": null,
+        "account_name": "Synthetic Ember Supply #15",
+        "mrr": "7633.62",
+        "currency": "USD",
         "agreed": false,
         "last_contact": {
           "on": "2026-10-29",
@@ -350,6 +361,9 @@
           "at": "2026-10-23T16:16:00Z",
           "reason": "Support is already in touch (synthetic)."
         },
+        "account_name": "Synthetic Ember Works #127",
+        "mrr": "1053.96",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -413,6 +427,9 @@
           "said": "plans_to_leave"
         },
         "closed": null,
+        "account_name": "Synthetic Willow Robotics #107",
+        "mrr": "732.02",
+        "currency": "EUR",
         "agreed": false,
         "last_contact": {
           "on": "2026-10-30",
@@ -472,6 +489,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Amber Works #92",
+        "mrr": "6800.15",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -530,6 +550,9 @@
         },
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Basalt Learning #48",
+        "mrr": "3526.68",
+        "currency": "USD",
         "agreed": false,
         "last_contact": {
           "on": "2026-10-30",
@@ -597,6 +620,9 @@
         },
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Lumen Learning #14",
+        "mrr": "653.89",
+        "currency": "EUR",
         "agreed": true,
         "last_contact": {
           "on": "2026-10-29",
@@ -656,6 +682,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Ember Robotics #102",
+        "mrr": "1214.02",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -708,6 +737,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Indigo Supply #131",
+        "mrr": "1423.95",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -771,6 +803,9 @@
         },
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Lumen Learning #11",
+        "mrr": "4615.21",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -823,6 +858,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Harbor Supply #137",
+        "mrr": "1034.05",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -878,6 +916,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Nimbus Studios #89",
+        "mrr": "110.75",
+        "currency": "EUR",
         "agreed": false,
         "last_contact": null
       },
@@ -933,6 +974,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Ember Logistics #121",
+        "mrr": "1133.21",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -990,6 +1034,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Russet Learning #49",
+        "mrr": "709.04",
+        "currency": "USD",
         "agreed": false,
         "last_contact": null
       },
@@ -1047,6 +1094,9 @@
         "started": null,
         "completed": null,
         "closed": null,
+        "account_name": "Synthetic Maple Robotics #22",
+        "mrr": "996.92",
+        "currency": "EUR",
         "agreed": false,
         "last_contact": null
       }
@@ -1081,6 +1131,7 @@
     "rows": [
       {
         "account_id": "DEMO-ACC-000048",
+        "account_name": "Synthetic Basalt Learning #48",
         "assigned_to": "bd817c01-b88f-587b-aaba-3be22dd24132",
         "event": {
           "event_id": "35d69511-9ba6-50cf-8c81-eedb54817974",
@@ -1101,6 +1152,7 @@
       },
       {
         "account_id": "DEMO-ACC-000107",
+        "account_name": "Synthetic Willow Robotics #107",
         "assigned_to": "1fffb8af-b46e-5722-a6bc-c797d1863812",
         "event": {
           "event_id": "25bc03b3-b60c-5cef-b2d5-cc2dcc2d0fe4",
@@ -1121,6 +1173,7 @@
       },
       {
         "account_id": "DEMO-ACC-000014",
+        "account_name": "Synthetic Lumen Learning #14",
         "assigned_to": "df2386d4-3ccf-52c8-b974-35c989671658",
         "event": {
           "event_id": "f3984840-44af-5539-b956-3961f0d49fed",
@@ -1141,6 +1194,7 @@
       },
       {
         "account_id": "DEMO-ACC-000015",
+        "account_name": "Synthetic Ember Supply #15",
         "assigned_to": "df2386d4-3ccf-52c8-b974-35c989671658",
         "event": {
           "event_id": "c9be879a-0748-53d0-a4dc-70523f0569a9",
@@ -1161,6 +1215,7 @@
       },
       {
         "account_id": "DEMO-ACC-000024",
+        "account_name": "Synthetic Ember Works #24",
         "assigned_to": "bd817c01-b88f-587b-aaba-3be22dd24132",
         "event": {
           "event_id": "f9cc62aa-cd7d-5a8c-818d-1854b1f6d5e6",

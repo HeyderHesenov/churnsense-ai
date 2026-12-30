@@ -252,7 +252,6 @@ export const DATAHUB: Messages = {
     ],
   'MRR totals': ['MRR cəmləri', 'Итоги MRR'],
   Accounts: ['Hesablar', 'Аккаунты'],
-  '{0} {0|account|accounts}': ['{0} hesab', '{0} {0|аккаунт|аккаунта|аккаунтов}'],
   '{0} more {0|total|totals} not listed.': [
     'Daha {0} cəm göstərilmədi.',
     'Не показано ещё {0} {0|итог|итога|итогов}.',

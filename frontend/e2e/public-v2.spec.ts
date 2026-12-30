@@ -7,6 +7,7 @@
  */
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { demoDate, skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
 
@@ -219,18 +220,18 @@ test('C: a workflow deep link shows the demo workspace, and one session is kept 
   const body = (await answer.json()) as { mode: string; workspace_isolation: string };
   expect(body.mode).toBe('public_demo');
   expect(body.workspace_isolation).toBe('per_session');
-  const bar = page.getByRole('region', { name: 'Workflow workspace' });
-  await expect(bar).toContainText('Demo workspace');
-  await expect(bar).toContainText('Acting as Demo reviewer');
-  await expect(page.getByText('Your anonymous demo workspace.')).toBeVisible();
+  const whose = OPEN
+    ? ['Demo workspace, acting as Demo reviewer.', 'ChurnSense sends nothing to a customer']
+    : ['Demo workspace', 'Acting as Demo reviewer', 'Your anonymous demo workspace.'];
+  for (const words of whose) await expect(page.locator('main')).toContainText(words);
 
-  const date = page.getByText(/^Simulated date/);
+  const date = demoDate(page);
   const first = await date.innerText();
   if (OPEN) {
     // Reading opened none; the first change does (public-v2-reading.spec.ts).
     expect(count(sent, 'POST', SESSION)).toBe(0);
     expect(await sessionCookie(context)).toBeNull();
-    await press(page.getByRole('button', { name: 'Move forward' }));
+    await skipAhead(page);
     await expect(date).not.toHaveText(first);
   }
   // One session, made once (201), however many workflow reads the page sent.
@@ -252,7 +253,7 @@ test('C: a workflow deep link shows the demo workspace, and one session is kept 
 
   // The workspace's own state: the date moved here stays moved.
   const before = await date.innerText();
-  await press(page.getByRole('button', { name: 'Move forward' }));
+  await skipAhead(page);
   await expect(date).not.toHaveText(before);
   const moved = await date.innerText();
 
@@ -261,7 +262,7 @@ test('C: a workflow deep link shows the demo workspace, and one session is kept 
   await expect(date).toHaveText(moved);
   await page.goto('/v2/measure');
   await settled(page);
-  await expect(page.getByText(/^Simulated date/)).toHaveText(moved);
+  await expect(date).toHaveText(moved);
 
   // Kept (200), or not even asked for again, never made again, and the same cookie throughout.
   expect(sent.filter((s) => s.path === SESSION).map((s) => s.status)).toEqual(

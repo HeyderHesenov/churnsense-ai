@@ -17,6 +17,15 @@ export const LOCAL_MESSAGES: Messages = {
   'Preview home': ['Önizləmənin əsas səhifəsi', 'Главная предпросмотра'],
   'What this preview holds': ['Bu önizləmədə nə var', 'Что есть в предпросмотре'],
   'Local workflow': ['Lokal iş axını', 'Локальный процесс'],
+  'Local workflow, acting as {0}.': [
+    'Lokal iş axını, istifadəçi: {0}.',
+    'Локальный процесс, пользователь: {0}.',
+  ],
+  'The data stays as of {0}, {1} {1|day|days} ago. The date does not move back; only a reset starts there again.':
+    [
+      'Məlumatlar {0} tarixinə aiddir, {1} gün əvvəl. Tarix geri qayıtmır; yalnız sıfırlama yenə oradan başlayır.',
+      'Данные остаются на {0}, это {1} {1|день|дня|дней} назад. Дата не возвращается назад; только сброс снова начнёт с неё.',
+    ],
   'There is no preview page here': [
     'Burada önizləmə səhifəsi yoxdur',
     'Здесь нет страницы предпросмотра',
@@ -237,6 +246,15 @@ export const PUBLIC_MESSAGES: Messages = {
     'Не удалось загрузить аккаунт. Демо-сервер может быть занят или недоступен.',
   ],
   'Demo workspace': ['Demo iş sahəsi', 'Демо-пространство'],
+  'Demo workspace, acting as {0}.': [
+    'Demo iş sahəsi, istifadəçi: {0}.',
+    'Демо-область, пользователь: {0}.',
+  ],
+  'The data stays as of {0}, {1} {1|day|days} ago. The date does not move back; a new session starts there again.':
+    [
+      'Məlumatlar {0} tarixinə aiddir, {1} gün əvvəl. Tarix geri qayıtmır; yeni sessiya yenə oradan başlayır.',
+      'Данные остаются на {0}, это {1} {1|день|дня|дней} назад. Дата не возвращается назад; новая сессия снова начнётся с неё.',
+    ],
   'Your anonymous demo workspace.': ['Anonim demo iş sahəniz.', 'Ваша анонимная демо-область.'],
   'Tasks, outcomes and experiments are kept in a temporary SQLite database of this anonymous session alone, on memory-backed storage. It is removed when the session ends or the service restarts, and no other visitor can read or change it. One fictional reviewer acts, with no sign-in, account or organization; the assignees are fictional too. Enter synthetic or test data only. Nothing is sent to a customer, and nothing runs by itself.':
     [

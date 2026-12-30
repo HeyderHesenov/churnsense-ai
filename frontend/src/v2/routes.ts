@@ -92,7 +92,9 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'Retention tasks, approved by a person',
     group: COPY.workflowGroup,
     icon: 'check',
-    page: lazy(() => import('./pages/ActionsPage')),
+    page: lazy(() =>
+      releaseOpen(1) ? import('./pages/ActionsRulesPage') : import('./pages/ActionsPage'),
+    ),
   },
   {
     path: '/v2/actions/task',

@@ -19,6 +19,7 @@ import { V2_PUBLIC } from '../../flag';
 import { amount, count, longDate, shortDate } from '../../format';
 import { nameOf } from '../../names';
 import { DatasetBanner, Notes } from '../../parts';
+import { profileLine } from '../../segments';
 import { useWorkspace } from '../../workflow/plan/offer';
 import { WorkspaceNotices } from '../../workflow/plan/WorkspaceNotices';
 import { HISTORY_METRICS, HistoryChart, type HistoryMetric } from '../workbench/HistoryChart';
@@ -138,12 +139,11 @@ function Nothing({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Profile({ data: { account_id: id, latest } }: { data: AccountDetail }) {
-  const profile = [latest.segment, latest.industry].filter(Boolean);
   return (
     <div className={styles.profile}>
       <span translate="no">{id}</span>
       <CopyId id={id} />
-      <span translate="no">{profile.join(' · ')}</span>
+      <span>{profileLine(latest.segment, latest.industry)}</span>
     </div>
   );
 }

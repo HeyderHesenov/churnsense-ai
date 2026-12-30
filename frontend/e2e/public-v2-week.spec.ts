@@ -5,6 +5,8 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { nameOf } from '../src/v2/names';
+import { taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import {
   chooseLanguage,
@@ -55,7 +57,7 @@ async function history(
       page,
       `${W}/tasks/${task.task_id}/events?page_size=100`,
     );
-    all.push(...events.map((event) => ({ ...event, account: task.account_id })));
+    all.push(...events.map((event) => ({ ...event, account: nameOf(task.account_name ?? '') })));
   }
   return all.filter(({ occurred_at: at }) => first <= at.slice(0, 10) && at.slice(0, 10) <= last);
 }
@@ -91,7 +93,7 @@ test('two weeks of work are read apart, and each agrees with the tasks’ own hi
 }) => {
   test.setTimeout(60_000);
   await page.goto('/v2/actions');
-  await expect(page.locator('main table tbody tr')).toHaveCount(11); // the page has its session
+  await expect(taskRows(page.getByRole('table'))).toHaveCount(11); // the page has its session
   const start = await today(page);
   const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?page_size=25`);
   const [one, two] = rows.filter(({ status }) => status === 'in_progress');
@@ -140,7 +142,7 @@ test('two weeks of work are read apart, and each agrees with the tasks’ own hi
   );
   await page.getByRole('button', { name: 'Show the agreed calls' }).click();
   await expect(page.locator('#tasks-title')).toBeFocused();
-  const listed = page.getByRole('table', { name: 'Retention tasks' }).locator('tbody tr');
+  const listed = taskRows(page.getByRole('table', { name: 'Retention tasks' }));
   await expect(listed).toHaveCount(counts.agreed);
   const late = listed.filter({ hasText: two.account_id });
   await expect(late).toContainText('Nov 3, 2026');
@@ -157,7 +159,7 @@ test('the part and the week stay in the address: a reload, Back, and a task and 
   page,
 }) => {
   await page.goto('/v2/actions');
-  await expect(page.locator('main table tbody tr')).toHaveCount(11);
+  await expect(taskRows(page.getByRole('table'))).toHaveCount(11);
   await advance(page, 7);
   await page.reload();
   await settled(page);
@@ -216,9 +218,7 @@ test('by the keyboard: from the tabs through the weeks to the list', async ({ pa
   await expect(page.getByRole('button', { name: 'Show the agreed calls' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#tasks-title')).toBeFocused();
-  await expect(
-    page.getByRole('table', { name: 'Retention tasks' }).locator('tbody tr'),
-  ).toHaveCount(1);
+  await expect(taskRows(page.getByRole('table', { name: 'Retention tasks' }))).toHaveCount(1);
 });
 
 test('the figures are the API’s: another answer, another page; each is asked for once', async ({
@@ -288,7 +288,7 @@ for (const answer of ['/tasks/counts', '/events']) {
 test('more calls than one page: the figures stay those of the whole week', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto('/v2/actions');
-  await expect(page.locator('main table tbody tr')).toHaveCount(11);
+  await expect(taskRows(page.getByRole('table'))).toHaveCount(11);
   const day = await today(page);
   const { rows } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?status=in_progress`);
   const task = rows[0]?.task_id ?? '';

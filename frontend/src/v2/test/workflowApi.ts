@@ -27,6 +27,7 @@ import type {
   TrialOverview,
   WorkflowStatus,
 } from '../workflow/api';
+import { SUMMARY, summary, v2Answer } from './v2Api';
 import captured from './workflow.fixtures.json';
 
 interface Fixtures {
@@ -83,6 +84,8 @@ export function workflowApi(sent: Sent[] = [], data: Fixtures = fx()) {
     sent.push({ method: request.method, path: url.pathname, body: text ? JSON.parse(text) : null });
   };
   return [
+    // The line on the data beside the title of the list and of a task (V2.5, release 1).
+    v2Answer('get', SUMMARY, summary()),
     http.get(`${W}/status`, () => json(data.status)),
     http.get(`${W}/tasks/counts`, () => json(data.counts)),
     http.get(`${W}/tasks`, () => json(data.tasks)),

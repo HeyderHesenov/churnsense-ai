@@ -52,7 +52,8 @@ local workflow's SQLite file, through its routes, and only by a person's click.
   (`manual_import`), the recorded outcomes and the task-outcome links.
 - **The workspace bar** on both pages shows the simulated date, the acting
   local reviewer ("No sign-in, no organization") and moves the date forward. The
-  date is kept in the workflow's file and moves only then.
+  date is kept in the workflow's file and moves only then. With release 1 of V2.5 open the
+  same stands at the end of the two pages.
 - **On a phone** the task list and the recorded outcomes become one card per
   row: nothing is clipped and nothing scrolls sideways.
 

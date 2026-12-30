@@ -14,10 +14,6 @@ export const PORTFOLIO: Messages = {
     'Qaydalar indi nə görür və hesablar nə qədər ödəyir.',
     'Что сейчас видят правила и сколько платят аккаунты.',
   ],
-  '{0} {0|paying account|paying accounts}': [
-    '{0} ödəyən hesab',
-    '{0} {0|платящий аккаунт|платящих аккаунта|платящих аккаунтов}',
-  ],
   'Something went wrong': ['Nəsə alınmadı', 'Что-то пошло не так'],
   'The portfolio could not be loaded. Nothing was changed.': [
     'Portfeli yükləmək mümkün olmadı. Heç nə dəyişməyib.',

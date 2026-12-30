@@ -362,6 +362,47 @@ describe('two tabs', () => {
     other.close();
   });
 
+  it.each([
+    ['moved', () => HttpResponse.json({ today: '2026-11-07' }), ['moved', 'ended']],
+    ['refused as busy', () => refusal(409, 'workspace_busy'), ['ended']],
+    ['perhaps moved, its answer lost', () => HttpResponse.error(), ['moved', 'ended']],
+    [
+      'perhaps moved, a proxy answered for the API',
+      () => new HttpResponse('Gateway Timeout', { status: 504 }),
+      ['moved', 'ended'],
+    ],
+  ] as const)('the date is told to the other tabs when it is %s', async (_, answer, messages) => {
+    new Demo('live');
+    page();
+    await read(); // the workspace is this page's: nothing is told for its opening
+    server.use(http.post(`${W}/clock/advance`, answer));
+    const other = new BroadcastChannel(MARK);
+    const told: unknown[] = [];
+    other.addEventListener('message', ({ data }) => told.push(data));
+    await workspaceRequest('/v2/workflow/clock/advance', PLAN).catch(() => undefined);
+    // Its end is told last, so by then every message before it has come.
+    await startOver();
+    await vi.waitFor(() => expect(told).toContain('ended'));
+    expect(told).toEqual(messages);
+    other.close();
+  });
+
+  it('a tab told of a new date reads all of it again, and can be changed meanwhile', async () => {
+    const demo = new Demo('live');
+    let done: (whole: boolean) => void = () => undefined;
+    const reread = vi.fn(() => new Promise<boolean>((go) => (done = go)));
+    onWorkspaceChanged(reread);
+    await read();
+    demo.since();
+    const other = new BroadcastChannel(MARK);
+    other.postMessage('moved');
+    await vi.waitFor(() => expect(reread).toHaveBeenCalledWith(true));
+    expect(await plan()).toEqual({ saved: 1 });
+    expect(demo.since()).toEqual(['change']); // nothing asked first: the workspace is the same
+    done(true);
+    other.close();
+  });
+
   it('a tab told that the visitor started again reads the shared copy, and can open the next', async () => {
     const demo = new Demo();
     const reread = page();

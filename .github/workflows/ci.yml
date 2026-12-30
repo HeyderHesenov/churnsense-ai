@@ -441,6 +441,13 @@ jobs:
   # were asked for, and a test or a page that depends on it passes. The seed is fixed, so
   # E2E_DELAY_SEED=1 with the same build holds the same requests of a test for the same times
   # on any machine. An empty seed holds nothing.
+  #
+  # Those answers take most of the 40 minutes, so that run is two jobs, the two parts of one
+  # Playwright shard: every test is in one part and in one only. Playwright cuts the files, in
+  # the order of their names, by the number of their tests, and those are not equally long; the
+  # weights put the cut where the two parts take about the same time. Without them the parts
+  # would be less even and still whole. "playwright test --list" with the same arguments and the
+  # same environment shows a part. Look at the two times when a spec file is added.
   e2e-open:
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
@@ -454,13 +461,19 @@ jobs:
             seed: ""
             arguments: ""
           # Without the projects v2-workflow follows: the run beside it has them.
-          - name: e2e, late answers (chromium)
-            report: playwright-report-late
+          - name: e2e, late answers, part 1 of 2 (chromium)
+            report: playwright-report-late-1
             seed: "1"
-            arguments: --no-deps
+            arguments: --no-deps --shard=1/2
+          - name: e2e, late answers, part 2 of 2 (chromium)
+            report: playwright-report-late-2
+            seed: "1"
+            arguments: --no-deps --shard=2/2
     env:
       VITE_CHURNSENSE_V25_RELEASES: "1"
       E2E_DELAY_SEED: ${{ matrix.seed }}
+      # Read only where the arguments name a shard.
+      PWTEST_SHARD_WEIGHTS: "2:3"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
