@@ -1,7 +1,6 @@
 /**
  * What an experiment can say on Measure (V2.5, release 1): the range of an arm with unknown
- * outcomes, the list that completes them, the first record beside its correction, and what a
- * design can show. Every figure is the API's: change the answer and the page says the other
+ * outcomes, the list that completes them, and what a design can show. Every figure is the API's: change the answer and the page says the other
  * one. The API here keeps its promise about ``request_id``.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -32,7 +31,7 @@ async function open(change: (data: Data) => void = () => undefined, releases = '
   server.use(...workflowApi([], data));
   const { App } = await import('../../app/App');
   const { setLanguage } = await import('../../i18n/lang');
-  renderAt(<App />, MEASURE);
+  renderAt(<App />, releases ? `${MEASURE}?tab=experiments` : MEASURE);
   await screen.findByRole('table', { name: 'Assigned accounts by arm' });
   return { data, say: (lang: Lang) => setLanguage(lang) };
 }
@@ -113,13 +112,18 @@ describe('the range of an arm', () => {
     ['ru', '73,6–78,9\u00a0%', /Два диапазона не пересекаются/],
   ] as const)('reads in %s, and the open list stays as it was', async (lang, range, sentence) => {
     const { say } = await open();
+    say(lang);
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    // Written with its own no-break space, which the matcher would fold.
+    expect(document.body.textContent).toContain(range);
+    say('en');
+    await screen.findByText('73.6% to 78.9%');
     await userEvent.click(button(LIST));
     await userEvent.click(await screen.findByRole('button', { name: /^Retained: .*#11$/ }));
     await userEvent.type(screen.getByLabelText(/^MRR on .*, in USD$/), '12.5');
     say(lang);
     expect(await screen.findByText(sentence)).toBeInTheDocument();
-    // Written with its own no-break space, which the matcher would fold.
-    expect(document.body.textContent).toContain(range);
+    expect(document.body.textContent).not.toContain(range);
     expect(screen.getByRole('textbox', { name: /^MRR.*USD/ })).toHaveValue('12.5');
     expectNothingUntranslated();
   });
@@ -227,7 +231,7 @@ describe('the accounts without a known outcome', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '4000.50');
     await userEvent.click(button('Save as retained'));
-    const told = await screen.findByText(/^Recorded for Synthetic Lumen Learning #11: retained\./);
+    const told = await screen.findByText(/^Recorded for Lumen Learning #11: retained\./);
     expect(told).toHaveTextContent('4 accounts without a known outcome.');
     await waitFor(() => expect(told).toHaveFocus());
     expect(got).toMatchObject([
@@ -338,27 +342,12 @@ describe('the accounts without a known outcome', () => {
   });
 });
 
-describe('a corrected outcome', () => {
-  it('stands beside its first record in the list of outcomes', async () => {
-    await open((data) => {
-      const [row] = data.facts.rows;
-      if (!row) throw new Error('no outcome');
-      const first = structuredClone(row);
-      Object.assign(first, { status: 'unknown', ending_mrr: null });
-      first.provenance.recorded.at = '2026-10-31T09:15:00Z';
-      row.provenance.recorded.at = '2026-11-04T09:00:00Z';
-      data.facts.first_records = [first];
-    });
-    const table = await screen.findByRole('table', { name: 'Recorded outcomes' });
-    expect(within(table).getAllByText(/First record/)).toHaveLength(1);
-    expect(within(table).getByText(/First record/)).toHaveTextContent(
-      'First record: unknown, Oct 31, 2026Correction: Nov 4, 2026',
-    );
-  });
-});
-
 describe('what a design can show, before it is declared', () => {
   const sentence = () => screen.queryByText(/(will|would) probably not show/);
+  const declaring = async () => {
+    await userEvent.click(button('Declare a new experiment'));
+    return screen.getByRole('form', { name: 'Declare a new experiment' });
+  };
 
   it('is asked for when the form is opened, once for each complete design', async () => {
     const seen = recordRequests();
@@ -366,10 +355,7 @@ describe('what a design can show, before it is declared', () => {
     const asked = () =>
       seen.filter((url) => url.pathname.endsWith('/smallest-difference')).map((url) => url.search);
     expect(asked()).toEqual([]);
-    const form = screen.getByText('Declare a new experiment').closest('details');
-    if (!form) throw new Error('no form');
-    form.open = true;
-    fireEvent(form, new Event('toggle'));
+    const form = await declaring();
     const said = (await within(form).findByText(/will probably not show/)).closest('p');
     const { smallest } = data;
     expect(said).toHaveTextContent(
@@ -387,10 +373,7 @@ describe('what a design can show, before it is declared', () => {
 
   it('says so when not even a treatment arm that nobody leaves would show', async () => {
     await open((data) => Object.assign(data.smallest, { accounts: 60, smallest_points: null }));
-    const form = screen.getByText('Declare a new experiment').closest('details');
-    if (!form) throw new Error('no form');
-    form.open = true;
-    fireEvent(form, new Event('toggle'));
+    const form = await declaring();
     const said = await within(form).findByText(
       'Even if nobody in the treatment arm left, the difference would probably not show.',
     );
@@ -403,10 +386,7 @@ describe('what a design can show, before it is declared', () => {
     ['nobody can be enrolled', { accounts: 0, smallest_points: null }],
   ])('says nothing when %s', async (_, change) => {
     await open((data) => Object.assign(data.smallest, change));
-    const form = screen.getByText('Declare a new experiment').closest('details');
-    if (!form) throw new Error('no form');
-    form.open = true;
-    fireEvent(form, new Event('toggle'));
+    const form = await declaring();
     await waitFor(() => expect(screen.queryByText(/Working out/)).toBeNull());
     expect(sentence()).toBeNull();
     expect(within(form).getByRole('button', { name: 'Declare the experiment' })).toBeEnabled();

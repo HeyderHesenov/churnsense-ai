@@ -1416,7 +1416,7 @@ describe('where the page is reached from', () => {
     const data = fx();
     data.links = { ...data.links, associations: [association], total: 1 };
     server.use(...workflowApi([], data));
-    await open('/v2/measure');
+    await open('/v2/measure?tab=outcomes');
     const list = await screen.findByRole('list', { name: 'Task-outcome links' });
     expect(within(list).getAllByRole('link')[0]).toHaveAttribute(
       'href',

@@ -85,6 +85,8 @@ interface PageTabsProps<T extends string> {
   /** A hint that changes with the page, e.g. "2 pinned"; replaces the declared hint. */
   hints?: Partial<Record<T, string>>;
   counts?: Partial<Record<T, TabCount>>;
+  /** The V2.5 look shows no hint unless the page's design has them; on a phone none. */
+  hinted?: boolean;
   /** The chosen tab's panel. */
   children: ReactNode;
 }
@@ -96,6 +98,7 @@ export function PageTabs<T extends string>({
   onChange,
   hints,
   counts,
+  hinted,
   children,
 }: PageTabsProps<T>) {
   const id = useId();
@@ -153,7 +156,7 @@ export function PageTabs<T extends string>({
 
   return (
     <>
-      <div className={styles.strip}>
+      <div className={styles.strip} data-hinted={hinted}>
         <div ref={list} role="tablist" aria-label={label} className={styles.list}>
           {tabs.map((tab, index) => {
             const selected = index === selectedIndex;

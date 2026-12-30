@@ -112,7 +112,9 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'Outcomes, retention and experiments',
     group: COPY.workflowGroup,
     icon: 'performance',
-    page: lazy(() => import('./pages/MeasurePage')),
+    page: lazy(() =>
+      releaseOpen(1) ? import('./pages/MeasureRulesPage') : import('./pages/MeasurePage'),
+    ),
   },
 ];
 

@@ -4,14 +4,15 @@
  * was recorded as unknown or never recorded: either could tell the arm, so the page has
  * nothing to hide.
  *
- * Both answers take two steps, alike: what is recorded cannot be taken back here. The ending
+ * Both answers take two steps, alike, and a mistake is corrected under Outcomes. The ending
  * MRR of an account that stayed is the person's to write; it is never filled in for them,
  * because it goes into GRR and NRR.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { ErrorState, Skeleton } from '../../../components/ui/States';
 import { amount, shortDate } from '../../format';
+import { nameOf as named } from '../../names';
 import {
   NOT_KNOWN_SHOWN,
   useNotKnown,
@@ -26,17 +27,20 @@ import styles from './Measure.module.css';
 
 const ANSWERS = ['retained', 'churned'] as const satisfies readonly KnownStatus[];
 const SAVE = { retained: 'Save as retained', churned: 'Save as churned' } as const;
-const nameOf = (account: NotKnownAccount) => account.account_name ?? account.account_id;
+const nameOf = (account: NotKnownAccount) => named(account.account_name ?? account.account_id);
 
 export function NotKnown({
   trialId,
   version,
   due,
+  onShown,
 }: {
   trialId: string;
   version: number;
   /** How many there are, by the analysis on the page. */
   due: number;
+  /** Told when the accounts are on the page and when they are not: an arm's figures hide then. */
+  onShown?: (shown: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<{ account: NotKnownAccount; status: KnownStatus } | null>(
@@ -55,6 +59,8 @@ export function NotKnown({
   const listId = useId();
 
   const left = open && list.data ? list.data.total : due;
+  const listed = open && left > 0;
+  useLayoutEffect(() => onShown?.(listed), [onShown, listed]);
   // The answer was lost, and the list as read again no longer has the account.
   const gone =
     asked !== null &&
@@ -143,7 +149,7 @@ export function NotKnown({
                 left > NOT_KNOWN_SHOWN
                   ? `${t('The first 6 are shown, and a recorded one makes room for the next.')} `
                   : ''
-              }${t('The arm is not shown, so that it cannot influence the answer.')}`}
+              }${t('The arm is not shown, so that it cannot influence the answer.')} ${t('The arms’ figures are hidden while this list is open, so that they do not tell an arm either.')}`}
         </p>
       )}
       {gone && refusal}
@@ -285,7 +291,7 @@ function Answer({
             </p>
           ) : (
             <p className={styles.small}>
-              {t('Write what it pays now, also when nothing has changed.')}
+              {t('Write its MRR on {0}, also when nothing had changed by then.', end)}
             </p>
           )}
         </>
@@ -312,7 +318,7 @@ function Answer({
           {t('Cancel')}
         </Button>
         <span className={styles.small}>
-          {t('An outcome recorded here cannot be changed here later.')}
+          {t('A mistake can be corrected later, under Outcomes.')}
         </span>
       </div>
     </form>

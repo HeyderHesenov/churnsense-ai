@@ -1,0 +1,152 @@
+/**
+ * The declaration of a new experiment, or with ``base`` of its next version: the design then
+ * starts as the newest one's. Above the fields stands which difference it could show.
+ */
+import { useState, type SyntheticEvent } from 'react';
+import { Button } from '../../../components/ui/Button';
+import { Select } from '../../../components/ui/Field';
+import {
+  useCreateTrial,
+  useReviseTrial,
+  type TrialDesign,
+  type TrialVersion,
+} from '../../workflow/api';
+import { useOnce } from '../../workflow/once';
+import { addDays, DateField, TextField, WorkflowRefusal } from '../../workflow/parts';
+import f from '../../workflow/Workflow.module.css';
+import { t } from './messages';
+import styles from './Page.module.css';
+import { SmallestDifference } from './SmallestDifference';
+
+const CONTROL_SHARES = ['50', '30', '70'] as const;
+type ControlShare = (typeof CONTROL_SHARES)[number];
+
+function shareOf(base: TrialVersion | undefined): ControlShare {
+  const control = base?.definition.arms.find((a) => a.arm === 'control')?.allocation_percent;
+  return CONTROL_SHARES.find((share) => share === String(control)) ?? '50';
+}
+
+export function Declare({
+  today,
+  base,
+  onDeclared,
+}: {
+  today: string;
+  base?: TrialVersion;
+  onDeclared: (trialId: string) => void;
+}) {
+  const create = useCreateTrial();
+  const revise = useReviseTrial();
+  const once = useOnce();
+  const sending = base ? revise : create;
+  const was = base?.definition;
+  const [name, setName] = useState(was?.name ?? '');
+  const [objective, setObjective] = useState(was?.objective ?? '');
+  const [hypothesis, setHypothesis] = useState(was?.hypothesis ?? '');
+  const [first, setFirst] = useState(today);
+  const [last, setLast] = useState(addDays(today, 6));
+  const [days, setDays] = useState(String(was?.outcome_window_days ?? 30));
+  const [control, setControl] = useState<ControlShare>(shareOf(base));
+  // The date may move while the form is open: what was typed stays, and no past start is offered.
+  const start = first !== '' && first < today ? today : first;
+  const end = last !== '' && last < today ? addDays(today, 6) : last;
+
+  const describe = (arm: 'control' | 'treatment', fallback: string) =>
+    was?.arms.find((a) => a.arm === arm)?.description ?? t(fallback);
+  const send = (event: SyntheticEvent) => {
+    event.preventDefault();
+    const design: TrialDesign = {
+      name,
+      objective,
+      hypothesis,
+      arms: [
+        {
+          arm: 'control',
+          allocation_percent: Number(control),
+          description: describe('control', 'Business as usual.'),
+        },
+        {
+          arm: 'treatment',
+          allocation_percent: 100 - Number(control),
+          description: describe('treatment', 'A human-led check-in (simulated; nothing is sent).'),
+        },
+      ],
+      enrollment_start: start,
+      enrollment_end: end,
+      outcome_window_days: Number(days),
+      primary_metric: 'logo_retention_rate',
+      randomization_unit: 'account',
+      analysis_principle: 'intention_to_treat',
+    };
+    once((done) => {
+      const options = {
+        onSettled: done,
+        onSuccess: (made: { experiment_id: string }) => onDeclared(made.experiment_id),
+      };
+      if (was)
+        revise.mutate({ trialId: was.experiment_id, baseVersion: was.version, design }, options);
+      else create.mutate(design, options);
+    });
+  };
+  return (
+    <form
+      className={styles.part}
+      aria-label={was ? t('Declare version {0}', was.version + 1) : t('Declare a new experiment')}
+      onSubmit={send}
+    >
+      {was && (
+        <p className={styles.text}>
+          {t('This becomes version {0}.', was.version + 1)}{' '}
+          {t('Version {0} stays as it is and can only be read.', was.version)}
+        </p>
+      )}
+      <SmallestDifference start={start} days={days} control={control} />
+      <div className={f.form}>
+        <TextField label={t('Name')} value={name} onChange={setName} maxLength={120} multiline />
+        <TextField
+          label={t('Objective')}
+          value={objective}
+          onChange={setObjective}
+          maxLength={1000}
+          multiline
+        />
+        <TextField
+          label={t('Hypothesis')}
+          value={hypothesis}
+          onChange={setHypothesis}
+          maxLength={1000}
+          multiline
+        />
+        <DateField label={t('Enrollment starts')} value={start} min={today} onChange={setFirst} />
+        <DateField label={t('Enrollment ends')} value={end} min={start} onChange={setLast} />
+        <TextField
+          label={t('Outcome window, days')}
+          value={days}
+          onChange={setDays}
+          inputMode="numeric"
+          maxLength={3}
+        />
+        <Select
+          layout="stacked"
+          label={t('Control share')}
+          value={control}
+          options={CONTROL_SHARES.map((value) => ({ value, label: t('{0}% control', value) }))}
+          onChange={setControl}
+        />
+      </div>
+      {sending.isError && (
+        <div role="alert" className={styles.text}>
+          <WorkflowRefusal error={sending.error} />
+        </div>
+      )}
+      <div className={styles.acts}>
+        <Button type="submit" variant="primary" aria-disabled={sending.isPending}>
+          {was ? t('Declare version {0}', was.version + 1) : t('Declare the experiment')}
+        </Button>
+        <span className={styles.small}>
+          {t('A declared experiment never changes: a changed design is a new version.')}
+        </span>
+      </div>
+    </form>
+  );
+}
