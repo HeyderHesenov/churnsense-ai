@@ -825,6 +825,20 @@ describe('a workspace that cannot be read', () => {
 });
 
 describe('in another language', () => {
+  it.each([
+    ['az', '17,5 f.b.', '-3,2 f.b.'],
+    ['ru', '17,5 п.п.', '-3,2 п.п.'],
+  ] as const)('the differences between the arms have a comma in %s', async (lang, itt, seen) => {
+    useLanguageInTest(lang);
+    await open('?tab=experiments', ({ analysis }) => {
+      analysis.itt_retention_rate_difference.treatment_minus_control_pp = '17.5';
+      analysis.observed_outcome_difference.treatment_minus_control_pp = '-3.2';
+    });
+    expect(await screen.findByText(itt)).toBeVisible();
+    for (const each of document.querySelectorAll('summary')) await userEvent.click(each);
+    expect(screen.getByText(seen)).toBeVisible();
+  });
+
   const press = async (names: readonly RegExp[]) => {
     for (const name of names)
       for (const each of screen.queryAllByRole('button', { name })) await userEvent.click(each);
