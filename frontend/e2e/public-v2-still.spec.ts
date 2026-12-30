@@ -7,7 +7,7 @@
 import type { Locator } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { demoDate, demoTime, skipAhead } from './demoDay';
-import { expect, PLACEHOLDER, press, settled, test } from './fixtures';
+import { expect, PLACEHOLDER, press, settled, tabsEnded, test } from './fixtures';
 import { rememberLanguage } from './languages';
 import { late } from './late';
 import { ask, plus, W, type Schemas } from './publicV2';
@@ -225,7 +225,12 @@ test('another part, window or version leaves the place that is read where it is'
         window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY);
       });
       const stop = await watch(tab);
-      await press(tab);
+      // Pressed where it stands: ``click()`` itself scrolls a tab at the window's edge in Firefox.
+      await tabsEnded(page);
+      const box = await tab.boundingBox();
+      if (!box) throw new Error(`the tab ${next} is not on the page`);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
       await settled(page);
       const tops = new Set((await stop()).map(({ top }) => Math.round(top)));
       expect.soft([...tops], `${next}, ${String(width)} px`).toHaveLength(1);

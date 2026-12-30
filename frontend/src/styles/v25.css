@@ -176,3 +176,15 @@
   outline-color: var(--focus);
   outline-offset: 3px;
 }
+/* The calendar's button is inside a date field, which :focus-visible then no longer matches. */
+[data-look='v25'] input[type='date']:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+/* An iPhone enlarges the page when a field with words under 16 px is touched, and leaves it so.
+   Said once here for every form; wide enough for a phone held sideways. */
+@media (max-width: 860px), (max-width: 1000px) and (pointer: coarse) {
+  [data-look='v25'] :is(input, select, textarea):not([type='checkbox'], [type='radio']) {
+    font-size: 16px;
+  }
+}

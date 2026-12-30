@@ -19,7 +19,7 @@ import {
 } from './languages';
 import { late } from './late';
 import { wearsTheLook } from './look';
-import { ask, count, recordApi, W, type Schemas } from './publicV2';
+import { ask, count, recordApi, tabKey, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
@@ -170,7 +170,7 @@ test('the keyboard is enough, and focus is never lost', async ({ page }) => {
   await opener(page).focus();
   await page.keyboard.press('Enter');
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
-  await page.keyboard.press('Tab');
+  await tabKey(page);
   await expect(list(page).getByRole('button').first()).toBeFocused();
   await page.keyboard.press('Enter');
   const field = list(page).getByRole('textbox', { name: /MRR/ });
@@ -364,6 +364,20 @@ for (const lang of LANGS) {
         expect.soft(await sidewaysInside(page), where).toEqual([]);
         expect.soft(await overflow(page), where).toBeLessThanOrEqual(0);
       }
+      // At 320 px still: the names of the stages stand whole, each word on one line.
+      const broken = await page.locator('main ol[aria-label] > li').evaluateAll((stages) =>
+        stages.flatMap((stage) => {
+          const node = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT).nextNode();
+          return [...(node?.textContent ?? '').matchAll(/\S+/g)].flatMap(({ index, 0: word }) => {
+            const range = document.createRange();
+            if (!node) return [];
+            range.setStart(node, index);
+            range.setEnd(node, index + word.length);
+            return range.getClientRects().length > 1 ? [word] : [];
+          });
+        }),
+      );
+      expect.soft(broken, `${state}, ${lang}`).toEqual([]);
       if (lang === 'ru') expect(await latinWords(page)).toEqual([]);
       if (lang === 'az') expect(await englishInAzerbaijani(page)).toEqual([]);
     }

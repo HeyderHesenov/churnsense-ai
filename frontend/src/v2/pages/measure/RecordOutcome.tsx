@@ -1,7 +1,11 @@
-/** One outcome written by hand: every field is the person's; the server checks them all. */
-import { useState } from 'react';
+/**
+ * One outcome written by hand: every field is the person's. What cannot be right is said before
+ * it is sent, in the page's words; the server checks them all.
+ */
+import { useId, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
+import { shortDate } from '../../format';
 import { useRecordFacts } from '../../workflow/api';
 import { FACT_STATUS_LABEL, MANUAL_FACTS } from '../../workflow/copy';
 import { useOnce } from '../../workflow/once';
@@ -9,6 +13,7 @@ import { addDays, DateField, TextField, WorkflowRefusal } from '../../workflow/p
 import f from '../../workflow/Workflow.module.css';
 import { t } from './messages';
 import styles from './Page.module.css';
+import { isAmount, isPaid, outcomeReason } from './written';
 
 const STATUSES = ['retained', 'churned', 'unknown'] as const;
 
@@ -22,12 +27,38 @@ export function RecordOutcome({ today }: { today: string }) {
   const [currency, setCurrency] = useState('USD');
   const [starting, setStarting] = useState('');
   const [ending, setEnding] = useState('');
+  const [wrong, setWrong] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const problem = useId();
+  /** The first field that cannot be right, by its place among the inputs, and what to write. */
+  const check = (): [field: number, say: string] | null => {
+    if (account.trim() === '') return [0, t('Write the ID of the account.')];
+    if (start === '' || end <= start) return [2, t('The window must end after it starts.')];
+    if (end > today)
+      return [2, t('The window cannot end after today in this demo, {0}.', shortDate(today))];
+    if (!/^[A-Za-z]{3}$/.test(currency.trim()))
+      return [3, t('Write the currency in three letters: USD.')];
+    if (!isAmount(starting.trim())) return [4, t('Write the starting MRR with a point: 1250.50.')];
+    if (status === 'retained' && !isPaid(ending.trim()))
+      return [5, t('Write an amount above zero, with a point: 1250.50.')];
+    return null;
+  };
   return (
     <form
+      ref={form}
+      noValidate
+      aria-describedby={wrong ? problem : undefined}
       className={styles.part}
       aria-label={t('Record an outcome')}
       onSubmit={(event) => {
         event.preventDefault();
+        const found = check();
+        setWrong(found?.[1] ?? null);
+        if (found) {
+          record.reset();
+          form.current?.querySelectorAll('input')[found[0]]?.focus();
+          return;
+        }
         once((done) =>
           record.mutate(
             [
@@ -86,9 +117,14 @@ export function RecordOutcome({ today }: { today: string }) {
           />
         )}
       </div>
+      {wrong && (
+        <p id={problem} role="alert" className={styles.wrong}>
+          {wrong}
+        </p>
+      )}
       {record.isError && (
         <div role="alert" className={styles.text}>
-          <WorkflowRefusal error={record.error} />
+          <WorkflowRefusal error={record.error} change reason={outcomeReason} />
         </div>
       )}
       <div className={styles.acts}>

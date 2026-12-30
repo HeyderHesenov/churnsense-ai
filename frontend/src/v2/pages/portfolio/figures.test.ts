@@ -1,7 +1,8 @@
 /** What the Portfolio page works out for itself: where a dot stands, an order, one share. */
 import type { CurrencySummary, PortfolioSummary } from '../../api';
 import { summary } from '../../test/v2Api';
-import { barWidth, byAccounts, COLUMNS, dots, exposedShare, rankedRules, rowsFor } from './figures';
+import { byAccounts } from '../../currencies';
+import { barWidth, COLUMNS, dots, exposedShare, rankedRules, rowsFor } from './figures';
 
 const currency = (changes: Partial<CurrencySummary>): CurrencySummary => {
   const [first] = summary().currencies;

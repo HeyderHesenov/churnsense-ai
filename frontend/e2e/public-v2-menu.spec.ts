@@ -9,6 +9,7 @@ import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, hold, settled, test } from './fixtures';
 import { chooseLanguage, LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
+import { tabKey } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 const CLOSED = 'release 1 is closed in this build';
@@ -236,10 +237,10 @@ test('without a mouse: pages, language and width, kept between pages and visits'
   test.skip(!OPEN, CLOSED);
   await visit(page, '/v2/portfolio');
   const seen: (string | null)[] = [];
-  await page.keyboard.press('Tab');
+  await tabKey(page);
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   for (let n = 0; n < 11; n += 1) {
-    await page.keyboard.press('Tab');
+    await tabKey(page);
     const focused = page.locator('#navigation :focus');
     seen.push(await focused.getAttribute('aria-label'));
     // Where the keyboard is, is always drawn.
@@ -250,11 +251,11 @@ test('without a mouse: pages, language and width, kept between pages and visits'
     ...['EN, English', 'AZ, Azərbaycan', 'RU, Русский', 'Collapse the menu'],
     ...['Go to Telecom sample', 'About this demo'],
   ]);
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
+  await tabKey(page, true);
+  await tabKey(page, true);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Expand the menu' })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  await tabKey(page, true);
   await page.keyboard.press('Space');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(menu(page).locator('button[lang="ru"]')).toBeFocused();
@@ -273,6 +274,19 @@ test('without a mouse: pages, language and width, kept between pages and visits'
   await kept();
 });
 
+for (const motion of ['reduce', 'no-preference'] as const) {
+  test(`on a phone the menu takes the focus as it opens, motion: ${motion}`, async ({ page }) => {
+    test.skip(!OPEN, CLOSED);
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.setViewportSize({ width: 375, height: 700 });
+    await visit(page, '/v2/portfolio');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(page.getByRole('button', { name: 'Close menu' }).first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
+  });
+}
+
 test('on a phone the menu holds focus, shuts the page out and gives focus back', async ({
   page,
 }) => {
@@ -286,9 +300,9 @@ test('on a phone the menu holds focus, shuts the page out and gives focus back',
   await expect(drawer).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close menu' }).first()).toBeFocused();
   await expect(page.locator('main')).toHaveAttribute('inert', '');
-  for (const key of ['Tab', 'Shift+Tab']) {
+  for (const back of [false, true]) {
     for (let n = 0; n < 13; n += 1) {
-      await page.keyboard.press(key);
+      await tabKey(page, back);
       expect(await drawer.evaluate((d) => d.contains(document.activeElement))).toBe(true);
     }
   }

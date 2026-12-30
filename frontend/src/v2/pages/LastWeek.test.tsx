@@ -204,7 +204,7 @@ describe('the last 7 days', () => {
     );
     expect(screen.getByRole('link', { name: /See the outcomes in Measure/ })).toHaveAttribute(
       'href',
-      '/v2/measure',
+      '/v2/measure?tab=outcomes', // not the part Measure opens by itself: how many stayed
     );
     // What was said is no outcome and no rate, and nothing here is about a message.
     const words = screen.getByRole('tabpanel').textContent;

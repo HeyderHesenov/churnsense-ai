@@ -19,7 +19,7 @@ import {
 } from './languages';
 import { late } from './late';
 import { wearsTheLook } from './look';
-import { ask, plus, W, type Schemas } from './publicV2';
+import { ask, plus, tabKey, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
@@ -202,19 +202,19 @@ test('by the keyboard: from the tabs through the weeks to the list', async ({ pa
   const tab = page.getByRole('tab', { name: 'Last 7 days' });
   await expect(tab).toBeFocused();
   await expect(lines(page)).toHaveCount(5);
-  await page.keyboard.press('Tab'); // the panel
-  await page.keyboard.press('Tab');
+  await tabKey(page); // the panel
+  await tabKey(page);
   const earlier = page.getByRole('button', { name: 'Earlier 7 days' });
   await expect(earlier).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(title(page)).toContainText('Oct 18, 2026 to Oct 24, 2026');
   await expect(earlier).toBeFocused();
-  await page.keyboard.press('Tab');
+  await tabKey(page);
   await page.keyboard.press('Enter'); // later: the button goes, its week takes the focus
   await expect(title(page)).toContainText('Oct 25, 2026 to Oct 31, 2026');
   await expect(title(page)).toBeFocused();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await tabKey(page);
+  await tabKey(page);
   await expect(page.getByRole('button', { name: 'Show the agreed calls' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#tasks-title')).toBeFocused();

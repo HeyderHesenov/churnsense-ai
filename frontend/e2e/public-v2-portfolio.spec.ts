@@ -102,6 +102,23 @@ test('its counts are the accounts’ own, in every currency and in all of them',
   }
 });
 
+test('the currencies stand in one order on every page', async ({ page }) => {
+  const named = (texts: string[]) => texts.map((text) => text.trim()).filter((c) => c !== 'All');
+  const chosen = () => page.getByRole('group', { name: 'Currency' }).getByRole('button');
+  await visit(page);
+  const order = named(await chosen().allTextContents());
+  expect(order.length).toBeGreaterThan(1);
+  for (const address of ['/v2/accounts', '/v2/actions']) {
+    await page.goto(address);
+    await settled(page);
+    expect.soft(named(await chosen().allTextContents()), address).toEqual(order);
+  }
+  await page.goto('/v2/measure');
+  await settled(page);
+  const table = page.getByRole('table', { name: 'Retention by currency' });
+  await expect.soft(table.getByRole('rowheader')).toHaveText(order);
+});
+
 test('each link leads to as many accounts as it says', async ({ page }) => {
   test.setTimeout(60_000);
   for (const currency of ['', 'EUR']) {

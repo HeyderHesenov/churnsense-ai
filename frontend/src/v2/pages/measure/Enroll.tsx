@@ -91,7 +91,7 @@ export function Enroll({ version, eligible }: { version: TrialVersion; eligible:
       )}
       {enroll.isError && (
         <div role="alert" className={styles.text}>
-          <WorkflowRefusal error={enroll.error} />
+          <WorkflowRefusal error={enroll.error} change />
         </div>
       )}
     </div>
@@ -135,7 +135,7 @@ export function Generate({ version }: { version: TrialVersion }) {
       )}
       {generate.isError && (
         <div role="alert" className={styles.text}>
-          <WorkflowRefusal error={generate.error} />
+          <WorkflowRefusal error={generate.error} change />
         </div>
       )}
     </div>
