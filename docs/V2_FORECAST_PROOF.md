@@ -99,3 +99,62 @@ These decide nothing. They are given so that the result can be judged:
 - for each seed, an interval from resampling its accounts, each with all of its dates.
 
 <!-- end of protocol -->
+
+## Part 2. The model
+
+Written after the protocol and before the test. Nothing here changes a rule of part 1.
+
+**What it is.** Gradient boosting on trees (`HistGradientBoostingClassifier` of scikit-learn, no new
+dependency), with 52 features of what was known on the date: how usage moves against the account's
+own past, seats in use, the next renewal, unpaid and once failed invoices, support tickets, surveys,
+notices of a price increase, a changed contact and the contract. `src/churnsense/saas_forecast/features.py`
+lists them by group. The randomised groups of the calls pilot are not among them.
+
+**Three horizons, in order.** One model answers for 90 days. Two small logistic models then answer,
+among accounts that leave, whether it is within 60 of the 90 days and within 30 of the 60, and the
+answers are multiplied. So for every account the chance within 30 days is never above the one within
+60, nor that above the one within 90.
+
+**How it was chosen.** On the three build seeds alone. Boosting was better than logistic regression
+on every one of them by PR-AUC, and on two of three by leavers found. Three other settings of the
+boosting (a slower one, a more cautious one, one that sees half of the features at each split) were
+the same within the noise, so the first setting was kept: choosing the luckiest would only have
+looked better.
+
+| On 777 / 101 / 202 | PR-AUC, 90 days | Leavers in 100 calls |
+|---|---|---|
+| **boosting, first setting: the model** | 0.258 / 0.235 / 0.237 | 30 / 10 / 25 |
+| boosting, slower | 0.255 / 0.237 / 0.233 | 35 / 11 / 23 |
+| boosting, more cautious | 0.257 / 0.240 / 0.232 | 32 / 11 / 23 |
+| boosting, half of the features | 0.256 / 0.237 / 0.233 | 32 / 11 / 22 |
+| logistic regression | 0.224 / 0.188 / 0.200 | 28 / 12 / 17 |
+| the simple way, for comparison | | 21 / 7 / 12 |
+| the rules, for comparison | | 8 / 3 / 8 |
+
+These differ from two numbers in section 1. The features were written again for this repository, and
+with them the model finds 30, 10 and 25 leavers where the earlier trial found 38, 11 and 23. The
+rules find 8, 3 and 8 instead of 9, 3 and 6, because the trial used a points shortcut that took two
+"watch" signals for one "attention"; the protocol asks for the engine itself. With the shortcut the
+same code gives 9, 3 and 6 again. The simple way is the same in both.
+
+**No look ahead.** `tests/test_saas_forecast.py` deletes every row after a date, changes every
+column that is filled in later, and asks for the features of that date again: they are the same
+byte for byte. Seven leaks put into the code on purpose were each caught, and so was an eighth once
+a date in the middle of a week was added.
+
+**Reasons.** For each account up to three things that raise its chance most. Tree SHAP divides the
+90-day forecast (in log-odds) over the features, they are added up by group, and the highest groups
+are named; one that adds less than 0.1 is not. An account's industry or segment is never given as a
+reason. For the 9,050 accounts of the last test date of seed 777 it takes about 2 seconds on a Mac,
+beside 1.5 seconds to train the model. A third of the accounts have no reason; each of the 500 with
+the highest chance has one. A reason says what the model leaned on, not why a customer leaves.
+
+**From the earlier ML branches.** Nine studies from the V1 work were never merged; most are on the
+telecom data. The method of the one on temporal validation was taken: a protocol written and
+hashed beforehand, a gap between what is learned from and what is tested on, and intervals that draw
+whole accounts. Its code was not: it is made for real data, and says itself that synthetic data is
+no baseline for it. Decisions of the others that shaped this work: calibrating again was not shown
+to help there, so none was added here and condition (d) only checks; the best cut-off was too
+uncertain to move, and here there is none, because the team calls a fixed number of accounts; the
+effects of single, related features were unstable there, so reasons are given by group. The features,
+the thresholds, the data contract for real customers and the storage for a real pilot were not used.

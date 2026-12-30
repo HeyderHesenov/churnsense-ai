@@ -25,7 +25,7 @@ V2_API_PORT ?= 8010
 V2_WEB_PORT ?= 5180
 
 .DEFAULT_GOAL := help
-.PHONY: help setup worktree needs-venv setup-runtime check-python lock sbom data eda train explain demo-data saas-history saas-history-measure dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
+.PHONY: help setup worktree needs-venv setup-runtime check-python lock sbom data eda train explain demo-data saas-history saas-history-measure saas-forecast-report saas-forecast-check dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
 
 help:  ## Show the available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -129,6 +129,14 @@ saas-history:  ## Generate the synthetic SaaS history into one file, refused unl
 
 saas-history-measure:  ## Build that file and measure its size, build time, memory and reads
 	$(PY) scripts/measure_saas_history.py $(SAAS_HISTORY)
+
+# The proof of the V2.5 forecast (docs/V2_FORECAST_PROOF.md). The test seeds were opened once;
+# `check` runs one again in memory and compares, about a minute and 1 GB of memory for a seed.
+saas-forecast-report:  ## Write reports/saas_forecast/proof.md from the stored result of each seed
+	$(PY) -m churnsense.saas_forecast.proof report
+
+saas-forecast-check:  ## Run one seed of the proof again and compare it with its stored result (SEED=2001)
+	$(PY) -m churnsense.saas_forecast.proof check $(or $(SEED),2001)
 
 # The routine loop. Nothing in it reads the test partition, so it can be run
 # as often as development needs.
