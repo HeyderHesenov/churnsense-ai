@@ -49,9 +49,10 @@ export type ErrorResponse = components['schemas']['ErrorResponse'];
 /**
  * How long the checks wait for the API requests still in flight when a test ends, so
  * that a response finishing just then is read and checked too; one that never finishes
- * is not waited for past it, and fails the test.
+ * is not waited for past it, and fails the test. A read that a busy workspace refuses is
+ * asked again four times, up to 1.5 seconds apart: all of them fit in it.
  */
-const SETTLE_MS = 3_000;
+const SETTLE_MS = 10_000;
 
 /** The widths every page is laid out at: a narrow phone up to a desktop. */
 export const WIDTHS = [320, 375, 768, 1024, 1440] as const;
@@ -422,9 +423,17 @@ export async function hold(page: Page, url: Match): Promise<() => void> {
   };
 }
 
-/** What Chromium, Firefox and WebKit call a request the page itself gave up. */
-const isAborted = (text: string | undefined) =>
-  ['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'cancelled'].includes(text ?? '');
+/** What Chromium, Firefox and WebKit (on macOS, on Linux) call a request the page gave up. */
+const GIVEN_UP = ['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'cancelled', 'Load request cancelled'];
+const isAborted = (text: string | undefined) => GIVEN_UP.includes(text ?? '');
+
+/**
+ * Firefox reports a font of ours it was still loading when the page went elsewhere, by the
+ * number of NS_BINDING_ABORTED (0x804B0002). A font that is missing or refused has another.
+ */
+const fontLeftBehind = (text: string, origin: string) =>
+  text.includes('downloadable font: download failed') &&
+  text.includes(`status=${String(0x804b0002)} source: ${origin}/assets/`);
 
 /**
  * WebKit draws every ``<select>`` with a style of its own, which the policy refuses: also in
@@ -479,6 +488,7 @@ export const test = base.extend<{ guard: Guard }>({
         if (message.type() !== 'error') return;
         const text = message.text();
         if (webkit && (WEBKIT_STYLE_REFUSED.test(text) || leftBehind(text, origin))) return;
+        if (browserName === 'firefox' && fontLeftBehind(text, origin)) return;
         const { url } = message.location();
         const path = URL.canParse(url) ? new URL(url).pathname : null;
         const allowed = allowedConsole.some(
