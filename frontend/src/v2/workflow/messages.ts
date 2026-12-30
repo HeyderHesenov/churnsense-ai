@@ -699,7 +699,7 @@ export const WORKFLOW: Messages = {
     'Demo hesab üçün əl ilə idxal kimi saxlanılır',
     'Сохраняется как ручной импорт для демо-аккаунта',
   ],
-  'Account ID': ['Hesab ID', 'ID аккаунта'],
+  'Account ID': [V25_WORDS ? 'Hesab ID-si' : 'Hesab ID', 'ID аккаунта'],
   'Window starts': ['Pəncərə başlayır', 'Начало окна'],
   'Window ends (observed on)': ['Pəncərə bitir (müşahidə tarixi)', 'Конец окна (дата наблюдения)'],
   Outcome: ['Nəticə', 'Исход'],

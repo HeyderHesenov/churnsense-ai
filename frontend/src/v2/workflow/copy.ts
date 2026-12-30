@@ -197,6 +197,10 @@ export const REFUSAL: Readonly<Record<string, string>> = {
         workflow_storage_busy: 'The local workflow file is busy. Try again in a moment.',
       }),
   rate_limited: 'Too many requests in a short time. Wait a moment and try again.',
+  // A read is refused so as well, and then no change was: V2.5 says what it is.
+  ...(releaseOpen(1)
+    ? { too_many_in_flight: 'Too many requests in a short time. Wait a moment and try again.' }
+    : {}),
 };
 
 export const REFUSED = 'The change was refused.';

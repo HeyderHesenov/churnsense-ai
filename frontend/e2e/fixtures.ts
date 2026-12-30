@@ -6,7 +6,8 @@
  * - a Content-Security-Policy violation;
  * - a request to another origin, or a failed one (navigation and the app's own
  *   cancellation abort requests; those are expected);
- * - the same request sent again by one document while the first is in flight
+ * - the same request sent again by one document while the first is in flight, but for
+ *   ``/favicon.svg``, which a full browser asks for by itself
  *   (on the V2 Preview's dev server, a GET repeat is excused when a copy of it
  *   was cancelled, one repeat per cancelled copy: React's StrictMode mounts each
  *   component twice in a dev build, and the first mount's request is aborted as
@@ -486,7 +487,9 @@ export const test = base.extend<{ guard: Guard }>({
         if (isApi(url)) responses.sent(request);
         const sent = key(request.method(), url, request.postData());
         const counted = `${String(asked.document)} ${sent}`;
-        if (inFlight.has(counted)) {
+        // The browser asks for the site's icon by itself, once for each new page.
+        const icon = request.method() === 'GET' && new URL(url).pathname === '/favicon.svg';
+        if (inFlight.has(counted) && !icon) {
           const problem = `sent again while in flight: ${sent}`;
           if (devServer && request.method() === 'GET') {
             resent.set(counted, { problem, times: (resent.get(counted)?.times ?? 0) + 1 });

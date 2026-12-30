@@ -3,8 +3,9 @@
  * simulated date, and the control that moves it), the synthetic-outcomes
  * banner, a task's status, and a refusal told in the page's own words.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
+import { MAIN_ID } from '../../components/shell/Shell';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
 import { InfoNote } from '../../components/ui/InfoNote';
@@ -18,6 +19,7 @@ import field from '../../components/ui/Field.module.css';
 import styles from '../V2.module.css';
 import {
   useAdvanceClock,
+  useReadStatusAgain,
   useWorkflowStatus,
   type DemoPerson,
   type TaskStatus,
@@ -35,6 +37,7 @@ import {
   UNREACHABLE,
 } from './copy';
 import { t, WORKFLOW_SERVER } from './messages';
+import { useOnce } from './once';
 import f from './Workflow.module.css';
 
 const STEPS = ['1', '7', '30'] as const;
@@ -177,6 +180,8 @@ export function isGone(error: unknown): boolean {
  * The workflow's status, or the page's own message while it cannot be had. With ``keep`` a
  * page that has the status stays when reading it again fails (the network is down, say), and
  * so does what a person has typed on it; only a workspace that is gone takes the page away.
+ * And what could not be read is asked for again from here: the reason and the button stay
+ * until the answer is there, so the focus is not lost on the way.
  */
 export function WithWorkflow({
   children,
@@ -186,19 +191,48 @@ export function WithWorkflow({
   keep?: boolean;
 }) {
   const status = useWorkflowStatus();
-  if (status.isPending) return <p className={styles.muted}>{t('Loading the workflow…')}</p>;
-  if (status.isError && !(keep && status.data && !isGone(status.error))) {
+  const again = useReadStatusAgain();
+  const once = useOnce();
+  // The refusal a person asked about again: a query asked anew has forgotten it.
+  const [asked, setAsked] = useState<Error | null>(null);
+  const [answers, setAnswers] = useState(0);
+  useEffect(() => {
+    // The button may have gone with the problem, and the focus with it.
+    if (answers > 0 && document.activeElement === document.body)
+      document.getElementById(MAIN_ID)?.focus({ preventScroll: true });
+  }, [answers]);
+  const error = status.error ?? (status.isPending ? asked : null);
+  if (error && !(keep && status.data && !isGone(error))) {
+    const retry = () => {
+      if (!keep) return void status.refetch();
+      once((done) => {
+        setAsked(error);
+        void again().then(() => {
+          setAsked(null);
+          setAnswers((times) => times + 1);
+          done();
+        });
+      });
+    };
     // The public demo's session refusals say what happened and offer the visitor's way on.
-    const { error } = status;
     if (PUBLIC_PARTS && error instanceof ApiError && PUBLIC_PARTS.publicRefusalOf(error)) {
-      return <PUBLIC_PARTS.SessionProblem error={error} onRetry={() => void status.refetch()} />;
+      return <PUBLIC_PARTS.SessionProblem error={error} onRetry={retry} />;
     }
     return (
       <InfoNote title={t('The workflow is not available.')}>
-        <WorkflowRefusal error={status.error} />
+        <WorkflowRefusal error={error} />
+        {keep && (
+          <>
+            {' '}
+            <Button size="sm" aria-disabled={status.isFetching} onClick={retry}>
+              {t('Try again')}
+            </Button>
+          </>
+        )}
       </InfoNote>
     );
   }
+  if (!status.data) return <p className={styles.muted}>{t('Loading the workflow…')}</p>;
   return <>{children(status.data)}</>;
 }
 

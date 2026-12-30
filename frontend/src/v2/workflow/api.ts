@@ -70,6 +70,10 @@ export type LinkCandidates = Schemas['TaskLinkCandidates'];
 export type Association = Schemas['TaskOutcomeAssociation'];
 export type AssociationList = Schemas['AssociationList'];
 export type RecordedFact = Schemas['AccountOutcome'];
+/** An outcome in the list: as it counts now, with its account's name. */
+export type FactRow = Schemas['OutcomeRow'];
+export type FactCorrection = Schemas['OutcomeCorrection'];
+export type CorrectionAsked = Schemas['CorrectOutcomeRequest'];
 export type FactPage = Schemas['OutcomePage'];
 export type FactSubmission = Schemas['OutcomeSubmission'];
 export type FactWindow = Schemas['OutcomeWindow'];
@@ -140,6 +144,7 @@ export const WORKFLOW_API_PATHS = [
   `${P.tasks}/{task_id}/outcome-candidates`,
   `${P.accounts}/{account_id}/playbooks`,
   P.facts,
+  `${P.facts}/{outcome_id}/corrections`,
   P.windows,
   P.measures,
   P.trials,
@@ -172,8 +177,8 @@ export const workflowKeys = {
   facts: (page: number) => ['v2', 'workflow', 'facts', page] as const,
   trials: ['v2', 'workflow', 'trials'] as const,
   trial: (trialId: string) => ['v2', 'workflow', 'trial', trialId] as const,
-  eligible: (trialId: string, version: number) =>
-    ['v2', 'workflow', 'eligible', trialId, version] as const,
+  eligible: (trialId: string, version: number, day?: string) =>
+    ['v2', 'workflow', 'eligible', trialId, version, ...(day ? [day] : [])] as const,
   analysis: (trialId: string, version: number, asOf: string) =>
     ['v2', 'workflow', 'analysis', trialId, version, asOf] as const,
   links: ['v2', 'workflow', 'links'] as const,
@@ -184,11 +189,19 @@ export const workflowKeys = {
 
 // --- reads ---------------------------------------------------------------------------------
 
+const STATUS = {
+  queryKey: workflowKeys.status,
+  queryFn: ({ signal }: { signal: AbortSignal }) => request<WorkflowStatus>(P.status, { signal }),
+};
+
 export function useWorkflowStatus(): UseQueryResult<WorkflowStatus> {
-  return useQuery({
-    queryKey: workflowKeys.status,
-    queryFn: ({ signal }) => request<WorkflowStatus>(P.status, { signal }),
-  });
+  return useQuery(STATUS);
+}
+
+/** Reads the status once more, and once only: a person asked, and can ask again. */
+export function useReadStatusAgain(): () => Promise<unknown> {
+  const client = useQueryClient();
+  return () => client.query({ ...STATUS, retry: false }).catch(() => null);
 }
 
 export function useTasks(query: TaskQuery, enabled = true): UseQueryResult<TaskPage> {
@@ -349,9 +362,17 @@ export function useTrial(trialId: string | null): UseQueryResult<TrialDetail> {
   });
 }
 
-export function useEligible(trialId: string | null, version: number): UseQueryResult<EligiblePage> {
+/**
+ * Who a version may enroll. The API reads it on the workflow's date; a page that keeps what it
+ * shows until a new day is answered gives that ``day``, so an earlier answer is never the new one's.
+ */
+export function useEligible(
+  trialId: string | null,
+  version: number,
+  day?: string,
+): UseQueryResult<EligiblePage> {
   return useQuery({
-    queryKey: workflowKeys.eligible(trialId ?? '', version),
+    queryKey: workflowKeys.eligible(trialId ?? '', version, day),
     queryFn:
       trialId === null
         ? skipToken
@@ -580,6 +601,20 @@ export function useRecordFacts() {
       json: { outcomes: facts },
     }),
   );
+}
+
+/**
+ * Says what is right about a recorded outcome. As with an unknown one, without a network it
+ * fails at once, to be sent again under the same ``request_id``, which the API writes once.
+ */
+export function useCorrectFact() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ factId, body }: { factId: string; body: CorrectionAsked }) =>
+      request<FactRow>(`${P.facts}/${id(factId)}/corrections`, { method: 'POST', json: body }),
+    networkMode: 'always',
+    onSettled: () => client.invalidateQueries({ queryKey: workflowKeys.all }),
+  });
 }
 
 export function useCreateTrial() {
