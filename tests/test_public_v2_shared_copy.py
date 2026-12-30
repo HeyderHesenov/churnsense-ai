@@ -246,20 +246,36 @@ def test_thirty_three_visitors_who_read_the_accounts_open_no_workspace(tmp_path,
     _run(main())
 
 
-def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
-    """What Actions asks for when it opens, from all of them at once: nobody is refused, and
-    nobody waits for anybody's workspace (409). At once is counted, not timed: the copy's own
-    places are held until every read stands before them."""
-    root = tmpfs_root(tmp_path)
-    app, made = _app(cfg, root)
-    together = [
+#: What a page asks for together when it opens, once it has the date; Measure by its parts.
+TOGETHER = {
+    "actions": [
         "/tasks/counts",
         "/tasks?to_continue=true&sort=call_day_asc&page_size=100",
         "/tasks?status=proposed&status=approved&status=in_progress"
         "&sort=call_day_asc&page=1&page_size=25",
         "/tasks?status=proposed&status=approved&status=in_progress"
         "&currency=USD&sort=mrr_desc&page=1&page_size=25",
-    ]
+    ],
+    "retention": [
+        "/outcome-windows",
+        "/retention-metrics?window_start=2026-10-01&window_end=2026-10-31&as_of=2026-10-31",
+    ],
+    "experiments": [
+        "/experiments",
+        "/experiments/{trial}",
+        "/experiments/{trial}/versions/1/analysis?as_of=2026-10-31",
+    ],
+    "outcomes": ["/outcomes?page=1&page_size=10", "/task-outcome-links"],
+}
+
+
+@pytest.mark.parametrize("page", TOGETHER)
+def test_thirty_three_visitors_open_a_page_at_the_same_moment(tmp_path, cfg, page):
+    """What the page asks for when it opens, from all of them at once: nobody is refused, and
+    nobody waits for anybody's workspace (409). At once is counted, not timed: the copy's own
+    places are held until every read stands before them."""
+    root = tmpfs_root(tmp_path)
+    app, made = _app(cfg, root)
 
     async def main():
         async with running(app), contextlib.AsyncExitStack() as stack:
@@ -284,6 +300,9 @@ def test_thirty_three_visitors_open_actions_at_the_same_moment(tmp_path, cfg):
                 return answers
 
             assert len(await read(["/status"])) == 33  # the page asks the date first
+            trials = (await visitors[0].get(f"{WORKFLOW}/experiments", headers=SHARED)).json()
+            trial = trials["experiments"][0]["definition"]["experiment_id"]
+            together = [path.format(trial=trial) for path in TOGETHER[page]]
             answers = await read(together)
             assert len(answers) == 33 * len(together)
             # The same answers, to everybody.

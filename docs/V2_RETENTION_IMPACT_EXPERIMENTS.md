@@ -200,7 +200,7 @@ carries.
 
 | Metric | Numerator | Denominator | Notes |
 |---|---|---|---|
-| Logo retention rate | Retained accounts | Retained + churned accounts (matured starting cohort) | Unknown outcomes are in neither count |
+| Logo retention rate | Retained accounts | Retained + churned accounts (matured starting cohort) | Unknown outcomes are in neither count. For all accounts of the window, and beside GRR and NRR for each currency |
 | GRR | Sum of `min(starting_mrr, ending_mrr)` | Sum of `starting_mrr` | Per currency, over matured starting-cohort accounts with an observed outcome. Expansion is excluded, so GRR cannot exceed 100 |
 | NRR | Sum of `ending_mrr` | Sum of `starting_mrr` (same accounts as GRR) | Per currency. Expansion and contraction count, so NRR may exceed 100 |
 | Outcome coverage | Observed outcomes (retained + churned) | Matured accounts | Shows how much of the matured cohort has a known outcome |
@@ -215,7 +215,8 @@ carries.
 
 GRR, NRR and revenue coverage are computed separately for each currency, listed
 by currency code. No amount is ever added to another currency's. Logo counts
-are counts of accounts, so they are reported across currencies, as M2 does.
+are counts of accounts, so they are reported across currencies, as M2 does, and
+for each currency too.
 
 ### Rounding and empty denominators
 

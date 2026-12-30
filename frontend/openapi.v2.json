@@ -2510,6 +2510,10 @@
             "$ref": "#/components/schemas/AmountRatio",
             "description": "Sum of min(starting, ending) MRR / starting MRR, over observed accounts."
           },
+          "logo_retention": {
+            "$ref": "#/components/schemas/CountRatio",
+            "description": "Retained accounts / (retained + churned) accounts of this currency."
+          },
           "matured_starting_mrr": {
             "description": "Starting MRR of the matured accounts.",
             "title": "Matured Starting Mrr",
@@ -2532,6 +2536,7 @@
         "required": [
           "currency",
           "counts",
+          "logo_retention",
           "matured_starting_mrr",
           "unknown_starting_mrr",
           "grr",

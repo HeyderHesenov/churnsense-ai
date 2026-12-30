@@ -174,12 +174,14 @@ def _revenue(
     matured = [o for o, s in cohort if s in ("retained", "churned", "unknown")]
     observed = [o for o in matured if o.status != "unknown"]
     starting = _total(o.starting_mrr for o in observed)
+    counts = outcome_counts([s for _, s in cohort], reason)
     retained = _total(min(o.starting_mrr, o.ending_mrr) for o in observed)  # type: ignore[type-var]
     ending = _total(o.ending_mrr for o in observed)  # type: ignore[misc]
     matured_starting = _total(o.starting_mrr for o in matured)
     return out.CurrencyRevenueRetention(
         currency=currency,
-        counts=outcome_counts([s for _, s in cohort], reason),
+        counts=counts,
+        logo_retention=count_ratio(counts.retained, counts.observed, reason),
         matured_starting_mrr=matured_starting,
         unknown_starting_mrr=_total(o.starting_mrr for o in matured if o.status == "unknown"),
         grr=amount_ratio(retained, starting, reason, can_exceed_100=False),

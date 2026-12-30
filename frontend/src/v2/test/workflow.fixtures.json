@@ -1767,6 +1767,12 @@
             "unavailable_reason": null
           }
         },
+        "logo_retention": {
+          "numerator": 76,
+          "denominator": 84,
+          "percent": "90.4",
+          "unavailable_reason": null
+        },
         "matured_starting_mrr": "893016.57",
         "unknown_starting_mrr": "34104.37",
         "grr": {
@@ -1809,6 +1815,12 @@
             "unavailable_reason": null
           }
         },
+        "logo_retention": {
+          "numerator": 36,
+          "denominator": 39,
+          "percent": "92.3",
+          "unavailable_reason": null
+        },
         "matured_starting_mrr": "336599.21",
         "unknown_starting_mrr": "52480.40",
         "grr": {
@@ -1850,6 +1862,12 @@
             "percent": "94.6",
             "unavailable_reason": null
           }
+        },
+        "logo_retention": {
+          "numerator": 253,
+          "denominator": 282,
+          "percent": "89.7",
+          "unavailable_reason": null
         },
         "matured_starting_mrr": "2234198.59",
         "unknown_starting_mrr": "114878.80",

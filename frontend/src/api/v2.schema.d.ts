@@ -2222,6 +2222,8 @@ export interface components {
       currency: string;
       /** @description Sum of min(starting, ending) MRR / starting MRR, over observed accounts. */
       grr: components['schemas']['AmountRatio'];
+      /** @description Retained accounts / (retained + churned) accounts of this currency. */
+      logo_retention: components['schemas']['CountRatio'];
       /**
        * Matured Starting Mrr
        * @description Starting MRR of the matured accounts.

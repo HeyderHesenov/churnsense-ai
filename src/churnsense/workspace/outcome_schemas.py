@@ -477,6 +477,9 @@ class CurrencyRevenueRetention(_Model):
 
     currency: str
     counts: OutcomeCounts
+    logo_retention: CountRatio = Field(
+        description="Retained accounts / (retained + churned) accounts of this currency."
+    )
     matured_starting_mrr: Decimal = Field(description="Starting MRR of the matured accounts.")
     unknown_starting_mrr: Decimal = Field(
         description="Starting MRR of the matured accounts whose outcome is unknown: in neither "
