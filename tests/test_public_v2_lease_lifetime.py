@@ -2,8 +2,10 @@
 
 The workflow routes are plain ``def`` functions that FastAPI runs in a worker thread
 (``run_in_threadpool``). A native ``Task.cancel`` of the request - what uvicorn does to every
-request left when its graceful shutdown times out - unwinds the request at once, while the
-thread goes on with the workspace's database: nothing stops a running thread. These tests
+request left when its graceful shutdown times out - does not stop the thread, which goes on
+with the workspace's database: nothing stops a running thread. Up to anyio 4.16 the request
+unwinds at once, and only the lease waits for the thread; from 4.17 on anyio waits for it
+too, before the lease begins to end. What is checked holds with either. These tests
 hold that thread at a point of their choosing with threading events (never a sleep), cancel
 or stop around it, and check that the session stays held - its reference, its lock, its
 database slot, its folder - until the thread is done, and that all of it is given back
@@ -92,19 +94,6 @@ class Watched(asyncio.Event):
         return await super().wait()
 
 
-def _watch_ending(monkeypatch: pytest.MonkeyPatch) -> list[object]:
-    """Every lease that has begun to end (``_Held.end``), in order."""
-    ending: list[object] = []
-    end = public_sessions._Held.end
-
-    async def watched(self) -> None:
-        ending.append(self)
-        await end(self)
-
-    monkeypatch.setattr(public_sessions._Held, "end", watched)
-    return ending
-
-
 def _watch_removals(monkeypatch: pytest.MonkeyPatch, root: WorkspaceRoot, worker: Worker):
     """Every folder removal: its name, and whether the worker had left the workspace by then."""
     removals: list[tuple[str, bool]] = []
@@ -130,6 +119,13 @@ async def _turns(count: int = 50) -> None:
     """Let the loop run everything ready, many times over: what was going to happen, has."""
     for _ in range(count):
         await asyncio.sleep(0)
+
+
+async def _cancel(request: asyncio.Task) -> None:
+    """Cancel it natively, and let the cancellation go as far as it goes before the thread is
+    done: to the end of the lease, or to anyio's own wait for the thread."""
+    request.cancel()
+    await _turns()
 
 
 def _app(tmp_path, monkeypatch, limits: Limits = LIMITS):
@@ -183,7 +179,6 @@ def _run(coro) -> None:
 def test_native_cancellation_keeps_the_lease_until_the_thread_is_done(tmp_path, monkeypatch):
     async def main():
         worker = Worker(monkeypatch)
-        ending = _watch_ending(monkeypatch)
         app, made, root = _app(tmp_path, monkeypatch)
         async with running(app), client(app) as visitor:
             token = await _session(visitor)
@@ -193,11 +188,8 @@ def test_native_cancellation_keeps_the_lease_until_the_thread_is_done(tmp_path, 
             await worker.wait_reached()
             assert _held(sessions, session) == (1, True, 0)
 
-            request.cancel()
-            # The cancellation reached the lease: it is ending, and waits for the thread.
-            await _until(lambda: ending or request.done())
-            await _turns()
-            assert ending and not request.done()
+            await _cancel(request)
+            assert not request.done()
             assert worker.active == 1 and not worker.left.is_set()
             assert _held(sessions, session) == (1, True, 0)
 
@@ -225,7 +217,6 @@ def test_a_cancellation_that_arrives_while_the_lease_waits_for_the_thread_is_rai
 ):
     async def main():
         worker = Worker(monkeypatch)
-        ending = _watch_ending(monkeypatch)
         app, made, _root = _app(tmp_path, monkeypatch)
         async with running(app), client(app) as visitor:
             await _session(visitor)
@@ -233,11 +224,8 @@ def test_a_cancellation_that_arrives_while_the_lease_waits_for_the_thread_is_rai
             session = _only(sessions)
             request = _status(visitor)
             await worker.wait_reached()
-            request.cancel()
-            await _until(lambda: ending or request.done())
-            for _ in range(3):  # uvicorn cancels once; a caller might again: none ends it early
-                request.cancel()
-                await _turns()
+            for _ in range(4):  # uvicorn cancels once; a caller might again: none ends it early
+                await _cancel(request)
                 assert not request.done()
                 assert _held(sessions, session) == (1, True, 0)
             worker.go.set()
@@ -257,7 +245,6 @@ def test_shutdown_waits_for_the_thread_before_it_removes_the_workspace(
 ):
     async def main():
         worker = Worker(monkeypatch)
-        ending = _watch_ending(monkeypatch)
         app, made, root = _app(tmp_path, monkeypatch)
         removals = _watch_removals(monkeypatch, root, worker)
         lifespan = contextlib.AsyncExitStack()
@@ -270,8 +257,7 @@ def test_shutdown_waits_for_the_thread_before_it_removes_the_workspace(
             request = _status(visitor)
             await worker.wait_reached()
             if cancelled:  # as uvicorn does when its graceful shutdown times out
-                request.cancel()
-                await _until(lambda: ending or request.done())
+                await _cancel(request)
 
             # The application stops, as uvicorn's lifespan shutdown does: the registry's stop.
             stopping = asyncio.create_task(lifespan.aclose())
@@ -468,7 +454,6 @@ def test_a_worker_that_raises_gives_the_lease_back_once(tmp_path, monkeypatch, c
     async def main():
         worker = Worker(monkeypatch)
         worker.fail = RuntimeError("the route failed mid-work")
-        ending = _watch_ending(monkeypatch)
         app, made, root = _app(tmp_path, monkeypatch)
         async with running(app), client(app) as visitor:
             token = await _session(visitor)
@@ -477,9 +462,7 @@ def test_a_worker_that_raises_gives_the_lease_back_once(tmp_path, monkeypatch, c
             request = _status(visitor)
             await worker.wait_reached()
             if cancelled:
-                request.cancel()
-                await _until(lambda: ending or request.done())
-                await _turns()
+                await _cancel(request)
                 assert _held(sessions, session) == (1, True, 0)
             worker.go.set()
             if cancelled:
@@ -567,7 +550,8 @@ def test_a_thread_that_has_not_touched_the_workspace_does_not_hold_it_and_never_
     tmp_path, monkeypatch
 ):
     """Cancelled while its thread is resolving the route's service (started, but no call into
-    the workspace yet): the lease ends at once, and that thread cannot reach the workspace."""
+    the workspace yet): the lease has no call to wait for, and that thread cannot reach the
+    workspace."""
 
     async def main():
         worker = Worker(monkeypatch)
@@ -594,12 +578,14 @@ def test_a_thread_that_has_not_touched_the_workspace_does_not_hold_it_and_never_
             request = _status(visitor)
             assert await asyncio.to_thread(entered.wait, BOUND)
             assert _held(sessions, session) == (1, True, 0)
-            request.cancel()
-            with pytest.raises(asyncio.CancelledError):
-                await asyncio.wait_for(request, BOUND)
-            _at_rest(sessions, session)  # no call was running: nothing to wait for
+            await _cancel(request)
+            if request.done():  # up to anyio 4.16; a later one waits for its thread here
+                _at_rest(sessions, session)  # no call was running: nothing to wait for
             go.set()
             assert await asyncio.to_thread(done.wait, BOUND)
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(request, BOUND)
+            _at_rest(sessions, session)
             # The thread got the lease's service, over now: a call through it is refused.
             (service,) = bound
             with pytest.raises(LeaseEnded):
@@ -615,7 +601,6 @@ def test_a_thread_that_has_not_touched_the_workspace_does_not_hold_it_and_never_
 def test_cancellation_lets_no_second_operation_in_beside_a_running_thread(tmp_path, monkeypatch):
     async def main():
         worker = Worker(monkeypatch)
-        ending = _watch_ending(monkeypatch)
         app, made, _root = _app(tmp_path, monkeypatch)
         async with (
             running(app),
@@ -629,8 +614,7 @@ def test_cancellation_lets_no_second_operation_in_beside_a_running_thread(tmp_pa
             theirs = sessions._find(other.cookies.get(COOKIE))
             first = _status(visitor)
             await worker.wait_reached()
-            first.cancel()
-            await _until(lambda: ending or first.done())
+            await _cancel(first)
 
             same = _status(visitor)  # the same workspace
             elsewhere = _status(other)  # another workspace, but the only slot is taken
