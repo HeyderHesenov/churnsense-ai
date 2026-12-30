@@ -163,6 +163,9 @@ export const REFUSAL: Readonly<Record<string, string>> = {
   not_enrolled: 'This account is not in this experiment version.',
   window_not_ended: 'The account’s outcome window has not ended yet.',
   outcome_known: 'The outcome of this account is already known.',
+  outcome_changed:
+    'This outcome was corrected in the meantime, so nothing was saved. Look at what it says now, then correct it if it is still wrong.',
+  nothing_to_correct: 'The outcome already says this, with this MRR.',
   as_of_before_assignment: 'The analysis date is before the assignments.',
   outcome_not_observed: 'Only a retained or churned outcome can be linked.',
   task_after_window: 'The task was completed after the outcome window ended.',

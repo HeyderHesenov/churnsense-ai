@@ -101,6 +101,7 @@ async def _values(reader) -> dict[str, list]:
     tasks = (await body("/tasks?page_size=100"))["rows"]
     experiments = (await body("/experiments"))["experiments"]
     window = (await body("/outcome-windows"))["windows"][0]
+    outcomes = (await body("/outcomes"))["rows"]
     today = (await body("/status"))["clock"]["today"]
     return {
         "task_id": [row["task"]["task_id"] if "task" in row else row["task_id"] for row in tasks],
@@ -109,6 +110,7 @@ async def _values(reader) -> dict[str, list]:
         if "latest" in experiments[0]
         else [_found(experiments[0], "experiment_id")],
         "version": [1],
+        "outcome_id": [outcomes[0]["outcome_id"]],
         "window_start": [window["window_start"]],
         "window_end": [window["window_end"]],
         "as_of": [today],
@@ -479,6 +481,16 @@ def _bodies(
                         "ending_mrr": "0",
                     }
                 ]
+            },
+        ),
+        "/outcomes/{outcome_id}/corrections": (
+            {"outcome_id": outcome_id},
+            {
+                "request_id": str(uuid4()),
+                "corrections_seen": 0,
+                "status": "retained",
+                "ending_mrr": "7.00",
+                "reason": "The invoice shows it.",
             },
         ),
         "/experiments": ({}, design),

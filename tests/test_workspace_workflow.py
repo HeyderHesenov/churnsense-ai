@@ -429,7 +429,8 @@ def test_a_submitted_outcome_is_a_manual_import_recorded_by_the_server(svc):
     assert recorded.provenance.source_system == "manual_import"
     assert recorded.provenance.recorded == m3.Stamp(by=PRINCIPAL.member_id, at=START)
     stored = svc.outcomes(wf.OutcomeFilters(account_id=account), 1, 25).rows[0]
-    assert stored == recorded
+    name = workflow._name_of(account)
+    assert name and stored == wf.OutcomeRow(**recorded.model_dump(), account_name=name)
     assert (stored.starting_mrr, stored.ending_mrr, stored.currency) == (
         Decimal("1250.50"),
         Decimal("1300.1234"),
@@ -920,7 +921,10 @@ def test_a_completed_task_links_to_a_later_observed_outcome_as_a_temporal_associ
     assert link.interpretation == "observed_temporal_association"
     assert link.relationship == "task_completed_during_window"
     assert link.created.by == PRINCIPAL.member_id
-    assert svc.associations().associations == (link,)
+    name = workflow._name_of(task.account_id)
+    assert name
+    listed = wf.LinkRow(**link.model_dump(), account_name=name)
+    assert svc.associations().associations == (listed,)
     assert "does not show that the task changed the outcome" in svc.associations().note
     error = _refusal(
         lambda: svc.link(

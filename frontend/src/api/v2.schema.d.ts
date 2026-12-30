@@ -803,6 +803,32 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/workflow/outcomes/{outcome_id}/corrections': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Correct Outcome
+     * @description Correct what a recorded outcome says, with the reason; the answer is the outcome as it
+     *     counts now.
+     *
+     *     The first record and every correction before it stay (``GET /outcomes`` gives them all), and
+     *     a measure of an earlier day does not change. When the outcome was corrected since it was
+     *     read, the answer is 409 ``outcome_changed``. Sent again under the same ``request_id``, it is
+     *     written once.
+     */
+    post: operations['correct_outcome_api_v2_workflow_outcomes__outcome_id__corrections_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/workflow/playbooks': {
     parameters: {
       query?: never;
@@ -1661,7 +1687,7 @@ export interface components {
        * Associations
        * @description The newest links, newest first.
        */
-      associations: components['schemas']['TaskOutcomeAssociation'][];
+      associations: components['schemas']['LinkRow'][];
       /** Note */
       note: string;
       /**
@@ -2048,6 +2074,36 @@ export interface components {
       shap_value: number;
       /** Value */
       value: string | number;
+    };
+    /**
+     * CorrectOutcomeRequest
+     * @description What an outcome should have said, and why. The account, the window, the currency and the
+     *     starting MRR are the record's own; no request can move them.
+     */
+    CorrectOutcomeRequest: {
+      /**
+       * Corrections Seen
+       * @description How many corrections of this outcome the person saw. When there are more by now the request is refused, so nobody corrects a value they have not seen.
+       */
+      corrections_seen: number;
+      /**
+       * Ending Mrr
+       * @description MRR on the window's last day: above zero when retained, zero when churned.
+       */
+      ending_mrr: number | string;
+      /** Reason */
+      reason: string;
+      /**
+       * Request Id
+       * Format: uuid
+       * @description Optional: the client's own ID for this one save. Sent again with the same content, after an answer that was lost, it writes nothing new and is answered with the task as it is now. With other content it is refused.
+       */
+      request_id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned';
     };
     /**
      * CountRatio
@@ -3409,6 +3465,67 @@ export interface components {
       relationship: 'task_completed_before_window' | 'task_completed_during_window';
     };
     /**
+     * LinkRow
+     * @description A link in a list, with the account's name as the data has it now: never kept with it.
+     */
+    LinkRow: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Account Name
+       * @description The account's name in the data; null when it has none, or the data has no such account.
+       */
+      account_name: string | null;
+      /**
+       * Association Id
+       * Format: uuid
+       */
+      association_id: string;
+      created: components['schemas']['Stamp'];
+      /**
+       * Interpretation
+       * @constant
+       */
+      interpretation: 'observed_temporal_association';
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+      /**
+       * Outcome Status
+       * @enum {string}
+       */
+      outcome_status: 'retained' | 'churned';
+      playbook: components['schemas']['PlaybookRef'];
+      /**
+       * Relationship
+       * @description When the task was completed (UTC date) relative to the outcome's window.
+       * @enum {string}
+       */
+      relationship: 'task_completed_before_window' | 'task_completed_during_window';
+      /**
+       * Task Completed On
+       * Format: date
+       */
+      task_completed_on: string;
+      /**
+       * Task Id
+       * Format: uuid
+       */
+      task_id: string;
+      /**
+       * Window End
+       * Format: date
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       */
+      window_start: string;
+    };
+    /**
      * LinkTaskOutcomeRequest
      * @description Link a completed task to an observed outcome. The server reads both and checks them.
      */
@@ -3747,6 +3864,53 @@ export interface components {
       unknown: number;
     };
     /**
+     * OutcomeCorrection
+     * @description What a person found out about a recorded outcome: a record of its own, in its order.
+     *
+     *     It says nothing about the account, the window, the currency or the starting MRR: those
+     *     are the outcome's own, and a correction cannot move them.
+     */
+    OutcomeCorrection: {
+      /**
+       * Correction Id
+       * Format: uuid
+       */
+      correction_id: string;
+      /**
+       * Ending Mrr
+       * @description Above zero when retained, exactly zero when churned.
+       */
+      ending_mrr: string;
+      /**
+       * Observed On
+       * Format: date
+       * @description The day the source was read again.
+       */
+      observed_on: string;
+      /**
+       * Outcome Id
+       * Format: uuid
+       * @description The recorded outcome it corrects.
+       */
+      outcome_id: string;
+      provenance: components['schemas']['OutcomeProvenance'];
+      /**
+       * Reason
+       * @description Why the record was corrected, in the person's words. Null when an unknown outcome was found out from its experiment, which asks for none.
+       */
+      reason?: string | null;
+      /**
+       * Sequence
+       * @description 1 for the outcome's first correction, then 2, …
+       */
+      sequence: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned';
+    };
+    /**
      * OutcomeCounts
      * @description Where every starting-cohort account stands as of ``as_of``: none is left out.
      *
@@ -3814,6 +3978,12 @@ export interface components {
     };
     /** OutcomePage */
     OutcomePage: {
+      /**
+       * Corrections
+       * @description Every correction of the rows, each outcome's own in the order they were written: the last one is what its row says.
+       * @default []
+       */
+      corrections: components['schemas']['OutcomeCorrection'][];
       filters: components['schemas']['OutcomeFilters'];
       /**
        * First Records
@@ -3833,7 +4003,7 @@ export interface components {
        * Rows
        * @description Each outcome as it counts today: its last correction, or its first record.
        */
-      rows: components['schemas']['AccountOutcome'][];
+      rows: components['schemas']['OutcomeRow'][];
       /** Total */
       total: number;
     };
@@ -3848,6 +4018,65 @@ export interface components {
        * @enum {string}
        */
       source_system: 'billing_system' | 'crm' | 'manual_import' | 'synthetic_demo';
+    };
+    /**
+     * OutcomeRow
+     * @description An outcome in a list, with the account's name as the data has it now: never kept with it.
+     */
+    OutcomeRow: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Account Name
+       * @description The account's name in the data; null when it has none, or the data has no such account.
+       */
+      account_name: string | null;
+      /** Currency */
+      currency: string;
+      /**
+       * Ending Mrr
+       * @description MRR on window_end. Required: null exactly when the status is unknown.
+       */
+      ending_mrr: string | null;
+      /**
+       * Observed On
+       * Format: date
+       * @description The day the source was read for the state at window_end: on or after it.
+       */
+      observed_on: string;
+      /**
+       * Outcome Id
+       * Format: uuid
+       */
+      outcome_id: string;
+      provenance: components['schemas']['OutcomeProvenance'];
+      /**
+       * Source Reference
+       * @description The record's reference in the source system, if any.
+       */
+      source_reference?: string | null;
+      /**
+       * Starting Mrr
+       * @description MRR on window_start. Zero means the account was not a paying customer then, so it is not in that window's starting cohort.
+       */
+      starting_mrr: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'retained' | 'churned' | 'unknown';
+      /**
+       * Window End
+       * Format: date
+       * @description Last day of the measurement window.
+       */
+      window_end: string;
+      /**
+       * Window Start
+       * Format: date
+       * @description First day of the measurement window: the starting cohort is set here.
+       */
+      window_start: string;
     };
     /**
      * OutcomeSubmission
@@ -8849,6 +9078,104 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OutcomeImportResult'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  correct_outcome_api_v2_workflow_outcomes__outcome_id__corrections_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        outcome_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CorrectOutcomeRequest'];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OutcomeRow'];
         };
       };
       /** @description Bad Request */

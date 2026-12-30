@@ -45,6 +45,7 @@ from churnsense.workspace.outcome_schemas import (
     AccountOutcome,
     KnownStatus,
     Money,
+    OutcomeCorrection,
     OutcomeDate,
     SourceSystem,
     TaskOutcomeAssociation,
@@ -283,8 +284,17 @@ class TaskLinkCandidates(_Model):
     note: str
 
 
+class LinkRow(TaskOutcomeAssociation):
+    """A link in a list, with the account's name as the data has it now: never kept with it."""
+
+    account_name: str | None = Field(
+        description="The account's name in the data; null when it has none, or the data has no "
+        "such account."
+    )
+
+
 class AssociationList(_Model):
-    associations: tuple[TaskOutcomeAssociation, ...] = Field(
+    associations: tuple[LinkRow, ...] = Field(
         max_length=MAX_LINKS_LISTED, description="The newest links, newest first."
     )
     total: int = Field(ge=0, description="How many links there are in all.")
@@ -301,13 +311,22 @@ class OutcomeFilters(_Model):
     window_end: date | None = None
 
 
+class OutcomeRow(AccountOutcome):
+    """An outcome in a list, with the account's name as the data has it now: never kept with it."""
+
+    account_name: str | None = Field(
+        description="The account's name in the data; null when it has none, or the data has no "
+        "such account."
+    )
+
+
 class OutcomePage(_Model):
     total: int = Field(ge=0)
     page: int = Field(ge=1)
     page_size: int = Field(ge=1, le=MAX_PAGE_SIZE)
     pages: int = Field(ge=1)
     filters: OutcomeFilters
-    rows: tuple[AccountOutcome, ...] = Field(
+    rows: tuple[OutcomeRow, ...] = Field(
         max_length=MAX_PAGE_SIZE,
         description="Each outcome as it counts today: its last correction, or its first record.",
     )
@@ -315,6 +334,11 @@ class OutcomePage(_Model):
         default=(),
         max_length=MAX_PAGE_SIZE,
         description="Of the rows that were corrected, the record as it was first written.",
+    )
+    corrections: tuple[OutcomeCorrection, ...] = Field(
+        default=(),
+        description="Every correction of the rows, each outcome's own in the order they were "
+        "written: the last one is what its row says.",
     )
     notes: tuple[str, ...]
 

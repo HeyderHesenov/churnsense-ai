@@ -909,6 +909,15 @@ export const WORKFLOW: Messages = {
     'Tarix demonun sonundan o yana keçə bilməz.',
     'Дата не может выйти за конец демо.',
   ],
+  'This outcome was corrected in the meantime, so nothing was saved. Look at what it says now, then correct it if it is still wrong.':
+    [
+      'Bu nəticə bu arada düzəldilib, ona görə heç nə yazılmadı. İndi nə yazıldığına baxın, yenə də səhvdirsə, düzəldin.',
+      'Этот исход тем временем исправили, поэтому ничего не сохранено. Посмотрите, что записано сейчас, и исправьте, если это всё ещё неверно.',
+    ],
+  'The outcome already says this, with this MRR.': [
+    'Nəticə onsuz da belədir, MRR də eynidir.',
+    'Исход уже такой, и MRR тот же.',
+  ],
   'This demo is on an earlier day now, so the date was not moved. Look at the day and skip ahead again.':
     [
       'Bu demo indi daha əvvəlki gündədir, ona görə tarix dəyişmədi. Günə baxın və vaxtı yenidən irəli çəkin.',

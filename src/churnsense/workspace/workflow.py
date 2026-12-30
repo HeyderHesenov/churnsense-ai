@@ -1470,8 +1470,14 @@ class WorkflowService:
                 page_size=page_size,
                 pages=pages,
                 filters=filters,
-                rows=tuple(m4.corrected(*pair) for pair in found),
+                rows=tuple(self._outcome_row(m4.corrected(*pair)) for pair in found),
                 first_records=tuple(first for first, fix in found if fix is not None),
+                corrections=tuple(
+                    correction
+                    for first, fix in found
+                    if fix is not None
+                    for correction in self._corrections(connection, first.outcome_id)
+                ),
                 notes=(
                     retention_metrics.NOTE_RECORDED,
                     NOTE_MANUAL_OUTCOMES,
@@ -1480,6 +1486,78 @@ class WorkflowService:
             )
 
         return self.store.read(work)
+
+    @staticmethod
+    def _outcome_row(outcome: m4.AccountOutcome) -> wf.OutcomeRow:
+        return wf.OutcomeRow(**outcome.model_dump(), account_name=_name_of(outcome.account_id))
+
+    @staticmethod
+    def _corrections(
+        connection: sqlite3.Connection, outcome_id: UUID
+    ) -> tuple[m4.OutcomeCorrection, ...]:
+        """Every correction of one outcome, in the order they were written."""
+        return tuple(
+            _load(m4.OutcomeCorrection, r["record"])
+            for r in connection.execute(
+                "SELECT record FROM outcome_corrections WHERE outcome_id = ? ORDER BY sequence",
+                (str(outcome_id),),
+            )
+        )
+
+    def correct_outcome(self, outcome_id: UUID, request: m4.CorrectOutcomeRequest) -> wf.OutcomeRow:
+        """Put right what a recorded outcome says, with the reason, as ``manual_import``.
+
+        A further record: the first one and every correction before it stay. It is written
+        today, so a measure of an earlier day is what it was. Any recorded outcome can be
+        corrected, whatever its source, and by the same answers and refusals whether or not
+        its account is in an experiment: neither says so. A request that did not see the last
+        correction is refused; one sent again under its own ID writes nothing.
+        """
+
+        def work(connection: sqlite3.Connection) -> wf.OutcomeRow:
+            outcome = self._outcome(connection, outcome_id)
+            written = self._corrections(connection, outcome_id)
+            seen = next((c for c in written if c.correction_id == request.request_id), None)
+            if seen is not None:
+                if (seen.sequence - 1, seen.status, seen.ending_mrr, seen.reason) != (
+                    request.corrections_seen,
+                    request.status,
+                    request.ending_mrr,
+                    request.reason,
+                ):
+                    raise _reused()
+                return self._outcome_row(outcome)
+            if self._found_by(connection, request.request_id) is not None:
+                raise _reused()
+            if request.corrections_seen != len(written):
+                raise WorkflowError(
+                    409,
+                    "outcome_changed",
+                    "This outcome was corrected since it was read: read it again first.",
+                )
+            if (outcome.status, outcome.ending_mrr) == (request.status, request.ending_mrr):
+                raise WorkflowError(
+                    422, "nothing_to_correct", "The outcome already says this, with this MRR."
+                )
+            now = self._stamp(connection)
+            correction = m4.OutcomeCorrection(
+                correction_id=request.request_id,
+                outcome_id=outcome_id,
+                sequence=len(written) + 1,
+                status=request.status,
+                ending_mrr=request.ending_mrr,
+                observed_on=now.date(),
+                provenance=m4.OutcomeProvenance(
+                    source_system="manual_import",
+                    recorded=m3.Stamp(by=PRINCIPAL.member_id, at=now),
+                ),
+                reason=request.reason,
+            )
+            fixed = m4.corrected(outcome, correction)
+            self._insert_correction(connection, correction)
+            return self._outcome_row(fixed)
+
+        return self._write(work)
 
     def outcome_windows(self) -> wf.OutcomeWindows:
         def work(connection: sqlite3.Connection) -> wf.OutcomeWindows:
@@ -2380,7 +2458,12 @@ class WorkflowService:
         def work(connection: sqlite3.Connection) -> wf.AssociationList:
             total = connection.execute("SELECT COUNT(*) FROM task_outcome_links").fetchone()[0]
             return wf.AssociationList(
-                associations=self._links(connection), total=total, note=m4.ASSOCIATION_NOTE
+                associations=tuple(
+                    wf.LinkRow(**link.model_dump(), account_name=_name_of(link.account_id))
+                    for link in self._links(connection)
+                ),
+                total=total,
+                note=m4.ASSOCIATION_NOTE,
             )
 
         return self.store.read(work)
