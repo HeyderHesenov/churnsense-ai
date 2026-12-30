@@ -21,6 +21,7 @@ import {
   type NotKnownAccount,
 } from '../../workflow/api';
 import { FACT_STATUS_LABEL } from '../../workflow/copy';
+import { useOnce } from '../../workflow/once';
 import { unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Measure.module.css';
@@ -49,6 +50,7 @@ export function NotKnown({
   const [said, setSaid] = useState<{ name: string; status: KnownStatus } | null>(null);
   const list = useNotKnown(trialId, version, open);
   const record = useRecordNotKnown();
+  const once = useOnce();
   /**
    * One ID for each account, however its form is changed or opened again: an account's outcome
    * is recorded here once, so a second try after a lost answer can never be another record.
@@ -88,18 +90,21 @@ export function NotKnown({
   const save = (account: NotKnownAccount, status: KnownStatus, ending: string) => {
     const id = ids.current.get(account.account_id) ?? crypto.randomUUID();
     ids.current.set(account.account_id, id);
-    record.mutate(
-      {
-        trialId,
-        version,
-        body: { request_id: id, account_id: account.account_id, status, ending_mrr: ending },
-      },
-      {
-        onSuccess: () => {
-          setAsked(null);
-          setSaid({ name: nameOf(account), status });
+    once((done) =>
+      record.mutate(
+        {
+          trialId,
+          version,
+          body: { request_id: id, account_id: account.account_id, status, ending_mrr: ending },
         },
-      },
+        {
+          onSettled: done,
+          onSuccess: () => {
+            setAsked(null);
+            setSaid({ name: nameOf(account), status });
+          },
+        },
+      ),
     );
   };
 

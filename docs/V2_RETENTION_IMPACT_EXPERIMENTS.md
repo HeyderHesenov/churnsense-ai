@@ -125,6 +125,8 @@ the day, and who recorded it, when and from where. The first record is never cha
   `POST /outcomes/{outcome_id}/corrections`, with a reason that is always asked for. An
   outcome recorded as unknown can also be completed from the experiment it is in, where no
   reason is asked: nothing said before is taken back. A correction never sets `unknown`.
+  Synthetic records are no exception: a visitor of the demo has no others to try it on, and the
+  first record stays below the correction with its source.
 - **A correction says which ones its writer had seen** (`corrections_seen`). If another was
   recorded meanwhile the answer is `409 outcome_changed` and nothing is written, so the
   second of two tabs looks at the new state first. The same `request_id` again writes

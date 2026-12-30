@@ -222,7 +222,11 @@ function Tile({ label, value, children }: { label: string; value: string; childr
 function Currencies({ window, answer }: { window: FactWindow; answer: RetentionMeasures }) {
   const share = (ratio: CountRatio | AmountRatio): ReactNode =>
     ratio.percent === null ? (
-      <span className={styles.small}>{noValue(window, answer.coverage.as_of)}</span>
+      <span className={styles.small}>
+        {window.window_end > answer.coverage.as_of
+          ? noValue(window, answer.coverage.as_of)
+          : t('No known outcome in this currency.')}
+      </span>
     ) : (
       percent(ratio.percent)
     );
@@ -234,8 +238,13 @@ function Currencies({ window, answer }: { window: FactWindow; answer: RetentionM
     >
       <div role="row" className={styles.columns}>
         <span role="columnheader">{t('Currency')}</span>
-        <span role="columnheader">{t('Customers kept')}</span>
-        {/* On a phone the names of the columns go, and these two stay for their explanation. */}
+        {/* On a phone the names of the columns go, and these three stay for their explanation. */}
+        <span role="columnheader" className={styles.explained}>
+          {t('Customers kept')}
+          <TermTip term={t('Customers kept')} label={t('What is “Customers kept”?')}>
+            {t('Of the customers with a known outcome, the share that stayed, whatever they pay.')}
+          </TermTip>
+        </span>
         <span role="columnheader" className={styles.explained}>
           GRR
           <TermTip term="GRR" label={t('What is GRR?')}>

@@ -456,11 +456,11 @@
   }
 }
 @media (max-width: 760px) {
-  /* The names of the columns go, but for the two that have an explanation. */
+  /* The names of the columns go, but for the three that have an explanation. */
   .currencies > .columns {
     display: flex;
-    justify-content: flex-end;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 16px 20px;
   }
   .currencies > .columns > :not(.explained) {
     position: absolute;

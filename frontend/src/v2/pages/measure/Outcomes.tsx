@@ -4,6 +4,7 @@
  * And beside the outcomes, the tasks that were completed before them.
  */
 import { useEffect, useRef, useState } from 'react';
+import { ApiError } from '../../../api/client';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { InfoNote } from '../../../components/ui/InfoNote';
 import { Pagination } from '../../../components/ui/Pagination';
@@ -22,6 +23,7 @@ import {
   type FactRow,
 } from '../../workflow/api';
 import { FACT_STATUS_LABEL, SOURCE_LABEL, TEMPORAL_LINK } from '../../workflow/copy';
+import { useOnce } from '../../workflow/once';
 import { ServerSentence, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { Correct } from './Correct';
@@ -128,6 +130,11 @@ interface Asked {
   sent?: CorrectionAsked;
 }
 
+/** Refused for what the record says by now: the page shows that before another press. */
+const isOutdated = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.code === 'outcome_changed' || error.code === 'nothing_to_correct');
+
 function Records({
   facts,
   waiting,
@@ -140,6 +147,7 @@ function Records({
   const [asked, setAsked] = useState<Asked | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const correct = useCorrectFact();
+  const once = useOnce();
   /** One ID for one content: sent again after a lost answer, it is never a second correction. */
   const ids = useRef(new Map<string, string>());
   const message = useRef<HTMLParagraphElement>(null);
@@ -178,24 +186,27 @@ function Records({
     row: FactRow,
     content: Omit<CorrectionAsked, 'request_id' | 'corrections_seen'>,
   ) => {
-    if (!asked || correct.isPending) return;
-    // Refused because of a later correction: that one is on the page now, so it is seen.
-    const seen =
-      correct.isError && !unanswered(correct.error) ? correctionsOf(row).length : asked.seen;
+    if (!asked) return;
+    // Refused because of a later correction: that one is on the page now, so it is seen. Any
+    // other refusal (busy, too many requests) said nothing of the record.
+    const seen = isOutdated(correct.error) ? correctionsOf(row).length : asked.seen;
     const key = JSON.stringify([row.outcome_id, seen, content]);
     const id = ids.current.get(key) ?? crypto.randomUUID();
     ids.current.set(key, id);
     const body = { ...content, request_id: id, corrections_seen: seen };
-    setAsked({ row, seen, sent: body });
-    correct.mutate(
-      { factId: row.outcome_id, body },
-      {
-        onSuccess: () => {
-          setAsked(null);
-          setSaid(row.outcome_id);
+    once((done) => {
+      setAsked({ row, seen, sent: body });
+      correct.mutate(
+        { factId: row.outcome_id, body },
+        {
+          onSettled: done,
+          onSuccess: () => {
+            setAsked(null);
+            setSaid(row.outcome_id);
+          },
         },
-      },
-    );
+      );
+    });
   };
 
   const names = ['Account', 'Outcome', 'Starting MRR', 'Ending MRR', 'Window', 'Source'];

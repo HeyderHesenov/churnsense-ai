@@ -54,6 +54,15 @@ export const MEASURE: Messages = {
   ],
   'Customers kept': ['Qalan müştərilər', 'Оставшиеся клиенты'],
   'unknown: {0}': ['naməlum: {0}', 'неизвестно: {0}'],
+  'What is “Customers kept”?': ['«Qalan müştərilər» nədir?', 'Что такое «Оставшиеся клиенты»?'],
+  'Of the customers with a known outcome, the share that stayed, whatever they pay.': [
+    'Nəticəsi məlum olan müştərilərdən qalanların payı, nə qədər ödəmələrindən asılı olmayaraq.',
+    'Доля оставшихся среди клиентов с известным исходом, сколько бы они ни платили.',
+  ],
+  'No known outcome in this currency.': [
+    'Bu valyutada məlum nəticə yoxdur.',
+    'В этой валюте нет известных исходов.',
+  ],
   'What is GRR?': ['GRR nədir?', 'Что такое GRR?'],
   'The starting MRR that was kept. Growth is left out, so it cannot exceed {0}.': [
     'Başlanğıc MRR-in saxlanılan hissəsi. Artım sayılmır, ona görə {0} həddini keçə bilməz.',

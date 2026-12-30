@@ -4,7 +4,7 @@
  * figure is the API's: change the answer and the page says the other one. The API here writes
  * a correction once for each ``request_id`` and refuses one that did not see the last.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import type { Lang } from '../../i18n/lang';
@@ -43,6 +43,12 @@ async function pressTwice(control: HTMLElement) {
   await userEvent.dblClick(control);
   answer();
 }
+/** Two presses before the page is drawn again, as a fast hand's or a broken mouse's are. */
+const pressAtOnce = (control: HTMLElement) =>
+  act(() => {
+    control.click();
+    control.click();
+  });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const tab = (name: string) =>
   screen.findByRole('tab', { name: (all) => all.startsWith(`${name} `) });
@@ -146,7 +152,17 @@ describe('Retention', () => {
     expect(screen.queryByText(/customers with a known outcome stayed/)).toBeNull();
   });
 
-  it('GRR and NRR explain themselves by the keyboard and by touch', async () => {
+  it('a currency without a known outcome says so of itself, not of the window', async () => {
+    await open('', ({ measures }) => {
+      const [eur] = measures.revenue;
+      if (eur) for (const ratio of [eur.logo_retention, eur.grr, eur.nrr]) ratio.percent = null;
+    });
+    const row = within(await table()).getByRole('row', { name: /^EUR/ });
+    expect(within(row).getAllByText('No known outcome in this currency.')).toHaveLength(3);
+    expect(screen.queryByText(/^No matured account in this window/)).toBeNull();
+  });
+
+  it('the three measures explain themselves by the keyboard and by touch', async () => {
     await open();
     await table();
     const grr = button('What is GRR?');
@@ -156,6 +172,8 @@ describe('Retention', () => {
     await userEvent.keyboard('{Escape}');
     await userEvent.click(button('What is NRR?'));
     expect(await screen.findByText(/so it can exceed 100%\./)).toBeVisible();
+    await userEvent.click(button('What is “Customers kept”?'));
+    expect(await screen.findByText(/^Of the customers with a known outcome/)).toBeVisible();
   });
 
   it('offers a choice only between windows, and asks for the one chosen', async () => {
@@ -471,6 +489,49 @@ describe('a recorded outcome', () => {
     await pressTwice(form().getByRole('button', { name: 'Save the correction' }));
     await waitFor(() => expect(lines()).toHaveLength(2));
     expect(got).toHaveLength(1);
+  });
+
+  it('two presses at once send one request', async () => {
+    const { got } = await start();
+    await correct();
+    await say('Twice.');
+    pressAtOnce(form().getByRole('button', { name: 'Save the correction' }));
+    await waitFor(() => expect(lines()).toHaveLength(2));
+    expect(got).toHaveLength(1);
+  });
+
+  it('refused as busy after another tab’s correction, it still has to be told of that one', async () => {
+    const { data, got, write } = await start();
+    const id = data.facts.rows[0]?.outcome_id ?? '';
+    await correct();
+    await say('Mine.');
+    write(id, {
+      request_id: 'other',
+      corrections_seen: 0,
+      status: 'churned',
+      ending_mrr: '0',
+      reason: 'Theirs.',
+    });
+    server.use(
+      http.post(
+        `${W}/outcomes/:id/corrections`,
+        () =>
+          HttpResponse.json(
+            { error: 'too_many_in_flight', detail: 'Refused by a test.', problems: [] },
+            { status: 429 },
+          ),
+        { once: true },
+      ),
+    );
+    await save();
+    expect(await form().findByRole('alert')).toHaveTextContent(/^Too many requests/);
+    await waitFor(() => expect(lines()).toHaveLength(2)); // the other tab's is on the page
+    await save();
+    await waitFor(() =>
+      expect(form().getByRole('alert')).toHaveTextContent(/was corrected in the meantime/),
+    );
+    expect(got.map((body) => body.corrections_seen)).toEqual([0]);
+    expect(lines()).toHaveLength(2);
   });
 
   it('a lost answer that was written is told as saved', async () => {
