@@ -60,11 +60,16 @@ const SAID = {
 for (const lang of ['az', 'ru'] as const) {
   test(`Measure and Data Hub say the words of their release in ${lang}`, async ({ page }) => {
     await rememberLanguage(page, lang);
-    await page.goto('/v2/measure');
-    await settled(page);
-    await expect(main(page).getByText(SAID[lang].enrollment, { exact: true })).toBeVisible();
-    await expect(main(page).getByText(SAID[lang].links, { exact: true })).toBeVisible();
-    expect(found(OPEN ? BEFORE : AFTER, await main(page).innerText())).toEqual([]);
+    // One page while the release is closed, and a part of its own for each when it is open.
+    for (const [tab, words] of [
+      ['experiments', SAID[lang].enrollment],
+      ['outcomes', SAID[lang].links],
+    ] as const) {
+      await page.goto(`/v2/measure?tab=${tab}`);
+      await settled(page);
+      await expect(main(page).getByText(words, { exact: true })).toBeVisible();
+      expect(found(OPEN ? BEFORE : AFTER, await main(page).innerText())).toEqual([]);
+    }
     await page.goto('/v2/data-hub');
     await settled(page);
     await expect(page.getByLabel(SAID[lang].file, { exact: true })).toBeAttached();

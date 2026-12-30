@@ -699,7 +699,7 @@ export const WORKFLOW: Messages = {
     'Demo hesab üçün əl ilə idxal kimi saxlanılır',
     'Сохраняется как ручной импорт для демо-аккаунта',
   ],
-  'Account ID': ['Hesab ID', 'ID аккаунта'],
+  'Account ID': [V25_WORDS ? 'Hesab ID-si' : 'Hesab ID', 'ID аккаунта'],
   'Window starts': ['Pəncərə başlayır', 'Начало окна'],
   'Window ends (observed on)': ['Pəncərə bitir (müşahidə tarixi)', 'Конец окна (дата наблюдения)'],
   Outcome: ['Nəticə', 'Исход'],
@@ -908,6 +908,15 @@ export const WORKFLOW: Messages = {
   'The date cannot move past the end of the demo.': [
     'Tarix demonun sonundan o yana keçə bilməz.',
     'Дата не может выйти за конец демо.',
+  ],
+  'This outcome was corrected in the meantime, so nothing was saved. Look at what it says now, then correct it if it is still wrong.':
+    [
+      'Bu nəticə bu arada düzəldilib, ona görə heç nə yazılmadı. İndi nə yazıldığına baxın, yenə də səhvdirsə, düzəldin.',
+      'Этот исход тем временем исправили, поэтому ничего не сохранено. Посмотрите, что записано сейчас, и исправьте, если это всё ещё неверно.',
+    ],
+  'The outcome already says this, with this MRR.': [
+    'Nəticə onsuz da belədir, MRR də eynidir.',
+    'Исход уже такой, и MRR тот же.',
   ],
   'This demo is on an earlier day now, so the date was not moved. Look at the day and skip ahead again.':
     [

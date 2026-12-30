@@ -938,6 +938,35 @@ def test_the_unknown_outcomes_of_the_pilot_are_recorded_over_http(client):
     )
 
 
+def test_a_recorded_outcome_is_corrected_over_http(client):
+    """The answer is the outcome as it counts now; the list has every record of it, and names."""
+    row = client.get(f"{PREFIX}/outcomes").json()["rows"][0]
+    assert row["account_name"]
+    address = f"{PREFIX}/outcomes/{row['outcome_id']}/corrections"
+    turned = "churned" if row["status"] == "retained" else "retained"
+    body = {
+        "request_id": str(uuid.uuid4()),
+        "corrections_seen": 0,
+        "status": turned,
+        "ending_mrr": "0" if turned == "churned" else "12.50",
+        "reason": "The invoice shows otherwise.",
+    }
+    first, again = (client.post(address, json=body) for _ in "12")
+    assert (first.status_code, again.status_code) == (201, 201) and first.json() == again.json()
+    assert (first.json()["status"], first.json()["account_name"]) == (turned, row["account_name"])
+    page = client.get(f"{PREFIX}/outcomes").json()
+    assert page["first_records"] == [{k: v for k, v in row.items() if k != "account_name"}]
+    assert [(c["sequence"], c["reason"]) for c in page["corrections"]] == [(1, body["reason"])]
+    other = {**body, "request_id": str(uuid.uuid4())}
+    late = client.post(address, json=other)
+    assert (late.status_code, late.json()["error"]) == (409, "outcome_changed")
+    same = client.post(address, json={**other, "corrections_seen": 1})
+    assert (same.status_code, same.json()["error"]) == (422, "nothing_to_correct")
+    for extra in ({"account_id": "x"}, {"provenance": {}}, {"starting_mrr": "1"}, {"reason": ""}):
+        assert client.post(address, json={**other, **extra}).status_code == 422, extra
+    assert client.get(address).status_code == 405
+
+
 def test_the_smallest_difference_is_asked_with_a_whole_design_only(client):
     design = {"enrollment_start": "2026-10-31", "outcome_window_days": 30, "control_percent": 50}
     answer = client.get(f"{PREFIX}/smallest-difference", params=design).json()

@@ -9,8 +9,6 @@
  */
 import { useState, type ReactNode } from 'react';
 import { param, useParams } from '../../app/params';
-import { releaseOpen } from '../../app/releases';
-import { Link } from '../../app/router';
 import { Header } from '../../components/shell/Header';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Field';
@@ -22,7 +20,6 @@ import { EmptyState, Skeleton } from '../../components/ui/States';
 import { Card, CardHeader, StatTile } from '../../components/ui/Surface';
 import { SECTION } from '../copy';
 import { COPY } from '../profile';
-import { PUBLIC_PARTS } from '../public/parts';
 import { amount, count, shortDate } from '../format';
 import styles from '../V2.module.css';
 import {
@@ -44,7 +41,6 @@ import {
   type CountRatio,
   type EligiblePage,
   type FactSubmission,
-  type RecordedFact,
   type TrialAnalysis,
   type TrialDesign,
   type TrialVersion,
@@ -60,7 +56,6 @@ import {
   STALE_EVIDENCE,
   TEMPORAL_LINK,
 } from '../workflow/copy';
-import { DemoDay } from '../workflow/DemoDay';
 import { t } from '../workflow/messages';
 import {
   addDays,
@@ -75,13 +70,7 @@ import {
   WorkflowRefusal,
   WorkspaceBar,
 } from '../workflow/parts';
-import { taskAddress } from '../workflow/taskAddress';
 import f from '../workflow/Workflow.module.css';
-import { t as tm } from './measure/messages';
-import m from './measure/Measure.module.css';
-import { NotKnown } from './measure/NotKnown';
-import { notKnownIn, RangeNotes, RangesMeet, rateOf } from './measure/Range';
-import { SmallestDifference } from './measure/SmallestDifference';
 
 const MEASURE_PARAMS = {
   window: param.text({ pattern: /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/, maxLength: 21 }),
@@ -101,7 +90,6 @@ export default function MeasurePage() {
             'What was observed after the fact: retention by window and currency, experiments described by assigned arm, and outcomes recorded by hand. Nothing here says why an account stayed or left.',
           )}
         </PageHeader>
-        {PUBLIC_PARTS?.OpeningNotice && <PUBLIC_PARTS.OpeningNotice />}
         <WithWorkflow>{(status) => <Body status={status} />}</WithWorkflow>
       </Page>
     </>
@@ -113,10 +101,10 @@ function Body({ status }: { status: WorkflowStatus }) {
   const today = status.clock.today;
   return (
     <div className={`${styles.stack} ${f.fitControls}`}>
-      {!releaseOpen(1) && <WorkspaceBar status={status} />}
+      <WorkspaceBar status={status} />
       <ExpiredWorkspace status={status} />
       <SyntheticFactsBanner />
-      {!releaseOpen(1) && <LocalNote />}
+      <LocalNote />
       <Measures today={today} chosen={state.window} onWindow={(window) => set({ window })} />
       <Trials
         today={today}
@@ -128,7 +116,6 @@ function Body({ status }: { status: WorkflowStatus }) {
       <RecordFact today={today} />
       <Facts page={state.page} onPage={(page) => set({ page })} />
       <LinksCard />
-      {releaseOpen(1) && <DemoDay status={status} />}
     </div>
   );
 }
@@ -501,21 +488,13 @@ function Trial({
         <Enrollment version={version} today={today} />
       ) : (
         <p className={styles.muted}>
-          {releaseOpen(1)
-            ? tm('Read only. A newer version was declared, so this one changes no more.')
-            : t(
-                'Only the newest version enrolls accounts. This one is kept exactly as it was declared, with its assignments and outcomes.',
-              )}
+          {t(
+            'Only the newest version enrolls accounts. This one is kept exactly as it was declared, with its assignments and outcomes.',
+          )}
         </p>
       )}
       {version.assigned > 0 && (
-        <Analysis
-          key={d.version}
-          trialId={d.experiment_id}
-          version={d.version}
-          asOf={today}
-          active={active}
-        />
+        <Analysis key={d.version} trialId={d.experiment_id} version={d.version} asOf={today} />
       )}
       {active && (
         <NewTrial
@@ -759,24 +738,10 @@ function ittRate(arm: ArmSummary): ReactNode {
   );
 }
 
-function Analysis({
-  trialId,
-  version,
-  asOf,
-  active,
-}: {
-  trialId: string;
-  version: number;
-  asOf: string;
-  /** The newest version: an older one is only read. */
-  active: boolean;
-}) {
+function Analysis({ trialId, version, asOf }: { trialId: string; version: number; asOf: string }) {
   const analysis = useTrialAnalysis(trialId, version, asOf);
-  const ranges = releaseOpen(1);
   if (analysis.isPending) return <Skeleton label={t('Loading the analysis…')} rows={2} />;
-  // Read again after an answer below was lost, it may fail too: what is being written stays.
-  if (analysis.isError && !(ranges && analysis.data))
-    return <WorkflowRefusal error={analysis.error} />;
+  if (analysis.isError) return <WorkflowRefusal error={analysis.error} />;
   const a = analysis.data;
   const arms: readonly ArmSummary[] = [a.control, a.treatment];
   const diff = a.itt_retention_rate_difference;
@@ -786,8 +751,6 @@ function Analysis({
       <p className={styles.legend}>
         {t('Version {0}: intention-to-treat description as of {1}', version, shortDate(a.as_of))}
       </p>
-      {analysis.isError && <WorkflowRefusal error={analysis.error} />}
-      {ranges && <RangesMeet analysis={a} />}
       <div className={styles.tableWrap}>
         <table className={`${styles.table} ${f.rowCards}`}>
           <caption className="sr">{t('Assigned accounts by arm')}</caption>
@@ -836,19 +799,13 @@ function Analysis({
                   </td>
                 ))}
                 <td className={f.cardWide} data-label={t('ITT retention')}>
-                  {ranges && rateOf(arm) !== null ? (
-                    <span className={m.rate}>{rateOf(arm)}</span>
-                  ) : (
-                    ittRate(arm)
-                  )}
+                  {ittRate(arm)}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {ranges && <RangeNotes analysis={a} />}
-      {ranges && active && <NotKnown trialId={trialId} version={version} due={notKnownIn(a)} />}
       <dl className={styles.facts}>
         <div>
           <dt>{t('ITT difference, treatment minus control')}</dt>
@@ -926,17 +883,13 @@ function NewTrial({
   const [end, setEnd] = useState(addDays(today, 6));
   const [days, setDays] = useState(String(was?.outcome_window_days ?? 30));
   const [control, setControl] = useState<ControlShare>(shareOf(base));
-  const [shown, setShown] = useState(false);
   const describe = (arm: 'control' | 'treatment', fallback: string) =>
     was?.arms.find((a) => a.arm === arm)?.description ?? t(fallback);
   return (
-    <details className={f.option} onToggle={(event) => setShown(event.currentTarget.open)}>
+    <details className={f.option}>
       <summary className={styles.strong}>
         {was ? t('Revise as version {0}', was.version + 1) : t('Declare a new experiment')}
       </summary>
-      {releaseOpen(1) && shown && (
-        <SmallestDifference start={start} days={days} control={control} />
-      )}
       <form
         className={f.form}
         onSubmit={(event) => {
@@ -1168,7 +1121,6 @@ function Facts({ page, onPage }: { page: number; onPage: (page: number) => void 
           </thead>
           <tbody>
             {facts.data.rows.map((r) => (
-              // The outcome as it counts, with the record it corrects beside it.
               <tr key={r.outcome_id}>
                 <th scope="row" translate="no" className={f.cardLead}>
                   {r.account_id}
@@ -1176,15 +1128,7 @@ function Facts({ page, onPage }: { page: number; onPage: (page: number) => void 
                 <td className={f.cardWide} data-label={t('Window')}>
                   {t('{0} to {1}', shortDate(r.window_start), shortDate(r.window_end))}
                 </td>
-                <td className={f.cardAside}>
-                  {t(FACT_STATUS_LABEL[r.status])}
-                  {releaseOpen(1) && (
-                    <FirstRecord
-                      now={r}
-                      first={facts.data.first_records.find((o) => o.outcome_id === r.outcome_id)}
-                    />
-                  )}
-                </td>
+                <td className={f.cardAside}>{t(FACT_STATUS_LABEL[r.status])}</td>
                 <td className={`${styles.num} ${f.cardWide}`} data-label={t('Starting MRR')}>
                   {amount(r.starting_mrr, r.currency)}
                 </td>
@@ -1208,19 +1152,6 @@ function Facts({ page, onPage }: { page: number; onPage: (page: number) => void 
         />
       </div>
     </Card>
-  );
-}
-
-/** What was recorded first about an outcome that was corrected since, and both days. */
-function FirstRecord({ now, first }: { now: RecordedFact; first: RecordedFact | undefined }) {
-  if (!first) return null;
-  const day = (o: RecordedFact) => shortDate(o.provenance.recorded.at.slice(0, 10));
-  return (
-    <span className={m.first}>
-      {tm('First record: {0}, {1}', t(FACT_STATUS_LABEL[first.status]).toLowerCase(), day(first))}
-      <br />
-      {tm('Correction: {0}', day(now))}
-    </span>
   );
 }
 
@@ -1255,14 +1186,8 @@ function LinksCard() {
           <ul aria-label={t('Task-outcome links')} className={styles.list}>
             {links.data.associations.map((a) => (
               <li key={a.association_id}>
-                {releaseOpen(1) ? (
-                  <Link className={f.inlineLink} to={taskAddress(a.task_id)}>
-                    <span translate="no">{a.account_id}</span>
-                  </Link>
-                ) : (
-                  <span translate="no">{a.account_id}</span>
-                )}{' '}
-                · <ServerSentence text={a.playbook.title} />{' '}
+                <span translate="no">{a.account_id}</span> ·{' '}
+                <ServerSentence text={a.playbook.title} />{' '}
                 {t(
                   'completed {0}; {1} in the window {2} to {3}',
                   shortDate(a.task_completed_on),

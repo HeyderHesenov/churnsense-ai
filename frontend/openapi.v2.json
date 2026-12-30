@@ -1209,7 +1209,7 @@
           "associations": {
             "description": "The newest links, newest first.",
             "items": {
-              "$ref": "#/components/schemas/TaskOutcomeAssociation"
+              "$ref": "#/components/schemas/LinkRow"
             },
             "maxItems": 200,
             "title": "Associations",
@@ -2247,6 +2247,60 @@
         "title": "Contribution",
         "type": "object"
       },
+      "CorrectOutcomeRequest": {
+        "additionalProperties": false,
+        "description": "What an outcome should have said, and why. The account, the window, the currency and the\nstarting MRR are the record's own; no request can move them.",
+        "properties": {
+          "corrections_seen": {
+            "description": "How many corrections of this outcome the person saw. When there are more by now the request is refused, so nobody corrects a value they have not seen.",
+            "minimum": 0.0,
+            "title": "Corrections Seen",
+            "type": "integer"
+          },
+          "ending_mrr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "MRR on the window's last day: above zero when retained, zero when churned.",
+            "title": "Ending Mrr"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]+$",
+            "title": "Reason",
+            "type": "string"
+          },
+          "request_id": {
+            "description": "Optional: the client's own ID for this one save. Sent again with the same content, after an answer that was lost, it writes nothing new and is answered with the task as it is now. With other content it is refused.",
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "retained",
+              "churned"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "corrections_seen",
+          "status",
+          "ending_mrr",
+          "reason"
+        ],
+        "title": "CorrectOutcomeRequest",
+        "type": "object"
+      },
       "CountRatio": {
         "additionalProperties": false,
         "description": "A share of accounts. ``percent`` is null, with a reason, when there is no denominator.",
@@ -2456,6 +2510,10 @@
             "$ref": "#/components/schemas/AmountRatio",
             "description": "Sum of min(starting, ending) MRR / starting MRR, over observed accounts."
           },
+          "logo_retention": {
+            "$ref": "#/components/schemas/CountRatio",
+            "description": "Retained accounts / (retained + churned) accounts of this currency."
+          },
           "matured_starting_mrr": {
             "description": "Starting MRR of the matured accounts.",
             "title": "Matured Starting Mrr",
@@ -2478,6 +2536,7 @@
         "required": [
           "currency",
           "counts",
+          "logo_retention",
           "matured_starting_mrr",
           "unknown_starting_mrr",
           "grr",
@@ -5282,6 +5341,106 @@
         "title": "LinkCandidate",
         "type": "object"
       },
+      "LinkRow": {
+        "additionalProperties": false,
+        "description": "A link in a list, with the account's name as the data has it now: never kept with it.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's name in the data; null when it has none, or the data has no such account.",
+            "title": "Account Name"
+          },
+          "association_id": {
+            "format": "uuid",
+            "title": "Association Id",
+            "type": "string"
+          },
+          "created": {
+            "$ref": "#/components/schemas/Stamp"
+          },
+          "interpretation": {
+            "const": "observed_temporal_association",
+            "title": "Interpretation",
+            "type": "string"
+          },
+          "outcome_id": {
+            "format": "uuid",
+            "title": "Outcome Id",
+            "type": "string"
+          },
+          "outcome_status": {
+            "enum": [
+              "retained",
+              "churned"
+            ],
+            "title": "Outcome Status",
+            "type": "string"
+          },
+          "playbook": {
+            "$ref": "#/components/schemas/PlaybookRef"
+          },
+          "relationship": {
+            "description": "When the task was completed (UTC date) relative to the outcome's window.",
+            "enum": [
+              "task_completed_before_window",
+              "task_completed_during_window"
+            ],
+            "title": "Relationship",
+            "type": "string"
+          },
+          "task_completed_on": {
+            "format": "date",
+            "title": "Task Completed On",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "association_id",
+          "task_id",
+          "outcome_id",
+          "account_id",
+          "playbook",
+          "relationship",
+          "interpretation",
+          "task_completed_on",
+          "window_start",
+          "window_end",
+          "outcome_status",
+          "created",
+          "account_name"
+        ],
+        "title": "LinkRow",
+        "type": "object"
+      },
       "LinkTaskOutcomeRequest": {
         "additionalProperties": false,
         "description": "Link a completed task to an observed outcome. The server reads both and checks them.",
@@ -6111,6 +6270,77 @@
         "title": "ObservedOutcomeDiagnostic",
         "type": "object"
       },
+      "OutcomeCorrection": {
+        "additionalProperties": false,
+        "description": "What a person found out about a recorded outcome: a record of its own, in its order.\n\nIt says nothing about the account, the window, the currency or the starting MRR: those\nare the outcome's own, and a correction cannot move them.",
+        "properties": {
+          "correction_id": {
+            "format": "uuid",
+            "title": "Correction Id",
+            "type": "string"
+          },
+          "ending_mrr": {
+            "description": "Above zero when retained, exactly zero when churned.",
+            "title": "Ending Mrr",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "The day the source was read again.",
+            "format": "date",
+            "title": "Observed On",
+            "type": "string"
+          },
+          "outcome_id": {
+            "description": "The recorded outcome it corrects.",
+            "format": "uuid",
+            "title": "Outcome Id",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/OutcomeProvenance"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the record was corrected, in the person's words. Null when an unknown outcome was found out from its experiment, which asks for none.",
+            "title": "Reason"
+          },
+          "sequence": {
+            "description": "1 for the outcome's first correction, then 2, \u2026",
+            "minimum": 1.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "retained",
+              "churned"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correction_id",
+          "outcome_id",
+          "sequence",
+          "status",
+          "ending_mrr",
+          "observed_on",
+          "provenance"
+        ],
+        "title": "OutcomeCorrection",
+        "type": "object"
+      },
       "OutcomeCounts": {
         "additionalProperties": false,
         "description": "Where every starting-cohort account stands as of ``as_of``: none is left out.\n\n``eligible = immature + not_yet_observed + matured``;\n``matured = retained + churned + unknown``; ``observed = retained + churned``.",
@@ -6281,6 +6511,15 @@
       "OutcomePage": {
         "additionalProperties": false,
         "properties": {
+          "corrections": {
+            "default": [],
+            "description": "Every correction of the rows, each outcome's own in the order they were written: the last one is what its row says.",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeCorrection"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
           "filters": {
             "$ref": "#/components/schemas/OutcomeFilters"
           },
@@ -6320,7 +6559,7 @@
           "rows": {
             "description": "Each outcome as it counts today: its last correction, or its first record.",
             "items": {
-              "$ref": "#/components/schemas/AccountOutcome"
+              "$ref": "#/components/schemas/OutcomeRow"
             },
             "maxItems": 100,
             "title": "Rows",
@@ -6367,6 +6606,118 @@
           "recorded"
         ],
         "title": "OutcomeProvenance",
+        "type": "object"
+      },
+      "OutcomeRow": {
+        "additionalProperties": false,
+        "description": "An outcome in a list, with the account's name as the data has it now: never kept with it.",
+        "properties": {
+          "account_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's name in the data; null when it has none, or the data has no such account.",
+            "title": "Account Name"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "ending_mrr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MRR on window_end. Required: null exactly when the status is unknown.",
+            "title": "Ending Mrr"
+          },
+          "observed_on": {
+            "description": "The day the source was read for the state at window_end: on or after it.",
+            "format": "date",
+            "title": "Observed On",
+            "type": "string"
+          },
+          "outcome_id": {
+            "format": "uuid",
+            "title": "Outcome Id",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/OutcomeProvenance"
+          },
+          "source_reference": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x20\\x7f](?:[^\\x00-\\x1f\\x7f]*[^\\x00-\\x20\\x7f])?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The record's reference in the source system, if any.",
+            "title": "Source Reference"
+          },
+          "starting_mrr": {
+            "description": "MRR on window_start. Zero means the account was not a paying customer then, so it is not in that window's starting cohort.",
+            "title": "Starting Mrr",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "retained",
+              "churned",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "window_end": {
+            "description": "Last day of the measurement window.",
+            "format": "date",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "description": "First day of the measurement window: the starting cohort is set here.",
+            "format": "date",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "window_start",
+          "window_end",
+          "observed_on",
+          "status",
+          "currency",
+          "starting_mrr",
+          "ending_mrr",
+          "outcome_id",
+          "provenance",
+          "account_name"
+        ],
+        "title": "OutcomeRow",
         "type": "object"
       },
       "OutcomeSubmission": {
@@ -15874,6 +16225,130 @@
           }
         },
         "summary": "Record Outcomes",
+        "tags": [
+          "v2 workflow preview"
+        ]
+      }
+    },
+    "/api/v2/workflow/outcomes/{outcome_id}/corrections": {
+      "post": {
+        "description": "Correct what a recorded outcome says, with the reason; the answer is the outcome as it\ncounts now.\n\nThe first record and every correction before it stay (``GET /outcomes`` gives them all), and\na measure of an earlier day does not change. When the outcome was corrected since it was\nread, the answer is 409 ``outcome_changed``. Sent again under the same ``request_id``, it is\nwritten once.",
+        "operationId": "correct_outcome_api_v2_workflow_outcomes__outcome_id__corrections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "outcome_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Outcome Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectOutcomeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutcomeRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Correct Outcome",
         "tags": [
           "v2 workflow preview"
         ]

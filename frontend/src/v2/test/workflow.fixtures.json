@@ -1767,6 +1767,12 @@
             "unavailable_reason": null
           }
         },
+        "logo_retention": {
+          "numerator": 76,
+          "denominator": 84,
+          "percent": "90.4",
+          "unavailable_reason": null
+        },
         "matured_starting_mrr": "893016.57",
         "unknown_starting_mrr": "34104.37",
         "grr": {
@@ -1809,6 +1815,12 @@
             "unavailable_reason": null
           }
         },
+        "logo_retention": {
+          "numerator": 36,
+          "denominator": 39,
+          "percent": "92.3",
+          "unavailable_reason": null
+        },
         "matured_starting_mrr": "336599.21",
         "unknown_starting_mrr": "52480.40",
         "grr": {
@@ -1850,6 +1862,12 @@
             "percent": "94.6",
             "unavailable_reason": null
           }
+        },
+        "logo_retention": {
+          "numerator": 253,
+          "denominator": 282,
+          "percent": "89.7",
+          "unavailable_reason": null
         },
         "matured_starting_mrr": "2234198.59",
         "unknown_starting_mrr": "114878.80",
@@ -2179,7 +2197,8 @@
             "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
             "at": "2026-10-31T09:15:00Z"
           }
-        }
+        },
+        "account_name": "Synthetic Maple Analytics #1"
       },
       {
         "account_id": "DEMO-ACC-000002",
@@ -2198,7 +2217,8 @@
             "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
             "at": "2026-10-31T09:15:00Z"
           }
-        }
+        },
+        "account_name": "Synthetic Cedar Systems #2"
       },
       {
         "account_id": "DEMO-ACC-000003",
@@ -2217,10 +2237,12 @@
             "by": "02cd4a78-8262-532c-a20a-c0ea6eca30ac",
             "at": "2026-10-31T09:15:00Z"
           }
-        }
+        },
+        "account_name": "Synthetic Cedar Works #3"
       }
     ],
     "first_records": [],
+    "corrections": [],
     "notes": [
       "Every outcome is a recorded fact from the source named in its provenance. No outcome is inferred from a status, a risk signal or a task.",
       "Outcomes submitted in this preview are recorded as manual imports, with the server as their recorder; synthetic demo outcomes are recorded as synthetic_demo.",

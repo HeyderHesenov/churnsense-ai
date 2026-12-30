@@ -33,6 +33,7 @@ afterEach(() => {
 
 const WORKFLOW = './workflow/messages.ts WORKFLOW';
 const DATAHUB = './pages/dataHub/messages.ts DATAHUB';
+const MEASURE = './pages/measure/messages.ts MEASURE';
 const WORKBENCH = './pages/workbench/messages.ts WORKBENCH';
 const BATCH = '../pages/batch/messages.ts BATCH';
 const PATTERNS = '../pages/patterns/messages.ts PATTERNS';
@@ -70,6 +71,7 @@ const TERMS: [dictionary: string, source: string, before: string[], after: strin
     ['Tapşırıqlar və nəticələr, zamanda', 'Задачи и исходы во времени'],
     ['Tapşırıqlar və nəticələr, zaman ardıcıllığı ilə', 'Задачи и исходы во времени'],
   ],
+  [WORKFLOW, 'Account ID', ['Hesab ID', 'ID аккаунта'], ['Hesab ID-si', 'ID аккаунта']],
   [DATAHUB, 'Industry', ['Sahə (sənaye)', 'Отрасль'], ['Sahə', 'Отрасль']],
   [WORKBENCH, '{0} of {1}', ['{1} içindən {0}', '{0} из {1}'], ['{0} / {1}', '{0} из {1}']],
   [OVERVIEW, '{0} of {1}', ['{1} nəfərdən {0}', '{0} из {1}'], ['{0} / {1}', '{0} из {1}']],
@@ -95,7 +97,9 @@ describe('the words of V2.5', () => {
   it('are nowhere while release 1 is closed', async () => {
     for (const closed of ['', '2']) {
       const all = await dictionaries(closed);
-      const text = JSON.stringify(Object.values(all).map((dict) => Object.values(dict)));
+      // The page Measure of the open release reads this one, and no page of the closed.
+      const read = Object.entries(all).filter(([name]) => name !== MEASURE);
+      const text = JSON.stringify(read.map(([, dict]) => Object.values(dict)));
       expect(found(AFTER, text)).toEqual([]);
       expect(found(BEFORE, text)).toEqual(BEFORE.map(String));
       for (const [dict, source, before] of TERMS)

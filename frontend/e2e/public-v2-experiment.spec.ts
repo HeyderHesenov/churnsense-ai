@@ -24,13 +24,15 @@ import { ask, count, recordApi, W, type Schemas } from './publicV2';
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
 
-const trials = (page: Page) => page.getByRole('region', { name: 'Experiments' });
+const trials = (page: Page) => page.getByRole('region', { name: 'Your experiments' });
 const rate = (page: Page, arm: string) =>
   trials(page)
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader', { name: arm }) })
-    .locator('td')
-    .last();
+    .getByRole('cell')
+    .last()
+    // Its column's name stands in the cell too, for a phone.
+    .locator(':scope > :last-child');
 const opener = (page: Page) => page.getByRole('button', { name: 'Record the unknown outcomes' });
 const list = (page: Page) => page.getByRole('list', { name: 'Accounts without a known outcome' });
 const version = async (page: Page) => {
@@ -42,7 +44,7 @@ const analysis = async (page: Page) =>
   ask<Schemas['ExperimentAnalysis']>(page, `${await version(page)}/analysis?as_of=2026-10-31`);
 const NO_OVERLAP = /The two ranges do not overlap: the 5 accounts without a known outcome cannot/;
 
-async function visit(page: Page, address = '/v2/measure'): Promise<void> {
+async function visit(page: Page, address = '/v2/measure?tab=experiments'): Promise<void> {
   await page.goto(address);
   await settled(page);
   await expect(rate(page, 'Control')).toBeVisible();
@@ -57,6 +59,15 @@ async function record(page: Page, account: string, mrr: string | null): Promise<
   await expect(row).toHaveCount(0);
 }
 
+/** The arms' figures, which stand only while the list is closed: closed, read, opened again. */
+async function rates(page: Page, control: string, treatment: string): Promise<void> {
+  for (const arm of ['Control', 'Treatment']) await expect(rate(page, arm)).toHaveText('hidden');
+  await press(page.getByRole('button', { name: 'Close the list' }));
+  await expect(rate(page, 'Control')).toHaveText(control);
+  await expect(rate(page, 'Treatment')).toHaveText(treatment);
+  await press(opener(page));
+}
+
 test('the pilot narrows, account by account, to one rate for each arm', async ({ page }) => {
   await visit(page);
   await expect(rate(page, 'Control')).toHaveText('73.6% to 78.9%');
@@ -66,16 +77,17 @@ test('the pilot narrows, account by account, to one rate for each arm', async ({
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
 
   await record(page, 'DEMO-ACC-000011', '4615.21');
-  await expect(rate(page, 'Control')).toHaveText('76.3% to 78.9%');
-  await expect(rate(page, 'Treatment')).toHaveText('88.0% to 95.2%');
   await expect(page.getByText(/^Recorded for .*#11: retained\./)).toBeFocused();
+  await rates(page, '76.3% to 78.9%', '88.0% to 95.2%');
   await record(page, 'DEMO-ACC-000012', '200');
-  await expect(rate(page, 'Treatment')).toHaveText('90.4% to 95.2%');
+  await rates(page, '76.3% to 78.9%', '90.4% to 95.2%');
   await record(page, 'DEMO-ACC-000070', null);
-  await expect(rate(page, 'Treatment')).toHaveText('90.4% to 92.8%');
+  await rates(page, '76.3% to 78.9%', '90.4% to 92.8%');
   await record(page, 'DEMO-ACC-000090', null);
-  await expect(rate(page, 'Control')).toHaveText('76.3%');
+  // Nothing is unknown in one arm now: every account still listed is of the other.
+  await rates(page, '76.3%', '90.4% to 92.8%');
   await record(page, 'DEMO-ACC-000092', null);
+  await expect(rate(page, 'Control')).toHaveText('76.3%');
   await expect(rate(page, 'Treatment')).toHaveText('90.4%');
   await expect(trials(page).getByText(/two ranges/)).toHaveCount(0);
   await expect(page.getByText('No account without a known outcome is left.')).toBeVisible();
@@ -92,17 +104,24 @@ test('the pilot narrows, account by account, to one rate for each arm', async ({
     `${W}/retention-metrics?window_start=2026-10-01&window_end=2026-10-31&as_of=2026-10-31`,
   );
   expect(measures.logo_retention).toMatchObject({ numerator: 367, denominator: 410 });
-  await expect(page.getByText('367 of 410 accounts with an observed outcome')).toBeVisible();
-  // The first record is read beside its correction; an account never recorded has only one.
-  await visit(page);
+  await page.getByRole('tab', { name: 'Retention' }).click();
+  const share = `${String(measures.logo_retention.percent)}% of the 410`;
+  await expect(page.getByText(`${share} customers with a known outcome stayed.`)).toBeVisible();
+  await expect(page.getByText(`${share} with a known outcome`)).toBeVisible();
+  // The first record is read below its correction; an account never recorded has only one.
+  await page.getByRole('tab', { name: 'Outcomes' }).click();
   const facts = page.getByRole('table', { name: 'Recorded outcomes' });
   const row = facts.getByRole('row').filter({ hasText: 'DEMO-ACC-000012' });
   await expect(row).toContainText('Retained');
   await expect(row).toContainText('$200.00');
-  await expect(row).toContainText('First record: unknown, Oct 31, 2026');
+  const history = row.locator('xpath=following-sibling::*[1]').getByRole('listitem');
+  await expect(history.first()).toContainText(
+    /^Oct 31, 2026.*First record: Unknown \(Synthetic demo\)$/,
+  );
+  await expect(history.nth(1)).toContainText('Unknown → Retained, $200.00');
   const first = facts.getByRole('row').filter({ hasText: 'DEMO-ACC-000011' });
   await expect(first).toContainText('Manual import');
-  await expect(first).not.toContainText('First record');
+  await expect(first.locator('xpath=following-sibling::*[1]')).not.toContainText('First record');
 });
 
 test('what the list is answered with does not tell the arm', async ({ page }) => {
@@ -140,8 +159,8 @@ test('an outcome whose answer is lost is written once', async ({ page, guard }) 
   await press(row.getByRole('button', { name: /^Churned/ }));
   await press(row.getByRole('button', { name: 'Save as churned' }));
   await expect(page.getByText(/^The outcome of .*#12 is recorded\./)).toBeFocused();
-  await expect(rate(page, 'Treatment')).toHaveText('88.0% to 92.8%');
   await expect(list(page).getByRole('listitem')).toHaveCount(4);
+  await rates(page, '73.6% to 78.9%', '88.0% to 92.8%');
   const { treatment } = await analysis(page);
   expect([treatment.churned, treatment.unknown]).toEqual([3, 2]);
 });
@@ -162,7 +181,7 @@ test('the keyboard is enough, and focus is never lost', async ({ page }) => {
   await page.keyboard.type('4000');
   await page.keyboard.press('Enter');
   await expect(page.getByText(/^Recorded for .*#11: retained\./)).toBeFocused();
-  await expect(rate(page, 'Control')).toHaveText('76.3% to 78.9%');
+  await rates(page, '76.3% to 78.9%', '88.0% to 95.2%');
 });
 
 test('an older version is read with its ranges, and offers nothing to record', async ({ page }) => {
@@ -312,7 +331,7 @@ test('a language chosen meanwhile keeps the list, the account and what was typed
     .getByRole('list', { name: 'Nəticəsi bilinməyən hesablar' })
     .getByRole('textbox', { name: /MRR/ });
   await expect(field).toHaveValue('77.70');
-  await expect(page.getByText('73,6–78,9%')).toBeVisible();
+  await expect(page.getByText(/^İki aralıq üst-üstə düşmür/)).toBeVisible();
 });
 
 for (const lang of LANGS) {
@@ -323,7 +342,7 @@ for (const lang of LANGS) {
       if (message.text().startsWith('[i18n]')) untranslated.push(message.text());
     });
     await rememberLanguage(page, lang);
-    await page.goto('/v2/measure');
+    await page.goto('/v2/measure?tab=experiments');
     await settled(page);
     const names = {
       en: ['Record the unknown outcomes', 'Accounts without a known outcome'],
@@ -335,8 +354,8 @@ for (const lang of LANGS) {
       if (state === 'list') await page.getByRole('button', { name: names[0] }).click();
       if (state === 'form') await shown.getByRole('button').first().click();
       if (state === 'declare') {
-        await page.locator('details').last().locator('summary').click();
-        await expect(page.locator('details[open] p strong')).toBeVisible();
+        await page.locator('[aria-controls="declare-new"]').click();
+        await expect(page.locator('#declare-new p strong').first()).toBeVisible();
       }
       for (const width of [1440, 768, 375, 320] as const) {
         await page.setViewportSize({ width, height: 900 });

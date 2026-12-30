@@ -80,11 +80,17 @@ async function freshAccount(api: APIRequestContext): Promise<string> {
 }
 
 /** The enroll action's words in each language (src/v2/workflow/messages.ts). */
-const ENROLL = {
-  en: 'Enroll the next eligible accounts',
-  az: OPEN ? 'Növbəti uyğun hesabları qoş' : 'Növbəti uyğun hesabları qeydiyyata al',
-  ru: 'Включить следующие подходящие аккаунты',
-} as const;
+const ENROLL = OPEN
+  ? {
+      en: 'Enroll the next 50 accounts',
+      az: 'Növbəti 50 hesabı qoş',
+      ru: 'Включить следующие 50 аккаунтов',
+    }
+  : {
+      en: 'Enroll the next eligible accounts',
+      az: 'Növbəti uyğun hesabları qeydiyyata al',
+      ru: 'Включить следующие подходящие аккаунты',
+    };
 
 /** Before release 1: a playbook's own button in the account's task card. */
 async function proposeAsBefore(page: Page): Promise<void> {
@@ -220,11 +226,25 @@ test('Journey A: from an account’s signals to a completed task, kept across a 
 });
 
 /** Declare an experiment through the page; its ID is the one the page then shows. */
+/** Where the experiments are, and their card: a part of its own on Measure with release 1. */
+const EXPERIMENTS = OPEN ? '/v2/measure?tab=experiments' : '/v2/measure';
+const experiments = (page: Page) =>
+  page.getByRole('region', { name: OPEN ? 'Your experiments' : 'Experiments' });
+const enrollTen = (trials: Locator) =>
+  trials.getByRole('button', {
+    name: OPEN ? 'Enroll the next 10 accounts' : 'Enroll the next eligible accounts',
+  });
+
 async function declare(page: Page, trials: Locator, name: string, days: string): Promise<string> {
-  // The new experiment's own form: the shown one's "Revise as version" form has the same fields.
-  const form = trials.locator('details', { has: page.getByText('Declare a new experiment') });
-  // Opened once: its summary toggles, and it stays open after a declaration.
-  if (!(await form.evaluate((details) => (details as HTMLDetailsElement).open))) {
+  // The new experiment's own form: the one for a new version has the same fields.
+  const form = OPEN
+    ? trials.getByRole('form', { name: 'Declare a new experiment' })
+    : trials.locator('details', { has: page.getByText('Declare a new experiment') });
+  if (OPEN) {
+    // It closes with a declaration.
+    await press(trials.getByRole('button', { name: 'Declare a new experiment' }));
+  } else if (!(await form.evaluate((details) => (details as HTMLDetailsElement).open))) {
+    // Opened once: its summary toggles, and it stays open after a declaration.
     await form.getByText('Declare a new experiment').click();
   }
   // By role: the label's text holds what was typed before, and the field's name does not.
@@ -235,7 +255,11 @@ async function declare(page: Page, trials: Locator, name: string, days: string):
   await field('Outcome window, days').fill(days);
   const before = page.url();
   await press(form.getByRole('button', { name: 'Declare the experiment' }));
-  await expect(trials.locator('span[translate="no"]', { hasText: name })).toBeVisible();
+  await expect(
+    OPEN
+      ? trials.getByRole('heading', { level: 3, name })
+      : trials.locator('span[translate="no"]', { hasText: name }),
+  ).toBeVisible();
   await expect(page).not.toHaveURL(before);
   await expect(page).toHaveURL(/trial=[0-9a-f-]{36}/);
   return new URL(page.url()).searchParams.get('trial') ?? '';
@@ -281,12 +305,12 @@ test('Journey O: one experiment at a time per account, free again once its windo
     /status of 409/,
     /^\/api\/v2\/workflow\/experiments\/[0-9a-f-]{36}\/versions\/1\/assignments$/,
   );
-  await page.goto('/v2/measure');
+  await page.goto(EXPERIMENTS);
   await settled(page);
-  const trials = page.getByRole('region', { name: 'Experiments' });
+  const trials = experiments(page);
   const first = `E2E first ${String(Date.now())}`;
   const firstId = await declare(page, trials, first, '7');
-  await press(trials.getByRole('button', { name: 'Enroll the next eligible accounts' }));
+  await press(enrollTen(trials));
   await expect(trials.getByText(/10 accounts enrolled/)).toBeVisible();
   const enrolled = JSON.parse(
     (await send(page, `/experiments/${firstId}/versions/1/assignments?page_size=100`)).text,
@@ -296,7 +320,7 @@ test('Journey O: one experiment at a time per account, free again once its windo
 
   // A second experiment: the account is not offered, and asking for it anyway is refused.
   const secondId = await declare(page, trials, `E2E second ${String(Date.now())}`, '7');
-  const left = trials.getByText(/^Not offered:/);
+  const left = trials.getByText(/Not offered:/);
   await expect(left).toBeVisible();
   const overlapping = Number(
     /(\d+) in an experiment whose outcome window overlaps/.exec(await left.innerText())?.[1],
@@ -329,15 +353,19 @@ test('Journey O: one experiment at a time per account, free again once its windo
 test('Journey B: an experiment declared, enrolled, matured and described', async ({ page }) => {
   test.setTimeout(120_000);
   const sent = recordChanges(page);
-  await page.goto('/v2/measure');
+  await page.goto(EXPERIMENTS);
   await settled(page);
   await expect(
     page
       .getByText('Synthetic demo outcomes — illustrative only, not real customer results.')
       .first(),
   ).toBeVisible();
-  const trials = page.getByRole('region', { name: 'Experiments' });
-  await expect(trials.getByText('Descriptive only.')).toBeVisible();
+  const trials = experiments(page);
+  await expect(
+    trials.getByText(
+      OPEN ? /runs no statistical test and calls no arm better/ : 'Descriptive only.',
+    ),
+  ).toBeVisible();
 
   // The declared design is the one shown (its name is also an option of the chooser).
   await declare(page, trials, `E2E pilot ${String(Date.now())}`, '14');
@@ -361,7 +389,7 @@ test('Journey B: an experiment declared, enrolled, matured and described', async
   }
   if (wide) await page.setViewportSize(wide);
 
-  await press(trials.getByRole('button', { name: 'Enroll the next eligible accounts' }));
+  await press(enrollTen(trials));
   await expect(
     trials.getByText(/10 accounts enrolled; the server assigned each arm at random\./),
   ).toBeVisible();
@@ -376,7 +404,11 @@ test('Journey B: an experiment declared, enrolled, matured and described', async
   await press(trials.getByRole('button', { name: 'Generate synthetic outcomes' }));
   const result = trials.getByRole('status').filter({ hasText: /recorded,/ });
   await expect(result).toContainText(/0 not yet matured/);
-  await expect(result.getByText(/illustrative only, not real customer results/)).toBeVisible();
+  await expect(
+    OPEN
+      ? trials.getByText('The demo makes them up. No customer is behind them.')
+      : result.getByText(/illustrative only, not real customer results/),
+  ).toBeVisible();
 
   const arms = trials.getByRole('table', { name: 'Assigned accounts by arm' });
   await expect(arms).toBeVisible();
@@ -455,7 +487,7 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
   }
   expect(linked, 'a completed task with a linkable outcome').toBe(true);
 
-  await page.goto('/v2/measure');
+  await page.goto(OPEN ? '/v2/measure?tab=outcomes' : '/v2/measure');
   await settled(page);
   const links = page.getByRole('region', { name: 'Tasks and outcomes, in time' });
   await expect(

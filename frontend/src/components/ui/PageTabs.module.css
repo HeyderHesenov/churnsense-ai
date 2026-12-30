@@ -166,6 +166,20 @@
 :global(html):has(:global([data-look='v25']) .strip) {
   scroll-padding-top: 0;
 }
+/* On a phone the hints would push the last tab out of the window. */
+@media (min-width: 601px) {
+  :global([data-look='v25']) .strip[data-hinted] .text {
+    text-align: start;
+  }
+  :global([data-look='v25']) .strip[data-hinted] .hint {
+    display: block;
+    font-size: var(--type-12);
+    color: var(--muted);
+  }
+  :global([data-look='v25']) .strip[data-hinted] .tab[aria-selected='true'] .hint {
+    color: var(--ink-2);
+  }
+}
 @media (max-width: 860px) {
   :global([data-look='v25']) .list {
     gap: 22px;

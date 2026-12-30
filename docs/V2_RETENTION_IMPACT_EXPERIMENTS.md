@@ -121,7 +121,25 @@ the day, and who recorded it, when and from where. The first record is never cha
   day is not seen.
 - **The account, window, currency and starting MRR are the outcome's own**: a
   correction cannot move them, and it passes the checks an outcome passes.
-- Only an outcome recorded as unknown is corrected today, from the experiment it is in.
+- **Any recorded outcome can be corrected**, whatever its source and however often:
+  `POST /outcomes/{outcome_id}/corrections`, with a reason that is always asked for. An
+  outcome recorded as unknown can also be completed from the experiment it is in, where no
+  reason is asked: nothing said before is taken back. A correction never sets `unknown`.
+  Synthetic records are no exception: a visitor of the demo has no others to try it on, and the
+  first record stays below the correction with its source.
+- **A correction says which ones its writer had seen** (`corrections_seen`). If another was
+  recorded meanwhile the answer is `409 outcome_changed` and nothing is written, so the
+  second of two tabs looks at the new state first. The same `request_id` again writes
+  nothing and answers the outcome as it is.
+- **Every correction stays readable**: `OutcomePage.corrections` lists those of the page's
+  rows, oldest first, each with who, when and why. One recorded before a reason was asked for
+  has none (`reason: null`).
+- **No answer tells an arm**: the same request on the same kind of record is answered in the
+  same way whether or not the account is in an experiment, and the arm is not in it.
+
+`reason` is an optional field of the stored correction, so the schema version stays 5 and an
+earlier file opens as it is. Code from before it refuses to read a correction that holds a
+reason: `make v2-preview-backup` first keeps a copy that the older code can open.
 
 ### Other rules
 
@@ -184,7 +202,7 @@ carries.
 
 | Metric | Numerator | Denominator | Notes |
 |---|---|---|---|
-| Logo retention rate | Retained accounts | Retained + churned accounts (matured starting cohort) | Unknown outcomes are in neither count |
+| Logo retention rate | Retained accounts | Retained + churned accounts (matured starting cohort) | Unknown outcomes are in neither count. For all accounts of the window, and beside GRR and NRR for each currency |
 | GRR | Sum of `min(starting_mrr, ending_mrr)` | Sum of `starting_mrr` | Per currency, over matured starting-cohort accounts with an observed outcome. Expansion is excluded, so GRR cannot exceed 100 |
 | NRR | Sum of `ending_mrr` | Sum of `starting_mrr` (same accounts as GRR) | Per currency. Expansion and contraction count, so NRR may exceed 100 |
 | Outcome coverage | Observed outcomes (retained + churned) | Matured accounts | Shows how much of the matured cohort has a known outcome |
@@ -199,7 +217,8 @@ carries.
 
 GRR, NRR and revenue coverage are computed separately for each currency, listed
 by currency code. No amount is ever added to another currency's. Logo counts
-are counts of accounts, so they are reported across currencies, as M2 does.
+are counts of accounts, so they are reported across currencies, as M2 does, and
+for each currency too.
 
 ### Rounding and empty denominators
 
@@ -568,6 +587,7 @@ stay in front.
 |---|---|---|
 | Record outcomes (manual import) | `POST /outcomes` with `OutcomeImportRequest` | `OutcomeImportResult` (201) |
 | List outcomes | `GET /outcomes` | `OutcomePage` |
+| Correct a recorded outcome | `POST /outcomes/{outcome_id}/corrections` with `CorrectOutcomeRequest` | `OutcomeRow` (201) |
 | The windows with outcomes | `GET /outcome-windows` | `OutcomeWindows` |
 | Retention for a window | `GET /retention-metrics` | `RetentionMetrics` |
 | Outcome coverage | `GET /coverage` | `MeasurementCoverage` |

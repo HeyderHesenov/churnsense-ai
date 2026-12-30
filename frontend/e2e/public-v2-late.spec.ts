@@ -1,9 +1,7 @@
 /**
  * Every page of V2.5 (release 1), with each of its own reads late in turn: what stands on
  * the page already never moves when the answer comes (late.ts finds the reads by itself).
- * A new page is added to PAGES; a new read of a page needs nothing. What moved before this
- * test was written, on a page a later step rebuilds, is listed by its read: it leaves the list
- * when it stands still, and a read that is not listed may move nothing.
+ * A new page is added to PAGES; a new read of a page needs nothing.
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
@@ -33,8 +31,6 @@ interface Part {
   then?: (page: Page) => Promise<void>;
   /** English when not said: a word is longer in another language, and so is its room. */
   lang?: 'az' | 'ru';
-  /** The reads that still move something, and the step of the design that rebuilds that part. */
-  moves?: { reads: RegExp; step: number };
 }
 const PAGES: Record<string, Part> = {
   About: { address: '/v2/about' },
@@ -65,24 +61,25 @@ const PAGES: Record<string, Part> = {
   'Actions, last 7 days': { address: '/v2/actions?tab=week' },
   Task: { address: (page) => task(page) },
   'Task, a finished one and the next': { address: (page) => task(page, 'completed') },
-  Measure: {
-    address: '/v2/measure',
-    moves: {
-      reads: /\/(experiments|analysis\?.*|outcome-windows|outcomes\?.*|retention-metrics\?.*)$/,
-      step: 11,
-    },
-  },
+  Measure: { address: '/v2/measure' },
+  'Measure, the experiments': { address: '/v2/measure?tab=experiments' },
+  'Measure, the outcomes': { address: '/v2/measure?tab=outcomes' },
   'Measure, the unknown outcomes': {
-    address: '/v2/measure',
+    address: '/v2/measure?tab=experiments',
     then: (page) => page.getByRole('button', { name: 'Record the unknown outcomes' }).click(),
   },
   'Measure, a new experiment': {
-    address: '/v2/measure',
-    then: (page) => page.getByText('Declare a new experiment').click(),
+    address: '/v2/measure?tab=experiments',
+    then: (page) => page.getByRole('button', { name: 'Declare a new experiment' }).click(),
+  },
+  'Measure, a new experiment in ru': {
+    address: '/v2/measure?tab=experiments',
+    then: (page) => page.locator('[aria-controls="declare-new"]').click(),
+    lang: 'ru',
   },
 };
 
-for (const [name, { address, then, lang, moves }] of Object.entries(PAGES)) {
+for (const [name, { address, then, lang }] of Object.entries(PAGES)) {
   for (const width of [1440, 375] as const) {
     test(`nothing moves when an answer is late: ${name}, ${String(width)} px`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -94,10 +91,7 @@ for (const [name, { address, then, lang, moves }] of Object.entries(PAGES)) {
       const to = typeof address === 'string' ? address : await address(page);
       for (const { read, moved, nowhere } of await lateAnswers(page, to, then)) {
         expect.soft(nowhere, `what points nowhere while ${read} is awaited`).toEqual([]);
-        if (moves?.reads.test(read)) {
-          const still = `${read} moves nothing now: take it out of the list (step ${String(moves.step)})`;
-          expect.soft(moved.length, still).toBeGreaterThan(0);
-        } else expect.soft(moved, `what moved when ${read} came late`).toEqual([]);
+        expect.soft(moved, `what moved when ${read} came late`).toEqual([]);
       }
     });
   }

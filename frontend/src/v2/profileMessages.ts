@@ -271,6 +271,11 @@ export const PUBLIC_MESSAGES: Messages = {
       'Tarix yalnız irəli gedir, sintetik vəziyyət isə heç vaxt dəyişmir, ona görə sübutu yalnız yeni demo sessiyası yenidən təzə edir. O, {0} tarixində yeni, boş iş sahəsi başladır; bu iş sahəsindən heç nə köçürülmür.',
       'Дата движется только вперёд, а синтетический срез никогда не меняется, поэтому свежими данные снова делает только новая демо-сессия. Она начинает новую пустую рабочую область с даты {0}; из этой ничего не переносится.',
     ],
+  'The date only moves forward and the synthetic snapshot never changes, so only a new demo session makes the evidence fresh again. You then see the shared example with its tasks, as it is on {0}; nothing of this workspace is carried over.':
+    [
+      'Tarix yalnız irəli gedir, sintetik vəziyyət isə heç vaxt dəyişmir, ona görə sübutu yalnız yeni demo sessiyası yenidən təzə edir. Onda ortaq nümunəni öz tapşırıqları ilə, {0} tarixindəki kimi görürsünüz; bu iş sahəsindən heç nə köçürülmür.',
+      'Дата движется только вперёд, а синтетический срез никогда не меняется, поэтому свежими данные снова делает только новая демо-сессия. После неё вы видите общий пример с его задачами, каким он был на дату {0}; из этой области ничего не переносится.',
+    ],
   'An outcome you enter is stored with “Manual import” as its source and the demo reviewer as its recorder, in this session’s workspace only. Enter only synthetic demo facts: this demo has no sign-in.':
     [
       'Daxil etdiyiniz nəticə mənbəyi “Əl ilə idxal”, qeyd edəni isə demo rəyçi kimi, yalnız bu sessiyanın iş sahəsində saxlanılır. Yalnız sintetik demo faktları daxil edin: bu demoda giriş yoxdur.',

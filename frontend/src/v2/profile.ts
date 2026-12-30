@@ -9,6 +9,7 @@
  * public set says what is true of the public demo, and nothing that is true only of a
  * local preview (a local server, a switch, a file on this machine).
  */
+import { releaseOpen } from '../app/releases';
 import { V2_PUBLIC } from './flag';
 
 /** A title and the sentence after it. */
@@ -197,8 +198,10 @@ export const PUBLIC_COPY: ProfileCopy = {
     title: 'A simulated date.',
     body: 'The demo accounts live on a synthetic timeline, so this session’s workspace keeps its own date. It starts on October 31, 2026, the date of the newest account snapshot, and moves only forward, only when you move it: never with real time or a reload, and never in another visitor’s workspace.',
   },
-  expiredRecover:
-    'The date only moves forward and the synthetic snapshot never changes, so only a new demo session makes the evidence fresh again. It starts a new, empty workspace on {0}; nothing of this one is carried over.',
+  // With release 1 a new session opens no workspace: its reader sees the shared example.
+  expiredRecover: releaseOpen(1)
+    ? 'The date only moves forward and the synthetic snapshot never changes, so only a new demo session makes the evidence fresh again. You then see the shared example with its tasks, as it is on {0}; nothing of this workspace is carried over.'
+    : 'The date only moves forward and the synthetic snapshot never changes, so only a new demo session makes the evidence fresh again. It starts a new, empty workspace on {0}; nothing of this one is carried over.',
   expiredKept: null,
   expiredCarried: null,
   manualFacts: {

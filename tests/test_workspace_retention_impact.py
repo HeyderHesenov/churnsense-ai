@@ -352,6 +352,20 @@ def test_grr_and_nrr_per_currency_by_hand():
     assert body["grr"]["denominator"] == "2000.00" and body["grr"]["percent"] == "50.0"
 
 
+def test_each_currency_counts_its_own_customers_kept():
+    """USD: A and B stayed, C left, so 2 of 3; D (unknown) and G (not yet observed) are in
+    neither. EUR: H stayed and I left. Together they are the logo retention of the window."""
+    metrics = rm.retention_metrics(book(), WINDOW, AS_OF)
+    kept = {
+        r.currency: (r.logo_retention.numerator, r.logo_retention.denominator)
+        for r in metrics.revenue
+    }
+    assert kept == {"EUR": (1, 2), "USD": (2, 3)}
+    assert [r.logo_retention.percent for r in metrics.revenue] == [Decimal("50.0"), Decimal("66.6")]
+    assert sum(n for n, _ in kept.values()) == metrics.logo_retention.numerator
+    assert sum(d for _, d in kept.values()) == metrics.logo_retention.denominator
+
+
 def test_no_amount_crosses_a_currency():
     """The same accounts in one currency or split across two: each currency only its own."""
     split = rm.retention_metrics(book(), WINDOW, AS_OF).revenue

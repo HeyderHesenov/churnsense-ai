@@ -30,8 +30,15 @@
   border-top: 1px solid var(--line);
 }
 .strip > p strong {
+  /* The room of the widest day of the year in each language, as measured: the ways to skip
+     ahead stand beside it, and may not move when the day does. */
+  display: inline-block;
+  min-width: 88px;
   font-weight: 600;
   color: var(--ink);
+}
+.strip > p:lang(ru) strong {
+  min-width: 108px;
 }
 .steps {
   display: flex;

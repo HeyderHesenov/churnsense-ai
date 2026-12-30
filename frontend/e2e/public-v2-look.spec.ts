@@ -30,7 +30,7 @@ async function addresses(request: APIRequestContext): Promise<string[]> {
     '/v2/accounts',
     `/v2/account?id=${id}`,
     '/v2/actions',
-    '/v2/measure',
+    ...['retention', 'experiments', 'outcomes'].map((tab) => `/v2/measure?tab=${tab}`),
   ];
 }
 
@@ -144,10 +144,27 @@ for (const width of [1440, 375] as const) {
     else await expect(more).toBeHidden();
     await wearsTheLook(page, 'Actions, overdue and finished tasks');
 
-    await page.goto('/v2/measure');
-    await settled(page);
-    for (const summary of await page.locator('main summary').all()) await summary.click();
-    await wearsTheLook(page, 'Measure, its forms open');
+    // Each part of Measure with every form it can have open at once.
+    const FORMS = {
+      retention: [],
+      experiments: [
+        'Declare a new experiment',
+        /^Declare a new version/,
+        'Record the unknown outcomes',
+        'Retained',
+      ],
+      outcomes: ['Record an outcome', /^Correct: /],
+    };
+    for (const [tab, forms] of Object.entries(FORMS)) {
+      await page.goto(`/v2/measure?tab=${tab}`);
+      await settled(page);
+      for (const summary of await page.locator('main summary').all()) await summary.click();
+      for (const name of forms) {
+        await page.getByRole('tabpanel').getByRole('button', { name }).first().click();
+        await settled(page);
+      }
+      await wearsTheLook(page, `Measure, ${tab}, its forms open`);
+    }
 
     await page.goto('/v2/accounts?q=nobody-has-this-name');
     await expect(page.getByText('No account matches')).toBeVisible();

@@ -349,10 +349,10 @@ for (const width of [1440, 375] as const) {
     const tab = page.locator('main [role="tab"][aria-selected="true"]');
     const chosen = await tab.getAttribute('id');
     await turns(() => expect(tab).toHaveAttribute('id', chosen ?? ''));
-    await visit(page, '/v2/measure');
+    await visit(page, '/v2/measure?tab=experiments');
     await page.getByText('Declare a new experiment').click();
     // The first field of the form just opened: its label changes with the language.
-    const name = page.locator('main details[open] textarea').first();
+    const name = page.locator('#declare-new textarea').first();
     await name.fill('Typed, not saved');
     await turns(() => expect(name).toHaveValue('Typed, not saved'));
   });

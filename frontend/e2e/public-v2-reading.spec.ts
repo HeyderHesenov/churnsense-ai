@@ -135,7 +135,7 @@ test('a visitor who only reads opens no workspace, and is told when one opens', 
     '/v2/actions',
     '/v2/actions?tab=week',
     at(task),
-    '/v2/measure',
+    ...['retention', 'experiments', 'outcomes'].map((tab) => `/v2/measure?tab=${tab}`),
     '/v2/portfolio',
     '/v2/accounts',
     `/v2/account?id=${account}`,
@@ -378,7 +378,10 @@ for (const [how, end] of Object.entries(ENDS)) {
     await expect(step(page)).toHaveCount(0);
     await expect(page.getByText('Approved, ready to call')).toHaveCount(0);
     // On a read, after a reload and on the other pages, never the shared copy.
-    for (const address of [at(id), '/v2/actions', '/v2/measure', '/v2/actions']) {
+    for (const address of [
+      ...[at(id), '/v2/actions', '/v2/measure', '/v2/measure?tab=experiments'],
+      ...['/v2/measure?tab=outcomes', '/v2/actions'],
+    ]) {
       await open(page, address);
       await expect(notice(page, GONE)).toBeVisible();
       await expect(bar(page)).toHaveCount(0);
@@ -519,6 +522,8 @@ for (const [name, address, ...reads] of [
   ['Task', 'in_progress'],
   ['Task, a finished one', 'completed'],
   ['Measure', '/v2/measure'],
+  ['Measure, the experiments', '/v2/measure?tab=experiments'],
+  ['Measure, the outcomes', '/v2/measure?tab=outcomes'],
 ] as const) {
   test(`every read refused once as busy is asked for again by itself: ${name}`, async ({
     page,

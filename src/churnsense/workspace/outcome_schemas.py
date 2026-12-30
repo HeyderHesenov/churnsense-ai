@@ -23,8 +23,9 @@ facts (``OutcomeSubmission``); the outcome ID, the source system and who
 recorded it are the server's (``OutcomeProvenance``), and so is every link.
 
 **A record is corrected, never changed.** An ``OutcomeCorrection`` is a further record
-that names the outcome and gives the value a person has since found out, with who, when
-and from where. The last one counts (``corrected``); the first record stays readable.
+that names the outcome and gives the value a person has since found out, with who, when,
+from where and why. The last one counts (``corrected``); the first record and every
+correction before it stay readable.
 
 **Association is not attribution.** ``TaskOutcomeAssociation`` records that a
 completed M3 task came before an observed outcome, in time. It has no field for
@@ -279,6 +280,35 @@ class OutcomeCorrection(_Model):
     ending_mrr: Money = Field(description="Above zero when retained, exactly zero when churned.")
     observed_on: OutcomeDate = Field(description="The day the source was read again.")
     provenance: OutcomeProvenance
+    reason: action_schemas.Reason | None = Field(
+        default=None,
+        description="Why the record was corrected, in the person's words. Null when an unknown "
+        "outcome was found out from its experiment, which asks for none.",
+    )
+
+
+class CorrectOutcomeRequest(_Model):
+    """What an outcome should have said, and why. The account, the window, the currency and the
+    starting MRR are the record's own; no request can move them."""
+
+    request_id: action_schemas.RequestId
+    corrections_seen: int = Field(
+        ge=0,
+        strict=True,
+        description="How many corrections of this outcome the person saw. When there are more by "
+        "now the request is refused, so nobody corrects a value they have not seen.",
+    )
+    status: KnownStatus
+    ending_mrr: Money = Field(
+        description="MRR on the window's last day: above zero when retained, zero when churned."
+    )
+    reason: action_schemas.Reason
+
+    @model_validator(mode="after")
+    def _amount_fits(self) -> CorrectOutcomeRequest:
+        if (self.status == "retained") != (self.ending_mrr > 0):
+            raise ValueError("retained needs an ending_mrr above zero, churned exactly zero")
+        return self
 
 
 def corrected(outcome: AccountOutcome, correction: OutcomeCorrection | None) -> AccountOutcome:
@@ -447,6 +477,9 @@ class CurrencyRevenueRetention(_Model):
 
     currency: str
     counts: OutcomeCounts
+    logo_retention: CountRatio = Field(
+        description="Retained accounts / (retained + churned) accounts of this currency."
+    )
     matured_starting_mrr: Decimal = Field(description="Starting MRR of the matured accounts.")
     unknown_starting_mrr: Decimal = Field(
         description="Starting MRR of the matured accounts whose outcome is unknown: in neither "

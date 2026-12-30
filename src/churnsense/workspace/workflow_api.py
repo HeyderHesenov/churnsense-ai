@@ -509,6 +509,26 @@ def outcomes(
     return svc.outcomes(filters, page, page_size)
 
 
+@routes.post(
+    "/outcomes/{outcome_id}/corrections",
+    response_model=wf.OutcomeRow,
+    status_code=201,
+    responses=_ERRORS,
+)
+def correct_outcome(
+    outcome_id: UUID, body: m4.CorrectOutcomeRequest, svc: Service
+) -> wf.OutcomeRow:
+    """Correct what a recorded outcome says, with the reason; the answer is the outcome as it
+    counts now.
+
+    The first record and every correction before it stay (``GET /outcomes`` gives them all), and
+    a measure of an earlier day does not change. When the outcome was corrected since it was
+    read, the answer is 409 ``outcome_changed``. Sent again under the same ``request_id``, it is
+    written once.
+    """
+    return svc.correct_outcome(outcome_id, body)
+
+
 @routes.get(
     "/outcome-windows",
     response_model=wf.OutcomeWindows,

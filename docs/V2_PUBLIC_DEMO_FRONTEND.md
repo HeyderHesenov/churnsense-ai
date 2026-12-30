@@ -104,13 +104,27 @@ list, an account's page and the links on Measure lead there, and the earlier add
 `src/v2/pages/task/messages.ts`. On a phone the next step waits at the bottom edge of the screen
 until its own place is reached. Closed, the address has no page and a task opens above the list.
 
-On **Measure** an experiment says what it can while outcomes are missing
-(`src/v2/pages/measure/`): the lowest and the highest rate each arm can still have, whether the
-two ranges meet, and that chance can explain a difference either way. A person completes the
-unknown outcomes from one list that never names the arm; the MRR of an account that stayed is
-asked for, never filled in. A corrected outcome stands beside its first record. The form of a new
-experiment says which difference would probably not show. All of it is the API's answer: the page
-compares and counts nothing. An older version is only read.
+**Measure** (`src/v2/pages/MeasureRulesPage.tsx`, `src/v2/pages/measure/`) has three parts:
+Retention, Experiments and Outcomes. The address names the part (`tab`); an earlier address without
+it opens the part of what it chooses: `trial` or `version` Experiments, else `page` Outcomes, else
+Retention with its `window`. Closed, `MeasurePage` is the page of before, in its words.
+
+- **Retention** answers in one sentence and says that the share is of the accounts with a known
+  outcome. Each currency has its own customers kept, GRR and NRR, and its unknown MRR beside them.
+- **Experiments** says what an experiment can while outcomes are missing: the lowest and the highest
+  rate each arm can still have, whether the two ranges meet, and that chance can explain a
+  difference either way. An arm has one count of what is not known, whether an outcome was recorded
+  as unknown or never recorded. A person completes the unknown outcomes from one list that never
+  names the arm; while it is open the arms' figures are hidden, because with nothing unknown in one
+  arm every account listed would be of the other. The MRR of an account that stayed is asked for,
+  never filled in. The form of a new experiment says which difference would probably not show.
+- **Outcomes** lists each record under its account's name. One is corrected with a reason; the first
+  record and every correction stay below it, with who wrote it, when, from what to what, and why.
+
+All of it is the API's answer: the page compares and counts nothing but an arm's two counts of what
+is not known. While the answers of a new day, window or version are awaited, the last whole ones
+stay, with the day they are of (`held.ts`), and nothing moves; `e2e/public-v2-still.spec.ts` keeps
+that at four widths, on Actions too.
 
 With the release open the history remembers where a page was left (`src/app/router.tsx`,
 `src/lib/arrive.ts`): Back finds a list with its filters, its page and its place, and a task's
