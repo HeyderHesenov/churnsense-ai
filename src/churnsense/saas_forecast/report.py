@@ -25,7 +25,9 @@ def _table(head: Sequence[str], rows: Sequence[Sequence[object]], left: int = 1)
 
 
 def _signed(value: float, digits: int = 0) -> str:
-    return f"{value:+.{digits}f}"
+    rounded = round(value, digits)
+    # Zero has no sign: "-0" says nothing.
+    return f"{rounded:+.{digits}f}" if rounded else f"{0:.{digits}f}"
 
 
 def _percent(value: float) -> str:

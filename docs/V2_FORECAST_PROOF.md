@@ -158,3 +158,38 @@ to help there, so none was added here and condition (d) only checks; the best cu
 uncertain to move, and here there is none, because the team calls a fixed number of accounts; the
 effects of single, related features were unstable there, so reasons are given by group. The features,
 the thresholds, the data contract for real customers and the storage for a real pilot were not used.
+
+## Part 3. The result
+
+Run once, on 2026-12-31, with the model frozen in the commit before. No fault of the code was found
+afterwards, so 2011 to 2020 were not opened. The whole report, with every seed, is
+[`reports/saas_forecast/proof.md`](../reports/saas_forecast/proof.md).
+
+**The forecast has passed all four conditions.** Of 100 calls, 12.6 reach an account about
+to leave when a manager chooses the simple way, and 21.5 when the forecast does: the mean of ten new
+histories.
+
+| Condition | Result |
+|---|---|
+| (a) at least 5 more than the simple way, interval above zero | +8.9, 95% interval +5.4 to +12.4 |
+| (b) more than the rules, interval above zero | +16.5, 95% interval +12.6 to +20.4 |
+| (c) on seed 777 no fewer than either | +9 and +22 |
+| (d) mean forecast over the share that left, 0.8 to 1.25 | 1.007, 1.028 and 1.019 for 30, 60 and 90 days |
+
+What the numbers do not say by themselves:
+
+- The forecast found more in each of the ten seeds, but in two of them only two more. One company has
+  one history: it may see a difference anywhere from +2 to +16, as these ten did.
+- About four calls in five still reach an account that does not leave within 90 days.
+- One account can be called on several dates. The 21.5 leavers are 12.4 different accounts, and the
+  12.6 of the simple way are 6.3.
+- More leavers is not always more money. In 8 of 33 pairs of a seed and a currency the simple way
+  found leavers with more MRR; the report names them at its top.
+- The forecast is weakest among accounts billed monthly (PR-AUC 0.174, 2.7 times the share that left,
+  against 11.2 times for yearly ones).
+- Finding an account is not keeping it. Nothing here measures what a call changes.
+
+`make saas-forecast-check SEED=2001` generates a seed again and compares it with its stored result;
+`make saas-forecast-report` writes the report again from the stored results. A test holds the files
+the result depends on to their frozen hash. Whoever changes one of them, the rules engine included,
+has a model or a comparison that this test did not measure, and must say so here.

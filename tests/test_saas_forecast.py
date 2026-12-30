@@ -4,6 +4,7 @@ of what came later, and what the report says is what the stored results say."""
 from __future__ import annotations
 
 import ast
+import json
 import subprocess
 import sys
 from datetime import date, timedelta
@@ -380,6 +381,30 @@ def test_a_seed_is_not_opened_twice(monkeypatch, tmp_path):
         proof.allow_test(2001)
 
 
+# --- the stored results and the report ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("seed", [*protocol.BUILD_SEEDS, *protocol.TEST_SEEDS])
+def test_a_stored_result_is_of_the_fixed_protocol_and_model(seed):
+    stored = json.loads(proof.result_path(seed).read_text(encoding="utf-8"))
+    assert stored["seed"] == seed
+    assert stored["made_by"]["protocol_sha256"] == protocol.PROTOCOL_SHA256
+    assert stored["made_by"]["sources_sha256"] == proof.FROZEN_SHA256
+    for calls, ways in stored["found"].items():
+        assert {way["calls"] for way in ways.values()} == {4 * int(calls)}
+
+
+def test_the_report_is_what_the_stored_results_say():
+    assert proof.REPORT.read_text(encoding="utf-8") == proof.written_report()
+
+
+def test_the_report_adds_up_no_two_currencies():
+    money = proof.written_report().split("## MRR of the leavers found")[1]
+    rows = [line.split(" | ") for line in money.splitlines() if line.startswith("| ")][2:]
+    assert len(rows) == 3 * (len(protocol.TEST_SEEDS) + 1)
+    assert {row[1] for row in rows} == {"EUR", "GBP", "USD"}
+
+
 # --- not in the service -------------------------------------------------------------------------
 
 
@@ -403,3 +428,4 @@ def test_no_page_route_or_model_file_came_with_it():
     assert outside == []
     kept = {path.suffix for path in (SOURCE / "saas_forecast").iterdir() if path.is_file()}
     assert kept == {".py"}
+    assert {path.suffix for path in proof.RESULTS.iterdir()} == {".json", ".md"}
