@@ -34,6 +34,9 @@ const PAGES = [
   { path: '/v2/account?id=DEMO-ACC-000005', label: 'Account (not assessed)' },
   { path: '/v2/actions', label: 'Actions' },
   { path: '/v2/measure', label: 'Measure' },
+  // Parts of their own with release 1 open; closed, the address opens the whole page.
+  { path: '/v2/measure?tab=experiments', label: 'Measure, the experiments' },
+  { path: '/v2/measure?tab=outcomes', label: 'Measure, the outcomes' },
 ] as const;
 
 for (const lang of LANGS) {

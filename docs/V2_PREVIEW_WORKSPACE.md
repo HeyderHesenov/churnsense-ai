@@ -50,6 +50,8 @@ local workflow's SQLite file, through its routes, and only by a person's click.
   their snapshot's date and age and who is left out and why, forms to declare an
   experiment or revise it as a new version, a form to record an outcome by hand
   (`manual_import`), the recorded outcomes and the task-outcome links.
+  With release 1 of V2.5 open it is a page of three parts, and a recorded outcome can be corrected
+  with a reason ([V2_PUBLIC_DEMO_FRONTEND.md](V2_PUBLIC_DEMO_FRONTEND.md)).
 - **The workspace bar** on both pages shows the simulated date, the acting
   local reviewer ("No sign-in, no organization") and moves the date forward. The
   date is kept in the workflow's file and moves only then. With release 1 of V2.5 open the
