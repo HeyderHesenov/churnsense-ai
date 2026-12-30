@@ -2,7 +2,7 @@
  * The declaration of a new experiment, or with ``base`` of its next version: the design then
  * starts as the newest one's. Above the fields stands which difference it could show.
  */
-import { useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
 import {
@@ -19,6 +19,8 @@ import styles from './Page.module.css';
 import { SmallestDifference } from './SmallestDifference';
 
 const CONTROL_SHARES = ['50', '30', '70'] as const;
+/** Days an outcome is waited for, and days accounts may be enrolled in: the API's limits. */
+const [LEAST, MOST] = [7, 366];
 type ControlShare = (typeof CONTROL_SHARES)[number];
 
 function shareOf(base: TrialVersion | undefined): ControlShare {
@@ -51,10 +53,31 @@ export function Declare({
   const start = first !== '' && first < today ? today : first;
   const end = last !== '' && last < today ? addDays(today, 6) : last;
 
+  const [wrong, setWrong] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const problem = useId();
+  /** The first field that cannot be right, by its place among the fields, and what to write. */
+  const check = (): [field: number, say: string] | null => {
+    const empty = [name, objective, hypothesis].findIndex((text) => text.trim() === '');
+    if (empty >= 0) return [empty, t('Write a name, an objective and a hypothesis.')];
+    if (start === '' || end < start) return [4, t('Enrollment cannot end before it starts.')];
+    if (end > addDays(start, MOST - 1)) return [4, t('Enrollment lasts at most {0} days.', MOST)];
+    if (!/^\d+$/.test(days.trim()) || Number(days) < LEAST || Number(days) > MOST)
+      return [5, t('Write the outcome window in whole days, {0} to {1}.', LEAST, MOST)];
+    return null;
+  };
+
   const describe = (arm: 'control' | 'treatment', fallback: string) =>
     was?.arms.find((a) => a.arm === arm)?.description ?? t(fallback);
   const send = (event: SyntheticEvent) => {
     event.preventDefault();
+    const found = check();
+    setWrong(found?.[1] ?? null);
+    if (found) {
+      sending.reset();
+      form.current?.querySelectorAll<HTMLElement>('input, textarea')[found[0]]?.focus();
+      return;
+    }
     const design: TrialDesign = {
       name,
       objective,
@@ -90,6 +113,9 @@ export function Declare({
   };
   return (
     <form
+      ref={form}
+      noValidate
+      aria-describedby={wrong ? problem : undefined}
       className={styles.part}
       aria-label={was ? t('Declare version {0}', was.version + 1) : t('Declare a new experiment')}
       onSubmit={send}
@@ -134,9 +160,14 @@ export function Declare({
           onChange={setControl}
         />
       </div>
+      {wrong && (
+        <p id={problem} role="alert" className={styles.wrong}>
+          {wrong}
+        </p>
+      )}
       {sending.isError && (
         <div role="alert" className={styles.text}>
-          <WorkflowRefusal error={sending.error} />
+          <WorkflowRefusal error={sending.error} change />
         </div>
       )}
       <div className={styles.acts}>

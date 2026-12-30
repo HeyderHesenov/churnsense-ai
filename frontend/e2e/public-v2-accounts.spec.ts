@@ -216,7 +216,7 @@ for (const lose of ['the session', 'the plan'] as const) {
       .first();
     if (lose === 'the session') {
       await expect(form(page).getByRole('alert')).toContainText(
-        'The workflow could not be reached.',
+        'No answer came back, so this may already be saved.',
       );
       await press(form(page).getByRole('button', { name: 'Plan a call' }));
     }

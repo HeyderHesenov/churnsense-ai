@@ -223,6 +223,8 @@
   .side[data-open='true'] {
     visibility: visible;
     transform: none;
+    /* There at once as it opens: what is still hidden cannot take the focus. */
+    transition: transform 0.2s ease;
     box-shadow: 0 0 60px #000;
   }
   .inner {
@@ -234,6 +236,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .side,
+  .side[data-open='true'],
   .item {
     transition: none;
   }

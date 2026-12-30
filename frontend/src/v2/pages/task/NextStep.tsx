@@ -23,6 +23,7 @@ import {
   type TaskTarget,
 } from '../../workflow/api';
 import { MOVE_LABEL, RESULT, SAID, STATUS_LABEL } from '../../workflow/copy';
+import { useOnce } from '../../workflow/once';
 import { personName, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { isOpen, OPEN_STATUSES } from '../actions/list';
@@ -78,6 +79,7 @@ export function NextStep({
   const move = useTaskMove();
   const call = useRecordCall();
   const plan = usePlanNextCall();
+  const once = useOnce();
   const pending = move.isPending || call.isPending || plan.isPending;
   /**
    * The ID of each save that has not been answered yet. Sent again as it was, it is the same
@@ -151,18 +153,21 @@ export function NextStep({
     send('title');
   };
   const go = (to: TaskTarget, reason?: string) => {
-    clear();
-    move.mutate(
-      { taskId: task.task_id, to, reason },
-      {
-        onSuccess: () => {
-          setDone(to);
-          setClosing(null);
-          send('message');
+    once((settle) => {
+      clear();
+      move.mutate(
+        { taskId: task.task_id, to, reason },
+        {
+          onSettled: settle,
+          onSuccess: () => {
+            setDone(to);
+            setClosing(null);
+            send('message');
+          },
+          onError: () => send('problem'),
         },
-        onError: () => send('problem'),
-      },
-    );
+      );
+    });
   };
   const asked = ({ day, who }: Plan) => ({ due_date: day, assignee_id: who });
   const planNext = (next: Plan) => {
@@ -246,7 +251,11 @@ export function NextStep({
             ? t('Saved. The task comes back on {0}.', shortDate(done.back))
             : done === 'approved'
               ? t('Approved.')
-              : done && t('Moved to {0}.', t(STATUS_LABEL[done]))}
+              : done
+                ? t('Moved to {0}.', t(STATUS_LABEL[done]))
+                : (plan.isSuccess || nextFound) &&
+                  wanted?.due_date &&
+                  t('The next call is planned: {0}.', shortDate(wanted.due_date))}
       </p>
       {why ? (
         <Why
@@ -298,7 +307,11 @@ export function NextStep({
                 variant="primary"
                 className={styles.go}
                 disabled={pending}
-                onClick={() => go(to)}
+                onClick={(event) => {
+                  // The second click of a double one falls on the next step, which stands
+                  // where this one did: it is not a decision to take that step as well.
+                  if (event.detail <= 1) go(to);
+                }}
               >
                 {t(MOVE_LABEL[to])}
               </Button>
@@ -351,7 +364,7 @@ export function NextStep({
               'Your earlier save went through, so the changed one was not saved. Read the last try above. Save again only if this was another call.',
             )
           ) : (
-            <WorkflowRefusal error={error} />
+            <WorkflowRefusal error={error} change />
           )}
         </div>
       )}

@@ -68,7 +68,7 @@ async function work(page: Page, task: string): Promise<void> {
   await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
 }
 
-test('F1. nobody is lost over the weekend', async ({ page, guard }) => {
+test('F1. nobody is lost over the weekend', { tag: '@engines' }, async ({ page, guard }) => {
   test.setTimeout(120_000);
   await page.goto('/v2/actions');
   await settled(page);

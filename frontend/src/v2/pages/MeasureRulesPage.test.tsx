@@ -4,7 +4,7 @@
  * figure is the API's: change the answer and the page says the other one. The API here writes
  * a correction once for each ``request_id`` and refuses one that did not see the last.
  */
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import type { Lang } from '../../i18n/lang';
@@ -13,7 +13,7 @@ import { renderAt } from '../../test/render';
 import { recordRequests, server } from '../../test/server';
 import { MAIN_ID } from '../../components/shell/Shell';
 import type { FactCorrection } from '../workflow/api';
-import { fx, W, workflowApi, type Sent } from '../test/workflowApi';
+import { fx, refuseChange, W, workflowApi, type Sent } from '../test/workflowApi';
 
 type Data = ReturnType<typeof fx>;
 
@@ -135,6 +135,15 @@ describe('Retention', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('77.7% of the 9 with a known outcome')).toBeInTheDocument();
     expect(within(await table()).getByText('12.5%')).toBeInTheDocument();
+  });
+
+  it('one customer is one customer', async () => {
+    await open('', ({ measures }) => {
+      Object.assign(measures.logo_retention, { numerator: 1, denominator: 1, percent: '100.0' });
+    });
+    expect(
+      await screen.findByText(/100\.0% of the 1 customer with a known outcome stayed\.$/),
+    ).toBeInTheDocument();
   });
 
   it('a window that is not over has no share, and says why', async () => {
@@ -281,6 +290,40 @@ describe('an experiment', () => {
     const id = data.trials.experiments[0]?.definition.experiment_id ?? '';
     expect(window.location.search).toContain(`trial=${id}`);
     await waitFor(() => expect(screen.getByRole('heading', { level: 3 })).toHaveFocus());
+  });
+
+  it('a design that cannot be right is not sent, and the field to change is focused', async () => {
+    const { sent } = await open('?tab=experiments');
+    await userEvent.click(await screen.findByRole('button', { name: 'Declare a new experiment' }));
+    const form = within(screen.getByRole('form', { name: 'Declare a new experiment' }));
+    const declare = () =>
+      userEvent.click(form.getByRole('button', { name: 'Declare the experiment' }));
+    const field = (label: string) => form.getByLabelText(label);
+    await userEvent.type(field('Name'), 'Second pilot');
+    await userEvent.type(field('Hypothesis'), 'More stay');
+    await declare();
+    expect(form.getByRole('alert')).toHaveTextContent(
+      /^Write a name, an objective and a hypothesis\.$/,
+    );
+    expect(field('Objective')).toHaveFocus();
+    await userEvent.type(field('Objective'), 'To see');
+    for (const days of ['6', '367', 'ten']) {
+      await userEvent.clear(field('Outcome window, days'));
+      await userEvent.type(field('Outcome window, days'), days);
+      await declare();
+      expect(form.getByRole('alert')).toHaveTextContent(
+        /^Write the outcome window in whole days, 7 to 366\.$/,
+      );
+      expect(field('Outcome window, days')).toHaveFocus();
+    }
+    fireEvent.change(field('Enrollment ends'), { target: { value: '2027-11-02' } });
+    await declare();
+    expect(form.getByRole('alert')).toHaveTextContent(/^Enrollment lasts at most 366 days\.$/);
+    fireEvent.change(field('Enrollment starts'), { target: { value: '2027-11-03' } });
+    await declare();
+    expect(form.getByRole('alert')).toHaveTextContent(/^Enrollment cannot end before it starts\.$/);
+    expect(field('Enrollment ends')).toHaveFocus();
+    expect(sent).toEqual([]);
   });
 
   it('a new version is based on the one that was read', async () => {
@@ -613,6 +656,107 @@ describe('a recorded outcome', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('an outcome written by hand that cannot be recorded', () => {
+  const NAMES = {
+    en: ['Record an outcome', 'Account ID', 'Window ends (observed on)', 'Currency'],
+    az: ['Nəticə qeyd et', 'Hesab ID-si', 'Pəncərə bitir (müşahidə tarixi)', 'Valyuta'],
+  } as const;
+  async function form() {
+    const page = await open('?tab=outcomes');
+    await userEvent.click(await screen.findByRole('button', { name: NAMES.en[0] }));
+    const fields = within(screen.getByRole('form', { name: NAMES.en[0] }));
+    const write = async (label: string, text: string) => {
+      const field = fields.getByLabelText(label);
+      await userEvent.clear(field);
+      if (text) await userEvent.type(field, text);
+    };
+    const save = () => userEvent.click(fields.getByRole('button', { name: 'Record the outcome' }));
+    return { ...page, fields, write, save };
+  }
+
+  it('says what to write, one thing at a time, and sends nothing', async () => {
+    const { sent, fields, write, save } = await form();
+    const said = async (label: string, words: RegExp) => {
+      await save();
+      expect(fields.getByRole('alert')).toHaveTextContent(words);
+      expect(fields.getByLabelText(label)).toHaveFocus();
+    };
+    await said('Account ID', /^Write the ID of the account\.$/);
+    await write('Account ID', 'DEMO-ACC-000002');
+    const end = fields.getByLabelText('Window ends (observed on)');
+    fireEvent.change(end, { target: { value: '2026-10-01' } });
+    await said('Window ends (observed on)', /^The window must end after it starts\.$/);
+    fireEvent.change(end, { target: { value: '2026-11-01' } });
+    await said('Window ends (observed on)', /^The window cannot end after today .*Oct 31, 2026\.$/);
+    fireEvent.change(end, { target: { value: '2026-10-31' } });
+    await write('Currency', 'E1');
+    await said('Currency', /^Write the currency in three letters: USD\.$/);
+    await write('Currency', 'eur');
+    for (const wrong of ['', '897,21', '-5', '1e5', '1.23456', '1234567890123']) {
+      await write('Starting MRR', wrong);
+      await said('Starting MRR', /^Write the starting MRR with a point: 1250\.50\.$/);
+    }
+    await write('Starting MRR', '0');
+    for (const wrong of ['', '0', '897,21', '1.23456']) {
+      await write('Ending MRR', wrong);
+      await said('Ending MRR', /^Write an amount above zero, with a point: 1250\.50\.$/);
+    }
+    expect(sent).toEqual([]);
+    await write('Ending MRR', '9.25');
+    await save();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(fields.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    [
+      'outcomes_refused',
+      'outcome 1: this account and measurement window already have an outcome',
+      'Bu hesabın bu pəncərə üçün nəticəsi artıq var. Onu siyahıda düzəldin.',
+    ],
+    [
+      'contradicts_snapshot',
+      'outcome 1: the account bills in EUR, not USD',
+      'Hesab USD ilə yox, EUR ilə ödəyir.',
+    ],
+    [
+      'contradicts_snapshot',
+      "outcome 1: the account's snapshot of 2026-10-01 shows a starting MRR of 897.21 GBP",
+      '1 okt 2026 tarixində hesabın MRR-i belə idi: 897,21\u00a0£.',
+    ],
+    [
+      'outcomes_refused',
+      "outcome 1: the outcome's starting MRR 10.00 is not the assignment's baseline MRR 897.21 (experiment assignment of this window)",
+      'Eksperimentdə bu hesabın başlanğıc MRR-i belədir: 897,21.',
+    ],
+  ])('%s: the API’s reason in the reader’s language', async (code, reason, words) => {
+    const { write, save } = await form();
+    server.use(refuseChange('/outcomes', 422, code, [reason]));
+    await write('Account ID', 'DEMO-ACC-000002');
+    await write('Starting MRR', '10');
+    await write('Ending MRR', '10');
+    await save();
+    const alert = await screen.findByRole('alert');
+    const { setLanguage } = await import('../../i18n/lang');
+    act(() => setLanguage('az'));
+    const said = within(alert).getByRole('listitem');
+    expect(said.textContent).toBe(words);
+    expect(said).not.toHaveAttribute('lang');
+  });
+
+  it('a lost answer is not told as a workflow that cannot be reached', async () => {
+    const { write, save } = await form();
+    server.use(http.post(`${W}/outcomes`, () => HttpResponse.error()));
+    await write('Account ID', 'DEMO-ACC-000002');
+    await write('Starting MRR', '10');
+    await write('Ending MRR', '10');
+    await save();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^No answer came back, so this may already be saved\. Look whether it is on the page/,
+    );
   });
 });
 

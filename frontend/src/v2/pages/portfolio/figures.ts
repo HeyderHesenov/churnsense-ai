@@ -35,13 +35,6 @@ export function dots(counts: LevelCounts, rows: number): Record<LevelKey, string
   };
 }
 
-/** The currencies with the most accounts first, then by code: an order no amount decides. */
-export function byAccounts(currencies: readonly CurrencySummary[]): CurrencySummary[] {
-  return [...currencies].sort(
-    (a, b) => b.accounts - a.accounts || (a.currency < b.currency ? -1 : 1),
-  );
-}
-
 /**
  * One currency's exposed MRR as a share of its own active MRR, or nothing where nothing is
  * active. It takes one currency's summary, so two currencies cannot meet in it.

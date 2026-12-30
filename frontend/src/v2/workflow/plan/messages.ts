@@ -19,7 +19,7 @@ export const PLAN: Messages = {
   Cancel: ['İmtina et', 'Отмена'],
   'The call is planned. It waits for a person to approve it.': [
     'Zəng planlandı. İnsanın təsdiqini gözləyir.',
-    'Звонок запланирован. Он ждёт утверждения человеком.',
+    'Звонок запланирован. Он ждёт одобрения человека.',
   ],
   'Loading what can be planned': [
     'Nəyin planlana biləcəyi yüklənir',

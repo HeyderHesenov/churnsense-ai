@@ -203,8 +203,13 @@ export const WORKFLOW: Messages = {
   Overdue: ['Vaxtı keçib', 'Просрочено'],
   'agreed with the customer': ['müştəri ilə razılaşdırılıb', 'согласовано с клиентом'],
   'to try again': ['yenidən cəhd', 'повторная попытка'],
+  'No answer came back, so this may already be saved. Look whether it is on the page before you send it again.':
+    [
+      'Cavab gəlmədi, ona görə bu artıq yazılmış ola bilər. Yenidən göndərməzdən əvvəl səhifədə olub-olmadığına baxın.',
+      'Ответ не пришёл, поэтому запись, возможно, уже сделана. Прежде чем отправлять снова, посмотрите, нет ли её на странице.',
+    ],
   // --- the last 7 days (V2.5, release 1) ---
-  'Actions sections': ['Tapşırıqlar səhifəsinin bölmələri', 'Разделы страницы задач'],
+  'Actions sections': ['«Tədbirlər» səhifəsinin bölmələri', 'Разделы страницы «Действия»'],
   'Last 7 days': ['Son 7 gün', 'Последние 7 дней'],
   'Calls written down in tasks, the made-up examples included.': [
     'Tapşırıqlarda qeyd olunan zənglər, uydurma nümunələr də daxil olmaqla.',

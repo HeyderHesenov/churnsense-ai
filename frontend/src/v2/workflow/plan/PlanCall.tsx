@@ -266,7 +266,7 @@ function Form({ accountId, renewal, status, onClose, onPlanned, found, propose }
       )}
       {propose.isError && (
         <div role="alert" className={styles.error}>
-          <WorkflowRefusal error={propose.error} />
+          <WorkflowRefusal error={propose.error} change />
         </div>
       )}
       <div className={styles.buttons}>

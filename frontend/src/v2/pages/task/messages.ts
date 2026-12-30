@@ -55,7 +55,7 @@ export const TASK: Messages = {
     'Не удалось загрузить данные аккаунта.',
   ],
   'No renewal date': ['Yenilənmə tarixi yoxdur', 'Нет даты продления'],
-  'renews in {0} days': ['{0} günə yenilənir', 'продление через {0} {0|день|дня|дней}'],
+  'renews in {0} days': ['yenilənməyə {0} gün qalıb', 'продление через {0} {0|день|дня|дней}'],
   'renews today': ['bu gün yenilənir', 'продление сегодня'],
   'renews tomorrow': ['sabah yenilənir', 'продление завтра'],
   'the renewal date has passed': ['yenilənmə tarixi keçib', 'дата продления прошла'],
@@ -99,7 +99,7 @@ export const TASK: Messages = {
   ],
   'The demo data has no phone numbers.': [
     'Demo məlumatlarında telefon nömrəsi yoxdur.',
-    'В демоданных нет номеров телефонов.',
+    'В демо-данных нет номеров телефонов.',
   ],
   'Open the account page': ['Hesabın səhifəsini aç', 'Открыть страницу аккаунта'],
   // --- the next step ---
@@ -119,6 +119,10 @@ export const TASK: Messages = {
   'Next call {0}': ['Növbəti zəng: {0}', 'Следующий звонок: {0}'],
   'next call {0}': ['növbəti zəng: {0}', 'следующий звонок: {0}'],
   'Next call': ['Növbəti zəng', 'Следующий звонок'],
+  'The next call is planned: {0}.': [
+    'Növbəti zəng planlandı: {0}.',
+    'Следующий звонок запланирован: {0}.',
+  ],
   'Next call: {0}': ['Növbəti zəng: {0}', 'Следующий звонок: {0}'],
   'Next call (optional)': ['Növbəti zəng (istəyə bağlı)', 'Следующий звонок (необязательно)'],
   'Quick choice of the day': ['Günün sürətli seçimi', 'Быстрый выбор дня'],
@@ -167,8 +171,8 @@ export const TASK: Messages = {
     'Yenilənmə bu zəngdən əvvəldir: {0}.',
     'Продление {0}, раньше этого звонка.',
   ],
-  'Save this try': ['Bu cəhdi saxla', 'Сохранить попытку'],
-  'Save and finish the task': ['Saxla və tapşırığı bitir', 'Сохранить и завершить задачу'],
+  'Save this try': ['Bu cəhdi yadda saxla', 'Сохранить попытку'],
+  'Save and finish the task': ['Yadda saxla və tapşırığı bitir', 'Сохранить и завершить задачу'],
   'This records what they said.': [
     'Bu, onların dediklərini qeyd edir.',
     'Здесь записано то, что они сказали.',
@@ -211,7 +215,10 @@ export const TASK: Messages = {
   // --- what happened afterwards ---
   'What happened afterwards': ['Sonra nə baş verdi', 'Что было потом'],
   'The task was completed': ['Tapşırıq tamamlanıb', 'Задача завершена'],
-  'Outcome observed: {0}': ['Müşahidə olunan nəticə: {0}', 'Наблюдавшийся исход: {0}'],
+  'Outcome observed: {0}, window {1} to {2}': [
+    'Müşahidə olunan nəticə: {0}, pəncərə {1} – {2}',
+    'Наблюдавшийся исход: {0}, окно {1} – {2}',
+  ],
   'This is an order in time. It does not show that the call changed anything.': [
     'Bu, zaman ardıcıllığıdır. Zəngin nəyisə dəyişdiyini göstərmir.',
     'Это порядок во времени. Он не показывает, что звонок что-то изменил.',
@@ -227,7 +234,6 @@ export const TASK: Messages = {
     'Son tarix tapşırıq planlananda qoyulub və dəyişmir.',
     'Срок задан при планировании задачи и не меняется.',
   ],
-  '{0} left it without an assignee': ['{0} icraçını götürdü', '{0}: исполнитель снят'],
 };
 
 export const t = /* @__PURE__ */ translator(TASK, SHORT_WORDS, WORKFLOW, V2_SHARED, SHARED);
