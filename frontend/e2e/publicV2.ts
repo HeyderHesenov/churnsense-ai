@@ -71,6 +71,16 @@ export const SESSION = '/api/v2/session';
 export const STATUS = '/api/v2/workflow/status';
 export const W = '/api/v2/workflow';
 
+const osIsMac = process.platform === 'darwin';
+
+/**
+ * One step on with the keyboard, or back. Safari on a Mac goes from field to field with Tab and
+ * reaches buttons and links with Option as well, unless its reader chose otherwise.
+ */
+export async function tabKey(page: Page, back = false): Promise<void> {
+  const mac = page.context().browser()?.browserType().name() === 'webkit' && osIsMac;
+  await page.keyboard.press(`${mac ? 'Alt+' : ''}${back ? 'Shift+' : ''}Tab`);
+}
 /** Words true of the local preview only: never on a page of the public demo. */
 export const LOCAL_ONLY = [
   'Local preview',

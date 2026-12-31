@@ -246,3 +246,9 @@ Every other status keeps the local preview's handling.
   and for nothing else. The same seed gives the same test the same delays, also when it is run
   alone: `E2E_DELAY_SEED=1 VITE_CHURNSENSE_V25_RELEASES=1 npx --no-install playwright test
   --no-deps --project=public-v2 -g "<its title>"`, on builds made with the same switch.
+- The same tests in the engines of Firefox and Safari, release 1 open, over HTTPS
+  (`frontend/playwright.engines.config.ts`): `VITE_CHURNSENSE_V25_RELEASES=1 npx --no-install
+  playwright test -c playwright.engines.config.ts --project=public-v2-webkit`, or
+  `public-v2-firefox`. All of them are run by hand before a release; CI runs those tagged
+  `@engines` (every page opens, and one journey from start to end). The server makes its
+  certificate itself (`--tls`), because WebKit keeps no `Secure` cookie from plain http.

@@ -87,7 +87,7 @@ export function Assignee({
       </p>
       {assign.isError && (
         <div role="alert" className={styles.say}>
-          <WorkflowRefusal error={assign.error} />
+          <WorkflowRefusal error={assign.error} change />
         </div>
       )}
     </Card>
@@ -131,9 +131,18 @@ function eventLine(
     case 'task_proposed':
       return planned ? t('{0} planned the next call', who) : t('{0} proposed the task', who);
     case 'task_assigned':
-      return t('{0} assigned it to {1}', who, name(event.assignee_id));
+      return event.previous_assignee_id
+        ? t(
+            '{0} reassigned it from {1} to {2}',
+            who,
+            name(event.previous_assignee_id),
+            name(event.assignee_id),
+          )
+        : t('{0} assigned it to {1}', who, name(event.assignee_id));
     case 'task_unassigned':
-      return t('{0} left it without an assignee', who);
+      return event.previous_assignee_id
+        ? t('{0} removed the assignee, {1}', who, name(event.previous_assignee_id))
+        : t('{0} removed the assignee', who);
     case 'contact_tried':
       return t('{0} recorded a try', who);
     default:

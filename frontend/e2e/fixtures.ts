@@ -38,7 +38,7 @@ import type { components } from '../src/api/schema';
 import {
   DATASET_PREFIX,
   PUBLIC_PROJECT,
-  PUBLIC_V2_PROJECT,
+  isPublicV2,
   V2_PROJECT,
   V2_WORKFLOW_PROJECT,
 } from './global-setup';
@@ -49,9 +49,10 @@ export type ErrorResponse = components['schemas']['ErrorResponse'];
 /**
  * How long the checks wait for the API requests still in flight when a test ends, so
  * that a response finishing just then is read and checked too; one that never finishes
- * is not waited for past it, and fails the test.
+ * is not waited for past it, and fails the test. A read that a busy workspace refuses is
+ * asked again four times, up to 1.5 seconds apart: all of them fit in it.
  */
-const SETTLE_MS = 3_000;
+const SETTLE_MS = 10_000;
 
 /** The widths every page is laid out at: a narrow phone up to a desktop. */
 export const WIDTHS = [320, 375, 768, 1024, 1440] as const;
@@ -422,6 +423,33 @@ export async function hold(page: Page, url: Match): Promise<() => void> {
   };
 }
 
+/** What Chromium, Firefox and WebKit (on macOS, on Linux) call a request the page gave up. */
+const GIVEN_UP = ['net::ERR_ABORTED', 'NS_BINDING_ABORTED', 'cancelled', 'Load request cancelled'];
+const isAborted = (text: string | undefined) => GIVEN_UP.includes(text ?? '');
+
+/**
+ * Firefox reports a font of ours it was still loading when the page went elsewhere, by the
+ * number of NS_BINDING_ABORTED (0x804B0002). A font that is missing or refused has another.
+ */
+const fontLeftBehind = (text: string, origin: string) =>
+  text.includes('downloadable font: download failed') &&
+  text.includes(`status=${String(0x804b0002)} source: ${origin}/assets/`);
+
+/**
+ * WebKit draws every ``<select>`` with a style of its own, which the policy refuses: also in
+ * an empty document, and with nothing lost to the eye. Its console says so without naming the
+ * element, so there the event alone is judged, which does (``securitypolicyviolation``).
+ */
+const WEBKIT_STYLE_REFUSED = /^Refused to apply a stylesheet because its hash/;
+
+/**
+ * What WebKit says of a request whose page went elsewhere meanwhile: "Fetch API cannot load
+ * https://… due to access control checks", or only its end. A request to the page's own origin
+ * has no such checks; one to another origin is a problem of its own, whatever is said of it.
+ */
+const leftBehind = (text: string, origin: string) =>
+  text.endsWith(' due to access control checks.') && text.includes(`/${new URL(origin).host}/`);
+
 /** Set when the server holds each read of V2 for a time of its own (scripts/e2e_server.py). */
 const LATE_READS = Boolean(process.env['E2E_DELAY_SEED']);
 
@@ -432,7 +460,7 @@ export const test = base.extend<{ guard: Guard }>({
     await provide(LATE_READS ? { ...extraHTTPHeaders, 'x-e2e-test': name } : extraHTTPHeaders);
   },
   guard: [
-    async ({ page, baseURL }, use, testInfo) => {
+    async ({ page, baseURL, browserName }, use, testInfo) => {
       const origin = new URL(baseURL ?? '').origin;
       const problems: string[] = [];
       const allowedConsole: { text: RegExp; path: RegExp | null }[] = [];
@@ -451,10 +479,16 @@ export const test = base.extend<{ guard: Guard }>({
       const key = (method: string, url: string, data: string | null) =>
         `${method} ${url} ${data ?? ''}`;
 
-      page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+      const webkit = browserName === 'webkit';
+      page.on('pageerror', (error) => {
+        if (webkit && leftBehind(error.message, origin)) return;
+        problems.push(`page error: ${error.message}`);
+      });
       page.on('console', (message) => {
         if (message.type() !== 'error') return;
         const text = message.text();
+        if (webkit && (WEBKIT_STYLE_REFUSED.test(text) || leftBehind(text, origin))) return;
+        if (browserName === 'firefox' && fontLeftBehind(text, origin)) return;
         const { url } = message.location();
         const path = URL.canParse(url) ? new URL(url).pathname : null;
         const allowed = allowedConsole.some(
@@ -467,13 +501,21 @@ export const test = base.extend<{ guard: Guard }>({
       await page.exposeBinding('__e2eCspViolation', (_source, directive: string) => {
         if (!allowedCsp.includes(directive)) problems.push(`CSP violation: ${directive}`);
       });
-      await page.addInitScript(() => {
+      await page.addInitScript((webkit) => {
         document.addEventListener('securitypolicyviolation', (event) => {
+          // WebKit's own style of a select: one the page gave it would stand in its attribute.
+          // Of an element that left the page meanwhile only the document is named; Chromium,
+          // which runs these same tests, reports every style attribute there is.
+          const { effectiveDirective: directive, target } = event;
+          const own =
+            target === document ||
+            (target instanceof HTMLSelectElement && !target.hasAttribute('style'));
+          if (webkit && directive === 'style-src-attr' && own) return;
           const report = (window as unknown as { __e2eCspViolation: (text: string) => void })
             .__e2eCspViolation;
-          report(event.effectiveDirective);
+          report(directive);
         });
-      });
+      }, webkit);
 
       const responses = new ResponseBodies({
         document: () => asked.document,
@@ -509,14 +551,14 @@ export const test = base.extend<{ guard: Guard }>({
       page.on('requestfinished', settle);
       page.on('requestfailed', (request) => {
         const counted = keys.get(request);
-        if (counted !== undefined && request.failure()?.errorText === 'net::ERR_ABORTED') {
+        if (counted !== undefined && isAborted(request.failure()?.errorText)) {
           cancelled.set(counted, (cancelled.get(counted) ?? 0) + 1);
         }
         settle(request);
         const url = request.url();
         const failure = request.failure()?.errorText ?? 'failed';
         // Navigating away, or the app cancelling a superseded query, aborts a request.
-        const aborted = failure === 'net::ERR_ABORTED' && url.startsWith(origin);
+        const aborted = isAborted(failure) && url.startsWith(origin);
         if (isApi(url)) responses.failed(request, aborted);
         if (!aborted && !allowedFailures.some((p) => p.test(url))) {
           problems.push(`request failed (${failure}): ${url}`);
@@ -541,7 +583,8 @@ export const test = base.extend<{ guard: Guard }>({
       for (const [counted, { problem, times }] of resent) {
         if (times > (cancelled.get(counted) ?? 0)) problems.push(problem);
       }
-      const publicDemo = [PUBLIC_PROJECT, PUBLIC_V2_PROJECT].includes(testInfo.project.name);
+      const publicDemo =
+        testInfo.project.name === PUBLIC_PROJECT || isPublicV2(testInfo.project.name);
       const refused = new Map<string, string>();
       for (const body of responses.bodies) {
         problems.push(...leaks(body));

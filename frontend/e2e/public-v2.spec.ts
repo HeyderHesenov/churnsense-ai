@@ -35,68 +35,74 @@ async function someAccount(request: import('@playwright/test').APIRequestContext
   return id;
 }
 
-test('A: every V2 address opens directly as the public demo, with no local-only words', async ({
-  page,
-  request,
-}) => {
-  test.setTimeout(60_000);
-  const account = await someAccount(request);
-  const detail = (await (await request.get(`/api/v2/accounts/${account}`)).json()) as {
-    account_name: string | null;
-  };
-  for (const { path, heading } of [
-    ...PAGES,
-    {
-      path: `/v2/account?id=${account}`,
-      heading: (detail.account_name ?? account).replace(OPEN ? /^Synthetic / : /^$/, ''),
-    },
-  ]) {
-    const opened = await page.goto(path);
-    expect(opened?.status(), path).toBe(200);
-    await settled(page);
-    await expect(page.getByRole('heading', { level: 1 }), path).toContainText(heading);
-    // The public demo's own sidebar card, or menu, never the local preview's.
-    const card = OPEN
-      ? page.getByRole('complementary', { name: 'Navigation' })
-      : page.getByRole('region', { name: 'Public demo' });
-    await expect(card, path).toBeVisible();
-    await expect(card.getByRole('link', { name: 'About this demo' })).toHaveAttribute(
-      'href',
-      '/v2/about',
-    );
-    expect(await localWords(page), path).toEqual([]);
-  }
-  // The About page says what the demo is, point by point.
-  await page.goto('/v2/about');
-  await settled(page);
-  if (OPEN) {
-    const main = page.locator('main');
-    for (const said of [
-      'every account is synthetic data',
-      'checked and then deleted',
-      'Use a synthetic or test file only.',
-      'never becomes part of Portfolio or any other page',
-      'kept apart from other visitors',
-      'erased after 30 minutes without use, after four hours at most, or if the service restarts',
-      'There is no account to create.',
+test(
+  'A: every V2 address opens directly as the public demo, with no local-only words',
+  {
+    tag: '@engines',
+  },
+  async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const account = await someAccount(request);
+    const detail = (await (await request.get(`/api/v2/accounts/${account}`)).json()) as {
+      account_name: string | null;
+    };
+    for (const { path, heading } of [
+      ...PAGES,
+      {
+        path: `/v2/account?id=${account}`,
+        heading: (detail.account_name ?? account).replace(OPEN ? /^Synthetic / : /^$/, ''),
+      },
     ]) {
-      await expect(main).toContainText(said);
+      const opened = await page.goto(path);
+      expect(opened?.status(), path).toBe(200);
+      await settled(page);
+      await expect(page.getByRole('heading', { level: 1 }), path).toContainText(heading);
+      // The public demo's own sidebar card, or menu, never the local preview's.
+      const card = OPEN
+        ? page.getByRole('complementary', { name: 'Navigation' })
+        : page.getByRole('region', { name: 'Public demo' });
+      await expect(card, path).toBeVisible();
+      await expect(card.getByRole('link', { name: 'About this demo' })).toHaveAttribute(
+        'href',
+        '/v2/about',
+      );
+      expect(await localWords(page), path).toEqual([]);
     }
-    return;
-  }
-  const about = page.getByRole('list', { name: 'How this demo works' });
-  await expect(about).toContainText('generated synthetic data, not real customer records');
-  await expect(about).toContainText('checked and discarded, never imported or stored');
-  await expect(about).toContainText('separate workspace for each session');
-  await expect(about).toContainText('temporary SQLite database on memory-backed storage');
-  await expect(about).toContainText('no sign-in, account, organization or tenant');
-});
+    // The About page says what the demo is, point by point.
+    await page.goto('/v2/about');
+    await settled(page);
+    if (OPEN) {
+      const main = page.locator('main');
+      for (const said of [
+        'every account is synthetic data',
+        'checked and then deleted',
+        'Use a synthetic or test file only.',
+        'never becomes part of Portfolio or any other page',
+        'kept apart from other visitors',
+        'erased after 30 minutes without use, after four hours at most, or if the service restarts',
+        'There is no account to create.',
+      ]) {
+        await expect(main).toContainText(said);
+      }
+      return;
+    }
+    const about = page.getByRole('list', { name: 'How this demo works' });
+    await expect(about).toContainText('generated synthetic data, not real customer records');
+    await expect(about).toContainText('checked and discarded, never imported or stored');
+    await expect(about).toContainText('separate workspace for each session');
+    await expect(about).toContainText('temporary SQLite database on memory-backed storage');
+    await expect(about).toContainText('no sign-in, account, organization or tenant');
+  },
+);
 
 for (const entry of ['/', '/v2']) {
   test(`A: ${entry} opens the Portfolio, asking nothing of the dashboard and starting no session`, async ({
     page,
     context,
   }) => {
+    // From somewhere: not every engine keeps the empty first page of a tab as a place to go back to.
+    await page.goto('/v2/about');
+    await settled(page);
     const sent = recordApi(page);
     const opened = await page.goto(entry);
     // The server answers with the public build's shell; the build replaces it with the Portfolio.
@@ -112,9 +118,10 @@ for (const entry of ['/', '/v2']) {
     expect(sent.filter((s) => !s.path.startsWith('/api/v2/'))).toEqual([]);
     expect(count(sent, 'POST', SESSION)).toBe(0);
     expect(await sessionCookie(context)).toBeNull();
-    // The entry was replaced, not added: Back leaves the app, never returning to be sent on.
+    // The entry was replaced, not added: Back goes to where the visitor was, never returning to
+    // be sent on.
     await page.goBack();
-    expect(page.url()).toBe('about:blank');
+    await expect(page).toHaveURL('/v2/about');
   });
 }
 

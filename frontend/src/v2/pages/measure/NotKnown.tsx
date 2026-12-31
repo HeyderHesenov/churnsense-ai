@@ -25,6 +25,7 @@ import { useOnce } from '../../workflow/once';
 import { unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Measure.module.css';
+import { isPaid } from './written';
 
 const ANSWERS = ['retained', 'churned'] as const satisfies readonly KnownStatus[];
 const SAVE = { retained: 'Save as retained', churned: 'Save as churned' } as const;
@@ -258,7 +259,7 @@ function Answer({
         event.preventDefault();
         if (pending) return;
         const written = ending.trim();
-        if (retained && !(/^\d[\d.]*$/.test(written) && Number(written) > 0)) {
+        if (retained && !isPaid(written)) {
           setWrong(true);
           field.current?.focus();
         } else onSave(retained ? written : '0');

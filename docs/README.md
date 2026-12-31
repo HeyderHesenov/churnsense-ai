@@ -52,6 +52,8 @@ Dated documents say when they were written. Where one records the state of a pas
 | [Preview runtime (M6)](V2_PREVIEW_RUNTIME.md) | Run the preview locally, from the dev server or a build |
 | [Action Center (M3)](V2_RETENTION_ACTION_CENTER.md) | Propose, approve and track retention tasks in the local workflow (local SQLite, one fictional reviewer) |
 | [Impact & Experiments (M4)](V2_RETENTION_IMPACT_EXPERIMENTS.md) | Record outcomes, read retention per currency and describe experiments by assigned arm, locally and descriptively |
+| [SaaS history (V2.5)](V2_SAAS_HISTORY.md) | Learn the generated 104-week history: its seven tables, what may be known on a date, and the one file it is kept in |
+| [Proof of the forecast (V2.5)](V2_FORECAST_PROOF.md) | See the rules a forecast of leaving must pass before it is shown, fixed before the test, and what came out |
 | [Room in a workspace (V2.5)](V2_WORKSPACE_ROOM.md) | See how many calls and how large a message fit into one visitor's workspace, as measured |
 
 ## Data Hub

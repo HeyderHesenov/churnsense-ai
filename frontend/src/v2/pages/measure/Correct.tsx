@@ -8,9 +8,11 @@ import { Segmented } from '../../../components/ui/Toggle';
 import { shortDate } from '../../format';
 import type { CorrectionAsked, FactRow, KnownStatus } from '../../workflow/api';
 import { FACT_STATUS_LABEL } from '../../workflow/copy';
+import { LongField } from '../../workflow/form/LongField';
 import { TextField, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Page.module.css';
+import { isPaid } from './written';
 
 const ANSWERS = ['retained', 'churned'] as const satisfies readonly KnownStatus[];
 
@@ -57,7 +59,7 @@ export function Correct({
         event.preventDefault();
         if (pending) return;
         const mrr = ending.trim();
-        if (status === 'retained' && !(/^\d[\d.]*$/.test(mrr) && Number(mrr) > 0)) {
+        if (status === 'retained' && !isPaid(mrr)) {
           setWrong(t('Write an amount above zero, with a point: 1250.50.'));
           form.current?.querySelector('input')?.focus();
         } else if (reason.trim() === '') {
@@ -89,12 +91,11 @@ export function Correct({
       ) : (
         <p className={styles.text}>{t('Its MRR on {0} is recorded as zero.', end)}</p>
       )}
-      <TextField
+      <LongField
         label={t('Reason (required)')}
         value={reason}
         onChange={setReason}
         maxLength={500}
-        multiline
       />
       {wrong && (
         <p id={problemId} role="alert" className={styles.wrong}>

@@ -8,6 +8,7 @@ import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
 import { shortDate } from '../../format';
 import type { DemoPerson } from '../../workflow/api';
+import { useField } from '../../workflow/form/unsaved';
 import { addDays, personName } from '../../workflow/parts';
 import { t } from './messages';
 import { beforeRenewal, dayProblem, MAX_DAYS, QUICK_DAYS, workingDayIn } from './nextDays';
@@ -132,6 +133,7 @@ export function WhoCalls({
 
 /** The next call of a talk that is already saved: the day, who calls, and one button. */
 export function PlanNextCall({
+  form,
   start,
   today,
   renewal,
@@ -139,6 +141,7 @@ export function PlanNextCall({
   pending,
   onPlan,
 }: {
+  form: string;
   /** What was chosen before and could not be sent; else who had the talk, and no day yet. */
   start: { day: string | null; who: string | null };
   today: string;
@@ -147,10 +150,12 @@ export function PlanNextCall({
   pending: boolean;
   onPlan: (plan: Plan) => void;
 }) {
-  const [day, setDay] = useState(
-    () => start.day ?? beforeRenewal(workingDayIn(today, 7), renewal, today),
+  const [day, setDay] = useField(
+    form,
+    'day',
+    start.day ?? beforeRenewal(workingDayIn(today, 7), renewal, today),
   );
-  const [who, setWho] = useState(start.who);
+  const [who, setWho] = useField(form, 'who', start.who);
   const [problem, setProblem] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const problemId = useId();

@@ -14,7 +14,7 @@ The API itself is the real one, middleware included; only its configuration
 differs, through ``CHURNSENSE_CONFIG``. No final evaluation is ever recorded, so
 the test partition stays withheld exactly as it does for the real model.
 
-    .venv/bin/python scripts/e2e_server.py [--port 8799] [--public | --public-v2]
+    .venv/bin/python scripts/e2e_server.py [--port 8799] [--public | --public-v2] [--tls]
 
 With ``--public`` it serves as the public demo with the V2 gate shut does (V1 alone,
 what an image from before the gate opened serves): after the model is
@@ -41,6 +41,11 @@ is so small that hiding one more group cannot protect the small ones, so the gua
 every count of the table, as it is meant to (``tests/test_suppression_guard.py``). The two
 public servers do not log it; from one of them it would be a fault.
 
+With ``--tls`` it answers over HTTPS, as the deployed demo does, with a certificate it makes
+for 127.0.0.1 in its temporary folder and no one trusts. The session cookie of the public V2
+demo is ``Secure``: Chromium and Firefox keep it from http://127.0.0.1 as well, WebKit does
+not, and there every page would be a first visit. The cookie is not weakened for a test.
+
 With ``E2E_DELAY_SEED`` set to a whole number, every read of ``/api/v2`` is late by a time of
 its own that follows from it (``LateReads``). Unset, nothing is.
 
@@ -59,6 +64,7 @@ import hashlib
 import os
 import re
 import signal
+import subprocess
 import sys
 import tempfile
 from collections import Counter
@@ -404,7 +410,25 @@ def publish(root: Path, cfg: Config, *, public_v2: bool = False) -> Config:
     return public
 
 
-def serve(root: Path, port: int, *, public: bool = False, public_v2: bool = False) -> None:
+def certificate(root: Path) -> dict[str, str]:
+    """A certificate for 127.0.0.1 and its key, new and in ``root``: what uvicorn is given."""
+    key, cert = root / "tls.key", root / "tls.crt"
+    command = (
+        "openssl req -x509 -newkey rsa:2048 -nodes -days 1"
+        " -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1"
+    )
+    subprocess.run(
+        [*command.split(), "-keyout", str(key), "-out", str(cert)],
+        check=True,
+        capture_output=True,
+    )
+    key.chmod(0o600)
+    return {"ssl_keyfile": str(key), "ssl_certfile": str(cert)}
+
+
+def serve(
+    root: Path, port: int, *, public: bool = False, public_v2: bool = False, tls: bool = False
+) -> None:
     """Check the served model and book come from ``root``, then serve until stopped."""
     import uvicorn
 
@@ -449,6 +473,7 @@ def serve(root: Path, port: int, *, public: bool = False, public_v2: bool = Fals
         proxy_headers=False,
         log_level="warning",
         access_log=False,
+        **(certificate(root) if tls else {}),
     )
 
 
@@ -497,6 +522,11 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="as --public, with the public synthetic V2 gate open and build/public-v2 served",
     )
+    parser.add_argument(
+        "--tls",
+        action="store_true",
+        help="answer over HTTPS, with a certificate made for this run",
+    )
     args = parser.parse_args(argv)
     public = args.public or args.public_v2
 
@@ -514,7 +544,7 @@ def main(argv: list[str] | None = None) -> None:
         cfg = prepare(root, rows=rows_for(args.rows, public=public), seed=args.seed)
         if public:
             publish(root, cfg, public_v2=args.public_v2)
-        serve(root, args.port, public=public, public_v2=args.public_v2)
+        serve(root, args.port, public=public, public_v2=args.public_v2, tls=args.tls)
 
 
 if __name__ == "__main__":

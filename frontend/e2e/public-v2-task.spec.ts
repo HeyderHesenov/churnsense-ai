@@ -18,7 +18,7 @@ import {
 } from './languages';
 import { late } from './late';
 import { wearsTheLook } from './look';
-import { act, ask, plus, propose, step, W, type Schemas } from './publicV2';
+import { act, ask, plus, propose, step, tabKey, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 const TASK = '/v2/actions/task';
@@ -47,7 +47,11 @@ const record = (page: Page, task: Task | undefined, call: Schemas['RecordCallReq
 
 /** Every workflow request fails, as without a network, until the returned function is called. */
 async function cut(page: Page, guard: Guard): Promise<() => Promise<void>> {
-  guard.allowConsole(/ERR_(FAILED|INTERNET_DISCONNECTED)/, /^\/api\/v2\//);
+  // The last is what WebKit says of a request made offline.
+  guard.allowConsole(
+    /ERR_(FAILED|INTERNET_DISCONNECTED)|WebKit encountered an internal error/,
+    /^\/api\/v2\//,
+  );
   guard.allowFailedRequest(/\/api\/v2\//);
   const workflow = (url: URL) => url.pathname.startsWith(W);
   await page.route(workflow, (route) => route.abort());
@@ -124,13 +128,13 @@ test.describe('with release 1 open', () => {
     await expect(said(page)).toHaveText('Approved.');
     await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('Approved, ready to call');
-    await page.keyboard.press('Tab');
+    await tabKey(page);
     const start = step(page).getByRole('button', { name: 'Start work' });
     await expect(start).toBeFocused();
     await press(start, 'Enter');
     await expect(said(page)).toBeFocused();
     await expect(step(page).getByRole('heading')).toHaveText('How did the call go?');
-    await page.keyboard.press('Tab');
+    await tabKey(page);
     const talked = step(page).getByRole('button', { name: 'We talked' });
     await expect(talked).toBeFocused();
     await press(talked, 'Enter');
@@ -154,6 +158,43 @@ test.describe('with release 1 open', () => {
     await expect(step(page)).toContainText('This task is closed. Its record no longer changes.');
     await expect(step(page).getByRole('button')).toHaveText(['Plan the next call']);
     await expect(page.locator('main select, main [role="combobox"]')).toHaveCount(0);
+  });
+
+  test('where the keyboard is stays drawn all through the day’s field', async ({ page }) => {
+    const { in_progress: task } = await examples(page);
+    await visit(page, task);
+    await act(page, 'No answer', 'Enter');
+    const field = step(page).getByLabel('Next call', { exact: true });
+    await field.focus();
+    let parts = 0; // the day, the month, the year, and in Chromium the calendar's button
+    while (await field.evaluate((el) => el === document.activeElement)) {
+      parts += 1;
+      expect(parts, 'the field is left in the end').toBeLessThan(9);
+      const ring = await field.evaluate((el) => getComputedStyle(el).outlineStyle);
+      expect(ring, `part ${String(parts)}`).toBe('solid');
+      await tabKey(page);
+    }
+    expect(parts).toBeGreaterThan(0);
+  });
+
+  test('a slow double click approves, and does not start the work as well', async ({ page }) => {
+    const { proposed } = await examples(page);
+    await visit(page, proposed);
+    const approve = step(page).getByRole('button', { name: 'Approve' });
+    const box = await approve.boundingBox();
+    if (!box) throw new Error('the button is not on the page');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await expect(said(page)).toHaveText('Approved.');
+    await settled(page);
+    // What a computer reports for the second click, when the first is not long ago.
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await settled(page);
+    await expect(said(page)).toHaveText('Approved.');
+    const start = step(page).getByRole('button', { name: 'Start work' });
+    await press(start);
+    await expect(said(page)).toHaveText('Moved to In progress.');
   });
 
   test('"No answer" offers a day, needs one, and the task waits for it', async ({ page }) => {
@@ -411,7 +452,7 @@ test.describe('with release 1 open', () => {
       let mend = await lose();
       const dismiss = step(page).getByRole('button', { name: 'Dismiss the task' });
       await press(dismiss);
-      await expect(alert).toContainText('The workflow could not be reached.');
+      await expect(alert).toContainText('No answer came back, so this may already be saved.');
       await expect(alert).toBeFocused();
       // The page's own reads fail after it, their retry too: the form outlives them.
       await timePasses(page, 10_000);

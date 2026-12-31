@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/States'
 import { Card, CardHeader } from '../../../components/ui/Surface';
 import { TermTip } from '../../../components/ui/TermTip';
 import { localDigits } from '../../../lib/format';
+import { mostAccountsFirst } from '../../currencies';
 import { amount, count, shortDate } from '../../format';
 import v2 from '../../V2.module.css';
 import {
@@ -135,7 +136,7 @@ function Answer({ window, answer }: { window: FactWindow; answer: RetentionMeasu
       {kept.percent === null
         ? noValue(window, answer.coverage.as_of)
         : t(
-            'From {0} to {1}, {2} of the {3} customers with a known outcome stayed.',
+            'From {0} to {1}, {2} of the {3} {3|customer|customers} with a known outcome stayed.',
             shortDate(window.window_start),
             shortDate(window.window_end),
             percent(kept.percent),
@@ -266,7 +267,7 @@ function Currencies({ window, answer }: { window: FactWindow; answer: RetentionM
         <span role="columnheader">{t('Accounts at the start')}</span>
         <span role="columnheader">{t('Starting MRR, observed')}</span>
       </div>
-      {answer.revenue.map((r) => (
+      {mostAccountsFirst(answer.revenue, (r) => r.counts.eligible).map((r) => (
         <div role="row" key={r.currency} className={styles.row}>
           <span role="rowheader" translate="no">
             {r.currency}

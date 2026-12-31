@@ -1,0 +1,418 @@
+{
+ "made_by": {
+  "commit": "cdaec04dc03ff46d2fb7b6fd2be3bdecaeb2af29",
+  "protocol_sha256": "09481c24a157980748e75100aacb421f8aff5312019b68d429b4c0d8d73d3246",
+  "sources_sha256": "fdc123a064afd33a9a25bb7f47e90240451b82fff55532845c5ed46ffd274d78",
+  "python": "3.12.13",
+  "numpy": "2.5.4",
+  "pandas": "3.0.6",
+  "scikit-learn": "1.9.1",
+  "machine": "Darwin arm64"
+ },
+ "seed": 2007,
+ "rows": {
+  "training": 74926,
+  "test": 35172
+ },
+ "accounts": 9335,
+ "leavers": {
+  "30": 442,
+  "60": 887,
+  "90": 1356
+ },
+ "attention": 0.22026,
+ "found": {
+  "10": {
+   "forecast": {
+    "calls": 40,
+    "leavers": 5,
+    "accounts": 4,
+    "mrr": {
+     "EUR": 161160.0,
+     "GBP": 121107.0,
+     "USD": 195098.4
+    }
+   },
+   "simple": {
+    "calls": 40,
+    "leavers": 2,
+    "accounts": 2,
+    "mrr": {
+     "EUR": 0.0,
+     "GBP": 0.0,
+     "USD": 243841.4
+    }
+   },
+   "rules": {
+    "calls": 40,
+    "leavers": 1,
+    "accounts": 1,
+    "mrr": {
+     "EUR": 0.0,
+     "GBP": 0.0,
+     "USD": 129828.6
+    }
+   }
+  },
+  "25": {
+   "forecast": {
+    "calls": 100,
+    "leavers": 11,
+    "accounts": 8,
+    "mrr": {
+     "EUR": 241740.0,
+     "GBP": 121107.0,
+     "USD": 659298.2
+    }
+   },
+   "simple": {
+    "calls": 100,
+    "leavers": 9,
+    "accounts": 7,
+    "mrr": {
+     "EUR": 241740.0,
+     "GBP": 0.0,
+     "USD": 684582.4
+    }
+   },
+   "rules": {
+    "calls": 100,
+    "leavers": 4,
+    "accounts": 4,
+    "mrr": {
+     "EUR": 80580.0,
+     "GBP": 0.0,
+     "USD": 366291.4
+    }
+   }
+  },
+  "50": {
+   "forecast": {
+    "calls": 200,
+    "leavers": 34,
+    "accounts": 21,
+    "mrr": {
+     "EUR": 277827.2,
+     "GBP": 356933.52,
+     "USD": 2052436.5
+    }
+   },
+   "simple": {
+    "calls": 200,
+    "leavers": 20,
+    "accounts": 13,
+    "mrr": {
+     "EUR": 241740.0,
+     "GBP": 121107.0,
+     "USD": 1455417.0
+    }
+   },
+   "rules": {
+    "calls": 200,
+    "leavers": 15,
+    "accounts": 11,
+    "mrr": {
+     "EUR": 241740.0,
+     "GBP": 0.0,
+     "USD": 1050162.8
+    }
+   }
+  },
+  "100": {
+   "forecast": {
+    "calls": 400,
+    "leavers": 53,
+    "accounts": 32,
+    "mrr": {
+     "EUR": 353880.5,
+     "GBP": 603142.78,
+     "USD": 2615360.5
+    }
+   },
+   "simple": {
+    "calls": 400,
+    "leavers": 37,
+    "accounts": 20,
+    "mrr": {
+     "EUR": 241740.0,
+     "GBP": 240555.0,
+     "USD": 2423317.8
+    }
+   },
+   "rules": {
+    "calls": 400,
+    "leavers": 20,
+    "accounts": 15,
+    "mrr": {
+     "EUR": 241740.0,
+     "GBP": 0.0,
+     "USD": 1334537.6
+    }
+   }
+  }
+ },
+ "ratio": {
+  "30": 1.081908,
+  "60": 1.106157,
+  "90": 1.083646
+ },
+ "pr_auc": {
+  "30": 0.19352,
+  "60": 0.184721,
+  "90": 0.208225
+ },
+ "tiers": {
+  "30": [
+   {
+    "rows": 3518,
+    "forecast": 0.0,
+    "left": 0.000284
+   },
+   {
+    "rows": 3518,
+    "forecast": 0.0,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.0,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.0,
+    "left": 0.000853
+   },
+   {
+    "rows": 3517,
+    "forecast": 5e-06,
+    "left": 0.000569
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.005223,
+    "left": 0.005687
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.009639,
+    "left": 0.007108
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.013588,
+    "left": 0.00853
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.022042,
+    "left": 0.017629
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.085471,
+    "left": 0.085016
+   }
+  ],
+  "60": [
+   {
+    "rows": 3518,
+    "forecast": 0.0,
+    "left": 0.000284
+   },
+   {
+    "rows": 3518,
+    "forecast": 0.0,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 1e-06,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 6e-06,
+    "left": 0.000853
+   },
+   {
+    "rows": 3517,
+    "forecast": 3.6e-05,
+    "left": 0.000853
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.015187,
+    "left": 0.016776
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.026112,
+    "left": 0.0236
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.035376,
+    "left": 0.031277
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.053975,
+    "left": 0.038954
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.148284,
+    "left": 0.139608
+   }
+  ],
+  "90": [
+   {
+    "rows": 3518,
+    "forecast": 0.000336,
+    "left": 0.0
+   },
+   {
+    "rows": 3518,
+    "forecast": 0.000391,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.000423,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.000463,
+    "left": 0.0
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.000994,
+    "left": 0.000284
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.026393,
+    "left": 0.030708
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.04257,
+    "left": 0.046062
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.057626,
+    "left": 0.05118
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.086185,
+    "left": 0.066534
+   },
+   {
+    "rows": 3517,
+    "forecast": 0.202425,
+    "left": 0.190788
+   }
+  ]
+ },
+ "groups": {
+  "segment: Enterprise": {
+   "rows": 5686,
+   "leavers": 107,
+   "left": 0.018818,
+   "forecast": 0.022167,
+   "pr_auc": 0.167846
+  },
+  "segment: Mid-Market": {
+   "rows": 12524,
+   "leavers": 333,
+   "left": 0.026589,
+   "forecast": 0.034608,
+   "pr_auc": 0.172647
+  },
+  "segment: SMB": {
+   "rows": 16962,
+   "leavers": 916,
+   "left": 0.054003,
+   "forecast": 0.053646,
+   "pr_auc": 0.236682
+  },
+  "currency: EUR": {
+   "rows": 9349,
+   "leavers": 389,
+   "left": 0.041609,
+   "forecast": 0.04126,
+   "pr_auc": 0.193176
+  },
+  "currency: GBP": {
+   "rows": 4920,
+   "leavers": 207,
+   "left": 0.042073,
+   "forecast": 0.042989,
+   "pr_auc": 0.307866
+  },
+  "currency: USD": {
+   "rows": 20903,
+   "leavers": 760,
+   "left": 0.036358,
+   "forecast": 0.041725,
+   "pr_auc": 0.196713
+  },
+  "billing: annual": {
+   "rows": 22460,
+   "leavers": 515,
+   "left": 0.02293,
+   "forecast": 0.025961,
+   "pr_auc": 0.229222
+  },
+  "billing: monthly": {
+   "rows": 12712,
+   "leavers": 841,
+   "left": 0.066158,
+   "forecast": 0.069724,
+   "pr_auc": 0.190964
+  },
+  "customer for 180 days or less": {
+   "rows": 3988,
+   "leavers": 121,
+   "left": 0.030341,
+   "forecast": 0.032604,
+   "pr_auc": 0.208204
+  },
+  "customer for longer": {
+   "rows": 31184,
+   "leavers": 1235,
+   "left": 0.039604,
+   "forecast": 0.042951,
+   "pr_auc": 0.20948
+  },
+  "no usage data in 4 weeks": {
+   "rows": 1132,
+   "leavers": 44,
+   "left": 0.038869,
+   "forecast": 0.04069,
+   "pr_auc": 0.121585
+  },
+  "with usage data": {
+   "rows": 34040,
+   "leavers": 1312,
+   "left": 0.038543,
+   "forecast": 0.041814,
+   "pr_auc": 0.211048
+  }
+ },
+ "resampled": {
+  "forecast_minus_simple": [
+   -2.0,
+   13.0
+  ],
+  "forecast_minus_rules": [
+   2.0,
+   17.0
+  ]
+ }
+}

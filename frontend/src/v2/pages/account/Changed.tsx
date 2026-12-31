@@ -6,9 +6,9 @@
 import type { AccountDetail, HistoryEntry } from '../../api';
 import { LEVEL_LABEL } from '../../copy';
 import { amount, count, shortDate } from '../../format';
+import { cents, cutPercent } from '../../percent';
 import { daysBetween } from '../../workflow/parts';
 import { Dot } from '../accounts/Dot';
-import { percentText } from '../workbench/signals';
 import styles from './Account.module.css';
 import { t } from './messages';
 
@@ -24,18 +24,12 @@ const ROWS: readonly {
   { name: 'Seats', value: (s) => s.seats_purchased },
 ];
 
-/** An exact amount ("507.75") in its smallest unit, so that no rounding enters a comparison. */
-const minor = (mrr: string) => Math.round(Number(mrr) * 100);
-
 /** "+8.6%", "−100.0%", "same"; from nothing there is no percentage, so what it was is said. */
 export function change(before: number, now: number): string {
   if (before === now) return t('same');
   if (before <= 0) return t('was {0}', count(before));
-  // Whole tenths of a percent, the rest left out, as the rules do: one fall is one number on
-  // the page, here and among its signals.
-  const tenths = Math.floor((Math.abs(now - before) * 1000) / before);
-  const text = `${String(Math.floor(tenths / 10))}.${String(tenths % 10)}`;
-  return `${now > before ? '+' : '−'}${percentText(text)}`;
+  // Cut as the rules cut it: one fall is one number on the page, here and among its signals.
+  return `${now > before ? '+' : '−'}${cutPercent(Math.abs(now - before), before)}`;
 }
 
 export function Changed({ history }: { history: AccountDetail['history'] }) {
@@ -50,7 +44,7 @@ export function Changed({ history }: { history: AccountDetail['history'] }) {
           'Now, against {0}. Sessions and key actions are of 30 days.',
           shortDate(before.snapshot.as_of_date),
         );
-  const mrr = history.map(({ snapshot }) => minor(snapshot.mrr));
+  const mrr = history.map(({ snapshot }) => cents(snapshot.mrr));
   // Amounts in two currencies are not compared.
   const oneCurrency = before?.snapshot.currency === last.snapshot.currency;
   return (
@@ -96,7 +90,7 @@ export function Changed({ history }: { history: AccountDetail['history'] }) {
           now={amount(last.snapshot.mrr, last.snapshot.currency)}
           change={
             before && oneCurrency
-              ? change(minor(before.snapshot.mrr), minor(last.snapshot.mrr))
+              ? change(cents(before.snapshot.mrr), cents(last.snapshot.mrr))
               : '—'
           }
         />

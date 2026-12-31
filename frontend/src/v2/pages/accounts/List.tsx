@@ -16,8 +16,9 @@ import { PUBLIC_PARTS } from '../../public/parts';
 import { profileLine } from '../../segments';
 import type { Task } from '../../workflow/api';
 import { STATUS_LABEL as TASK_STATUS } from '../../workflow/copy';
+import { forgetForm, unsavedOf } from '../../workflow/form/unsaved';
 import type { Planning } from '../../workflow/plan/offer';
-import { PlanCall } from '../../workflow/plan/PlanCall';
+import { PLAN_FORM, PlanCall } from '../../workflow/plan/PlanCall';
 import { taskAddress } from '../../workflow/taskAddress';
 import { phrase, SIGNAL_SHORT } from '../workbench/short';
 import styles from './Accounts.module.css';
@@ -68,7 +69,8 @@ export function List({
   onClear: (() => void) | null;
   footer: ReactNode;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  // A plan begun and not sent stands open again.
+  const [open, setOpen] = useState(() => unsavedOf(PLAN_FORM));
   const [planned, setPlanned] = useState<string | null>(null);
   const { absent, status, tasks } = planning;
   const close = (accountId: string) => {
@@ -137,7 +139,9 @@ export function List({
                           arrived={done}
                           onOpen={() => {
                             setPlanned(null);
-                            setOpen(open === id && !done ? null : id);
+                            const closes = open === id && !done;
+                            if (closes) forgetForm(PLAN_FORM + id);
+                            setOpen(closes ? null : id);
                           }}
                         />
                       </span>

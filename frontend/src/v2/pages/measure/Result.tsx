@@ -8,6 +8,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Disclosure } from '../../../components/ui/Disclosure';
+import { localDigits } from '../../../lib/format';
 import { count } from '../../format';
 import v2 from '../../V2.module.css';
 import type { ArmSummary, TrialAnalysis } from '../../workflow/api';
@@ -29,7 +30,8 @@ export function Result({ analysis, active }: { analysis: TrialAnalysis; active: 
       <RangesMeet analysis={analysis} />
       {difference !== null && (
         <p className={styles.text}>
-          {t('ITT difference, treatment minus control')}: <strong>{t('{0} pp', difference)}</strong>
+          {t('ITT difference, treatment minus control')}:{' '}
+          <strong>{t('{0} pp', localDigits(difference))}</strong>
         </p>
       )}
       <Arms arms={arms} hidden={listed} />
@@ -124,7 +126,7 @@ function Limits({ analysis: a, arms }: { analysis: TrialAnalysis; arms: readonly
         {t('Observed outcomes only (a diagnostic, not the ITT estimate)')}:{' '}
         <strong>
           {observed !== null
-            ? t('{0} pp', observed)
+            ? t('{0} pp', localDigits(observed))
             : t(
                 'The diagnostic needs an observed outcome in both arms. None for: {0}.',
                 armList(arms.filter((arm) => arm.observed_outcome_diagnostic.observed === 0)),

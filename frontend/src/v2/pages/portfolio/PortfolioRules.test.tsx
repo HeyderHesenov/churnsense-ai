@@ -536,15 +536,15 @@ it('no code of the page works an amount out of another but the one share', () =>
     source
       .replaceAll(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')
-      .filter((line) => /mrr/.test(line) || /reduce\(|parseFloat|Number\(/.test(line))
+      .filter((line) => /mrr/.test(line) || /reduce\(|parseFloat|Number\(|cents\(/.test(line))
       .filter((line) =>
-        /reduce\(|parseFloat|Number\(|[+*/-] *\w*\.?\w*_mrr|_mrr\)? *[+*/-]/.test(line),
+        /reduce\(|parseFloat|Number\(|cents\(|[+*/-] *\w*\.?\w*_mrr|_mrr\)? *[+*/-]/.test(line),
       )
       .map((line) => `${file}: ${line.trim()}`),
   );
   expect(lines).toEqual([
-    './figures.ts: const active = Number(active_mrr);',
-    './figures.ts: return active > 0 ? pct(Number(exposed_mrr) / active) : null;',
+    './figures.ts: const active = cents(active_mrr);',
+    './figures.ts: return active > 0 ? cutPercent(cents(exposed_mrr), active) : null;',
   ]);
 });
 
