@@ -111,6 +111,8 @@ test('the note of a call waits for its reader, in that task alone, and goes once
 
   await act(page, 'Save and plan the next call');
   await expect(step(page).locator('h2 + [role="status"]')).toHaveText('Moved to Completed.');
+  // What the save changed is read again; a reader leaves later than this test could.
+  await settled(page);
   // The other one is still unsaved, and given up it is gone.
   await page.getByRole('link', { name: 'Actions', exact: true }).first().click();
   await settled(page);
