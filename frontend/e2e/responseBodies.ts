@@ -146,6 +146,8 @@ export interface Timing {
    * sent just as the test ended is reported a moment later, and must be waited for too.
    */
   quietMs: number;
+  /** How long after it was told that its workspace is busy the page may ask again. */
+  busyMs: number;
   /** How often the wait looks again. */
   pollMs: number;
 }
@@ -156,8 +158,17 @@ export interface Timing {
  * a typed draft's 250 ms are shorter. Doubled, so a request a test's last action causes is
  * sent, read and checked before the checks run. Should the app ever wait longer, that
  * request is ``after the checks`` and fails the test: never a silent gap.
+ *
+ * It does wait longer after one answer, ``workspace_busy``: a second and up to half a second
+ * more (``busyDelay``, src/v2/public/workspace.ts). ``busyMs`` outlasts that one.
  */
-const TIMING: Timing = { graceMs: 250, readTimeoutMs: 10_000, quietMs: 1_000, pollMs: 10 };
+const TIMING: Timing = {
+  graceMs: 250,
+  readTimeoutMs: 10_000,
+  quietMs: 1_000,
+  busyMs: 2_000,
+  pollMs: 10,
+};
 
 const REDIRECTS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 const NO_CONTENT = 204;
@@ -214,6 +225,8 @@ export class ResponseBodies {
   /** The document that sent each request. */
   private readonly sender = new Map<RequestLike, number>();
   private sealed = false;
+  /** Until then the page may ask again what a busy workspace refused it. */
+  private busyUntil = 0;
 
   constructor(
     private readonly page: PageState,
@@ -290,6 +303,9 @@ export class ResponseBodies {
         text,
         status,
       });
+      if (status === 409 && text.includes('workspace_busy')) {
+        this.busyUntil = this.clock.now() + this.timing.busyMs;
+      }
       this.end(request, 'checked', status, null);
     } catch (error) {
       const kind = errorKind(error);
@@ -332,7 +348,7 @@ export class ResponseBodies {
       while (!this.page.closed() && this.clock.now() < deadline) {
         if (this.openCount() > 0) quietSince = null;
         else if (quietSince === null) quietSince = this.clock.now();
-        else if (this.clock.now() - quietSince >= this.timing.quietMs) break;
+        else if (this.quiet(quietSince)) break;
         await this.clock.sleep(this.timing.pollMs);
       }
       await this.drain();
@@ -346,6 +362,12 @@ export class ResponseBodies {
       else this.end(request, 'navigated', null, 'never ended');
     }
     this.sealed = true;
+  }
+
+  /** Whether nothing was in flight since ``since`` for long enough, and nothing is to come. */
+  private quiet(since: number): boolean {
+    const now = this.clock.now();
+    return now - since >= this.timing.quietMs && now >= this.busyUntil;
   }
 
   /** Whether the document that sent ``request`` is the one the page shows. */

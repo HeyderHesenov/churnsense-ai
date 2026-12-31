@@ -112,10 +112,13 @@ export async function englishInAzerbaijani(page: Page): Promise<string[]> {
  * The page clips sideways overflow (``overflow-x: clip`` on html and body,
  * styles/base.css), so the document's width alone never shows it: every
  * visible element is measured too, except inside a box that scrolls or clips
- * sideways on purpose (a chart, a chip row, a tab strip).
+ * sideways on purpose (a chart, a chip row, a tab strip). What a closed part holds
+ * is measured too, but not in Firefox: it answers there with the box of the last time
+ * it was laid out, in a wider window say.
  */
 export function overflow(page: Page): Promise<number> {
-  return page.evaluate(() => {
+  const stale = page.context().browser()?.browserType().name() === 'firefox';
+  return page.evaluate((shownOnly) => {
     const edge = document.documentElement.clientWidth;
     const insideScroller = (node: Element) => {
       for (let up = node.parentElement; up && up !== document.body; up = up.parentElement) {
@@ -128,10 +131,11 @@ export function overflow(page: Page): Promise<number> {
       const box = node.getBoundingClientRect();
       if (box.width === 0 || box.height === 0 || box.right <= edge) return;
       if (getComputedStyle(node).visibility === 'hidden' || insideScroller(node)) return;
+      if (shownOnly && !node.checkVisibility()) return;
       worst = Math.max(worst, box.right - edge);
     });
     return Math.round(worst);
-  });
+  }, stale);
 }
 
 /**

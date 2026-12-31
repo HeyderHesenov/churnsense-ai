@@ -533,6 +533,73 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # The public V2 demo, release 1 open, in the engines of Safari and Firefox: every page opens,
+  # and one journey goes from its first page to its last (the tests tagged @engines). Over
+  # HTTPS, as deployed: WebKit keeps no Secure cookie from a plain http address, and the
+  # cookie is not weakened for a test. The whole of public-v2 runs there by hand
+  # (frontend/playwright.engines.config.ts); here it would take longer than the jobs above.
+  e2e-engines:
+    name: e2e, release 1 open (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    env:
+      VITE_CHURNSENSE_V25_RELEASES: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install the dev lock with make setup
+        run: make setup PYTHON=python
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the front end's lock
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build the public V2 front end, release 1 open
+        working-directory: frontend
+        run: npm run build:public-v2
+
+      - name: Install the browser
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps ${{ matrix.engine }}
+
+      - name: Every page and one whole journey
+        working-directory: frontend
+        run: >-
+          npx --no-install playwright test -c playwright.engines.config.ts
+          --project=public-v2-${{ matrix.engine }} --grep @engines
+
+      # Synthetic data only, and no trace of the public-v2 project, as in the job above.
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-report-${{ matrix.engine }}
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The pinned Caddy image as a reverse proxy on Linux, in front of a synthetic
   # backend (a second Caddy that answers "backend-ok"): no ChurnSense image,
   # model, dataset, secret or checkout. The networks follow deploy/compose.yaml:

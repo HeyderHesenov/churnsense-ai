@@ -28,7 +28,7 @@ export const MEASURE: Messages = {
     '«Nəticələr» bölməsində nəticə qeyd edin və ya eksperiment üçün sintetik nəticələr yaradın.',
     'Запишите исход на вкладке «Исходы» или создайте синтетические исходы для эксперимента.',
   ],
-  'From {0} to {1}, {2} of the {3} customers with a known outcome stayed.': [
+  'From {0} to {1}, {2} of the {3} {3|customer|customers} with a known outcome stayed.': [
     '{0} – {1}: nəticəsi məlum olan {3} müştərinin {2} hissəsi qalıb.',
     'С {0} по {1} остались {2} из {3} {3|клиента|клиентов|клиентов} с известным исходом.',
   ],
@@ -258,6 +258,55 @@ export const MEASURE: Messages = {
     'Hesabın MRR-ini yazın, tarix: {0}. O vaxta qədər heç nə dəyişməyibsə də, yazın.',
     'Укажите MRR аккаунта на {0}, даже если к этому дню ничего не изменилось.',
   ],
+  'Write the ID of the account.': ['Hesabın ID-sini yazın.', 'Введите ID аккаунта.'],
+  'The window must end after it starts.': [
+    'Pəncərə başladığı gündən sonra bitməlidir.',
+    'Окно должно заканчиваться позже, чем начинается.',
+  ],
+  'The window cannot end after today in this demo, {0}.': [
+    'Pəncərə demodakı bu gündən gec bitə bilməz: {0}.',
+    'Окно не может закончиться позже сегодняшнего дня в демо: {0}.',
+  ],
+  'Write the currency in three letters: USD.': [
+    'Valyutanı üç hərflə yazın: USD.',
+    'Введите валюту тремя буквами: USD.',
+  ],
+  'Write the starting MRR with a point: 1250.50.': [
+    'Başlanğıc MRR-i nöqtə ilə yazın: 1250.50.',
+    'Введите начальный MRR с точкой: 1250.50.',
+  ],
+  'This account already has an outcome for this window. Correct that one in the list.': [
+    'Bu hesabın bu pəncərə üçün nəticəsi artıq var. Onu siyahıda düzəldin.',
+    'У этого аккаунта уже есть исход для этого окна. Исправьте его в списке.',
+  ],
+  'The account pays in {0}, not {1}.': [
+    'Hesab {1} ilə yox, {0} ilə ödəyir.',
+    'Аккаунт платит в {0}, а не в {1}.',
+  ],
+  'On {0} the MRR of the account was {1}.': [
+    '{0} tarixində hesabın MRR-i belə idi: {1}.',
+    'MRR аккаунта на {0}: {1}.',
+  ],
+  'In its experiment the account starts with an MRR of {0}.': [
+    'Eksperimentdə bu hesabın başlanğıc MRR-i belədir: {0}.',
+    'Начальный MRR этого аккаунта в эксперименте: {0}.',
+  ],
+  'Write a name, an objective and a hypothesis.': [
+    'Ad, məqsəd və hipotez yazın.',
+    'Введите название, цель и гипотезу.',
+  ],
+  'Enrollment cannot end before it starts.': [
+    'Qoşulma başladığı gündən əvvəl bitə bilməz.',
+    'Набор не может закончиться раньше, чем начнётся.',
+  ],
+  'Enrollment lasts at most {0} days.': [
+    'Qoşulma ən çoxu {0} gün davam edir.',
+    'Набор длится не больше {0} {0|дня|дней|дней}.',
+  ],
+  'Write the outcome window in whole days, {0} to {1}.': [
+    'Nəticə pəncərəsini tam günlərlə yazın: {0} – {1}.',
+    'Введите окно исхода в целых днях: от {0} до {1}.',
+  ],
   'Write an amount above zero, with a point: 1250.50.': [
     'Sıfırdan böyük məbləğ yazın, nöqtə ilə: 1250.50.',
     'Введите сумму больше нуля, с точкой: 1250.50.',
@@ -270,8 +319,8 @@ export const MEASURE: Messages = {
     'Səhvi sonra «Nəticələr» bölməsində düzəltmək olar.',
     'Ошибку можно исправить позже, на вкладке «Исходы».',
   ],
-  'Save as retained': ['Qalıb kimi yadda saxla', 'Сохранить как «Остались»'],
-  'Save as churned': ['Ayrılıb kimi yadda saxla', 'Сохранить как «Ушли»'],
+  'Save as retained': ['«Saxlanılıb» kimi yadda saxla', 'Сохранить как «Удержан»'],
+  'Save as churned': ['«Ayrılıb» kimi yadda saxla', 'Сохранить как «Ушёл»'],
   Cancel: ['İmtina et', 'Отмена'],
   'Recorded for {0}: {1}.': ['Qeyd olundu, {0}: {1}.', 'Записано для {0}: {1}.'],
   'The outcome of {0} is recorded.': ['Nəticə qeyd olunub: {0}.', 'Исход записан: {0}.'],

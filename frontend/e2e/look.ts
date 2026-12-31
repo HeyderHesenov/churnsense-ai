@@ -1,7 +1,7 @@
 /**
  * The V2.5 look (LOOK.md of the design), read from the page as the browser drew it: its type
- * sizes, its colours, controls at least 40 px high, nothing wider than the window, and axe's
- * rules. Shared by the specs that open pages of an open release.
+ * sizes, its colours, controls at least 40 px high, fields in 16 px on a phone, nothing wider
+ * than the window, and axe's rules. Shared by the specs that open pages of an open release.
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
@@ -68,6 +68,16 @@ function strays(page: Page, sizes: string[], colours: string[]): Promise<string[
           box.height < 40
         ) {
           note(`control ${String(Math.round(box.height))}px high`, el);
+        }
+        // An iPhone enlarges the page when a field with smaller words is touched, and leaves it so.
+        if (
+          window.innerWidth <= 860 &&
+          el.matches(
+            'textarea, select, input:not([type="file"], [type="checkbox"], [type="radio"])',
+          ) &&
+          parseFloat(style.fontSize) < 16
+        ) {
+          note(`field ${style.fontSize} on a phone`, el);
         }
       }
       return Array.from(found, ([kind, example]) => `${kind}: ${example}`);

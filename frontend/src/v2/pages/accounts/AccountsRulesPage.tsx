@@ -25,6 +25,7 @@ import {
   type PortfolioSummary,
 } from '../../api';
 import { LEVEL_LABEL, SECTION, STATUS_LABEL } from '../../copy';
+import { byAccounts } from '../../currencies';
 import { STATUSES } from '../../fields';
 import { V2_PUBLIC } from '../../flag';
 import { count, longDate } from '../../format';
@@ -195,7 +196,7 @@ function Filters({
   const orders: Order[] = ['call_order', 'renewal_asc', 'mrr_desc'];
   // The order of the page before this one: only for an address that asks for it.
   if (state.sort === 'priority') orders.push('priority');
-  const currencies = summary?.currencies.map((c) => c.currency) ?? [];
+  const currencies = byAccounts(summary?.currencies ?? []).map((c) => c.currency);
   if (state.currency && !currencies.includes(state.currency)) currencies.push(state.currency);
   return (
     <section aria-label={t('Filters')} className={styles.filters}>

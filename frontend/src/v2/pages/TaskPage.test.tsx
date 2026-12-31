@@ -175,6 +175,24 @@ describe('the Task page', () => {
     ]);
   });
 
+  it('the second click of a double one takes no second step', async () => {
+    const { sent, data } = await proposal();
+    data.proposedDetail.task.status = 'approved';
+    data.proposedDetail.next_statuses = ['in_progress', 'cancelled'];
+    const approve = button('Approve');
+    act(() => {
+      approve.click();
+      approve.click();
+    });
+    await screen.findByText('Approved.');
+    // The next step stands where the last one did, and the slow second click falls on it.
+    fireEvent.click(button('Start work'), { detail: 2 });
+    await act(() => Promise.resolve());
+    expect(sent.map(({ body }) => body)).toEqual([{ to_status: 'approved' }]);
+    fireEvent.click(button('Start work'), { detail: 1 });
+    await waitFor(() => expect(sent).toHaveLength(2));
+  });
+
   it.each<[TaskTarget, string, string, string]>([
     ['dismissed', 'Dismiss', 'Why is this task not needed?', 'Dismiss the task'],
     ['cancelled', 'Cancel task', 'Why is the task cancelled?', 'Cancel the task'],
@@ -349,6 +367,20 @@ describe('a closed task', () => {
     );
   });
 
+  it('links it once for two presses at once', async () => {
+    const { sent } = await closed(() => undefined);
+    const link = screen.getByRole('button', { name: 'Link as an order in time' });
+    act(() => {
+      link.click();
+      link.click();
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'What happened afterwards' })).toHaveFocus(),
+    );
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('shows a linked outcome after the task, by date', async () => {
     await closed((data) => {
       data.candidates.linked = [association];
@@ -359,8 +391,24 @@ describe('a closed task', () => {
       within(list)
         .getAllByRole('listitem')
         .map((li) => li.textContent),
-    ).toEqual(['Oct 28, 2026The task was completed', 'Nov 30, 2026Outcome observed: Churned']);
+    ).toEqual([
+      'Oct 28, 2026The task was completed',
+      'Nov 30, 2026Outcome observed: Churned, window Oct 31, 2026 to Nov 30, 2026',
+    ]);
     expect(screen.getByText(/It does not show that the call changed anything/)).toBeInTheDocument();
+  });
+
+  it('a task moved in another tab meanwhile is refused in the page’s words, with no server line', async () => {
+    const { speak } = await proposal();
+    speak('az');
+    server.use(
+      refuseChange(`/tasks/${proposed.task_id}/transitions`, 422, 'no_op_transition', [
+        'the task is already approved: nothing would change',
+      ]),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Təsdiqlə' }));
+    const said = await screen.findByText('Tapşırıq artıq bu statusdadır.');
+    expect(said.closest('[role="alert"]')).toHaveTextContent(/^Tapşırıq artıq bu statusdadır\.$/);
   });
 
   it('says that nothing is recorded yet, and what the call is not', async () => {
@@ -368,6 +416,46 @@ describe('a closed task', () => {
       Object.assign(data.candidates, { candidates: [], linked: [], not_linkable: [] });
     });
     expect(screen.getByText(/What was said on the call is not an outcome/)).toBeInTheDocument();
+    // Where one is recorded, not the part Measure opens by itself.
+    expect(screen.getByRole('link', { name: /^Record an outcome/ })).toHaveAttribute(
+      'href',
+      '/v2/measure?tab=outcomes',
+    );
+  });
+
+  it('tells in the history from whom the task went to somebody else, and who was taken off', async () => {
+    await closed((data) => {
+      const { events } = data.completedEvents;
+      const [base] = events;
+      const [one, two] = data.status.assignees;
+      if (!base || !one || !two) throw new Error('the fixture has no event or no people');
+      const change = (n: number, more: Partial<typeof base>) => ({
+        ...base,
+        event_id: `${base.event_id.slice(0, -1)}${String(n)}`,
+        reason: null,
+        ...more,
+      });
+      data.completedEvents.events = [
+        change(1, { action: 'task_assigned', assignee_id: one.member_id }),
+        change(2, {
+          action: 'task_assigned',
+          assignee_id: two.member_id,
+          previous_assignee_id: one.member_id,
+        }),
+        change(3, {
+          action: 'task_unassigned',
+          assignee_id: null,
+          previous_assignee_id: two.member_id,
+        }),
+      ];
+    });
+    const lines = within(screen.getByRole('list', { name: 'Task history' })).getAllByRole(
+      'listitem',
+    );
+    const [removed, moved, assigned] = lines.map((line) => line.textContent);
+    expect(assigned).toContain('assigned it to Demo CSM 1');
+    expect(moved).toMatch(/reassigned it from Demo CSM 1.* to Demo CSM 2/);
+    expect(removed).toMatch(/removed the assignee, Demo CSM 2/);
   });
 
   it('names the next open task by due date, or the way back when there is none', async () => {
@@ -878,6 +966,9 @@ describe('the next call after a talk', () => {
       path: planned,
       body: { due_date: '2026-11-13', assignee_id: null, request_id: ID },
     });
+    // The form is gone: what has the focus says what became of it.
+    const said = await screen.findByText('The next call is planned: Nov 13, 2026.');
+    await waitFor(() => expect(said).toHaveFocus());
   });
 
   it('is a task that tells what was said last time and leads back to the talk', async () => {
@@ -973,7 +1064,7 @@ describe('when the network fails while a person writes', () => {
     await userEvent.type(screen.getByLabelText('Reason (required)'), 'Əvvəl yazılan söz');
     const mend = cut();
     await userEvent.click(button('Dismiss the task'));
-    const alert = await screen.findByText(/The workflow could not be reached/);
+    const alert = await screen.findByText(/No answer came back, so this may already be saved/);
     await waitFor(() => expect(alert.closest('[role=alert]')).toHaveFocus());
     // The reads after it fail too, their one retry included; the form is still there.
     await screen.findByText('The task could not be loaded.', undefined, {

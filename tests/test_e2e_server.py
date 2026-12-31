@@ -629,6 +629,22 @@ def _held(seed: int, asked: list[tuple[str, str, str]]) -> list[float | None]:
     return times
 
 
+def test_the_certificate_is_for_this_machine_alone_and_stays_in_the_folder(tmp_path):
+    """``--tls``: new in each run, for 127.0.0.1, valid for a day, its key the owner's only."""
+    import ssl
+
+    files = [Path(path) for path in e2e_server.certificate(tmp_path).values()]
+    assert sorted(tmp_path.iterdir()) == sorted(files)
+    key, cert = files
+    assert key.stat().st_mode & 0o777 == 0o600
+    told = ssl._ssl._test_decode_cert(str(cert))
+    assert told["subjectAltName"] == (("IP Address", "127.0.0.1"),)
+    start, end = (ssl.cert_time_to_seconds(told[at]) for at in ("notBefore", "notAfter"))
+    assert end - start == 24 * 60 * 60
+    # The two belong together: a server can be started with them.
+    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(cert, key)
+
+
 def test_late_reads_are_off_unless_a_seed_is_given(monkeypatch):
     monkeypatch.delenv(e2e_server.DELAY_SEED, raising=False)
     app = object()

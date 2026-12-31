@@ -31,6 +31,7 @@ import { ApiError, request, requestEmpty, type RequestOptions } from '../../api/
 import { forgetPreference, readPreference, writePreference } from '../../lib/preferences';
 import { releaseOpen } from '../../app/releases';
 import { WORKFLOW_ROOT } from '../workflow/api';
+import { forgetForms } from '../workflow/form/unsaved';
 import { inTurn, isSessionError, SESSION_PATH, type PublicSession } from './session';
 
 const SHARED = { 'X-ChurnSense-Workspace': 'shared' };
@@ -73,6 +74,7 @@ function forget(): void {
   lost = false;
   shows = 'other';
   forgetPreference('workspace');
+  forgetForms();
 }
 
 // --- what the page is told ------------------------------------------------------------------

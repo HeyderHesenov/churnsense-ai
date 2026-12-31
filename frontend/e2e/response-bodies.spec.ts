@@ -26,7 +26,13 @@ import {
   type Timing,
 } from './responseBodies';
 
-const TIMING: Timing = { graceMs: 250, readTimeoutMs: 10_000, quietMs: 100, pollMs: 10 };
+const TIMING: Timing = {
+  graceMs: 250,
+  readTimeoutMs: 10_000,
+  quietMs: 100,
+  busyMs: 1_600,
+  pollMs: 10,
+};
 const LIMIT = 3_000;
 const URL_WITH_SECRET = 'http://127.0.0.1:1/api/customers?token=SECRET';
 
@@ -377,6 +383,22 @@ test.describe('the guard reads every API body, or fails the test unless it may n
     });
     await clock.run(responses.settle(LIMIT));
     expect(categories(responses)).toEqual(['checked']);
+  });
+
+  test('a page told that its workspace is busy asks again later, and that is waited for', async () => {
+    const { clock, responses } = ledger();
+    const busy = () => Promise.resolve('{"error": {"code": "workspace_busy"}}');
+    const again = fakeRequest(fakeResponse(() => Promise.resolve('"again"')));
+    responses.finished(fakeRequest(fakeResponse(busy, 409)));
+    clock.at(1_500, () => {
+      responses.sent(again);
+    });
+    clock.at(1_700, () => {
+      responses.finished(again);
+    });
+    await clock.run(responses.settle(LIMIT));
+    expect(categories(responses)).toEqual(['checked', 'checked']);
+    expect(clock.now()).toBe(1_700 + TIMING.quietMs);
   });
 
   test('a request sent while a read is awaited is waited for, within the limit', async () => {

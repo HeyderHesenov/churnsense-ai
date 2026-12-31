@@ -43,6 +43,7 @@ const WORKFLOW_FILES = new Set([
   './pages/measure/Result.tsx',
   './pages/measure/SmallestDifference.tsx',
   './pages/measure/messages.ts',
+  './pages/measure/written.ts',
   './pages/task/Afterwards.tsx',
   './pages/task/NextStep.tsx',
   './pages/task/Prepare.tsx',
@@ -87,7 +88,15 @@ function literals(source: string): string[] {
 const CONTRACT_IN_LITERAL =
   /\/(?:experiments?|outcomes?|playbooks?|actions?|retention[-_]metrics?)\b|\b(?:experiments?|outcomes?|playbooks?|actions?)_\w+|\w+_(?:experiments?|outcomes?|playbooks?)\b|retention_metric|\b(?:Experiment|Outcome|Playbook|Action|RetentionMetric)[A-Z]\w*/;
 
+/** One thing had two names, on two pages or on one: the names that went. */
+const OTHER_NAMES =
+  /[Дд]емоданн|утверждения человеком|страницы задач|«Остались»|«Ушли»|günə yenilənir|Tapşırıqlar səhifəsi|Bu cəhdi saxla|'Saxla və|'(?:Qalıb|Ayrılıb) kimi/;
+
 describe('the V2 source', () => {
+  it.each(sources)('%s has one name for one thing, in Azerbaijani and Russian', (_path, source) => {
+    expect(OTHER_NAMES.exec(source)?.[0]).toBeUndefined();
+  });
+
   it('has files to check', () => {
     expect(sources.length).toBeGreaterThan(15);
   });

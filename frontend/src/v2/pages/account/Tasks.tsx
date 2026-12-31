@@ -18,9 +18,10 @@ import {
   type WorkflowStatus,
 } from '../../workflow/api';
 import { MANUAL_ONLY, STATUS_LABEL as TASK_STATUS } from '../../workflow/copy';
+import { forgetForm, isUnsaved } from '../../workflow/form/unsaved';
 import { EvidenceAge, ServerSentence, StatusBadge } from '../../workflow/parts';
 import { inOrder, nearest, openTaskId, type Workspace } from '../../workflow/plan/offer';
-import { PlanCall } from '../../workflow/plan/PlanCall';
+import { PLAN_FORM, PlanCall } from '../../workflow/plan/PlanCall';
 import { taskAddress } from '../../workflow/taskAddress';
 import styles from './Account.module.css';
 import { t } from './messages';
@@ -31,7 +32,8 @@ export function Tasks({ account, workspace }: { account: AccountDetail; workspac
   const { absent, status, failed, retry } = workspace;
   // Not before the workspace: a build without the demo's tasks is asked for none.
   const found = useAccountPlaybooks(status ? account.account_id : null);
-  const [open, setOpen] = useState(false);
+  // A plan begun and not sent stands open again.
+  const [open, setOpen] = useState(() => isUnsaved(PLAN_FORM + account.account_id));
   const [planned, setPlanned] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
@@ -63,6 +65,7 @@ export function Tasks({ account, workspace }: { account: AccountDetail; workspac
             arrived={planned}
             onOpen={() => {
               setPlanned(false);
+              if (shown) forgetForm(PLAN_FORM + account.account_id);
               setOpen(!shown);
             }}
           />

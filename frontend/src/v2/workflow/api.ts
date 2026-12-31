@@ -464,9 +464,18 @@ export function useAdvanceClock() {
  * step asked for twice, or again after its answer was lost, moves the date once.
  */
 export function useSkipAhead() {
-  return useChange((step: Schemas['AdvanceClockRequest'] & { from_day: string }) =>
-    request<DemoClock>(P.clock, { method: 'POST', json: step }),
-  );
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (step: Schemas['AdvanceClockRequest'] & { from_day: string }) =>
+      request<DemoClock>(P.clock, { method: 'POST', json: step }),
+    // Who may be enrolled is kept for one day (useEligible) and asked at one address: the day
+    // before's, read once more, would only be in the way of the new day's.
+    onSettled: () =>
+      client.invalidateQueries({
+        queryKey: workflowKeys.all,
+        predicate: ({ queryKey }) => queryKey[2] !== 'eligible',
+      }),
+  });
 }
 
 export interface ProposeArgs {

@@ -2,7 +2,7 @@
  * The declaration of a new experiment, or with ``base`` of its next version: the design then
  * starts as the newest one's. Above the fields stands which difference it could show.
  */
-import { useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
 import {
@@ -11,6 +11,8 @@ import {
   type TrialDesign,
   type TrialVersion,
 } from '../../workflow/api';
+import { LongField } from '../../workflow/form/LongField';
+import { forgetForm, useField, useFormLife } from '../../workflow/form/unsaved';
 import { useOnce } from '../../workflow/once';
 import { addDays, DateField, TextField, WorkflowRefusal } from '../../workflow/parts';
 import f from '../../workflow/Workflow.module.css';
@@ -19,7 +21,13 @@ import styles from './Page.module.css';
 import { SmallestDifference } from './SmallestDifference';
 
 const CONTROL_SHARES = ['50', '30', '70'] as const;
+/** Days an outcome is waited for, and days accounts may be enrolled in: the API's limits. */
+const [LEAST, MOST] = [7, 366];
 type ControlShare = (typeof CONTROL_SHARES)[number];
+
+/** The name a declaration is kept under until it is sent: a new one, or a version's next. */
+export const declarationOf = (base?: TrialVersion): string =>
+  base ? `declare:${base.definition.experiment_id}:${String(base.definition.version)}` : 'declare';
 
 function shareOf(base: TrialVersion | undefined): ControlShare {
   const control = base?.definition.arms.find((a) => a.arm === 'control')?.allocation_percent;
@@ -40,21 +48,44 @@ export function Declare({
   const once = useOnce();
   const sending = base ? revise : create;
   const was = base?.definition;
-  const [name, setName] = useState(was?.name ?? '');
-  const [objective, setObjective] = useState(was?.objective ?? '');
-  const [hypothesis, setHypothesis] = useState(was?.hypothesis ?? '');
-  const [first, setFirst] = useState(today);
-  const [last, setLast] = useState(addDays(today, 6));
-  const [days, setDays] = useState(String(was?.outcome_window_days ?? 30));
-  const [control, setControl] = useState<ControlShare>(shareOf(base));
+  const kept = declarationOf(base);
+  const saved = useFormLife(kept);
+  const [name, setName] = useField(kept, 'name', was?.name ?? '');
+  const [objective, setObjective] = useField(kept, 'objective', was?.objective ?? '');
+  const [hypothesis, setHypothesis] = useField(kept, 'hypothesis', was?.hypothesis ?? '');
+  const [first, setFirst] = useField(kept, 'first', today);
+  const [last, setLast] = useField(kept, 'last', addDays(today, 6));
+  const [days, setDays] = useField(kept, 'days', String(was?.outcome_window_days ?? 30));
+  const [control, setControl] = useField<ControlShare>(kept, 'control', shareOf(base));
   // The date may move while the form is open: what was typed stays, and no past start is offered.
   const start = first !== '' && first < today ? today : first;
   const end = last !== '' && last < today ? addDays(today, 6) : last;
+
+  const [wrong, setWrong] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const problem = useId();
+  /** The first field that cannot be right, by its place among the fields, and what to write. */
+  const check = (): [field: number, say: string] | null => {
+    const empty = [name, objective, hypothesis].findIndex((text) => text.trim() === '');
+    if (empty >= 0) return [empty, t('Write a name, an objective and a hypothesis.')];
+    if (start === '' || end < start) return [4, t('Enrollment cannot end before it starts.')];
+    if (end > addDays(start, MOST - 1)) return [4, t('Enrollment lasts at most {0} days.', MOST)];
+    if (!/^\d+$/.test(days.trim()) || Number(days) < LEAST || Number(days) > MOST)
+      return [5, t('Write the outcome window in whole days, {0} to {1}.', LEAST, MOST)];
+    return null;
+  };
 
   const describe = (arm: 'control' | 'treatment', fallback: string) =>
     was?.arms.find((a) => a.arm === arm)?.description ?? t(fallback);
   const send = (event: SyntheticEvent) => {
     event.preventDefault();
+    const found = check();
+    setWrong(found?.[1] ?? null);
+    if (found) {
+      sending.reset();
+      form.current?.querySelectorAll<HTMLElement>('input, textarea')[found[0]]?.focus();
+      return;
+    }
     const design: TrialDesign = {
       name,
       objective,
@@ -81,15 +112,26 @@ export function Declare({
     once((done) => {
       const options = {
         onSettled: done,
-        onSuccess: (made: { experiment_id: string }) => onDeclared(made.experiment_id),
+        onSuccess: (made: { experiment_id: string }) => {
+          forgetForm(kept);
+          onDeclared(made.experiment_id);
+        },
       };
-      if (was)
-        revise.mutate({ trialId: was.experiment_id, baseVersion: was.version, design }, options);
-      else create.mutate(design, options);
+      saved(
+        was
+          ? revise.mutateAsync(
+              { trialId: was.experiment_id, baseVersion: was.version, design },
+              options,
+            )
+          : create.mutateAsync(design, options),
+      );
     });
   };
   return (
     <form
+      ref={form}
+      noValidate
+      aria-describedby={wrong ? problem : undefined}
       className={styles.part}
       aria-label={was ? t('Declare version {0}', was.version + 1) : t('Declare a new experiment')}
       onSubmit={send}
@@ -102,20 +144,18 @@ export function Declare({
       )}
       <SmallestDifference start={start} days={days} control={control} />
       <div className={f.form}>
-        <TextField label={t('Name')} value={name} onChange={setName} maxLength={120} multiline />
-        <TextField
+        <LongField label={t('Name')} value={name} onChange={setName} maxLength={120} />
+        <LongField
           label={t('Objective')}
           value={objective}
           onChange={setObjective}
           maxLength={1000}
-          multiline
         />
-        <TextField
+        <LongField
           label={t('Hypothesis')}
           value={hypothesis}
           onChange={setHypothesis}
           maxLength={1000}
-          multiline
         />
         <DateField label={t('Enrollment starts')} value={start} min={today} onChange={setFirst} />
         <DateField label={t('Enrollment ends')} value={end} min={start} onChange={setLast} />
@@ -134,9 +174,14 @@ export function Declare({
           onChange={setControl}
         />
       </div>
+      {wrong && (
+        <p id={problem} role="alert" className={styles.wrong}>
+          {wrong}
+        </p>
+      )}
       {sending.isError && (
         <div role="alert" className={styles.text}>
-          <WorkflowRefusal error={sending.error} />
+          <WorkflowRefusal error={sending.error} change />
         </div>
       )}
       <div className={styles.acts}>
