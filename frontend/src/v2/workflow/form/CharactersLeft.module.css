@@ -1,0 +1,8 @@
+/* The line stands there from the start, empty: nothing below moves when it gets its words. */
+.left {
+  min-height: 18px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}

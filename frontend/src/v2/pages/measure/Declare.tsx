@@ -11,6 +11,8 @@ import {
   type TrialDesign,
   type TrialVersion,
 } from '../../workflow/api';
+import { LongField } from '../../workflow/form/LongField';
+import { forgetForm, useField, useFormLife } from '../../workflow/form/unsaved';
 import { useOnce } from '../../workflow/once';
 import { addDays, DateField, TextField, WorkflowRefusal } from '../../workflow/parts';
 import f from '../../workflow/Workflow.module.css';
@@ -22,6 +24,10 @@ const CONTROL_SHARES = ['50', '30', '70'] as const;
 /** Days an outcome is waited for, and days accounts may be enrolled in: the API's limits. */
 const [LEAST, MOST] = [7, 366];
 type ControlShare = (typeof CONTROL_SHARES)[number];
+
+/** The name a declaration is kept under until it is sent: a new one, or a version's next. */
+export const declarationOf = (base?: TrialVersion): string =>
+  base ? `declare:${base.definition.experiment_id}:${String(base.definition.version)}` : 'declare';
 
 function shareOf(base: TrialVersion | undefined): ControlShare {
   const control = base?.definition.arms.find((a) => a.arm === 'control')?.allocation_percent;
@@ -42,13 +48,15 @@ export function Declare({
   const once = useOnce();
   const sending = base ? revise : create;
   const was = base?.definition;
-  const [name, setName] = useState(was?.name ?? '');
-  const [objective, setObjective] = useState(was?.objective ?? '');
-  const [hypothesis, setHypothesis] = useState(was?.hypothesis ?? '');
-  const [first, setFirst] = useState(today);
-  const [last, setLast] = useState(addDays(today, 6));
-  const [days, setDays] = useState(String(was?.outcome_window_days ?? 30));
-  const [control, setControl] = useState<ControlShare>(shareOf(base));
+  const kept = declarationOf(base);
+  const saved = useFormLife(kept);
+  const [name, setName] = useField(kept, 'name', was?.name ?? '');
+  const [objective, setObjective] = useField(kept, 'objective', was?.objective ?? '');
+  const [hypothesis, setHypothesis] = useField(kept, 'hypothesis', was?.hypothesis ?? '');
+  const [first, setFirst] = useField(kept, 'first', today);
+  const [last, setLast] = useField(kept, 'last', addDays(today, 6));
+  const [days, setDays] = useField(kept, 'days', String(was?.outcome_window_days ?? 30));
+  const [control, setControl] = useField<ControlShare>(kept, 'control', shareOf(base));
   // The date may move while the form is open: what was typed stays, and no past start is offered.
   const start = first !== '' && first < today ? today : first;
   const end = last !== '' && last < today ? addDays(today, 6) : last;
@@ -104,11 +112,19 @@ export function Declare({
     once((done) => {
       const options = {
         onSettled: done,
-        onSuccess: (made: { experiment_id: string }) => onDeclared(made.experiment_id),
+        onSuccess: (made: { experiment_id: string }) => {
+          forgetForm(kept);
+          onDeclared(made.experiment_id);
+        },
       };
-      if (was)
-        revise.mutate({ trialId: was.experiment_id, baseVersion: was.version, design }, options);
-      else create.mutate(design, options);
+      saved(
+        was
+          ? revise.mutateAsync(
+              { trialId: was.experiment_id, baseVersion: was.version, design },
+              options,
+            )
+          : create.mutateAsync(design, options),
+      );
     });
   };
   return (
@@ -128,20 +144,18 @@ export function Declare({
       )}
       <SmallestDifference start={start} days={days} control={control} />
       <div className={f.form}>
-        <TextField label={t('Name')} value={name} onChange={setName} maxLength={120} multiline />
-        <TextField
+        <LongField label={t('Name')} value={name} onChange={setName} maxLength={120} />
+        <LongField
           label={t('Objective')}
           value={objective}
           onChange={setObjective}
           maxLength={1000}
-          multiline
         />
-        <TextField
+        <LongField
           label={t('Hypothesis')}
           value={hypothesis}
           onChange={setHypothesis}
           maxLength={1000}
-          multiline
         />
         <DateField label={t('Enrollment starts')} value={start} min={today} onChange={setFirst} />
         <DateField label={t('Enrollment ends')} value={end} min={start} onChange={setLast} />

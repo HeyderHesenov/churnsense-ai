@@ -351,6 +351,32 @@ describe('an experiment', () => {
     );
   });
 
+  it('reads who can be enrolled once for a new day, and again after an enrollment', async () => {
+    const seen = recordRequests();
+    const reads = () => seen.filter((url) => url.pathname.endsWith('/eligible-accounts')).length;
+    const { data, sent } = await open('?tab=experiments', (d) => {
+      for (const version of [...d.trials.experiments, ...d.trialDetail.versions]) {
+        version.definition.enrollment_end = '2026-11-06';
+      }
+    });
+    const enroll = await screen.findByRole('button', { name: 'Enroll the next 10 accounts' });
+    expect(reads()).toBe(1);
+    server.use(
+      http.post(`${W}/clock/advance`, () => {
+        data.status.clock.today = '2026-11-01';
+        return HttpResponse.json(data.status.clock);
+      }),
+    );
+    await userEvent.click(button('1 day'));
+    expect(await screen.findByText('Nov 1, 2026')).toBeVisible();
+    await waitFor(() => expect(enroll).toBeEnabled());
+    // Not the day before's once more: nobody will be shown that list again.
+    expect(reads()).toBe(2);
+    await userEvent.click(enroll);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await waitFor(() => expect(reads()).toBe(3));
+  });
+
   it('says that generated outcomes are made up, and how many there were', async () => {
     const { sent } = await open('?tab=experiments');
     await userEvent.click(

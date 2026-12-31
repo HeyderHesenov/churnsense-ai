@@ -24,6 +24,7 @@ import {
 } from '../../workflow/api';
 import { FACT_STATUS_LABEL, SOURCE_LABEL, TEMPORAL_LINK } from '../../workflow/copy';
 import { useOnce } from '../../workflow/once';
+import { forgetForm, isUnsaved } from '../../workflow/form/unsaved';
 import { ServerSentence, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { Correct } from './Correct';
@@ -31,7 +32,7 @@ import { Corrections } from './Corrections';
 import { ListedOf } from './ListedOf';
 import { t } from './messages';
 import styles from './Page.module.css';
-import { RecordOutcome } from './RecordOutcome';
+import { OUTCOME_FORM, RecordOutcome } from './RecordOutcome';
 
 export function Outcomes({
   today,
@@ -48,7 +49,7 @@ export function Outcomes({
   // Asked for at once, and shown once the records above it are answered: how high a record is
   // is not known before, and what stands on the page does not move.
   const links = useAssociations();
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState(() => isUnsaved(OUTCOME_FORM));
   return (
     <div className={styles.part}>
       <Card titleId="facts-title" variant="flush">
@@ -66,7 +67,10 @@ export function Outcomes({
               <Button
                 aria-expanded={recording}
                 aria-controls="record-outcome"
-                onClick={() => setRecording(!recording)}
+                onClick={() => {
+                  if (recording) forgetForm(OUTCOME_FORM);
+                  setRecording(!recording);
+                }}
               >
                 {t(recording ? 'Close the form' : 'Record an outcome')}
               </Button>

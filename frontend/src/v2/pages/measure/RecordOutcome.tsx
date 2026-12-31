@@ -8,6 +8,7 @@ import { Select } from '../../../components/ui/Field';
 import { shortDate } from '../../format';
 import { useRecordFacts } from '../../workflow/api';
 import { FACT_STATUS_LABEL, MANUAL_FACTS } from '../../workflow/copy';
+import { forgetForm, useField, useFormLife } from '../../workflow/form/unsaved';
 import { useOnce } from '../../workflow/once';
 import { addDays, DateField, TextField, WorkflowRefusal } from '../../workflow/parts';
 import f from '../../workflow/Workflow.module.css';
@@ -17,16 +18,24 @@ import { isAmount, isPaid, outcomeReason } from './written';
 
 const STATUSES = ['retained', 'churned', 'unknown'] as const;
 
+/** The name it is kept under until it is recorded. */
+export const OUTCOME_FORM = 'outcome';
+
 export function RecordOutcome({ today }: { today: string }) {
   const record = useRecordFacts();
   const once = useOnce();
-  const [account, setAccount] = useState('');
-  const [start, setStart] = useState(addDays(today, -30));
-  const [end, setEnd] = useState(today);
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>('retained');
-  const [currency, setCurrency] = useState('USD');
-  const [starting, setStarting] = useState('');
-  const [ending, setEnding] = useState('');
+  const saved = useFormLife(OUTCOME_FORM);
+  const [account, setAccount] = useField(OUTCOME_FORM, 'account', '');
+  const [start, setStart] = useField(OUTCOME_FORM, 'start', addDays(today, -30));
+  const [end, setEnd] = useField(OUTCOME_FORM, 'end', today);
+  const [status, setStatus] = useField<(typeof STATUSES)[number]>(
+    OUTCOME_FORM,
+    'status',
+    'retained',
+  );
+  const [currency, setCurrency] = useField(OUTCOME_FORM, 'currency', 'USD');
+  const [starting, setStarting] = useField(OUTCOME_FORM, 'starting', '');
+  const [ending, setEnding] = useField(OUTCOME_FORM, 'ending', '');
   const [wrong, setWrong] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const problem = useId();
@@ -60,21 +69,27 @@ export function RecordOutcome({ today }: { today: string }) {
           return;
         }
         once((done) =>
-          record.mutate(
-            [
-              {
-                account_id: account.trim(),
-                window_start: start,
-                window_end: end,
-                observed_on: end,
-                status,
-                currency: currency.trim().toUpperCase(),
-                starting_mrr: starting.trim(),
-                ending_mrr:
-                  status === 'unknown' ? null : status === 'churned' ? '0' : ending.trim() || null,
-              },
-            ],
-            { onSettled: done },
+          saved(
+            record.mutateAsync(
+              [
+                {
+                  account_id: account.trim(),
+                  window_start: start,
+                  window_end: end,
+                  observed_on: end,
+                  status,
+                  currency: currency.trim().toUpperCase(),
+                  starting_mrr: starting.trim(),
+                  ending_mrr:
+                    status === 'unknown'
+                      ? null
+                      : status === 'churned'
+                        ? '0'
+                        : ending.trim() || null,
+                },
+              ],
+              { onSettled: done, onSuccess: () => forgetForm(OUTCOME_FORM) },
+            ),
           ),
         );
       }}

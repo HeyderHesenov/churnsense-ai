@@ -8,6 +8,7 @@ import { Segmented } from '../../../components/ui/Toggle';
 import { shortDate } from '../../format';
 import type { CorrectionAsked, FactRow, KnownStatus } from '../../workflow/api';
 import { FACT_STATUS_LABEL } from '../../workflow/copy';
+import { LongField } from '../../workflow/form/LongField';
 import { TextField, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Page.module.css';
@@ -90,12 +91,11 @@ export function Correct({
       ) : (
         <p className={styles.text}>{t('Its MRR on {0} is recorded as zero.', end)}</p>
       )}
-      <TextField
+      <LongField
         label={t('Reason (required)')}
         value={reason}
         onChange={setReason}
         maxLength={500}
-        multiline
       />
       {wrong && (
         <p id={problemId} role="alert" className={styles.wrong}>

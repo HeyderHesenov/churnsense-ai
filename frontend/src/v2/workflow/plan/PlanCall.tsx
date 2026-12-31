@@ -4,7 +4,7 @@
  * says which playbooks apply and refuses a second open task from one; an account that has an
  * open task is told so and led to it.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
 import { Skeleton } from '../../../components/ui/States';
@@ -17,6 +17,7 @@ import {
   type Task,
   type WorkflowStatus,
 } from '../api';
+import { forgetForm, isUnsaved, useField, useFormLife } from '../form/unsaved';
 import { WORKFLOW_SERVER } from '../messages';
 import { addDays, personName, ServerSentence, WorkflowRefusal } from '../parts';
 import { taskAddress } from '../taskAddress';
@@ -25,6 +26,9 @@ import { inOrder, openTaskId } from './offer';
 import styles from './PlanCall.module.css';
 
 const NOBODY = 'none';
+
+/** The name an account's plan is kept under until it is sent: ``PLAN_FORM`` and the account. */
+export const PLAN_FORM = 'plan:';
 
 interface PlanProps {
   accountId: string;
@@ -42,7 +46,14 @@ interface FormProps extends PlanProps {
 }
 
 export function PlanCall(props: PlanProps) {
-  const { accountId, name, onClose } = props;
+  const { accountId, name, onClose: close } = props;
+  const form = PLAN_FORM + accountId;
+  /** There already when the page was opened: it is not where a returning reader looks first. */
+  const [left] = useState(() => isUnsaved(form));
+  const onClose = useCallback(() => {
+    forgetForm(form);
+    close();
+  }, [form, close]);
   const found = useAccountPlaybooks(accountId);
   // Held here: the account's own answer may show the new task before the plan's is dealt with,
   // and a form taken away by then would never tell the page that it has planned.
@@ -51,10 +62,11 @@ export function PlanCall(props: PlanProps) {
   const panel = useRef<HTMLDivElement>(null);
   // The keyboard is in the form from the start; until it has a field, the panel holds it.
   useEffect(() => {
+    if (left) return;
     const field = panel.current?.querySelector<HTMLElement>('select, input');
     (field ?? panel.current)?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  }, [left]);
   // Its keys, from whichever field has the focus: Escape closes it, and Enter in a list of
   // choices plans, as it does in a field of a form by itself.
   useEffect(() => {
@@ -86,7 +98,7 @@ export function PlanCall(props: PlanProps) {
       </p>
       {/* What is known stays, also when it could not be read again. */}
       {found.data ? (
-        <Offer {...props} found={found.data} propose={propose} />
+        <Offer {...props} onClose={onClose} found={found.data} propose={propose} />
       ) : found.isError ? (
         <>
           <p role="alert" className={styles.said}>
@@ -147,9 +159,11 @@ function Form({ accountId, renewal, status, onClose, onPlanned, found, propose }
   const options = inOrder(found.applicable);
   // One plan from one form: neither two quick presses nor one after the answer are two.
   const sending = useRef(false);
-  const [chosen, setChosen] = useState(options[0]?.playbook.playbook_id);
-  const [who, setWho] = useState(NOBODY);
-  const [day, setDay] = useState(() => firstCallDay(today, renewal));
+  const name = PLAN_FORM + accountId;
+  const saved = useFormLife(name);
+  const [chosen, setChosen] = useField(name, 'playbook', options[0]?.playbook.playbook_id);
+  const [who, setWho] = useField(name, 'who', NOBODY);
+  const [day, setDay] = useField(name, 'day', firstCallDay(today, renewal));
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const date = useRef<HTMLInputElement>(null);
@@ -197,19 +211,24 @@ function Form({ accountId, renewal, status, onClose, onPlanned, found, propose }
           return;
         }
         sending.current = true;
-        propose.mutate(
-          {
-            account_id: accountId,
-            playbook_id: playbook.playbook_id,
-            assignee_id: who === NOBODY ? null : who,
-            due_date: day || null,
-          },
-          {
-            onSuccess: ({ task }) => onPlanned(task),
-            onError: () => {
-              sending.current = false;
+        saved(
+          propose.mutateAsync(
+            {
+              account_id: accountId,
+              playbook_id: playbook.playbook_id,
+              assignee_id: who === NOBODY ? null : who,
+              due_date: day || null,
             },
-          },
+            {
+              onSuccess: ({ task }) => {
+                forgetForm(name);
+                onPlanned(task);
+              },
+              onError: () => {
+                sending.current = false;
+              },
+            },
+          ),
         );
       }}
     >
