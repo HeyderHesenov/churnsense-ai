@@ -9,6 +9,7 @@ import { shortDate } from '../../format';
 import type { CorrectionAsked, FactRow, KnownStatus } from '../../workflow/api';
 import { FACT_STATUS_LABEL } from '../../workflow/copy';
 import { LongField } from '../../workflow/form/LongField';
+import { useField, useFormLife } from '../../workflow/form/unsaved';
 import { TextField, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Page.module.css';
@@ -19,6 +20,9 @@ const ANSWERS = ['retained', 'churned'] as const satisfies readonly KnownStatus[
 export function Correct({
   row,
   name,
+  kept,
+  offered,
+  back,
   pending,
   error,
   onSave,
@@ -26,25 +30,32 @@ export function Correct({
 }: {
   row: FactRow;
   name: string;
+  /** The name its words are kept under until it is saved. */
+  kept: string;
+  /** What the form offers first. */
+  offered: KnownStatus;
+  /** Open because its words were waiting, not by a press: the focus stays where it is. */
+  back: boolean;
   pending: boolean;
   error: unknown;
-  onSave: (content: Pick<CorrectionAsked, 'status' | 'ending_mrr' | 'reason'>) => void;
+  onSave: (
+    content: Pick<CorrectionAsked, 'status' | 'ending_mrr' | 'reason'>,
+    saved: (saving: Promise<unknown>) => void,
+  ) => void;
   onCancel: () => void;
 }) {
-  // What it does not say yet; the same outcome with another MRR is one press away.
-  const [status, setStatus] = useState<KnownStatus>(
-    row.status === 'retained' ? 'churned' : 'retained',
-  );
-  const [ending, setEnding] = useState('');
-  const [reason, setReason] = useState('');
+  const saved = useFormLife(kept);
+  const [status, setStatus] = useField(kept, 'status', offered);
+  const [ending, setEnding] = useField(kept, 'ending', '');
+  const [reason, setReason] = useField(kept, 'reason', '');
   const [wrong, setWrong] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const problem = useRef<HTMLDivElement>(null);
   const problemId = useId();
   const end = shortDate(row.window_end);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  }, []);
+    if (!back) form.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  }, [back]);
   useEffect(() => {
     if (error) problem.current?.focus();
   }, [error]);
@@ -67,7 +78,10 @@ export function Correct({
           form.current?.querySelector('textarea')?.focus();
         } else {
           setWrong(null);
-          onSave({ status, ending_mrr: status === 'retained' ? mrr : '0', reason: reason.trim() });
+          onSave(
+            { status, ending_mrr: status === 'retained' ? mrr : '0', reason: reason.trim() },
+            saved,
+          );
         }
       }}
     >

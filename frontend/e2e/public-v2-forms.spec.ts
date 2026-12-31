@@ -261,6 +261,35 @@ test('a plan, a declaration and an outcome stand open again as they were left', 
   expect(await onReload(page)).toBeNull();
 });
 
+test('the reason of a correction waits in the form of its own record', async ({ page }) => {
+  await watchStorage(page);
+  await page.goto('/v2/measure?tab=outcomes');
+  await settled(page);
+  const forms = page.getByRole('form', { name: /^Correct/ });
+  const reason = forms.getByRole('textbox', { name: 'Reason (required)' });
+  const open = page
+    .getByRole('table', { name: 'Recorded outcomes' })
+    .getByRole('button', { name: /^Correct: / });
+  for (const n of [0, 1]) {
+    await press(open.nth(n));
+    await expect(reason).toHaveValue('');
+    await reason.fill(`${NOTE}, record ${String(n)}`);
+  }
+  await awayAndBack(page);
+  await expect(forms).toHaveCount(1);
+  await expect(reason).toHaveValue(`${NOTE}, record 0`);
+  await press(open.nth(1));
+  await expect(reason).toHaveValue(`${NOTE}, record 1`);
+  expect(await kept(page)).not.toContain('twelve');
+  // Given up, both are gone, and so is the browser's question.
+  await press(forms.getByRole('button', { name: 'Cancel' }));
+  await press(open.nth(0));
+  await press(forms.getByRole('button', { name: 'Cancel' }));
+  await awayAndBack(page);
+  await expect(forms).toHaveCount(0);
+  expect(await onReload(page)).toBeNull();
+});
+
 for (const size of [{ width: 1440, height: 900 }, PHONE]) {
   test(`the characters left are told near the limit and move nothing, ${String(size.width)} px`, async ({
     page,
