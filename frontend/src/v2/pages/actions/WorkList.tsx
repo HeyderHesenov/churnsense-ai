@@ -12,6 +12,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/States'
 import { Card } from '../../../components/ui/Surface';
 import { Segmented, ToggleChip } from '../../../components/ui/Toggle';
 import { usePortfolioSummary } from '../../api';
+import { byAccounts } from '../../currencies';
 import { count, longDate } from '../../format';
 import {
   useTaskCounts,
@@ -62,7 +63,7 @@ export function WorkList({
 }) {
   const counts = useTaskCounts();
   const summary = usePortfolioSummary();
-  const currencies = summary.data?.currencies.map((c) => c.currency) ?? [];
+  const currencies = byAccounts(summary.data?.currencies ?? []).map((c) => c.currency);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filters = useId();
   const stands = useStands();

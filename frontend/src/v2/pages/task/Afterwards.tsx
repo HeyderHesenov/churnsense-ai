@@ -13,6 +13,7 @@ import {
   type useLinkCandidates,
 } from '../../workflow/api';
 import { FACT_STATUS_LABEL, SOURCE_LABEL, TEMPORAL_LINK } from '../../workflow/copy';
+import { useOnce } from '../../workflow/once';
 import { WorkflowRefusal } from '../../workflow/parts';
 import { t } from './messages';
 import styles from './Task.module.css';
@@ -37,7 +38,7 @@ export function Afterwards({
         <Outcomes task={task} found={found.data} />
       )}
       {!found.isPending && (
-        <ButtonLink to="/v2/measure" className={styles.start}>
+        <ButtonLink to="/v2/measure?tab=outcomes" className={styles.start}>
           {t('Record an outcome')} <span aria-hidden="true">→</span>
         </ButtonLink>
       )}
@@ -53,6 +54,7 @@ function Outcomes({
   found: LinkCandidates;
 }) {
   const link = useLink();
+  const once = useOnce();
   const none = candidates.length + linked.length + refused.length === 0;
   return (
     <>
@@ -67,7 +69,14 @@ function Outcomes({
           {linked.map((a) => (
             <li key={a.association_id}>
               <time dateTime={a.window_end}>{shortDate(a.window_end)}</time>
-              <span>{t('Outcome observed: {0}', t(FACT_STATUS_LABEL[a.outcome_status]))}</span>
+              <span>
+                {t(
+                  'Outcome observed: {0}, window {1} to {2}',
+                  t(FACT_STATUS_LABEL[a.outcome_status]),
+                  shortDate(a.window_start),
+                  shortDate(a.window_end),
+                )}
+              </span>
             </li>
           ))}
         </ol>
@@ -95,12 +104,17 @@ function Outcomes({
               <span>{t(SOURCE_LABEL[fact.provenance.source_system])}</span>
               <Button
                 size="xs"
-                disabled={link.isPending}
+                aria-disabled={link.isPending}
                 onClick={() =>
-                  link.mutate(
-                    { taskId: task.task_id, factId: fact.outcome_id },
-                    // The outcome moves to the linked ones, and its button goes with it.
-                    { onSuccess: () => document.getElementById('after-title')?.focus() },
+                  once((done) =>
+                    link.mutate(
+                      { taskId: task.task_id, factId: fact.outcome_id },
+                      {
+                        onSettled: done,
+                        // The outcome moves to the linked ones, and its button goes with it.
+                        onSuccess: () => document.getElementById('after-title')?.focus(),
+                      },
+                    ),
                   )
                 }
               >
@@ -130,7 +144,7 @@ function Outcomes({
       )}
       {link.isError && (
         <div role="alert" className={styles.say}>
-          <WorkflowRefusal error={link.error} />
+          <WorkflowRefusal error={link.error} change />
         </div>
       )}
     </>

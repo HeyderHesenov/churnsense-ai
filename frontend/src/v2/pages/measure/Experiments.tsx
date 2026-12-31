@@ -21,10 +21,11 @@ import {
   type TrialVersion,
 } from '../../workflow/api';
 import { ARM_LABEL } from '../../workflow/copy';
+import { forgetForm, isUnsaved } from '../../workflow/form/unsaved';
 import { addDays, NameSelect, WorkflowRefusal } from '../../workflow/parts';
 import f from '../../workflow/Workflow.module.css';
 import { AsOf } from './AsOf';
-import { Declare } from './Declare';
+import { declarationOf, Declare } from './Declare';
 import { Enroll, Generate } from './Enroll';
 import { useHeld } from './held';
 import { ListedOf } from './ListedOf';
@@ -87,7 +88,7 @@ export function Experiments({
   );
   const failed = [trials, detail, analysis, eligible].find((query) => query.isError);
 
-  const [declaring, setDeclaring] = useState(false);
+  const [declaring, setDeclaring] = useState(() => isUnsaved(declarationOf()));
   // The new one is told by its name, once it stands in its place: focus goes to it.
   const [made, setMade] = useState<string | null>(null);
   const declared = (trialId: string) => {
@@ -106,7 +107,10 @@ export function Experiments({
           <Button
             aria-expanded={declaring}
             aria-controls="declare-new"
-            onClick={() => setDeclaring(!declaring)}
+            onClick={() => {
+              if (declaring) forgetForm(declarationOf());
+              setDeclaring(!declaring);
+            }}
           >
             {t(declaring ? 'Close the form' : 'Declare a new experiment')}
           </Button>
@@ -209,7 +213,7 @@ function Experiment({
   const latest = versions.at(-1);
   const active = version === latest;
   const stage = stageOf(shown);
-  const [revising, setRevising] = useState(false);
+  const [revising, setRevising] = useState(() => isUnsaved(declarationOf(version)));
   const name = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!focus || waiting) return;
@@ -304,7 +308,10 @@ function Experiment({
             className={styles.lead}
             aria-expanded={revising}
             aria-controls="declare-version"
-            onClick={() => setRevising(!revising)}
+            onClick={() => {
+              if (revising) forgetForm(declarationOf(version));
+              setRevising(!revising);
+            }}
           >
             {t(revising ? 'Close the form' : 'Declare a new version')}
           </Button>

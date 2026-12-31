@@ -28,8 +28,10 @@ import {
 import {
   EXPIRED_WORKSPACE,
   LOCAL_WORKSPACE,
+  MAYBE_SAVED,
   REFUSAL,
   REFUSED,
+  SAYS_ALL,
   SIMULATED_DATE,
   STALE_EVIDENCE,
   STATUS_LABEL,
@@ -314,24 +316,37 @@ export function unanswered(error: unknown): boolean {
 
 /**
  * A refusal in the page's words, by the API's code; the reasons a 422 lists
- * describe the reader's own input and are shown as the API wrote them.
+ * describe the reader's own input and are shown as the API wrote them, but for those that
+ * ``reason`` says in the page's words. With ``change`` the request was one: unanswered, it
+ * may have been done.
  */
-export function WorkflowRefusal({ error }: { error: unknown }) {
+export function WorkflowRefusal({
+  error,
+  change = false,
+  reason,
+}: {
+  error: unknown;
+  change?: boolean;
+  reason?: (problem: string) => string | null;
+}) {
   if (!(error instanceof ApiError)) return <>{t(REFUSED)}</>;
   if (PUBLIC_PARTS?.publicRefusalOf(error)) return <PUBLIC_PARTS.PublicRefusalText error={error} />;
-  if (unanswered(error)) return <>{t(UNREACHABLE)}</>;
+  if (unanswered(error)) return <>{t(change ? MAYBE_SAVED : UNREACHABLE)}</>;
   const said = Object.hasOwn(REFUSAL, error.code) ? REFUSAL[error.code] : undefined;
   const lang = language() === 'en' ? undefined : 'en';
   return (
     <span className={f.refusal}>
       <span>{said ? t(said) : t(REFUSED)}</span>
-      {error.problems.length > 0 && (
+      {error.problems.length > 0 && !SAYS_ALL.has(error.code) && (
         <ul aria-label={t('Reasons')} className={styles.list}>
-          {error.problems.map((problem, i) => (
-            <li key={`${String(i)}-${problem}`} lang={lang}>
-              {problem}
-            </li>
-          ))}
+          {error.problems.map((problem, i) => {
+            const own = reason?.(problem) ?? null;
+            return (
+              <li key={`${String(i)}-${problem}`} lang={own === null ? lang : undefined}>
+                {own ?? problem}
+              </li>
+            );
+          })}
         </ul>
       )}
     </span>

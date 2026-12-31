@@ -87,15 +87,19 @@ Measured on 2026-12-31 for the site's data (1,498,173 rows), with `make saas-his
 | Size of the file | 48.1 MB | 48.1 MB | 150 MB |
 | Generating the tables | 36.0 s | 78.1 s | |
 | Writing the file and checking it | 7.9 s | 14.8 s | |
-| Peak memory of the build | 958 MB | 839 MB | 1,000 MB |
+| Peak memory of the build | 958 MB | 839 MB | |
 | Reading one account's 52 weeks (p95) | 0.2 ms | 0.5 ms | 300 ms |
 | Reading a page of 25 accounts (p95) | 6.0 ms | 13.2 ms | 300 ms |
 | Reading the whole summary (p95) | 12.7 ms | 37.3 ms | 300 ms |
 
 `usage_weekly` takes 20.2 MB of the file and `support_tickets` 17.3 MB. Both machines gave the
 expected hashes. A read opens the file, checks whose it is and runs its query on the plain tables;
-nothing is worked out in advance. The build is the only step near a limit: its memory is the
-generator's, and it is over before anything is served.
+nothing is worked out in advance. The memory of the build is the generator's, and it is over before
+anything is served.
+
+The limits are those V2.5 sets for the service. The reads were measured with one reader; the limit
+is for eight at once, and the service itself may use 1,000 MB. Both can be measured only once the
+service reads the file.
 
 ## Limits
 

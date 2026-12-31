@@ -203,5 +203,26 @@ export const REFUSAL: Readonly<Record<string, string>> = {
     : {}),
 };
 
+/**
+ * What is refused because the task has moved on, in another tab say: the sentence above is all
+ * there is to say, and the API's own reason, in English, says it once more. Not shown in V2.5.
+ */
+export const SAYS_ALL: ReadonlySet<string> = new Set(
+  releaseOpen(1)
+    ? [
+        'approval_required',
+        'terminal_status',
+        'transition_not_allowed',
+        'no_op_transition',
+        'no_op_assignment',
+        'unknown_account',
+      ]
+    : [],
+);
+
 export const REFUSED = 'The change was refused.';
 export const UNREACHABLE = COPY.unreachableWorkflow;
+/** Of a change, not a read: it may have been made. Said in V2.5. */
+export const MAYBE_SAVED = releaseOpen(1)
+  ? 'No answer came back, so this may already be saved. Look whether it is on the page before you send it again.'
+  : UNREACHABLE;

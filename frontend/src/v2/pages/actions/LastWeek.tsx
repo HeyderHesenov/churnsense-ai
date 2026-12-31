@@ -174,7 +174,7 @@ export function LastWeek({
       {!loading && (
         <p className={f.afterWeek}>
           {t('This is what customers said. Who really stayed is seen later.')}{' '}
-          <Link to="/v2/measure" className={styles.link}>
+          <Link to="/v2/measure?tab=outcomes" className={styles.link}>
             {t('See the outcomes in Measure')} <span aria-hidden="true">→</span>
           </Link>
         </p>

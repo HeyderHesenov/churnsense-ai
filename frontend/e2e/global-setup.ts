@@ -32,10 +32,16 @@ export const V2_BUILT_PROJECT = 'v2-built';
 export const V2_WORKFLOW_PROJECT = 'v2-workflow';
 /** The public V2 demo, as built (build/public-v2) and served behind the public API. */
 export const PUBLIC_V2_PROJECT = 'public-v2';
+/** That project, or it in another engine (``playwright.engines.config.ts``). */
+export const isPublicV2 = (project: string) =>
+  project === PUBLIC_V2_PROJECT || project.startsWith(`${PUBLIC_V2_PROJECT}-`);
 
 /** The V2 Workbench is on, and serves the synthetic portfolio only. */
 async function proveV2(baseURL: string): Promise<void> {
-  const api = await request.newContext({ baseURL });
+  const api = await request.newContext({
+    baseURL,
+    ignoreHTTPSErrors: baseURL.startsWith('https:'),
+  });
   try {
     const summary = await api.get('/api/v2/portfolio/summary');
     if (!summary.ok()) {
@@ -63,7 +69,10 @@ async function proveV2(baseURL: string): Promise<void> {
  * plays no part in it.
  */
 async function provePublicV2(baseURL: string): Promise<void> {
-  const api = await request.newContext({ baseURL });
+  const api = await request.newContext({
+    baseURL,
+    ignoreHTTPSErrors: baseURL.startsWith('https:'),
+  });
   try {
     const summary = await api.get('/api/v2/portfolio/summary');
     if (!summary.ok()) {
@@ -87,7 +96,10 @@ async function provePublicV2(baseURL: string): Promise<void> {
 
 /** A public demo serves no V2 route, the workflow's included. */
 async function proveNoV2(baseURL: string): Promise<void> {
-  const api = await request.newContext({ baseURL });
+  const api = await request.newContext({
+    baseURL,
+    ignoreHTTPSErrors: baseURL.startsWith('https:'),
+  });
   try {
     for (const path of ['/api/v2/portfolio/summary', '/api/v2/workflow/status']) {
       const answer = await api.get(path);
@@ -101,7 +113,10 @@ async function proveNoV2(baseURL: string): Promise<void> {
 }
 
 async function prove(baseURL: string, publicDemo: boolean): Promise<void> {
-  const api = await request.newContext({ baseURL });
+  const api = await request.newContext({
+    baseURL,
+    ignoreHTTPSErrors: baseURL.startsWith('https:'),
+  });
   try {
     const page = await api.get('/api/customers?page_size=50');
     if (!page.ok()) throw new Error(`${baseURL} did not list customers: ${String(page.status())}`);
@@ -136,10 +151,10 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
   for (const project of config.projects) {
     const baseURL = project.use.baseURL;
     if (!baseURL) throw new Error(`playwright.config.ts sets no baseURL for ${project.name}`);
-    await prove(baseURL, [PUBLIC_PROJECT, PUBLIC_V2_PROJECT].includes(project.name));
+    await prove(baseURL, project.name === PUBLIC_PROJECT || isPublicV2(project.name));
     if ([V2_PROJECT, V2_BUILT_PROJECT, V2_WORKFLOW_PROJECT].includes(project.name))
       await proveV2(baseURL);
-    else if (project.name === PUBLIC_V2_PROJECT) await provePublicV2(baseURL);
+    else if (isPublicV2(project.name)) await provePublicV2(baseURL);
     else await proveNoV2(baseURL);
   }
 }
