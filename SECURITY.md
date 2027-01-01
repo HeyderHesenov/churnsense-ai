@@ -233,7 +233,8 @@ solely as published aggregates in which no group with fewer than 20 churners or
 fewer than 20 stayers has an outcome shown. The dataset is not in its image, not mounted into its container and not read
 by that code path; a missing or untrusted demo file is answered with 503, never
 with other data. Every request body is
-limited by path: 5 MiB on the three upload paths, 64 KiB everywhere else. A way around one of
+limited by path: 5 MiB on the upload paths (V1's three and the Data
+Hub's two checks), 64 KiB everywhere else. A way around one of
 the mitigations described there (the body-size limit, upload validation,
 export neutralisation, the Host and Origin checks, the trusted-proxy rule, the
 per-client limits on explanations and batch uploads and the process-wide

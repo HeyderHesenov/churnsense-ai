@@ -507,6 +507,69 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/imports/example': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Example Files
+     * @description The result for the seven example files, worked out when the site was built.
+     */
+    get: operations['example_files_api_v2_imports_example_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/imports/example/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Example Files To Try
+     * @description A small part of the example files, as seven CSVs in one ZIP: to unpack and check.
+     */
+    get: operations['example_files_to_try_api_v2_imports_example_files_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/imports/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Data Files
+     * @description Check up to seven files together: each of them, and how they fit.
+     *
+     *     Stateless: nothing is stored, logged or committed. A file that cannot be read is told as such
+     *     among the others (``files[].unreadable``); a request that cannot be is a 422.
+     */
+    post: operations['check_data_files_api_v2_imports_files_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/imports/preview': {
     parameters: {
       query?: never;
@@ -1327,6 +1390,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** AcceptedRow */
+    AcceptedRow: {
+      /** Row */
+      row: number;
+      /**
+       * Values
+       * @description In the order of fields.
+       */
+      values: (string | null)[];
+    };
     /**
      * AccountDetail
      * @description One account: its latest snapshot and assessment, and its bounded history.
@@ -2144,6 +2217,68 @@ export interface components {
       /** Levels */
       levels: components['schemas']['DependenceLevel'][];
     };
+    /** Check */
+    Check: {
+      /** By File */
+      by_file: components['schemas']['FileCount'][];
+      /**
+       * Found
+       * @description null where it was not checked: that is not zero.
+       */
+      found: number | null;
+      /**
+       * Handling
+       * @enum {string}
+       */
+      handling: 'choice' | 'removed' | 'set_aside' | 'time_ignored' | 'translated' | 'kept_unknown';
+      /**
+       * Id
+       * @enum {string}
+       */
+      id:
+        | 'date_format'
+        | 'negative_amount'
+        | 'duplicate_row'
+        | 'orphan_account'
+        | 'resolved_before_opened'
+        | 'impossible_value'
+        | 'currency_mismatch'
+        | 'country_spelling'
+        | 'negative_count'
+        | 'missing_segment'
+        | 'score_out_of_range'
+        | 'ended_before_started';
+      /**
+       * Missing
+       * @description Why it was not checked: the files, or the file.column, it needs.
+       */
+      missing: string[];
+      /**
+       * State
+       * @enum {string}
+       */
+      state: 'checked' | 'not_checked';
+      /**
+       * Waits For
+       * @description The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.
+       */
+      waits_for: ('date_order' | 'negative_amounts')[];
+    };
+    /** Choices */
+    Choices: {
+      date_evidence: components['schemas']['DateEvidence'] | null;
+      /** Date Order */
+      date_order: ('day_first' | 'month_first') | null;
+      /** Negative Amount Count */
+      negative_amount_count: number | null;
+      /** Negative Amounts */
+      negative_amounts: ('refund' | 'set_aside') | null;
+      /**
+       * Waiting
+       * @description The choices this data needs and has not.
+       */
+      waiting: ('date_order' | 'negative_amounts')[];
+    };
     /** Closure */
     Closure: {
       /**
@@ -2205,6 +2340,16 @@ export interface components {
        */
       said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
     };
+    /**
+     * ContractField
+     * @description A field a column of this file can be read into.
+     */
+    ContractField: {
+      /** Name */
+      name: string;
+      /** Required */
+      required: boolean;
+    };
     /** Contribution */
     Contribution: {
       /** Feature */
@@ -2262,6 +2407,40 @@ export interface components {
       percent: string | null;
       /** Unavailable Reason */
       unavailable_reason: string | null;
+    };
+    /** Coverage */
+    Coverage: {
+      /**
+       * Waits For
+       * @description The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.
+       */
+      waits_for: ('date_order' | 'negative_amounts')[];
+      /** Weeks */
+      weeks: components['schemas']['CoverageWeek'][];
+      /** Weeks Omitted */
+      weeks_omitted: number;
+    };
+    /** CoverageWeek */
+    CoverageWeek: {
+      /**
+       * Gap
+       * @description Tracking gap: use in this week is unknown, not zero.
+       */
+      gap: boolean;
+      /** Paying */
+      paying: number;
+      /**
+       * Percent
+       * @description null where too few customers paid.
+       */
+      percent: string | null;
+      /**
+       * Week
+       * Format: date
+       */
+      week: string;
+      /** With Usage */
+      with_usage: number;
     };
     /**
      * CreateExperimentRequest
@@ -2419,6 +2598,18 @@ export interface components {
       no_signals_mrr: string;
       /** Watch Mrr */
       watch_mrr: string;
+    };
+    /** CurrencyTotal */
+    CurrencyTotal: {
+      /** Amount */
+      amount: string;
+      /**
+       * Count
+       * @description Of subscriptions, the paying accounts; of invoices, invoices.
+       */
+      count: number;
+      /** Currency */
+      currency: string;
     };
     /** CurvePoint */
     CurvePoint: {
@@ -2708,6 +2899,33 @@ export interface components {
        * @constant
        */
       source: 'synthetic';
+    };
+    /**
+     * DateEvidence
+     * @description What the dates in another form say about their own order.
+     */
+    DateEvidence: {
+      /** Dates */
+      dates: number;
+      /** Day First Only */
+      day_first_only: number;
+      /**
+       * Either
+       * @description Two different days, depending on the order.
+       */
+      either: number;
+      /** Month First Only */
+      month_first_only: number;
+      /**
+       * Neither
+       * @description No date in either order: refused, whatever is chosen.
+       */
+      neither: number;
+      /**
+       * Same
+       * @description One day either way.
+       */
+      same: number;
     };
     /**
      * DemoClock
@@ -3259,6 +3477,175 @@ export interface components {
        */
       match: 'explicit' | 'exact' | 'normalised';
     };
+    /** FileCount */
+    FileCount: {
+      /**
+       * File
+       * @enum {string}
+       */
+      file:
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys';
+      /** Found */
+      found: number;
+    };
+    /**
+     * FileReport
+     * @description One file: what the one-file check says of its own, for the file's own contract.
+     */
+    FileReport: {
+      /** Accepted */
+      accepted: number;
+      /** Blank Rows */
+      blank_rows: number;
+      /** Column Count */
+      column_count: number;
+      columns: components['schemas']['ColumnsReport'] | null;
+      /**
+       * Contract
+       * @description Every field of this file, in order.
+       */
+      contract: components['schemas']['ContractField'][];
+      /** Fields */
+      fields: string[];
+      /**
+       * File
+       * @enum {string}
+       */
+      file:
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys';
+      mapping: components['schemas']['MappingReport'] | null;
+      /** Notes */
+      notes: string[];
+      /**
+       * Preview
+       * @description The first accepted rows, in file order.
+       */
+      preview: components['schemas']['AcceptedRow'][];
+      /** Problems */
+      problems: components['schemas']['RowIssue'][];
+      /** Problems Omitted */
+      problems_omitted: number;
+      /** Rejected By Field */
+      rejected_by_field: components['schemas']['Tally'][];
+      /**
+       * Repeated
+       * @description Rows equal to an earlier one in every column read.
+       */
+      repeated: number;
+      /**
+       * Rows
+       * @description Non-blank data rows read.
+       */
+      rows: number;
+      /** Set Aside */
+      set_aside: number;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'valid' | 'partially_valid' | 'invalid' | 'mapping_required' | 'unreadable';
+      /**
+       * Statuses
+       * @description The values of its status field, if it has one.
+       */
+      statuses: string[];
+      /**
+       * Totals
+       * @description subscriptions: what paying accounts pay a month on the data's last day. invoices: the accepted amounts, refunds taken off. Currencies are never added.
+       */
+      totals: components['schemas']['CurrencyTotal'][];
+      /**
+       * Totals Waits For
+       * @description The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.
+       */
+      totals_waits_for: ('date_order' | 'negative_amounts')[];
+      /**
+       * Unreadable
+       * @description Why the file, or the mapping sent for it, could not be read at all.
+       */
+      unreadable: string | null;
+      /** Unreadable Details */
+      unreadable_details: string[];
+      /**
+       * Waiting
+       * @description Rows that wait for a choice; neither accepted nor refused.
+       */
+      waiting: number;
+      /** Warnings */
+      warnings: components['schemas']['RowIssue'][];
+      /** Warnings Omitted */
+      warnings_omitted: number;
+    };
+    /**
+     * FilesCheckResponse
+     * @description What the files hold together. Nothing is stored and nothing is committed.
+     */
+    FilesCheckResponse: {
+      /**
+       * Blocked By
+       * @description Required files that could not be read or mapped: there is no result.
+       */
+      blocked_by: (
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys'
+      )[];
+      choices: components['schemas']['Choices'];
+      /**
+       * Committed
+       * @default false
+       * @constant
+       */
+      committed: false;
+      /**
+       * Contract Version
+       * @constant
+       */
+      contract_version: 'data_files.v0';
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /**
+       * Example
+       * @description Whether these are the seven example files.
+       */
+      example: boolean;
+      /** Files */
+      files: components['schemas']['FileReport'][];
+      /**
+       * Missing Files
+       * @description Files that were not sent.
+       */
+      missing_files: (
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys'
+      )[];
+      /** Notes */
+      notes: string[];
+      result: components['schemas']['Result'] | null;
+    };
     /**
      * FirstWeekRenewals
      * @description How many of the nearest renewals belong to the first week of the generated history.
@@ -3784,6 +4171,45 @@ export interface components {
       /** Message */
       message: string;
     };
+    /**
+     * Link
+     * @description How the rows of a file find their account in accounts.csv.
+     */
+    Link: {
+      /** @description Where a file does not link: the column of accounts.csv that holds the IDs this file has, if there is one. */
+      accounts_column: components['schemas']['ColumnRef'] | null;
+      /** @description Where a file does not link: the column of it that does hold the IDs of accounts.csv, if there is one. */
+      better_column: components['schemas']['ColumnRef'] | null;
+      /** @description The column the account was read from. */
+      column: components['schemas']['ColumnRef'] | null;
+      /**
+       * File
+       * @enum {string}
+       */
+      file:
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys';
+      /** Known */
+      known: number;
+      /** Percent */
+      percent: string;
+      /**
+       * Rows
+       * @description Rows, exact repeats left out.
+       */
+      rows: number;
+      /**
+       * State
+       * @description not_linked: fewer than half of the rows name an account of accounts.csv.
+       * @enum {string}
+       */
+      state: 'whole' | 'partly' | 'not_linked';
+    };
     /** LinkCandidate */
     LinkCandidate: {
       outcome: components['schemas']['AccountOutcome'];
@@ -3962,6 +4388,33 @@ export interface components {
       rules: components['schemas']['RuleDescription'][];
       /** Statement */
       statement: string;
+    };
+    /**
+     * Missing
+     * @description Gaps that no cleaning can fill. null: the file or the column is not here.
+     */
+    Missing: {
+      /** Cancellations */
+      cancellations: number | null;
+      /** Cancellations Without Reason */
+      cancellations_without_reason: number | null;
+      /** Cancellations Without Reason Percent */
+      cancellations_without_reason_percent: string | null;
+      /** Paying */
+      paying: number;
+      /** Paying Never Used */
+      paying_never_used: number | null;
+      /**
+       * Paying Waits For
+       * @description The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.
+       */
+      paying_waits_for: ('date_order' | 'negative_amounts')[];
+      /** Surveys */
+      surveys: number | null;
+      /** Surveys Unanswered */
+      surveys_unanswered: number | null;
+      /** Surveys Unanswered Percent */
+      surveys_unanswered_percent: string | null;
     };
     /**
      * ModelInfoResponse
@@ -5041,6 +5494,32 @@ export interface components {
        */
       suppressed: false;
     };
+    /** Result */
+    Result: {
+      /** Checks */
+      checks: components['schemas']['Check'][];
+      coverage: components['schemas']['Coverage'] | null;
+      /** First Day */
+      first_day: string | null;
+      /** Last Day */
+      last_day: string | null;
+      /** Linked Files */
+      linked_files: number;
+      /** Links */
+      links: components['schemas']['Link'][];
+      missing: components['schemas']['Missing'];
+      /**
+       * Problems
+       * @description Found by all the checks together.
+       */
+      problems: number;
+      /** Rows */
+      rows: number;
+      /** Supports */
+      supports: components['schemas']['Support'][];
+      /** Weeks */
+      weeks: number;
+    };
     /** RetentionByQuarter */
     RetentionByQuarter: {
       /**
@@ -5750,6 +6229,61 @@ export interface components {
        */
       tenure_days: number | null;
     };
+    /** Support */
+    Support: {
+      /**
+       * Analysis
+       * @enum {string}
+       */
+      analysis: 'cohorts' | 'reasons' | 'calls';
+      /** Cancellations */
+      cancellations?: number | null;
+      /**
+       * Missing
+       * @description Needed files that are not here or not read.
+       */
+      missing: (
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys'
+      )[];
+      /** Needs */
+      needs: (
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys'
+      )[];
+      /** Pilot Calls */
+      pilot_calls?: number | null;
+      /** Pilot No Calls */
+      pilot_no_calls?: number | null;
+      /** Unusable Percent */
+      unusable_percent?: string | null;
+      /**
+       * Verdict
+       * @enum {string}
+       */
+      verdict: 'ready' | 'with_care' | 'pilot_only' | 'not_enough' | 'waiting';
+      /**
+       * Waits For
+       * @description The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.
+       */
+      waits_for: ('date_order' | 'negative_amounts')[];
+      /** Weeks */
+      weeks?: number | null;
+      /** Without Reason */
+      without_reason?: number | null;
+      /** Without Reason Percent */
+      without_reason_percent?: string | null;
+    };
     /**
      * SuppressedCell
      * @description A group whose churn is hidden: its size only, never a rate or a churn count.
@@ -5850,6 +6384,15 @@ export interface components {
       left_missing: number;
       /** Recorded */
       recorded: number;
+    };
+    /** Tally */
+    Tally: {
+      /** Code */
+      code: string;
+      /** Field */
+      field: string | null;
+      /** Rows */
+      rows: number;
     };
     /**
      * TaskAuditEvent
@@ -8085,6 +8628,255 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  example_files_api_v2_imports_example_get: {
+    parameters: {
+      query?: {
+        date_order?: ('day_first' | 'month_first') | null;
+        negative_amounts?: ('refund' | 'set_aside') | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilesCheckResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  example_files_to_try_api_v2_imports_example_files_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/zip': string;
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  check_data_files_api_v2_imports_files_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'multipart/form-data': {
+          /**
+           * Format: binary
+           * @description account_events.csv, UTF-8, one header row. Fields: event_id, account_id, event_date, event_type.
+           */
+          account_events?: string;
+          /**
+           * Format: binary
+           * @description accounts.csv, UTF-8, one header row. Fields: account_id, account_name, signup_at, customer_since, segment, industry, country, currency, acquisition_channel, billing_interval, payment_method.
+           */
+          accounts: string;
+          /** @enum {string} */
+          date_order?: 'day_first' | 'month_first';
+          /**
+           * Format: binary
+           * @description invoices.csv, UTF-8, one header row. Fields: invoice_id, account_id, issued_at, due_at, paid_at, currency, amount, status, payment_attempts.
+           */
+          invoices?: string;
+          /** @description JSON object {"source column": "field"} for account_events.csv. When sent, it is complete and the only mapping used. */
+          'mapping.account_events'?: string;
+          /** @description JSON object {"source column": "field"} for accounts.csv. When sent, it is complete and the only mapping used. */
+          'mapping.accounts'?: string;
+          /** @description JSON object {"source column": "field"} for invoices.csv. When sent, it is complete and the only mapping used. */
+          'mapping.invoices'?: string;
+          /** @description JSON object {"source column": "field"} for nps_surveys.csv. When sent, it is complete and the only mapping used. */
+          'mapping.nps_surveys'?: string;
+          /** @description JSON object {"source column": "field"} for subscriptions.csv. When sent, it is complete and the only mapping used. */
+          'mapping.subscriptions'?: string;
+          /** @description JSON object {"source column": "field"} for support_tickets.csv. When sent, it is complete and the only mapping used. */
+          'mapping.support_tickets'?: string;
+          /** @description JSON object {"source column": "field"} for usage_weekly.csv. When sent, it is complete and the only mapping used. */
+          'mapping.usage_weekly'?: string;
+          /** @enum {string} */
+          negative_amounts?: 'refund' | 'set_aside';
+          /**
+           * Format: binary
+           * @description nps_surveys.csv, UTF-8, one header row. Fields: survey_id, account_id, sent_at, responded_at, nps_score.
+           */
+          nps_surveys?: string;
+          /** @description JSON object {"source status value": "status"}. */
+          'status_mapping.invoices'?: string;
+          /**
+           * Format: binary
+           * @description subscriptions.csv, UTF-8, one header row. Fields: subscription_id, account_id, product, plan, seats, mrr, currency, started_at, ended_at, change_type, end_reason, cancellation_reason.
+           */
+          subscriptions: string;
+          /**
+           * Format: binary
+           * @description support_tickets.csv, UTF-8, one header row. Fields: ticket_id, account_id, opened_at, first_response_at, resolved_at, category, priority, csat_score.
+           */
+          support_tickets?: string;
+          /**
+           * Format: binary
+           * @description usage_weekly.csv, UTF-8, one header row. Fields: account_id, week_start, active_users, sessions, key_actions, api_calls, features_used.
+           */
+          usage_weekly?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FilesCheckResponse'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
         headers: {
           [name: string]: unknown;
         };

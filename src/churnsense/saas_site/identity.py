@@ -33,17 +33,30 @@ BUILDERS: Final = (
     "saas_history/store.py",
     "saas_site/build.py",
     "saas_site/cohorts.py",
+    "saas_site/example.py",
     "saas_site/identity.py",
     "saas_site/rules.py",
     "saas_site/schemas.py",
     "workspace/action_playbooks.py",
+    "workspace/contract.py",
+    "workspace/data_files/checks.py",
+    "workspace/data_files/columns.py",
+    "workspace/data_files/contracts.py",
+    "workspace/data_files/countries.py",
+    "workspace/data_files/schemas.py",
+    "workspace/mapping.py",
     "workspace/outcome_schemas.py",
     "workspace/portfolio.py",
+    "workspace/preview.py",
+    "workspace/privacy.py",
+    "workspace/reader.py",
     "workspace/retention_metrics.py",
     "workspace/risk.py",
+    "workspace/schemas.py",
     "workspace/snapshot.py",
     "workspace/synthetic.py",
     "workspace/synthetic_outcomes.py",
+    "workspace/validate.py",
     "workspace/workbench.py",
     "workspace/workbench_schemas.py",
 )
@@ -55,8 +68,10 @@ _CONTENT: Final = {
     "outcomes": "outcome_id",
     "scenario_accounts": "number",
     "answers": "name",
+    "example_answers": "state",
+    "example_files": "name",
 }
-_PACKED: Final = frozenset({"details", "years"})
+_PACKED: Final = frozenset({"details", "years", "example_answers", "example_files"})
 
 #: Each order of the list, as an index. ``call_group`` is 0 outside attention, and the number of
 #: signals counts only inside it, as ``workbench._ordered`` has it.

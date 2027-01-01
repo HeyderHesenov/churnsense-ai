@@ -1,5 +1,9 @@
 # V2 Data Hub: import preview (M1)
 
+Two checks live here. The first, of one CSV of account snapshots, is most of this page. The second
+checks up to seven files together and says what they can support:
+[Seven files together](#seven-files-together).
+
 The first piece of ChurnSense V2, the retention platform for B2B SaaS companies.
 It takes a CSV of customer-account snapshots, maps its columns to the canonical
 contract, checks every row, and reports what the file would import.
@@ -293,6 +297,101 @@ Codes:
 (a sum that would round raises instead). Adding one account's snapshots on
 different dates would count the account twice, and adding currencies would add
 unlike amounts, so no total spans either.
+
+## Seven files together
+
+`POST /api/v2/imports/files` takes the files a SaaS company would export from its own systems and
+checks each of them and how they fit. It is as stateless as the check above: the files are read in
+memory, answered and discarded, with the same guards, the same upload limit, the same `batch` budget
+and the same batch slots. Whoever changes a mapping or a choice sends the files again. The code is in
+`src/churnsense/workspace/data_files/`; the one-file check, its address and its answer are unchanged.
+
+### The files
+
+Each file goes in the form field of its name. `accounts` and `subscriptions` are required; the other
+five are not, and what needs them is then **not checked, which is not zero**.
+
+| File | Required fields | Read when they are there |
+|---|---|---|
+| `accounts` | `account_id` | `account_name`, `signup_at`, `customer_since`, `segment`, `industry`, `country`, `currency`, `acquisition_channel`, `billing_interval`, `payment_method` |
+| `subscriptions` | `account_id`, `mrr`, `currency`, `started_at`, `ended_at` (its cells may be empty) | `subscription_id`, `product`, `plan`, `seats`, `change_type`, `end_reason`, `cancellation_reason` |
+| `usage_weekly` | `account_id`, `week_start` | `active_users`, `sessions`, `key_actions`, `api_calls`, `features_used` |
+| `invoices` | `account_id`, `issued_at`, `amount` | `invoice_id`, `due_at`, `paid_at`, `currency`, `status`, `payment_attempts` |
+| `support_tickets` | `account_id`, `opened_at` | `ticket_id`, `first_response_at`, `resolved_at`, `category`, `priority`, `csat_score` |
+| `account_events` | `account_id`, `event_date` | `event_id`, `event_type` |
+| `nps_surveys` | `account_id`, `sent_at` | `survey_id`, `responded_at`, `nps_score` |
+
+The form may also hold `mapping.<file>` (as `mapping` above, for that file), `status_mapping.invoices`,
+`date_order` (`day_first` or `month_first`) and `negative_amounts` (`refund` or `set_aside`). Each
+field may be sent once. Columns are matched, and personal columns dropped, by the rules above, in all
+seven files. A file that cannot be read is told as such among the others; a request that is not this
+form, or lacks a required file, is refused (422), and files over 5 MiB together are a 413.
+
+### The twelve checks
+
+Exact repeats of a row are removed first, and no other check counts them. Personal columns are never
+read, so two rows that differ only there are equal.
+
+| Check | What is done |
+|---|---|
+| `date_format`: a date that is not `YYYY-MM-DD` | **your choice** of the order of day and month |
+| `negative_amount`: an invoice below zero | **your choice**: a refund, or set aside |
+| `duplicate_row` | removed |
+| `orphan_account`: the account is not in `accounts.csv` | set aside |
+| `resolved_before_opened` | the ticket is kept without its time |
+| `impossible_value`: more active users than the account ever had seats | set aside |
+| `currency_mismatch`: an invoice in another currency than the account's | set aside |
+| `country_spelling`: one country written in several ways | read as it is mostly written |
+| `negative_count`: sessions below zero | set aside |
+| `missing_segment` | kept, "unknown" |
+| `score_out_of_range`: NPS not from 0 to 10 | set aside |
+| `ended_before_started` | set aside |
+
+Two different rows with one key (`account_id`, `subscription_id`, `account_id` + `week_start`, …) are
+both set aside under the file itself, since which of them is right cannot be known.
+
+**Nothing is decided for you.** The answer gives the evidence (how many dates only the day can lead,
+how many only the month can, how many are two different days). Until you choose, the rows that wait are
+in no figure, and every figure a choice would change names that choice in `waits_for`.
+
+### What the data supports
+
+| Analysis | Rule |
+|---|---|
+| Cohorts | `ready` from 52 weeks of history with at most 5% of subscription rows unusable; `with_care` from 13 weeks |
+| Reasons for leaving | never more than `with_care`, since a stated reason can be wrong: from 30 cancellations of which at most half have no reason |
+| Effect of customer calls | only from a pilot that drew accounts at random (`pilot_only`): 30 accounts in each half, by the events `pilot_assigned_calls` and `pilot_assigned_no_calls`. Calls staff choose to make prove nothing |
+
+`waiting` means that a file it needs is not here. A `canceled` row of the product `core` is a customer
+leaving; the end of an add-on is not. With no product of that name every `canceled` row is, and a note
+says so. **Customers** are the accounts with an accepted row above 0 that holds on the data's last
+day, an add-on included. That day is the latest one, among dates written `YYYY-MM-DD`, on which
+something had happened.
+
+**Links.** For each file, the share of its rows whose account is in `accounts.csv`. Below half the file
+is `not_linked`, and the answer names the column that was read and, if there is one, the column that
+does hold the IDs. **Coverage.** Of the accounts paying at each week's end, the share with a row of use
+in that week. A week below 80% of the median week is a *tracking gap*: use is unknown there, not zero.
+Weeks with fewer than 20 customers have no share.
+
+### The seven example files
+
+`GET /api/v2/imports/example?date_order=…&negative_amounts=…` is the same answer for seven example
+files: the demo data with faults put in on purpose. They are 79 MB, more than a request may hold, so
+the nine answers (three states of each choice) are worked out by the same code when the site's file is
+built (`saas_site/example.py`), which takes about 20 seconds of that build. The files are made again
+from the site's own tables, must have the expected hashes, and are then dropped. The generator's list
+of what it broke is never read, and is in no file, image or answer: a test makes the list again and
+compares it, row by row, with what the checks found by themselves.
+
+`GET /api/v2/imports/example/files` is a ZIP of the seven files with about 300 of those accounts, small
+enough to send back. Every check finds something in it. Both addresses exist only where the generated
+history is shown.
+
+### Its limits
+
+5 MiB and 150,000 data rows for the files together, 1,000 columns in each. Nothing of a file is in a
+message, and the log holds counts alone.
 
 ## Limits and what is not here
 

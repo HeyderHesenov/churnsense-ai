@@ -299,12 +299,18 @@ WORKSPACE_FLAGS = frozenset({"nosuid", "nodev", "noexec"})
 WORKSPACE_VALUES = {"uid": str(APP_UID), "gid": str(APP_UID), "mode": "0700"}
 _TMPFS_SIZE = re.compile(r"([1-9][0-9]*)([kmg]?)")
 
-#: Caddy's exact upload paths: V1's batch scoring and the public V2 Data Hub's
-#: validation-only check (``churnsense.api.middleware.BATCH_PATHS`` and what
+#: Caddy's exact upload paths: V1's batch scoring and the public V2 Data Hub's two
+#: validation-only checks, of one file and of several (``churnsense.api.middleware.BATCH_PATHS`` and what
 #: ``churnsense.workspace.public_api.install`` registers; tests/test_deploy.py holds them
 #: equal). Each takes ``UPLOAD_BODY``; every other path ``SMALL_BODY``.
 UPLOAD_PATHS = frozenset(
-    {"/api/batch/score", "/api/predict/batch", "/predict/batch", "/api/v2/imports/preview"}
+    {
+        "/api/batch/score",
+        "/api/predict/batch",
+        "/predict/batch",
+        "/api/v2/imports/preview",
+        "/api/v2/imports/files",
+    }
 )
 UPLOAD_BODY = "6MB"
 SMALL_BODY = "64KiB"

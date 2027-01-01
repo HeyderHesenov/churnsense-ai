@@ -49,7 +49,7 @@ MONEY: Final = Context(prec=60, traps=[Inexact, InvalidOperation])
 #: How many other rows a duplicate's message lists.
 ROWS_LISTED: Final = 10
 
-_DATE_RULE = (
+DATE_RULE: Final = (
     f"must be a calendar date written YYYY-MM-DD, between {contract.EARLIEST_DATE} "
     f"and {contract.LATEST_DATE}"
 )
@@ -112,16 +112,32 @@ class _Row:
 # --- one field --------------------------------------------------------------------------------
 
 
-def _date(row: _Row, name: str, text: str) -> None:
+def date_of(text: str) -> date | None:
+    """The date ``text`` writes as YYYY-MM-DD, or None: another form, no such day, or a typo."""
     if _DATE.fullmatch(text):
         try:
             value = date.fromisoformat(text)
         except ValueError:
-            value = None
-        if value is not None and contract.EARLIEST_DATE <= value <= contract.LATEST_DATE:
-            row.values[name] = value
-            return
-    row.fail(name, "invalid_date", f"{name} {_DATE_RULE}")
+            return None
+        if contract.EARLIEST_DATE <= value <= contract.LATEST_DATE:
+            return value
+    return None
+
+
+def text_fault(text: str, max_length: int) -> tuple[str, str] | None:
+    """Why bounded text is refused, as a code and a rule; None when it is not."""
+    if len(text) > max_length:
+        return "too_long", f"must be at most {max_length} characters"
+    if _CONTROL.search(text):
+        return "invalid_characters", "must not contain control characters"
+    return None
+
+
+def _date(row: _Row, name: str, text: str) -> None:
+    if (value := date_of(text)) is not None:
+        row.values[name] = value
+    else:
+        row.fail(name, "invalid_date", f"{name} {DATE_RULE}")
 
 
 def _decimal(row: _Row, name: str, text: str) -> None:
@@ -153,12 +169,9 @@ def _count(row: _Row, name: str, text: str) -> None:
 
 
 def _text(row: _Row, name: str, text: str, max_length: int) -> bool:
-    if len(text) > max_length:
-        row.fail(name, "too_long", f"{name} must be at most {max_length} characters")
-    elif _CONTROL.search(text):
-        row.fail(name, "invalid_characters", f"{name} must not contain control characters")
-    else:
+    if (fault := text_fault(text, max_length)) is None:
         return True
+    row.fail(name, fault[0], f"{name} {fault[1]}")
     return False
 
 

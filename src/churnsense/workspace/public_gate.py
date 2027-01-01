@@ -29,9 +29,12 @@ two open, and neither changes the other's routes.
 4. ``GET /api/v2/portfolio/summary``, ``/api/v2/accounts`` and
    ``/api/v2/accounts/{account_id}``: stateless reads of the synthetic book, generated
    per request; no session is needed and no workspace is touched.
-5. ``POST /api/v2/imports/preview``: a validation-only check of a CSV, read in memory and
-   then discarded - nothing is stored or imported; no session is needed and no workspace
-   is made.
+5. ``POST /api/v2/imports/preview`` and ``POST /api/v2/imports/files``: validation-only
+   checks of one CSV and of up to seven together, read in memory and then discarded -
+   nothing is stored or imported; no session is needed and no workspace is made.
+6. ``GET /api/v2/imports/example`` and ``.../example/files``, only where the generated
+   history is shown: what that check says of the seven example files, and a small part of
+   them to download. Both are read from the site's file.
 
 Every one of these routes calls ``require`` on every request, so a route mounted by hand
 still answers 404 while the gate is shut.

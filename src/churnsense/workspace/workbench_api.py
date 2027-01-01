@@ -106,7 +106,7 @@ def _known_statuses(request: Request) -> None:
         raise RequestValidationError(problems)
 
 
-def _history() -> Any:
+def history() -> Any:
     """The generated history, where it is what this process shows; else there is no such address."""
     if not accounts_of.history_shown():
         raise HTTPException(status_code=404, detail="Not Found")
@@ -221,7 +221,7 @@ history_routes = APIRouter()
     dependencies=[Depends(_no_parameters)],
 )
 def account_year(
-    history: Annotated[Any, Depends(_history)],
+    history: Annotated[Any, Depends(history)],
     account_id: Annotated[str, PathParam(min_length=1, max_length=contract.ID_MAX_LENGTH)],
 ) -> Response:
     """The last 52 weeks of one account: its use, the calls and notices, slow support tickets,
@@ -238,7 +238,7 @@ def account_year(
     responses=_ERRORS,
     dependencies=[Depends(_no_parameters)],
 )
-def cohort_retention(history: Annotated[Any, Depends(_history)]) -> Response:
+def cohort_retention(history: Annotated[Any, Depends(history)]) -> Response:
     """Of the customers who joined in each quarter, how many had not left 3, 6, 9... months
     later; with the trials, and those who came back."""
     return history.answer("retention")
@@ -250,7 +250,7 @@ def cohort_retention(history: Annotated[Any, Depends(_history)]) -> Response:
     responses=_ERRORS,
     dependencies=[Depends(_no_parameters)],
 )
-def customer_lifetime(history: Annotated[Any, Depends(_history)]) -> Response:
+def customer_lifetime(history: Annotated[Any, Depends(history)]) -> Response:
     """The share still customers by age, by billing and by segment, with its 95% range."""
     return history.answer("lifetime")
 
@@ -261,7 +261,7 @@ def customer_lifetime(history: Annotated[Any, Depends(_history)]) -> Response:
     responses=_ERRORS,
     dependencies=[Depends(_no_parameters)],
 )
-def revenue_movement(history: Annotated[Any, Depends(_history)]) -> Response:
+def revenue_movement(history: Annotated[Any, Depends(history)]) -> Response:
     """What came into the MRR and what left it, month by month and per currency, and what
     became of the accounts of a year before."""
     return history.answer("revenue")

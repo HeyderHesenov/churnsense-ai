@@ -34,7 +34,10 @@ from typing import Final, Literal
 
 CONTRACT_VERSION: Final = "account_snapshot.v0"
 
-Kind = Literal["id", "date", "status", "decimal", "currency", "text", "choice", "count"]
+#: ``time`` and ``score`` are of the seven files only (``data_files``).
+Kind = Literal[
+    "id", "date", "status", "decimal", "currency", "text", "choice", "count", "time", "score"
+]
 
 #: The account-level statuses, and what each means for the account's subscriptions.
 STATUS_MEANINGS: Final[dict[str, str]] = {
@@ -99,6 +102,8 @@ class Field:
     description: str
     max_length: int | None = None
     choices: tuple[str, ...] | None = None
+    #: A required column whose cells may be empty ("not yet"): the seven files have some.
+    blank_ok: bool = False
 
 
 FIELDS: Final[tuple[Field, ...]] = (

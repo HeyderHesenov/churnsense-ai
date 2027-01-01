@@ -518,10 +518,10 @@ It checks the following without loading the model:
     (`compose.override.yaml` and its three other spellings) may sit beside it, since
     `docker compose up` would merge one unasked.
   - The Caddyfile site equals the allowed host.
-  - Caddy's body limits: `@upload` and `@other` name exactly the same four paths (V1's
-    three batch paths and `/api/v2/imports/preview`); `request_body @upload` is `6MB`,
+  - Caddy's body limits: `@upload` and `@other` name exactly the same five paths (V1's
+    three batch paths, `/api/v2/imports/preview` and `/api/v2/imports/files`); `request_body @upload` is `6MB`,
     `request_body @other` is `64KiB`, there is no other `request_body`, and
-    `read_body` is `30s`. A test holds the four paths equal to the app's own upload
+    `read_body` is `30s`. A test holds the five paths equal to the app's own upload
     paths (`BATCH_PATHS` and what the open public gate registers).
   - `.dockerignore` re-includes exactly the expected paths, and excludes again, after
     them, every front-end build or install made on the host: `build`,
@@ -1088,7 +1088,7 @@ are enough for this demo.
 | 400 `invalid_host` | Domain differs between Caddyfile and `api.allowed_hosts` | Set both; rebuild |
 | Explanations or batch uploads 403 `cross_origin` | The app is not seeing `X-Forwarded-Proto: https` | Caddy must be the peer, and HTTPS must work |
 | 400 `invalid_forwarded_header` | A proxy in front of Caddy, or a misconfiguration, sends unreadable headers | Remove the extra proxy, or configure it explicitly |
-| 413 with a 64 KB limit | A non-upload request with a large body | Expected; only the upload paths take files: V1's three, and the V2 Data Hub check where the gate is open |
+| 413 with a 64 KB limit | A non-upload request with a large body | Expected; only the upload paths take files: V1's three, and the V2 Data Hub's two checks where the gate is open |
 | App `unhealthy` with the V2 gate open; `/ready` 503 | The public V2 build is missing from the image, or `/run/churnsense-v2` is not the dedicated tmpfs (missing, not uid 10001, not 0700, without `nosuid`/`nodev`/`noexec`) | Run §7 in the checkout and rebuild; never mount another folder there. The default build is never served instead |
 | 429 `rate_limited` | The client spent an endpoint's budget (§20) | Expected; wait for `Retry-After` |
 | 429 `too_many_in_flight` | One client has 12 requests open at once | Expected; wait for `Retry-After` |
@@ -1118,7 +1118,8 @@ to.
 A host that runs an image from before the activation change has the older
 `deploy/compose.yaml` (no `/run/churnsense-v2` tmpfs) and `deploy/Caddyfile` (three upload
 paths). The new image needs both: without the tmpfs `/ready` answers 503 and the app is
-never healthy; without the fourth upload path Caddy holds the Data Hub check to 64 KiB.
+never healthy; without the fourth and the fifth upload path Caddy holds the Data Hub's checks, of one file and
+of several, to 64 KiB.
 In this order, from `deploy/`:
 
 1. **Back up** both files (`cp -p`), and keep the previous image tag.
@@ -1280,7 +1281,7 @@ the development log no longer quotes hidden cells.
 |---|---|
 | Who may connect | Only loopback and the configured proxy (`LoopbackOnly`), whose forwarded headers are read from the trusted end |
 | Host and Origin | Allowed host only; same-origin state changes; cross-site `/api` reads refused |
-| Request size | By path, in the app and in Caddy: the upload paths take 5 MiB (Caddy: 6 MB), every other path 64 KiB, whatever the content type; 10,000 rows; 1,000 columns. The upload paths are V1's three batch paths and the public V2 Data Hub's validation-only check (`POST /api/v2/imports/preview`: read in memory, answered and discarded, nothing stored or imported), which the app treats as an upload only where the V2 gate is open; shut, it answers 404 and holds the body to 64 KiB |
+| Request size | By path, in the app and in Caddy: the upload paths take 5 MiB (Caddy: 6 MB), every other path 64 KiB, whatever the content type; 10,000 rows; 1,000 columns. The upload paths are V1's three batch paths and the public V2 Data Hub's two validation-only checks (`POST /api/v2/imports/preview`, one file; `POST /api/v2/imports/files`, up to seven files that share the 5 MiB and may have 150,000 rows together: read in memory, answered and discarded, nothing stored or imported), which the app treats as uploads only where the V2 gate is open; shut, it answers 404 and holds the body to 64 KiB |
 | Load | Per-visitor budgets (below); at most 12 requests in flight per visitor; at most 2 batches and 3 explanations at once in the process; uvicorn `--limit-concurrency 64` |
 | Slow clients | Caddy allows 10 s for headers and 30 s for a whole body; the in-flight cap keeps one visitor to 12 of the 64 server slots |
 | Browser | Strict CSP, `nosniff`, `no-store`, `frame-ancestors 'none'`, HSTS over HTTPS |

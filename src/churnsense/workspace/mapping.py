@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Container
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
@@ -79,6 +80,7 @@ class Mapping:
     unresolved: tuple[Unresolved, ...]
     ignored: tuple[Column, ...]
     dropped: tuple[Column, ...]
+    required: tuple[str, ...] = contract.REQUIRED
 
     @property
     def targets(self) -> dict[str, Column]:
@@ -87,7 +89,7 @@ class Mapping:
     @property
     def missing_required(self) -> tuple[str, ...]:
         mapped = self.targets
-        return tuple(name for name in contract.REQUIRED if name not in mapped)
+        return tuple(name for name in self.required if name not in mapped)
 
 
 def columns_of(header: list[str]) -> list[Column]:
@@ -97,12 +99,12 @@ def columns_of(header: list[str]) -> list[Column]:
     ]
 
 
-def _match(header: str) -> tuple[str, Match] | None:
+def _match(header: str, names: Container[str]) -> tuple[str, Match] | None:
     text = header.strip()
-    if text in contract.BY_NAME:
+    if text in names:
         return text, "exact"
     normalised = privacy.normalise(text)
-    if normalised in contract.BY_NAME:
+    if normalised in names:
         return normalised, "normalised"
     return None
 
@@ -114,17 +116,20 @@ def _split(columns: list[Column]) -> tuple[list[Column], list[Column]]:
     return kept, dropped
 
 
-def _suggestions(kept: list[Column]) -> tuple[list[Assignment], list[Unresolved], list[Column]]:
+def _suggestions(
+    kept: list[Column], fields: tuple[contract.Field, ...]
+) -> tuple[list[Assignment], list[Unresolved], list[Column]]:
     """Unambiguous matches, the fields left unresolved, and the columns nothing matches."""
+    names = {f.name for f in fields}
     candidates: dict[str, list[tuple[Column, Match]]] = {}
     unknown: list[Column] = []
     for column in kept:
-        if (found := _match(column.header)) is None:
+        if (found := _match(column.header, names)) is None:
             unknown.append(column)
         else:
             candidates.setdefault(found[0], []).append((column, found[1]))
     suggestions, unresolved = [], []
-    for field in contract.FIELDS:
+    for field in fields:
         matched = candidates.get(field.name, [])
         if len(matched) == 1:
             suggestions.append(Assignment(matched[0][0], field.name, matched[0][1]))
@@ -137,18 +142,29 @@ def _suggestions(kept: list[Column]) -> tuple[list[Assignment], list[Unresolved]
     return suggestions, unresolved, unknown
 
 
-def resolve(header: list[str], explicit: dict[str, str] | None) -> Mapping:
+def resolve(
+    header: list[str],
+    explicit: dict[str, str] | None,
+    fields: tuple[contract.Field, ...] = contract.FIELDS,
+) -> Mapping:
     """The mapping a file is read with: ``explicit`` if given, otherwise the suggestions.
+
+    ``fields`` are those of the file's contract: the account snapshot's, or one of the seven
+    files' (``churnsense.workspace.data_files``).
 
     ``ignored`` is every column no field is read from: unknown ones, ones an
     explicit mapping leaves out, and ambiguous ones (also under ``unresolved``).
     """
     kept, dropped = _split(columns_of(header))
-    suggestions, unresolved, _ = _suggestions(kept)
+    suggestions, unresolved, _ = _suggestions(kept, fields)
     if explicit is None:
         source, applied, unresolved_kept = "suggested", suggestions, unresolved
     else:
-        source, applied, unresolved_kept = "explicit", _explicit(explicit, kept, dropped), []
+        source, applied, unresolved_kept = (
+            "explicit",
+            _explicit(explicit, kept, dropped, fields),
+            [],
+        )
     used = {a.column.position for a in applied}
     return Mapping(
         source,
@@ -157,6 +173,7 @@ def resolve(header: list[str], explicit: dict[str, str] | None) -> Mapping:
         tuple(unresolved_kept),
         tuple(c for c in kept if c.position not in used),
         tuple(dropped),
+        tuple(f.name for f in fields if f.required),
     )
 
 
@@ -166,9 +183,13 @@ def _shown(name: str) -> str:
 
 
 def _explicit(
-    explicit: dict[str, str], kept: list[Column], dropped: list[Column]
+    explicit: dict[str, str],
+    kept: list[Column],
+    dropped: list[Column],
+    fields: tuple[contract.Field, ...],
 ) -> list[Assignment]:
     """``explicit`` checked against the file and the contract; every problem, or the assignments."""
+    names = {f.name for f in fields}
     by_name: dict[str, list[Column]] = {}
     # A long name is shown cut short; the page sends back what it was shown, so the shortened
     # name finds its column too (and names every column it could be).
@@ -182,7 +203,7 @@ def _explicit(
     applied: list[Assignment] = []
     for source, target in explicit.items():
         name = source.strip()
-        if target not in contract.BY_NAME:
+        if target not in names:
             problems.append(f"'{_shown(source)}' is mapped to an unknown field")
         if name in personal:
             problems.append(
@@ -196,16 +217,16 @@ def _explicit(
             problems.append(
                 f"'{_shown(source)}' names {len(found)} columns of the file; rename them apart"
             )
-        elif target in contract.BY_NAME:
+        elif target in names:
             applied.append(Assignment(found[0], target, "explicit"))
     sources = Counter(source.strip() for source in explicit)
     for name in sorted(n for n, count in sources.items() if count > 1):
         problems.append(f"'{_shown(name)}' is mapped more than once")
     targets = Counter(explicit.values())
-    for target in sorted(t for t, count in targets.items() if count > 1 and t in contract.BY_NAME):
+    for target in sorted(t for t, count in targets.items() if count > 1 and t in names):
         problems.append(f"field '{target}' is mapped from more than one column")
     mapped = set(explicit.values())
-    if missing := [name for name in contract.REQUIRED if name not in mapped]:
+    if missing := [f.name for f in fields if f.required and f.name not in mapped]:
         problems.append(f"required field(s) not mapped: {', '.join(missing)}")
     if problems:
         raise SchemaValidationError("the column mapping is invalid", problems)
@@ -251,7 +272,9 @@ def parse_mapping(text: str | None, max_entries: int) -> dict[str, str] | None:
     return _object(text, "mapping", max_entries)
 
 
-def parse_status_mapping(text: str | None) -> dict[str, str]:
+def parse_status_mapping(
+    text: str | None, statuses: tuple[str, ...] = contract.STATUSES
+) -> dict[str, str]:
     """Source status values translated to canonical ones, ``{"source value": "status"}``.
 
     Keys are matched against a cell's trimmed value exactly, case included. A
@@ -263,7 +286,7 @@ def parse_status_mapping(text: str | None) -> dict[str, str]:
     raw = _object(text, "status_mapping", STATUS_MAPPING_ENTRIES)
     problems: list[str] = []
     translated: dict[str, str] = {}
-    canonical = {s.casefold() for s in contract.STATUSES}
+    canonical = {s.casefold() for s in statuses}
     for key, value in raw.items():
         source = key.strip()
         if not source:
@@ -272,9 +295,9 @@ def parse_status_mapping(text: str | None) -> dict[str, str]:
             problems.append("status_mapping cannot translate a canonical status")
         elif source in translated:
             problems.append("status_mapping names the same source value more than once")
-        if value not in contract.STATUSES:
+        if value not in statuses:
             problems.append(
-                f"status_mapping translates to a value that is not one of {list(contract.STATUSES)}"
+                f"status_mapping translates to a value that is not one of {list(statuses)}"
             )
         translated[source] = value
     if problems:

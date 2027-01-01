@@ -171,7 +171,7 @@ def test_the_local_service_serves_the_preview_only_with_the_flag():
         "documented": True,
         "v1_documented": True,
         "status": 200,
-        "local_uploads": [PATH],
+        "local_uploads": [f"{preview_api.PREFIX}/imports/files", PATH],
         "mode": "local",
     }
     result, _ = _service(local, {})
@@ -476,9 +476,10 @@ def test_v1_routes_and_upload_paths_are_unchanged(app):
     from churnsense.api import middleware, spa
 
     served = _paths(app)
-    # The preview, and the Retention Workbench's reads that the same gate installs.
+    # The checks of one file and of several, and the Retention Workbench's reads that the same gate installs.
     assert {p for p in served if p.startswith(preview_api.PREFIX)} == {
         PATH,
+        f"{preview_api.PREFIX}/imports/files",
         f"{preview_api.PREFIX}/portfolio/summary",
         f"{preview_api.PREFIX}/accounts",
         f"{preview_api.PREFIX}/accounts/{{account_id}}",

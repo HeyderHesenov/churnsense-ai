@@ -1763,7 +1763,7 @@ def test_caddy_limits_bodies_by_path_as_the_app_does():
     upload = caddyfile.split("@upload path ")[1].split("\n")[0].split()
     other = caddyfile.split("@other not path ")[1].split("\n")[0].split()
     public = _public_upload_paths()
-    assert public == {"/api/v2/imports/preview"}
+    assert public == {"/api/v2/imports/preview", "/api/v2/imports/files"}
     assert set(upload) == set(other) == set(BATCH_PATHS) | public == bundle.UPLOAD_PATHS
     assert len(upload) == len(set(upload)) and len(other) == len(set(other))
     assert "request_body @upload {\n\t\tmax_size 6MB" in caddyfile
@@ -1801,38 +1801,45 @@ def test_with_the_gate_shut_the_app_registers_no_v2_upload():
     assert main.PUBLIC_V2_API is False
     assert middleware.local_upload_paths(main.app) == frozenset()
     limit = middleware.BodySizeLimit(lambda *_: None)
-    assert limit.limit_for("/api/v2/imports/preview", main.app) == middleware.SMALL_BODY_BYTES
+    for path in ("/api/v2/imports/preview", "/api/v2/imports/files"):
+        assert limit.limit_for(path, main.app) == middleware.SMALL_BODY_BYTES
 
 
-def test_the_one_v2_upload_is_the_validation_only_check():
-    """The path Caddy admits a file on is the Data Hub check, which keeps nothing it reads
+def test_the_v2_uploads_are_the_validation_only_checks():
+    """The paths Caddy admits a file on are the Data Hub's checks, which keep nothing they read
     (tests/test_public_v2_stateless.py: no write, no workspace, no session)."""
     from churnsense.workspace import api as data_hub_api
+    from churnsense.workspace.data_files import api as data_files_api
 
-    (path,) = bundle.UPLOAD_PATHS - {"/api/batch/score", "/api/predict/batch", "/predict/batch"}
-    assert path == data_hub_api.PREVIEW_PATH
-    source = (REPO / "src/churnsense/workspace/api.py").read_text()
-    assert "validation-only" in source.splitlines()[0]
-    for forbidden in ("workflow_store", "sqlite3", ".write_bytes(", ".write_text(", "open("):
-        assert forbidden not in source, forbidden
+    paths = bundle.UPLOAD_PATHS - {"/api/batch/score", "/api/predict/batch", "/predict/batch"}
+    assert paths == {data_hub_api.PREVIEW_PATH, data_files_api.FILES_PATH}
+    workspace = REPO / "src/churnsense/workspace"
+    one = (workspace / "api.py").read_text()
+    assert "validation-only" in one.splitlines()[0]
+    several = [path.read_text() for path in sorted((workspace / "data_files").glob("*.py"))]
+    assert len(several) > 4
+    for source in (one, *several):
+        for forbidden in ("workflow_store", "sqlite3", ".write_bytes(", ".write_text(", "open("):
+            assert forbidden not in source, forbidden
 
 
 @pytest.mark.parametrize(
     ("edit", "expected"),
     [
         (
-            lambda t: t.replace(" /api/v2/imports/preview\n\t@other", "\n\t@other", 1),
+            lambda t: t.replace(" /api/v2/imports/files\n\t@other", "\n\t@other", 1),
             "@upload and @other must both name exactly",
         ),
         (
             lambda t: t.replace(
-                "/predict/batch /api/v2/imports/preview\n\trequest", "/predict/batch\n\trequest"
+                "/api/v2/imports/preview /api/v2/imports/files\n\trequest",
+                "/api/v2/imports/preview\n\trequest",
             ),
             "@upload and @other must both name exactly",
         ),
         (
             lambda t: t.replace(
-                "/api/v2/imports/preview\n", "/api/v2/imports/preview /api/v2/session\n"
+                "/api/v2/imports/files\n", "/api/v2/imports/files /api/v2/session\n"
             ),
             "@upload and @other must both name exactly",
         ),
