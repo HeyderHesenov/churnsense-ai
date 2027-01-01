@@ -546,7 +546,8 @@ for (const lang of LANGS) {
   test(`the tabs and the notes fit between the widths above too, in ${lang}`, async ({ page }) => {
     await rememberLanguage(page, lang);
     await open(page);
-    for (let width = 320; width <= 860; width += 12) {
+    // To 1100: the menu opens at 861 and takes 208 of the page.
+    for (let width = 320; width <= 1100; width += 12) {
       await page.setViewportSize({ width, height: 812 });
       await fits(page, `${String(width)} px`);
     }
