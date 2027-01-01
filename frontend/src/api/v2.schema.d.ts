@@ -1592,6 +1592,11 @@ export interface components {
        * @description What the rules said every four weeks.
        */
       rules: components['schemas']['RulesSaid'][];
+      /**
+       * Seasons
+       * @description A signal right after such weeks may come from the season.
+       */
+      seasons: components['schemas']['Season'][];
       /** Slow Tickets */
       slow_tickets: components['schemas']['SlowTicket'][];
       /**
@@ -5411,6 +5416,27 @@ export interface components {
       /** True Positives */
       true_positives: number;
     };
+    /**
+     * Season
+     * @description Whole weeks in which most accounts are used less than in the others.
+     */
+    Season: {
+      /**
+       * Ends
+       * Format: date
+       */
+      ends: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'holidays' | 'august';
+      /**
+       * Starts
+       * Format: date
+       */
+      starts: string;
+    };
     /** Segment */
     Segment: {
       /** Customers */
@@ -5720,7 +5746,7 @@ export interface components {
       status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended';
       /**
        * Tenure Days
-       * @description Days from customer_since to the snapshot.
+       * @description Days from customer_since to the snapshot; in the generated history, to the day the account left when it has.
        */
       tenure_days: number | null;
     };
@@ -6543,7 +6569,7 @@ export interface components {
     YearWeek: {
       /**
        * Active Users
-       * @description null when no usage is known for the week.
+       * @description null when no usage is known for the week. In a week of a customer or a trial that means the data did not arrive, not that nobody used the product.
        */
       active_users: number | null;
       /** Key Actions */
@@ -6560,6 +6586,12 @@ export interface components {
        * Format: date
        */
       starts_on: string;
+      /**
+       * State
+       * @description customer or trial: what the account was on the week's last day. ended: a customer or on a trial for a part of the week, and neither on its last day. none: neither on any day of it.
+       * @enum {string}
+       */
+      state: 'customer' | 'trial' | 'ended' | 'none';
     };
   };
   responses: never;

@@ -219,7 +219,10 @@ class Subscription(_Model):
     mrr: Decimal
     currency: str
     customer_since: date | None
-    tenure_days: int | None = Field(description="Days from customer_since to the snapshot.")
+    tenure_days: int | None = Field(
+        description="Days from customer_since to the snapshot; in the generated history, to the "
+        "day the account left when it has."
+    )
     renewal_date: date | None
     days_to_renewal: int | None
     canceled_at: date | None

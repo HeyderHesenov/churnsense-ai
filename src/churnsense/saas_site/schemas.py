@@ -210,9 +210,22 @@ class RevenueMovement(_Model):
 # --- one account's 52 weeks ----------------------------------------------------------------------
 
 
+#: What an account was in a week. Without it a week with no use could not be told from a week in
+#: which there was no customer.
+WeekState = Literal["customer", "trial", "ended", "none"]
+
+
 class YearWeek(_Model):
     starts_on: date
-    active_users: int | None = Field(description="null when no usage is known for the week.")
+    state: WeekState = Field(
+        description="customer or trial: what the account was on the week's last day. ended: a "
+        "customer or on a trial for a part of the week, and neither on its last day. none: "
+        "neither on any day of it."
+    )
+    active_users: int | None = Field(
+        description="null when no usage is known for the week. In a week of a customer or a trial "
+        "that means the data did not arrive, not that nobody used the product."
+    )
     sessions: int | None
     key_actions: int | None
     seats: int | None = Field(description="Seats paid for on the week's last day.")
@@ -239,6 +252,14 @@ class LateInvoice(_Model):
     days_late: int
 
 
+class Season(_Model):
+    """Whole weeks in which most accounts are used less than in the others."""
+
+    kind: Literal["holidays", "august"]
+    starts: date
+    ends: date
+
+
 class RulesSaid(_Model):
     as_of_date: date
     status: AccountState
@@ -252,6 +273,9 @@ class AccountYear(_Model):
     account_name: str
     period: Span
     weeks: list[YearWeek] = Field(description="Every week of the period, the oldest first.")
+    seasons: list[Season] = Field(
+        description="A signal right after such weeks may come from the season."
+    )
     events: list[YearEvent]
     slow_tickets: list[SlowTicket]
     late_invoices: list[LateInvoice]

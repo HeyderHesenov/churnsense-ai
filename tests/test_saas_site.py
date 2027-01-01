@@ -268,6 +268,74 @@ def test_an_accounts_year_is_its_own_weeks(shown, history_tables, clean):
                 assert week["sessions"] is None
 
 
+def test_each_week_of_a_year_says_what_the_account_was(shown, clean):
+    """A customer, on a trial, neither any more, or neither at all: from the dates alone."""
+    rows = {True: clean.core, False: clean.trials}
+    by_account = {paid: dict(list(r.groupby("account_id"))) for paid, r in rows.items()}
+    spans = {
+        number: [
+            (paid, r.starts, r.ends)
+            for paid in (True, False)
+            if number in by_account[paid]
+            for r in by_account[paid][number].itertuples()
+        ]
+        for number in clean.accounts.index
+    }
+    found: Counter[str] = Counter()
+    # Every 40th account, and the one whose weeks are of the most kinds.
+    for number in clean.accounts.index[::40]:
+        answer = shown.year(number)
+        if answer is None:
+            continue
+        year = json.loads(answer.body)
+        for week in year["weeks"]:
+            monday = pd.Timestamp(week["starts_on"])
+            sunday = monday + pd.Timedelta(days=6)
+            there = {p for p, a, b in spans[number] if a <= sunday and (pd.isna(b) or b > sunday)}
+            partly = any(a <= sunday and (pd.isna(b) or b > monday) for _, a, b in spans[number])
+            said = (
+                "customer" if True in there else "trial" if there else "ended" if partly else "none"
+            )
+            assert week["state"] == said, (number, week)
+            assert (week["seats"] is not None) is (said == "customer")
+            found[said] += 1
+    assert set(found) == {"customer", "trial", "ended", "none"}
+
+
+def test_the_quiet_weeks_are_quiet_in_most_accounts(shown, history_tables):
+    """The dates the answer names, against the use itself: the weeks beside them are busier."""
+    usage = history_tables["usage_weekly"]
+    table = usage.pivot(index="account_id", columns="week_start", values="active_users")
+    table.columns = pd.to_datetime(table.columns)
+    seasons = json.loads(shown.year(shown.paying()[0]).body)["seasons"]
+    assert [s["kind"] for s in seasons] == ["holidays", "august"]
+    for season in seasons:
+        starts, ends = pd.Timestamp(season["starts"]), pd.Timestamp(season["ends"])
+        assert starts.dayofweek == 0 and ends.dayofweek == 6
+        weeks = len(pd.date_range(starts, ends, freq="W-MON"))
+        before = table[pd.date_range(end=starts - timedelta(days=7), periods=weeks, freq="W-MON")]
+        during = table[pd.date_range(starts, ends, freq="W-MON")]
+        whole = table.index[(before.notna().all(axis=1)) & (during.notna().all(axis=1))]
+        then, now = before.loc[whole].sum(axis=1), during.loc[whole].sum(axis=1)
+        large = then >= 10 * weeks
+        assert (now[large] < then[large]).mean() > 0.6, season
+        assert now.sum() < then.sum()
+
+
+def test_the_days_of_an_account_that_left_end_when_it_left(shown):
+    left = stays = 0
+    for account in shown.all():
+        now = account.snapshots[-1]
+        if now.customer_since is None:
+            continue
+        said = json.loads(shown.detail(account.account_id).body)["subscription"]
+        ended = now.canceled_at or LAST.date()
+        assert said["tenure_days"] == (ended - now.customer_since).days
+        left += now.canceled_at is not None
+        stays += now.canceled_at is None
+    assert left and stays
+
+
 # --- the rules' levels ----------------------------------------------------------------------------
 
 

@@ -758,6 +758,14 @@
             "title": "Rules",
             "type": "array"
           },
+          "seasons": {
+            "description": "A signal right after such weeks may come from the season.",
+            "items": {
+              "$ref": "#/components/schemas/Season"
+            },
+            "title": "Seasons",
+            "type": "array"
+          },
           "slow_tickets": {
             "items": {
               "$ref": "#/components/schemas/SlowTicket"
@@ -780,6 +788,7 @@
           "account_name",
           "period",
           "weeks",
+          "seasons",
           "events",
           "slow_tickets",
           "late_invoices",
@@ -9599,6 +9608,37 @@
         "title": "Scenario",
         "type": "object"
       },
+      "Season": {
+        "additionalProperties": false,
+        "description": "Whole weeks in which most accounts are used less than in the others.",
+        "properties": {
+          "ends": {
+            "format": "date",
+            "title": "Ends",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "holidays",
+              "august"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "starts": {
+            "format": "date",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "starts",
+          "ends"
+        ],
+        "title": "Season",
+        "type": "object"
+      },
       "Segment": {
         "additionalProperties": false,
         "properties": {
@@ -10593,7 +10633,7 @@
                 "type": "null"
               }
             ],
-            "description": "Days from customer_since to the snapshot.",
+            "description": "Days from customer_since to the snapshot; in the generated history, to the day the account left when it has.",
             "title": "Tenure Days"
           }
         },
@@ -12620,7 +12660,7 @@
                 "type": "null"
               }
             ],
-            "description": "null when no usage is known for the week.",
+            "description": "null when no usage is known for the week. In a week of a customer or a trial that means the data did not arrive, not that nobody used the product.",
             "title": "Active Users"
           },
           "key_actions": {
@@ -12661,10 +12701,22 @@
             "format": "date",
             "title": "Starts On",
             "type": "string"
+          },
+          "state": {
+            "description": "customer or trial: what the account was on the week's last day. ended: a customer or on a trial for a part of the week, and neither on its last day. none: neither on any day of it.",
+            "enum": [
+              "customer",
+              "trial",
+              "ended",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
           }
         },
         "required": [
           "starts_on",
+          "state",
           "active_users",
           "sessions",
           "key_actions",

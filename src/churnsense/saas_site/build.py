@@ -44,7 +44,6 @@ from churnsense.workspace.snapshot import Snapshot
 from churnsense.workspace.workflow import PRINCIPAL
 
 SNAPSHOTS: Final = 4
-YEAR_WEEKS: Final = 52
 SLOW_HOURS: Final = 72
 _EVENTS: Final = ("success_call", "price_increase_notice", "primary_contact_changed")
 _TEXT = {"ensure_ascii": False, "separators": (",", ":")}
@@ -275,6 +274,9 @@ class _Year:
 
     weeks: list[int]
     seats: list[dict[int, int]]
+    #: On a trial on the week's last day; and a customer or on a trial on any day of it.
+    on_trial: list[frozenset[int]]
+    in_week: list[frozenset[int]]
     events: dict[int, list[year_out.YearEvent]]
     tickets: dict[int, list[year_out.SlowTicket]]
     invoices: dict[int, list[year_out.LateInvoice]]
@@ -289,11 +291,11 @@ def _by_account(pairs: Iterable[tuple[int, object]]) -> dict[int, list]:
 
 def _year_facts(h: History) -> _Year:
     known, as_of = h.known, cohorts.AS_OF
-    first = as_of - timedelta(weeks=YEAR_WEEKS) + timedelta(days=1)
+    first = identity.year_starts(as_of)
     t0, t1 = np.datetime64(first, "D"), np.datetime64(as_of, "D")
     weeks = [w for w in range(len(known.weeks)) if t0 <= known.weeks[w] <= t1]
-    if len(weeks) != YEAR_WEEKS:
-        raise ValueError(f"the last {YEAR_WEEKS} weeks are {len(weeks)} in the data")
+    if len(weeks) != identity.YEAR_WEEKS:
+        raise ValueError(f"the last {identity.YEAR_WEEKS} weeks are {len(weeks)} in the data")
     seats = [
         paying(known, (known.weeks[w] + 6 * DAY).item()).seats.astype(int).to_dict() for w in weeks
     ]
@@ -324,6 +326,20 @@ def _year_facts(h: History) -> _Year:
                     ),
                 )
             )
+    on_trial, in_week = [], []
+    for w in weeks:
+        monday, sunday = known.weeks[w], known.weeks[w] + 6 * DAY
+        on_trial.append(frozenset(_on(h.trials, sunday).i.tolist()))
+        in_week.append(
+            frozenset(
+                i
+                for rows in (known.core, h.trials)
+                for i in rows[
+                    (_d(rows.started_at) <= sunday)
+                    & (np.isnat(_d(rows.ended_at)) | (_d(rows.ended_at) > monday))
+                ].i.tolist()
+            )
+        )
     bills = known.invoices
     bills = bills[(_d(bills.due_at) >= t0) & (_d(bills.due_at) < t1)]
     invoices = []
@@ -347,7 +363,9 @@ def _year_facts(h: History) -> _Year:
                     ),
                 )
             )
-    return _Year(weeks, seats, events, _by_account(tickets), _by_account(invoices))
+    return _Year(
+        weeks, seats, on_trial, in_week, events, _by_account(tickets), _by_account(invoices)
+    )
 
 
 def _count(value: float) -> int | None:
@@ -358,24 +376,34 @@ def _account_year(
     h: History, facts_: _Year, i: int, dataset: out.DatasetInfo, said: list[year_out.RulesSaid]
 ) -> year_out.AccountYear:
     known = h.known
+
+    def state(n: int) -> year_out.WeekState:
+        if i in facts_.seats[n]:
+            return "customer"
+        if i in facts_.on_trial[n]:
+            return "trial"
+        return "ended" if i in facts_.in_week[n] else "none"
+
     return year_out.AccountYear(
         dataset=dataset,
         account_id=h.accounts.account_id.iat[i],
         account_name=h.names[i],
         period=year_out.Span(
-            starts=cohorts.AS_OF - timedelta(weeks=YEAR_WEEKS) + timedelta(days=1),
+            starts=identity.year_starts(cohorts.AS_OF),
             ends=cohorts.AS_OF,
         ),
         weeks=[
             year_out.YearWeek(
                 starts_on=known.weeks[w].item(),
+                state=state(n),
                 active_users=_count(known.usage[i, w, 0]),
                 sessions=_count(known.usage[i, w, 1]),
                 key_actions=_count(known.usage[i, w, 2]),
-                seats=seats.get(i),
+                seats=facts_.seats[n].get(i),
             )
-            for w, seats in zip(facts_.weeks, facts_.seats, strict=True)
+            for n, w in enumerate(facts_.weeks)
         ],
+        seasons=identity.year_seasons(cohorts.AS_OF),
         events=facts_.events.get(i, []),
         slow_tickets=facts_.tickets.get(i, []),
         late_invoices=facts_.invoices.get(i, []),
@@ -383,6 +411,14 @@ def _account_year(
         definitions=identity.YEAR_DEFINITIONS,
         notes=[cohorts.NOTE_GENERATED],
     )
+
+
+def _subscription(said: out.Subscription, billing: str) -> out.Subscription:
+    """With how it is billed, and the days of an account that left counted to the day it left."""
+    update: dict[str, object] = {"billing_interval": billing}
+    if said.customer_since is not None and said.canceled_at is not None:
+        update["tenure_days"] = (said.canceled_at - said.customer_since).days
+    return said.model_copy(update=update)
 
 
 def _said(a: risk.Assessment) -> year_out.RulesSaid:
@@ -398,10 +434,10 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
     h = History(tables)
     dataset = identity.dataset_info(len(h.accounts), seed, scale)
     # The oldest date is only what the next one is compared with; it is not shown.
-    dates = snapshot_dates(YEAR_WEEKS // rules.USAGE_WEEKS + 1)
+    dates = snapshot_dates(identity.YEAR_WEEKS // rules.USAGE_WEEKS + 1)
     seen = {day: h.at(day) for day in dates}
     year = _year_facts(h)
-    kept_out = {"dataset", "definitions", "notes"}
+    kept_out = {"dataset", "seasons", "definitions", "notes"}
     con = sqlite3.connect(path)
     try:
         con.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;" + _TABLES)
@@ -433,9 +469,7 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
                         entry_.model_copy(update={"snapshot": record(x)})
                         for entry_, (x, _) in zip(detail.history, shown, strict=True)
                     ],
-                    "subscription": detail.subscription.model_copy(
-                        update={"billing_interval": billing}
-                    ),
+                    "subscription": _subscription(detail.subscription, billing),
                 }
             )
             s = latest.snapshot
