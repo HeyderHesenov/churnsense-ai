@@ -5735,10 +5735,20 @@ export interface components {
       customer_since: string | null;
       /** Days To Renewal */
       days_to_renewal: number | null;
+      /**
+       * Earlier Days Known
+       * @description With returned_on. false: when it left before its first return is not in the data, so tenure_days begins with that return and not with customer_since.
+       */
+      earlier_days_known?: boolean | null;
       /** Mrr */
       mrr: string;
       /** Renewal Date */
       renewal_date: string | null;
+      /**
+       * Returned On
+       * @description The day the account last came back after it had left. Only of the generated history, and only of an account that came back.
+       */
+      returned_on?: string | null;
       /**
        * Status
        * @enum {string}
@@ -5746,7 +5756,7 @@ export interface components {
       status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended';
       /**
        * Tenure Days
-       * @description Days from customer_since to the snapshot; in the generated history, to the day the account left when it has.
+       * @description Days from customer_since to the snapshot. In the generated history, only the days it was a customer: not those after it left, nor those before it came back.
        */
       tenure_days: number | null;
     };
