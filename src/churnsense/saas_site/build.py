@@ -491,6 +491,25 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
         summary = workbench.portfolio_summary(
             workbench.Book(dataset=dataset, entries=tuple(entries), told=identity.TOLD)
         )
+        nearest = summary.renewals[0]
+        since = {c.account: c.since for c in who}
+        soon = [
+            since[e.latest.account_external_id]
+            for e in entries
+            if e.days_to_renewal is not None and e.days_to_renewal <= nearest.to_days
+        ]
+        first = cohorts.span_of(cohorts.FIRST_WEEK)
+        summary = summary.model_copy(
+            update={
+                "first_week_renewals": out.FirstWeekRenewals(
+                    joined_from=first.starts,
+                    joined_to=first.ends,
+                    to_days=nearest.to_days,
+                    accounts=sum(first.starts <= day <= first.ends for day in soon),
+                    of=nearest.accounts,
+                )
+            }
+        )
         answers = {
             "summary": summary,
             "retention": cohorts.retention(tables, who, dataset),

@@ -81,7 +81,7 @@ from churnsense.config import load_config
 from churnsense.exceptions import ModelNotAvailableError, SchemaValidationError
 from churnsense.logging_setup import configure_logging
 from churnsense.models.predict import upload_rules
-from churnsense.workspace import public_api, public_gate
+from churnsense.workspace import accounts, public_api, public_gate
 from churnsense.workspace.api import install as install_workspace_preview
 
 logger = logging.getLogger(__name__)
@@ -392,4 +392,4 @@ PUBLIC_V2_PAGES = public_gate.enabled()
 #: (churnsense.workspace.public_api). Its routes check the gate again on every request.
 PUBLIC_V2_API = public_api.install(app)
 # Last, so a page route can never shadow an API path.
-spa.install(app, v2=PUBLIC_V2_PAGES)
+spa.install(app, v2=PUBLIC_V2_PAGES, history=accounts.history_shown())

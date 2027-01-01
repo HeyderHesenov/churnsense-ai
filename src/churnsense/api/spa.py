@@ -67,7 +67,7 @@ PAGES: tuple[str, ...] = (
 )
 
 #: The V2 workspace's pages, one route each - only where the public synthetic V2 gate
-#: is open. The same nine addresses as the front end's V2 routes
+#: is open. With ``V2_HISTORY_PAGES``, the same addresses as the front end's V2 routes
 #: (``frontend/src/v2/routes.ts``) and the local preview's (``scripts/v2_preview.py``).
 V2_PAGES: tuple[str, ...] = (
     "/v2",
@@ -80,6 +80,10 @@ V2_PAGES: tuple[str, ...] = (
     "/v2/actions/task",
     "/v2/measure",
 )
+
+#: The V2 pages that show only the generated history (``deployment.v2_accounts``), routed with
+#: ``V2_PAGES`` where it is shown. Beside the 500 accounts each is an address no route has.
+V2_HISTORY_PAGES: tuple[str, ...] = ("/v2/cohorts",)
 
 #: The dashboard's own pages that only the public V2 demo's build has at an address of
 #: their own: there ``/`` opens the demo, so the executive overview is at ``/overview``
@@ -181,7 +185,7 @@ def reserved_segments(app: FastAPI) -> frozenset[str]:
     only give a browser's typo under it the shell instead of the JSON 404.
     """
     top_level = (path for route in app.routes if (path := getattr(route, "path", None)))
-    pages = frozenset((*PAGES, *V2_PAGES, *PUBLIC_V2_DASHBOARD_PAGES))
+    pages = frozenset((*PAGES, *V2_PAGES, *V2_HISTORY_PAGES, *PUBLIC_V2_DASHBOARD_PAGES))
     return frozenset(
         path.split("/")[1] for path in (*app.openapi()["paths"], *top_level) if path not in pages
     )
@@ -210,20 +214,22 @@ def not_found_page(request: Request, exc: StarletteHTTPException) -> FileRespons
     return FileResponse(index, status_code=404, media_type="text/html; charset=utf-8")
 
 
-def install(app: FastAPI, *, v2: bool = False) -> None:
+def install(app: FastAPI, *, v2: bool = False, history: bool = False) -> None:
     """Add the front end's routes to ``app``; call it after every API route.
 
     ``v2`` adds the V2 pages too, and the public build's own dashboard addresses
     (``PUBLIC_V2_DASHBOARD_PAGES``): pass ``public_gate.enabled()``, nothing else. Each of
     them checks the gate again on every request (``public_gate.require``). It also chooses
     the build every route here serves (``served``): ``PUBLIC_V2_DIST`` with the V2 pages,
-    ``FRONTEND_DIST`` without them.
+    ``FRONTEND_DIST`` without them. ``history`` adds ``V2_HISTORY_PAGES`` to the V2 pages: pass
+    ``accounts.history_shown()``.
     """
     setattr(app.state, _BUNDLE_STATE, PUBLIC_V2_BUNDLE if v2 else DEFAULT_BUNDLE)
     for path in PAGES:
         app.add_api_route(path, page, methods=["GET"], include_in_schema=False, name=f"page:{path}")
     if v2:
-        for path in (*V2_PAGES, *PUBLIC_V2_DASHBOARD_PAGES):
+        shown = V2_HISTORY_PAGES if history else ()
+        for path in (*V2_PAGES, *shown, *PUBLIC_V2_DASHBOARD_PAGES):
             app.add_api_route(
                 path,
                 page,

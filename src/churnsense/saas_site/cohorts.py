@@ -26,6 +26,8 @@ from churnsense.workspace.workbench_schemas import DatasetInfo
 #: The first day the data can show a departure, and its last day.
 STARTS: Final[date] = pd.Timestamp(generate.START).date() + timedelta(weeks=104)
 AS_OF: Final[date] = pd.Timestamp(generate.AS_OF).date()
+#: The Monday the generated history begins on: the generator starts many accounts there at once.
+FIRST_WEEK: Final[date] = pd.Timestamp(generate.START).date()
 WEEK: Final = timedelta(days=7)
 DAY: Final = timedelta(days=1)
 #: Readings of the lifetime a month after each annual renewal.
@@ -304,24 +306,27 @@ def _group(name: str, who: list[Followed]) -> out.LifetimeGroup:
     )
 
 
-def _week_of(day: date) -> date:
+def week_of(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _span(monday: date) -> out.Span:
+def span_of(monday: date) -> out.Span:
     return out.Span(starts=monday, ends=monday + WEEK - DAY)
 
 
 def lifetime(who: Iterable[Customer], dataset: DatasetInfo) -> out.CustomerLifetime:
     seen = [(c, f) for c in who if (f := follow(c)) is not None]
-    before = Counter(_week_of(c.since) for c, _ in seen if c.since < STARTS)
+    before = Counter(week_of(c.since) for c, _ in seen if c.since < STARTS)
     week, most = max(before.items(), key=lambda kv: (kv[1], kv[0]))
     return out.CustomerLifetime(
         dataset=dataset,
         data_starts=STARTS,
         customers=len(seen),
         before_data=out.BeforeData(
-            customers=sum(before.values()), largest_week=_span(week), largest_week_customers=most
+            customers=sum(before.values()),
+            largest_week=span_of(week),
+            largest_week_customers=most,
+            largest_week_is_first=week == FIRST_WEEK,
         ),
         splits=[
             out.LifetimeSplit(
@@ -407,10 +412,13 @@ def _currency(name: str, who: list[Customer]) -> out.CurrencyMovement:
         here = [m for m in moved if starts <= m[0] <= ends]
         by: Counter[str] = Counter()
         weeks: Counter[date] = Counter()
+        who_left: dict[date, set[str]] = defaultdict(set)
         for _, part, cents, c in here:
             by[part] += cents
             if part == "departures":
-                weeks[_week_of(c.since)] += cents
+                week = week_of(c.since)
+                weeks[week] += cents
+                who_left[week].add(c.account)
         whole.update(by)
         start = sum(c.cents(starts - DAY) for c in who)
         end = sum(c.cents(ends) for c in who)
@@ -430,9 +438,11 @@ def _currency(name: str, who: list[Customer]) -> out.CurrencyMovement:
                 largest_departure_week=None
                 if largest is None
                 else out.JoinedWeek(
-                    joined=_span(largest[0]),
+                    joined=span_of(largest[0]),
+                    accounts=len(who_left[largest[0]]),
                     mrr=money(largest[1]),
                     percent=percent(largest[1], by["departures"]),
+                    is_first=largest[0] == FIRST_WEEK,
                 ),
             )
         )

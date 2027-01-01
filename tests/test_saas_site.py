@@ -172,6 +172,35 @@ def test_lifetime_is_the_kaplan_meier_curve_of_customers_followed_from_when_they
                 assert float(reading["low"]) < float(reading["percent"]) < float(reading["high"])
 
 
+def test_the_week_most_joined_in_before_the_data_is_named_with_its_place_in_the_history(
+    shown, clean
+):
+    said = _answer(shown, "lifetime")["before_data"]
+    there = set(clean.on(clean.core, FIRST - timedelta(days=1)).account_id)
+    since = clean.since[(clean.since < FIRST) & clean.since.index.isin(there)]
+    weeks = since.dt.to_period("W-SUN").value_counts()
+    week = pd.Period(said["largest_week"]["starts"], "W-SUN")
+    assert (said["customers"], said["largest_week_customers"]) == (len(since), weeks.max())
+    assert weeks[week] == weeks.max()
+    assert said["largest_week_is_first"] is (week == clean.since.min().to_period("W-SUN"))
+
+
+def test_the_renewals_of_the_historys_first_week_are_counted_apart(shown, clean):
+    said = json.loads(shown.summary().body)
+    first, window = said["first_week_renewals"], said["renewals"][0]
+    week = clean.since.min().to_period("W-SUN")
+    assert first["joined_from"] == week.start_time.date().isoformat()
+    assert first["joined_to"] == week.end_time.date().isoformat()
+    assert (first["to_days"], first["of"]) == (window["to_days"], window["accounts"])
+    joined = clean.since[clean.since.dt.to_period("W-SUN") == week].index
+    renewing = 0
+    for account in shown.all():
+        days = (account.snapshots[-1].renewal_date or date.max) - LAST.date()
+        soon = timedelta(0) <= days <= timedelta(days=window["to_days"])
+        renewing += soon and account.account_id in joined and bool(account.assessments[-1].level)
+    assert first["accounts"] == renewing > 0
+
+
 def test_revenue_moves_as_the_rows_do_to_the_cent(shown, clean):
     for currency in _answer(shown, "revenue")["currencies"]:
         rows = clean.paid[clean.paid.currency == currency["currency"]]
@@ -199,7 +228,11 @@ def test_revenue_moves_as_the_rows_do_to_the_cent(shown, clean):
             most = month["largest_departure_week"]
             assert Decimal(most["mrr"]) == -_money(weeks.max())
             assert most["percent"] == _cut(weeks.max(), left.cents.sum())
-            assert pd.Period(most["joined"]["starts"], "W-SUN") in weeks[weeks == weeks.max()].index
+            week = pd.Period(most["joined"]["starts"], "W-SUN")
+            assert week in weeks[weeks == weeks.max()].index
+            from_it = left[joined.dt.to_period("W-SUN").to_numpy() == week]
+            assert most["accounts"] == from_it.account_id.nunique()
+            assert most["is_first"] is (week == clean.since.min().to_period("W-SUN"))
 
 
 def test_a_years_retention_follows_the_accounts_that_were_there_when_it_began(shown, clean):

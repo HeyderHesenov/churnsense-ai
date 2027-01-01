@@ -1818,12 +1818,18 @@
           "largest_week_customers": {
             "title": "Largest Week Customers",
             "type": "integer"
+          },
+          "largest_week_is_first": {
+            "description": "Whether it is the first week of the generated history. The generator starts many accounts at once there, so a crowd from that week is how the demo data begins, not what customers did.",
+            "title": "Largest Week Is First",
+            "type": "boolean"
           }
         },
         "required": [
           "customers",
           "largest_week",
-          "largest_week_customers"
+          "largest_week_customers",
+          "largest_week_is_first"
         ],
         "title": "BeforeData",
         "type": "object"
@@ -4567,6 +4573,46 @@
         "title": "FieldMatch",
         "type": "object"
       },
+      "FirstWeekRenewals": {
+        "additionalProperties": false,
+        "description": "How many of the nearest renewals belong to the first week of the generated history.\n\nThe generator starts many accounts at once in that week, and annual contracts renew on the\nday they began: a crowd of renewals then is how the demo data begins.",
+        "properties": {
+          "accounts": {
+            "description": "Assessed accounts of that week renewing in the window.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "joined_from": {
+            "format": "date",
+            "title": "Joined From",
+            "type": "string"
+          },
+          "joined_to": {
+            "format": "date",
+            "title": "Joined To",
+            "type": "string"
+          },
+          "of": {
+            "description": "Every assessed account renewing in the window.",
+            "title": "Of",
+            "type": "integer"
+          },
+          "to_days": {
+            "description": "The end of the rule window nearest to today.",
+            "title": "To Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "joined_from",
+          "joined_to",
+          "to_days",
+          "accounts",
+          "of"
+        ],
+        "title": "FirstWeekRenewals",
+        "type": "object"
+      },
       "GlobalExplanation": {
         "additionalProperties": false,
         "description": "Cached attributions of a sample of the book's customers, for the artifact served.\n\n``partition`` is ``validation`` for the dataset's sample and ``synthetic``\nfor a public demo's generated customers.",
@@ -5336,6 +5382,16 @@
         "additionalProperties": false,
         "description": "The week whose joiners make up most of a month's departures.",
         "properties": {
+          "accounts": {
+            "description": "How many of those who joined then left in the month.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "is_first": {
+            "description": "Whether it is the first week of the generated history. The generator starts many accounts at once there, so a crowd from that week is how the demo data begins, not what customers did.",
+            "title": "Is First",
+            "type": "boolean"
+          },
           "joined": {
             "$ref": "#/components/schemas/Span"
           },
@@ -5352,8 +5408,10 @@
         },
         "required": [
           "joined",
+          "accounts",
           "mrr",
-          "percent"
+          "percent",
+          "is_first"
         ],
         "title": "JoinedWeek",
         "type": "object"
@@ -8061,6 +8119,17 @@
           "excluded_accounts": {
             "title": "Excluded Accounts",
             "type": "integer"
+          },
+          "first_week_renewals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FirstWeekRenewals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of the generated history."
           },
           "levels": {
             "$ref": "#/components/schemas/LevelCounts"

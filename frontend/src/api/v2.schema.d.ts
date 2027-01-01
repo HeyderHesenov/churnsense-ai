@@ -1982,6 +1982,11 @@ export interface components {
       largest_week: components['schemas']['Span'];
       /** Largest Week Customers */
       largest_week_customers: number;
+      /**
+       * Largest Week Is First
+       * @description Whether it is the first week of the generated history. The generator starts many accounts at once there, so a crowd from that week is how the demo data begins, not what customers did.
+       */
+      largest_week_is_first: boolean;
     };
     /** Body_batch_score_api_batch_score_post */
     Body_batch_score_api_batch_score_post: {
@@ -3250,6 +3255,40 @@ export interface components {
       match: 'explicit' | 'exact' | 'normalised';
     };
     /**
+     * FirstWeekRenewals
+     * @description How many of the nearest renewals belong to the first week of the generated history.
+     *
+     *     The generator starts many accounts at once in that week, and annual contracts renew on the
+     *     day they began: a crowd of renewals then is how the demo data begins.
+     */
+    FirstWeekRenewals: {
+      /**
+       * Accounts
+       * @description Assessed accounts of that week renewing in the window.
+       */
+      accounts: number;
+      /**
+       * Joined From
+       * Format: date
+       */
+      joined_from: string;
+      /**
+       * Joined To
+       * Format: date
+       */
+      joined_to: string;
+      /**
+       * Of
+       * @description Every assessed account renewing in the window.
+       */
+      of: number;
+      /**
+       * To Days
+       * @description The end of the rule window nearest to today.
+       */
+      to_days: number;
+    };
+    /**
      * GlobalExplanation
      * @description Cached attributions of a sample of the book's customers, for the artifact served.
      *
@@ -3562,6 +3601,16 @@ export interface components {
      * @description The week whose joiners make up most of a month's departures.
      */
     JoinedWeek: {
+      /**
+       * Accounts
+       * @description How many of those who joined then left in the month.
+       */
+      accounts: number;
+      /**
+       * Is First
+       * @description Whether it is the first week of the generated history. The generator starts many accounts at once there, so a crowd from that week is how the demo data begins, not what customers did.
+       */
+      is_first: boolean;
       joined: components['schemas']['Span'];
       /**
        * Mrr
@@ -4713,6 +4762,8 @@ export interface components {
       eligible_accounts: number;
       /** Excluded Accounts */
       excluded_accounts: number;
+      /** @description Only of the generated history. */
+      first_week_renewals?: components['schemas']['FirstWeekRenewals'] | null;
       levels: components['schemas']['LevelCounts'];
       methodology: components['schemas']['Methodology'];
       not_assessed: components['schemas']['NotAssessedCounts'];
