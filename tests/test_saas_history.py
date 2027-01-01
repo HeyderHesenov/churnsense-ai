@@ -264,7 +264,7 @@ def test_only_the_generator_names_what_makes_the_hidden_layers():
 
 
 def test_the_service_loads_nothing_of_the_history():
-    """Until step 13 no page and no endpoint reads it."""
+    """Showing the 500 accounts, as by default: only the shapes of the answers it does not give."""
     code = (
         "import sys, churnsense.api.main\n"
         "print([m for m in sys.modules if m.startswith('churnsense.saas_')])"
@@ -272,7 +272,7 @@ def test_the_service_loads_nothing_of_the_history():
     ran = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=PROJECT_ROOT
     )
-    assert ran.stdout.strip() == "[]"
+    assert ran.stdout.strip() == "['churnsense.saas_site', 'churnsense.saas_site.schemas']"
 
 
 def test_no_data_file_lies_among_the_sources_the_image_takes():

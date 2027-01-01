@@ -18,6 +18,8 @@ from pathlib import Path
 import pytest
 from scripts import measure_capacity as measure
 
+from churnsense.config import DEFAULT_RATE_LIMITS
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -567,3 +569,63 @@ def test_the_guide_says_where_the_build_command_must_run():
     section = docs.split("## 8. ")[1].split("## 9. ")[0]
     assert "**from the repository root**" in section
     assert "always ends with the build context `.`" in section
+
+
+# --- the readers of the generated history --------------------------------------------------------
+
+
+def test_the_readers_ask_for_every_kind_at_the_same_time_and_a_refusal_is_named(serve):
+    together = threading.Barrier(3, timeout=60)
+    asked: list[str] = []
+
+    def answer(conn: socket.socket) -> None:
+        with conn:
+            _read_request(conn)
+            if len(asked) > 1 and "&page=" in path_of[conn]:
+                together.wait()  # no page is answered before all three readers have asked
+            if path_of[conn].endswith("/summary"):
+                conn.sendall(_reply(503, _refusal("busy")))
+            else:
+                conn.sendall(_reply(200, {"rows": [{"account_id": "SYN-10001"}]}))
+
+    path_of: dict[socket.socket, str] = {}
+
+    def handler(conn: socket.socket) -> None:
+        own = conn.dup()  # the server below closes the one it was given
+        path_of[own] = own.recv(65536, socket.MSG_PEEK).split(b" ")[1].decode()
+        asked.append(path_of[own])
+        threading.Thread(target=answer, args=(own,), daemon=True).start()
+
+    results = measure.phase_readers(serve(handler), readers=3, seconds=0)
+    kinds = {"accounts page", "account", "account's 52 weeks", "summary", "cohorts"}
+    assert {r["kind"] for r in results} == kinds and len(results) == 3 * len(kinds)
+    assert len({path for path in asked if "&page=" in path}) == 3  # each on a page of its own
+    refused = [r for r in results if r["status"] != 200]
+    assert {(r["kind"], r["error"]) for r in refused} == {("summary", "busy")}
+    assert together.broken is False
+
+
+def test_each_reader_comes_from_an_address_of_its_own_and_asks_within_its_budget(monkeypatch):
+    """One address for all would measure how fast the service refuses, not how fast it answers."""
+    sent: list[tuple[str, str]] = []
+
+    def request(name: str, *_: object, source: str) -> dict[str, object]:
+        sent.append((name.split("-")[1], source))
+        return {"id": name, "outcome": "http", "status": 200}
+
+    monkeypatch.setattr(measure, "reader_paths", lambda _: {"summary": ["/summary"]})
+    monkeypatch.setattr(measure, "_request", request)
+    monkeypatch.setattr(measure.sys, "platform", "linux")
+    measure.phase_readers("http://127.0.0.1:1", seconds=0)
+    assert len(set(sent)) == len({source for _, source in sent}) == measure.READERS
+    assert "127.0.0.1" not in {source for _, source in sent}  # nor beside the health check's
+    budget = dict(DEFAULT_RATE_LIMITS)["query"]
+    assert 5 * budget.per_seconds <= measure.ROUND_SECONDS
+
+
+def test_the_answer_times_are_those_within_which_half_and_95_of_100_came():
+    results = [{"kind": "summary", "ms": float(ms)} for ms in range(100, 0, -1)]
+    assert measure.answer_times([*results, {"kind": "account", "ms": 7.04}]) == {
+        "summary": {"answers": 100, "p50_ms": 50.0, "p95_ms": 95.0, "max_ms": 100.0},
+        "account": {"answers": 1, "p50_ms": 7.0, "p95_ms": 7.0, "max_ms": 7.0},
+    }

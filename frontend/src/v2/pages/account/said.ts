@@ -1,4 +1,5 @@
 /** What the page says of an account in one sentence, from the API's codes and values. */
+import { V25_HISTORY } from '../../../app/words';
 import { counted } from '../../../i18n/translate';
 import { localDigits } from '../../../lib/format';
 import type { AccountStatus, Assessment, Indicator } from '../../api';
@@ -36,6 +37,9 @@ const NOT_ASSESSED: Partial<Record<AccountStatus, string>> = {
   trialing: 'The account is on a trial, so the rules do not assess it.',
   paused: 'The account is paused, so the rules do not assess it.',
   canceled: 'The account is canceled, so the rules do not assess it.',
+  ...(V25_HISTORY && {
+    trial_ended: 'The trial ended without a subscription, so the rules do not assess the account.',
+  }),
 };
 
 /** The page's headline and the line under it; the API lists its strongest signal first. */

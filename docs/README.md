@@ -54,6 +54,7 @@ Dated documents say when they were written. Where one records the state of a pas
 | [Impact & Experiments (M4)](V2_RETENTION_IMPACT_EXPERIMENTS.md) | Record outcomes, read retention per currency and describe experiments by assigned arm, locally and descriptively |
 | [SaaS history (V2.5)](V2_SAAS_HISTORY.md) | Learn the generated 104-week history: its seven tables, what may be known on a date, and the one file it is kept in |
 | [Proof of the forecast (V2.5)](V2_FORECAST_PROOF.md) | See the rules a forecast of leaving must pass before it is shown, fixed before the test, and what came out |
+| [The generated history on the V2 pages (V2.5)](V2_SITE_DATA.md) | See which accounts V2 shows and how that is switched, and how the cohort figures are defined |
 | [Room in a workspace (V2.5)](V2_WORKSPACE_ROOM.md) | See how many calls and how large a message fit into one visitor's workspace, as measured |
 
 ## Data Hub

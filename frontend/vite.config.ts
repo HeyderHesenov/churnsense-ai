@@ -88,13 +88,38 @@ const v25Words: Plugin = {
   apply: 'build',
   config(config, { mode }) {
     const env = loadEnv(mode, config.envDir ?? config.root ?? import.meta.dirname);
-    const open = parseReleases(env[RELEASES_SWITCH]).has(1);
-    return { define: { 'import.meta.env.V25_WORDS': JSON.stringify(open) } };
+    const open = parseReleases(env[RELEASES_SWITCH]);
+    return {
+      define: {
+        'import.meta.env.V25_WORDS': JSON.stringify(open.has(1)),
+        'import.meta.env.V25_HISTORY': JSON.stringify(open.has(2)),
+      },
+    };
   },
 };
 
+/**
+ * Names in a build's page the releases it opens, so that the check of a deployment
+ * (``scripts/verify_deploy_bundle.py``) can hold them against the accounts the server shows.
+ * A build that opens none names none: its page is what it was before there were releases.
+ */
+const v25Named: Plugin = {
+  name: 'v25-named',
+  apply: 'build',
+  transformIndexHtml() {
+    const open = [...opened].sort().join(',');
+    return open === ''
+      ? []
+      : [{ tag: 'meta', attrs: { name: 'churnsense:releases', content: open }, injectTo: 'head' }];
+  },
+  configResolved({ env }) {
+    opened = parseReleases(env[RELEASES_SWITCH] as string | undefined);
+  },
+};
+let opened: ReturnType<typeof parseReleases> = new Set();
+
 export default defineConfig({
-  plugins: [react(), v2BuildsApart, v25Words],
+  plugins: [react(), v2BuildsApart, v25Words, v25Named],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

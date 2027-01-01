@@ -34,6 +34,8 @@ export const STATUS_LABEL = {
   past_due: 'Past due',
   paused: 'Paused',
   canceled: 'Canceled',
+  /** Only of the generated history (V2.5, release 2). */
+  trial_ended: 'Trial ended',
 } as const;
 
 /** The contract's cancellation reasons (``contract.CANCELLATION_REASONS``), in words. */

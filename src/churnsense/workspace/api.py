@@ -241,14 +241,17 @@ def install(
     if not preview_enabled(environ, cfg):
         return False
     # Imported here: workbench_api imports this module's gate, so it cannot be imported above.
-    from churnsense.workspace import workbench_api
+    from churnsense.workspace import accounts, workbench_api
 
+    accounts.chosen()  # a missing or a foreign file of the history: the preview does not start
     app.include_router(router, prefix=PREFIX)
     app.include_router(workbench_api.router, prefix=PREFIX)
+    queries = workbench_api.QUERY_PATHS
+    if accounts.history_shown():
+        app.include_router(workbench_api.history_router, prefix=PREFIX)
+        queries |= workbench_api.HISTORY_QUERY_PATHS
     middleware.add_local_paths(
-        app,
-        uploads={PREVIEW_PATH},
-        queries={PREFIX + workbench_api.SUMMARY_PATH, PREFIX + workbench_api.ACCOUNTS_PATH},
+        app, uploads={PREVIEW_PATH}, queries={PREFIX + path for path in queries}
     )
     logger.warning(
         "the V2 Data Hub preview is enabled at %s, with the Retention Workbench under %s: "

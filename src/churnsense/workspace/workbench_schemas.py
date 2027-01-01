@@ -15,13 +15,24 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from churnsense.workspace.risk import IndicatorCode
-from churnsense.workspace.schemas import AccountStatus
 
 Level = Literal["attention", "watch", "no_signals"]
 LevelFilter = Literal["attention", "watch", "no_signals", "not_assessed"]
 SortKey = Literal["priority", "renewal_asc", "mrr_desc", "call_order"]
 #: An attention account's place in ``call_order``: ``workbench.call_group`` says which is which.
 CallGroup = Literal[1, 2, 3, 4]
+#: What an account is, in the answers. ``trial_ended`` is not a word of the Data Hub's contract
+#: (``schemas.AccountStatus``): the trial ended without a paid subscription, so the account
+#: never was a customer and cannot be ``canceled``. Only the generated history has such accounts.
+AccountState = Literal["trialing", "active", "past_due", "paused", "canceled", "trial_ended"]
+
+
+BillingInterval = Literal["annual", "monthly"]
+
+
+def _absent(value: object) -> bool:
+    """A field only the generated history has is left out of other answers, never null there."""
+    return value is None
 
 
 class _Model(BaseModel):
@@ -38,6 +49,21 @@ class DatasetInfo(_Model):
     as_of_date: date
     snapshots_per_account: int
     snapshot_interval_days: int
+    scale: int | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="Only of the generated history: how large its set is. Such an answer gives "
+        "usage as the average week of the four weeks before a snapshot, never of 30 days, and "
+        "an account that joined later has fewer snapshots.",
+    )
+
+
+class WeeklyUsage(_Model):
+    """The average week of the four weeks ``usage_period_start`` to ``usage_period_end``."""
+
+    active_users: Decimal | None
+    sessions: Decimal | None
+    key_actions: Decimal | None
 
 
 class SnapshotRecord(_Model):
@@ -45,7 +71,7 @@ class SnapshotRecord(_Model):
 
     account_external_id: str
     as_of_date: date
-    status: AccountStatus
+    status: AccountState
     mrr: Decimal
     currency: str
     account_name: str | None = None
@@ -63,6 +89,11 @@ class SnapshotRecord(_Model):
     last_activity_at: date | None = None
     usage_period_start: date | None = None
     usage_period_end: date | None = None
+    weekly: WeeklyUsage | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="Only of the generated history, in place of the three counts above.",
+    )
 
 
 class EvidenceValue(_Model):
@@ -118,7 +149,7 @@ class Assessment(_Model):
 class AccountRow(_Model):
     account_id: str
     account_name: str | None
-    status: AccountStatus
+    status: AccountState
     segment: str | None
     company_size_band: str | None
     industry: str | None
@@ -140,6 +171,11 @@ class AccountRow(_Model):
         "renewal, 3 the renewal rule alone, 4 the other signals; null outside attention. An "
         "order of work, not a prediction.",
     )
+    billing_interval: BillingInterval | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="Only of the generated history. A monthly account has no renewal date.",
+    )
 
 
 class ListGroup(_Model):
@@ -152,7 +188,7 @@ class ListGroup(_Model):
 
 class AppliedFilters(_Model):
     level: list[LevelFilter]
-    status: list[AccountStatus]
+    status: list[AccountState]
     currency: str | None
     segment: str | None
     renewal_within_days: int | None
@@ -179,7 +215,7 @@ class AccountPage(_Model):
 
 
 class Subscription(_Model):
-    status: AccountStatus
+    status: AccountState
     mrr: Decimal
     currency: str
     customer_since: date | None
@@ -188,6 +224,11 @@ class Subscription(_Model):
     days_to_renewal: int | None
     canceled_at: date | None
     cancellation_reason: str | None
+    billing_interval: BillingInterval | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="Only of the generated history. A monthly account has no renewal date.",
+    )
 
 
 class HistoryEntry(_Model):
@@ -221,6 +262,12 @@ class NotAssessedCounts(_Model):
     trialing: int
     paused: int
     canceled: int
+    trial_ended: int | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="Only of the generated history: trials that ended without a paid "
+        "subscription. These accounts never were customers.",
+    )
 
 
 class CurrencySummary(_Model):

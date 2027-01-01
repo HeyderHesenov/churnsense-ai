@@ -1,9 +1,10 @@
 /**
- * The paying accounts as dots, one for each, their levels side by side. One image for a
- * screen reader, which hears the three counts; the same counts stand under it as links.
+ * The paying accounts as dots, one for each or for several (``perDot``), their levels side by
+ * side. One image for a screen reader, which hears the three counts; the same counts stand under
+ * it as links.
  */
 import styles from './Portfolio.module.css';
-import { COLUMNS, dots, rowsFor, STEP, type LevelCounts } from './figures';
+import { COLUMNS, dots, dotsOf, perDot, rowsFor, STEP, type LevelCounts } from './figures';
 import { t } from './messages';
 
 interface DotsProps {
@@ -13,8 +14,9 @@ interface DotsProps {
 }
 
 export function Dots({ counts, of }: DotsProps) {
-  const rows = rowsFor(of);
-  const drawn = dots(counts, rows);
+  const per = perDot(of);
+  const rows = rowsFor(Math.ceil(of / per));
+  const drawn = dots(dotsOf(counts, per), rows);
   return (
     <svg
       role="img"

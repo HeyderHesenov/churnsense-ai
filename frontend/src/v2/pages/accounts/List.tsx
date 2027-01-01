@@ -5,6 +5,7 @@
  * row comes later, from the workspace, and nothing here waits for it or moves when it comes.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { V25_HISTORY } from '../../../app/words';
 import { Link } from '../../../app/router';
 import { Button } from '../../../components/ui/Button';
 import { cx } from '../../../lib/style';
@@ -243,7 +244,11 @@ function Facts({ row, level }: { row: AccountRow; level: boolean }) {
         <span>{seen(row, level)}</span>
       </span>
       <span role="cell" className={styles.renewal}>
-        {row.renewal_date ? shortDate(row.renewal_date) : t('No renewal date')}{' '}
+        {row.renewal_date
+          ? shortDate(row.renewal_date)
+          : V25_HISTORY && row.billing_interval === 'monthly'
+            ? t('Pays monthly')
+            : t('No renewal date')}{' '}
         {days !== null && (
           <small>
             {days === 0 ? t('today') : days === 1 ? t('tomorrow') : t('in {0} days', days)}

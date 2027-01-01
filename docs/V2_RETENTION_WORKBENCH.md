@@ -8,6 +8,11 @@ much recurring revenue sits with them.
 generator, not from a customer, an upload or the V1 telecom dataset. Nothing is
 evidence of model performance or of business outcomes.
 
+**One of two synthetic sets.** This page describes the 500 accounts, which every configuration shows
+unless it names the other set. What is different with the generated history (weekly averages, trials
+that ended, accounts that pay monthly, one file worked out in advance, the cohort answers) is in
+[The generated history on the V2 pages](V2_SITE_DATA.md).
+
 **Rules, not a model.** Every assessment is `method: "rules"` with a
 `method_version`. Nothing is trained, nothing is a probability, and no response
 has a probability field. The thresholds are initial operational heuristics. They

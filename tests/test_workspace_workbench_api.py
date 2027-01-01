@@ -417,7 +417,7 @@ def test_the_rule_counts_are_one_optional_field_beside_the_old_ones(app):
     assert set(summary["required"]) == set(summary["properties"]) - {"rule_counts"}
 
 
-def test_the_summary_matches_a_hand_worked_book(app, client):
+def test_the_summary_matches_a_hand_worked_book(client, monkeypatch):
     later = AS_OF + timedelta(days=40)
     entries = [
         snap(account_external_id="DEMO-ACC-900001", mrr=Decimal("0.10"), status="past_due"),
@@ -428,7 +428,7 @@ def test_the_summary_matches_a_hand_worked_book(app, client):
     book = workbench.Book(
         workbench.dataset_info(), tuple(workbench.Entry(s, risk.assess(s)) for s in entries)
     )
-    app.dependency_overrides[workbench_api._book] = lambda: book
+    monkeypatch.setattr(workbench, "load_book", lambda: book)
     body = client.get(SUMMARY).json()
     assert body["levels"] == {"attention": 1, "watch": 1, "no_signals": 1}
     assert body["not_assessed"] == {"trialing": 1, "paused": 0, "canceled": 0}

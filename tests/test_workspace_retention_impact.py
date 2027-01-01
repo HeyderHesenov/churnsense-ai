@@ -698,6 +698,14 @@ def test_the_m4_modules_store_send_and_time_nothing(name):
 #: The local workflow preview, the only service that reaches M4 (``workflow_api`` serves it
 #: behind its own switch, in a local deployment only; tests/test_workspace_workflow_api.py).
 WORKFLOW_MODULES = ("workflow.py", "workflow_api.py", "workflow_schemas.py")
+#: And what the accounts of V2 take of it, each file this much and no more: the shape of an
+#: outcome, which the generated history's file holds for the workflow, and the exact percentage.
+ACCOUNTS_TAKE = {
+    "workspace/accounts.py": {"churnsense.workspace.outcome_schemas"},
+    "saas_site/book.py": {"churnsense.workspace.outcome_schemas"},
+    "saas_site/build.py": {"churnsense.workspace.outcome_schemas"},
+    "saas_site/cohorts.py": {"churnsense.workspace.retention_metrics"},
+}
 
 
 def test_only_the_local_workflow_preview_serves_or_imports_m4():
@@ -705,7 +713,8 @@ def test_only_the_local_workflow_preview_serves_or_imports_m4():
     for path in sorted((ROOT / "src" / "churnsense").rglob("*.py")):
         if path.name in M4_MODULES or (path.parent == WORKSPACE and path.name in WORKFLOW_MODULES):
             continue
-        assert not _imports(path) & m4, path
+        taken = ACCOUNTS_TAKE.get(str(path.relative_to(ROOT / "src" / "churnsense")), set())
+        assert _imports(path) & m4 == taken, path
 
 
 def test_the_preview_installs_no_m4_route(monkeypatch):
