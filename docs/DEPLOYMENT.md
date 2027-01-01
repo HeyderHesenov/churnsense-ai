@@ -3,8 +3,8 @@
 This is the one deployment the repository supports: a **public, unauthenticated
 portfolio demo** of the FastAPI service and the React front end it serves, on one
 host. It lists **generated demo customers** and shows the public IBM Telco sample
-only as **published aggregates**: the dataset is not in the image, not mounted, and
-not on the host at all (§6). It is not a SaaS product. It has no accounts, no tenants,
+only as **published aggregates**: that dataset is not in the image, not mounted, and
+not on the host at all (§6). What V2 shows is generated too. It is not a SaaS product. It has no accounts, no tenants,
 no persistent workspaces and no database, and it must never hold real customer data.
 
 | | Portfolio demo (this document) | A future production SaaS (not built) |
@@ -338,7 +338,7 @@ mismatch and refuses the example domain.
   the image and in compose) and `CHURNSENSE_LOG_LEVEL` (default `INFO`).
 - **Secrets:** there are none. The service calls no external API.
 - **Compose:** needs `CHURNSENSE_IMAGE` (the image tag to run, from §8). Nothing else:
-  no dataset path is given, because no dataset is deployed (§6).
+  no dataset path is given, because the telecom dataset is not deployed (§6).
 
 **The deployment policy** is its own section of the configuration, and the only thing
 that decides whose customers are listed:
@@ -348,17 +348,24 @@ deployment:
   mode: public_demo            # local | public_demo
   customer_records: synthetic  # dataset | synthetic
   v2: public_synthetic         # absent or "off": the public V2 gate shut
+  # v2_accounts: saas_history  # absent or generated: the 500 accounts; not set as committed
 ```
 
-- `configs/deploy.yaml` states exactly these three lines: the public V2 gate is open, and
+- `configs/deploy.yaml` states exactly the first three lines: the public V2 gate is open, and
   the service's home is the V2 workspace (`/` opens `/v2`). The bundle check (§7) accepts
-  exactly two profiles and refuses
+  exactly these profiles and refuses
   every other value, key or combination, and a missing section:
   - `{mode: public_demo, customer_records: synthetic}`, or the same with `v2: "off"`
     (quoted: YAML reads a bare `off` as `false`, which is refused);
   - the same with `v2: public_synthetic`: the public V2 demo. It passes only because
     everything it needs is checked whichever profile is stated: both front-end builds
-    in the image, the workspace tmpfs in compose and the Data Hub upload path in Caddy.
+    in the image, the workspace tmpfs in compose and the Data Hub upload path in Caddy;
+  - that one with `v2_accounts: generated`, which says the same, or with
+    `v2_accounts: saas_history`: V2 shows the generated SaaS history
+    ([V2_SITE_DATA.md](V2_SITE_DATA.md)). The image must then hold its file, and its public
+    V2 build must open release 2 of V2.5; with any other profile, neither. So opening it is
+    one change of two files: this setting, and the switch
+    `VITE_CHURNSENSE_V25_RELEASES=1,2` on the Dockerfile's `npm run build:public-v2`.
 - The gate was opened by its own reviewed change (2026-12-17), after the packaging change
   (PR-D); putting it on a host is a deployment (§19). Only this file opens it: no
   environment variable does, and the local preview's switches neither open it nor are
@@ -371,7 +378,7 @@ deployment:
 - `configs/config.yaml` states `local` and `dataset`: on a developer's machine, on
   loopback, the service builds its book from the dataset as before.
 
-## 6. Model packaging, and why no dataset is deployed
+## 6. Model packaging, and which data is deployed
 
 The image holds exactly these runtime files (`.dockerignore` is an allowlist):
 
@@ -379,13 +386,17 @@ The image holds exactly these runtime files (`.dockerignore` is an allowlist):
 - `artifacts/public_evidence.json` and `demo_explanations.json` (below)
 - `governance/held_out_release.json`
 - `reports/association_ranking.csv` and `reports/model_comparison.csv`
+- only with `v2_accounts: saas_history` (§5; not as committed): `site_data/accounts.sqlite3`,
+  the generated SaaS history as V2 shows it. The build makes it (§8). It holds 15,989 made-up
+  accounts and no row of the telecom dataset, of the generator's hidden truth or of its
+  damaged tables.
 
 **The model** is not in git. Build from the checkout that holds the approved artifact;
 never retrain for a deployment. It is served from inside the image, so a rollback
 brings the matching code and model back together.
 
-**No dataset is in the image, in the build context, mounted into the container, or on
-the host.**
+**The telecom dataset (IBM Telco) is not in the image, not in the build context, not
+mounted into the container, and not on the host.** Below, "the dataset" is always that one.
 
 *Why.* The IBM Telco sample is Apache-2.0 licensed, and this project's policy is not to
 redistribute it (`docs/MODEL_CARD.md`). A public, unauthenticated API that lists its
@@ -482,8 +493,12 @@ It checks the following without loading the model:
 - **Demo attributions:** computed for that model; exactly the builder's keys and no
   other; they name the generated book by its hash, and every row in them is one of that
   book's customers, whole (the check generates the book itself to compare).
-- **No dataset by another name:** in the image, no file hashes to the pinned dataset,
+- **The telecom dataset by no other name:** in the image, no file hashes to the pinned dataset,
   whatever it is called and wherever it sits.
+- **The accounts V2 shows:** in the image, the configuration and the public V2 build agree
+  (§5). With the generated history, `site_data/accounts.sqlite3` is there, was made by this
+  source for the site's seed and scale, and its rows hash to what the file says of them;
+  with the 500 accounts there is no such file, and never another in that folder.
 - **Lock:** it pins the scikit-learn version that trained the model.
 - **Images:** every external image is `name:version@sha256:<digest>`.
 - **Configuration and wiring:**
@@ -586,9 +601,13 @@ The tag depends on the build context (every path `.dockerignore` re-includes, pl
   not the copied file. The label is where to read which evidence an image serves.
 
 **Front end stage:** `npm ci` (install scripts are disabled by `frontend/.npmrc`), then
-`npm run build`.
+`npm run build` and `npm run build:public-v2`.
 
-**Runtime stage:**
+**Accounts stage:** where the configuration names the generated history, it makes the one
+file V2 reads of it, and stops the build unless the generated tables have the hashes this
+source expects. Only that file leaves the stage; with other accounts, nothing does.
+
+**Runtime stage** (its first step is a stage of its own, which the accounts stage shares):
 
 - Installs the hash-locked runtime packages, runs `pip check`, and then removes pip in
   the same `RUN`: the package, its commands and the wheel `ensurepip` bundles. The
@@ -1000,6 +1019,10 @@ recorded.
      (more than the explanation slots), at once.
    - `one-client-max`: as many ~5 MiB uploads as one client may have in flight (12).
      The per-client budgets apply, so this is what one visitor can cause.
+   - `readers`, not part of `all`: eight readers at once for 40 seconds, on the accounts page,
+     one account with its 52 weeks, the summary and the cohorts. It needs an image that shows
+     the generated history. `answer_times` gives, for each kind of answer, the median, the 95th
+     percentile and the longest, in milliseconds.
 
 **Evidence to record.** Each phase prints one JSON line:
 

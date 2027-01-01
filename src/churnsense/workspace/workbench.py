@@ -13,7 +13,7 @@ Every business number a page shows is computed here, never in a browser.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Final
@@ -21,7 +21,6 @@ from typing import Final
 from churnsense.exceptions import SchemaValidationError
 from churnsense.workspace import contract, portfolio, risk, synthetic
 from churnsense.workspace import workbench_schemas as out
-from churnsense.workspace.schemas import AccountStatus
 from churnsense.workspace.snapshot import Snapshot
 
 #: Where a level stands in the default order; an account not assessed comes last.
@@ -62,11 +61,32 @@ class Entry:
 
 
 @dataclass(frozen=True, slots=True)
+class Told:
+    """How a data set's rules and notes are said: the 30-day words, or the generated history's."""
+
+    method_version: str
+    rules: dict[str, str]
+    statement: str
+    summary_notes: tuple[str, ...]
+    #: Whether the set has accounts whose trial ended without a subscription.
+    trials_end: bool = False
+
+
+TOLD_30_DAYS: Final = Told(
+    method_version=risk.METHOD_VERSION,
+    rules=risk.RULES.describe(),
+    statement=NOTE_RULES,
+    summary_notes=(NOTE_SYNTHETIC, NOTE_NOT_ASSESSED, NOTE_STATELESS),
+)
+
+
+@dataclass(frozen=True, slots=True)
 class Book:
     """The request's dataset: every account's latest assessment, in ID order."""
 
     dataset: out.DatasetInfo
     entries: tuple[Entry, ...]
+    told: Told = TOLD_30_DAYS
 
 
 def dataset_info(
@@ -152,7 +172,8 @@ def _focus(i: risk.Indicator) -> str:
         case "inactivity":
             return f"Find out why no user has been active since {i.evidence[0].value}."
         case "sessions_decline" | "key_actions_decline":
-            return f"Review the fall in {risk.TREND_METRICS[i.evidence[0].field]} with the account."
+            words = "sessions" if i.code == "sessions_decline" else "key product actions"
+            return f"Review the fall in {words} with the account."
         case "low_active_user_coverage":
             return "Review adoption: few purchased seats have an active user."
     raise ValueError(f"no focus for {i.code!r}")
@@ -165,6 +186,8 @@ def next_step_context(a: risk.Assessment) -> str:
     has evidence that any particular action works.
     """
     if not a.assessed:
+        if a.status == "trial_ended":
+            return "No review indicated by these rules: the trial ended without a subscription."
         return f"No review indicated by these rules: the account is {a.status}."
     if not a.indicators:
         return "No rule signal: nothing in this account's latest data meets a rule threshold."
@@ -299,10 +322,8 @@ def _ordered(entries: Sequence[Entry], sort: out.SortKey) -> list[Entry]:
     raise ValueError(f"no sort {sort!r}")
 
 
-def account_page(
-    book: Book, filters: Filters, sort: out.SortKey, page: int, page_size: int
-) -> out.AccountPage:
-    """One page of the matching accounts in ``sort`` order; a page past the end is the last."""
+def check_page(filters: Filters, sort: out.SortKey, page_size: int) -> None:
+    """Refuse an order by amount over several currencies, and a page too large."""
     if sort == "mrr_desc" and filters.currency is None:
         raise SchemaValidationError(
             "sort=mrr_desc compares amounts, so it needs a currency filter: amounts in "
@@ -310,16 +331,24 @@ def account_page(
         )
     if not 1 <= page_size <= MAX_PAGE_SIZE:
         raise SchemaValidationError(f"page_size must be from 1 to {MAX_PAGE_SIZE}")
-    matches = _ordered([e for e in book.entries if filters.matches(e)], sort)
-    pages = max(1, -(-len(matches) // page_size))
-    page = min(max(1, page), pages)
-    shown = matches[(page - 1) * page_size : page * page_size]
-    answer = out.AccountPage(
-        dataset=book.dataset,
-        total=len(matches),
+
+
+def page_answer(
+    dataset: out.DatasetInfo,
+    filters: Filters,
+    sort: out.SortKey,
+    page: int,
+    page_size: int,
+    total: int,
+    rows: list[out.AccountRow],
+    notes: list[str],
+) -> out.AccountPage:
+    return out.AccountPage(
+        dataset=dataset,
+        total=total,
         page=page,
         page_size=page_size,
-        pages=pages,
+        pages=max(1, -(-total // page_size)),
         sort=sort,
         filters=out.AppliedFilters(
             level=list(filters.level),
@@ -329,17 +358,22 @@ def account_page(
             renewal_within_days=filters.renewal_within_days,
             q=filters.q,
         ),
-        rows=[account_row(e) for e in shown],
-        notes=[NOTE_SYNTHETIC, NOTE_RULES, NOTE_NOT_ASSESSED, NOTE_CURRENCY],
+        rows=rows,
+        notes=notes,
     )
-    if sort != "call_order":
-        return answer  # without the two fields of ``call_order``, as it always was
-    held = Counter((e.assessment.level, call_group(e.assessment)) for e in matches)
+
+
+def with_groups(
+    answer: out.AccountPage,
+    shown: Sequence[out.CallGroup | None],
+    held: Mapping[tuple[risk.Level | None, out.CallGroup | None], int],
+) -> out.AccountPage:
+    """The two fields of ``call_order``: each row's group, and every heading's accounts."""
     return answer.model_copy(
         update={
             "rows": [
-                row.model_copy(update={"call_group": call_group(e.assessment)})
-                for row, e in zip(answer.rows, shown, strict=True)
+                row.model_copy(update={"call_group": group})
+                for row, group in zip(answer.rows, shown, strict=True)
             ],
             "groups": [
                 out.ListGroup(level=level, call_group=group, accounts=held[level, group])
@@ -349,13 +383,52 @@ def account_page(
     )
 
 
+def account_page(
+    book: Book, filters: Filters, sort: out.SortKey, page: int, page_size: int
+) -> out.AccountPage:
+    """One page of the matching accounts in ``sort`` order; a page past the end is the last."""
+    check_page(filters, sort, page_size)
+    matches = _ordered([e for e in book.entries if filters.matches(e)], sort)
+    pages = max(1, -(-len(matches) // page_size))
+    page = min(max(1, page), pages)
+    shown = matches[(page - 1) * page_size : page * page_size]
+    answer = page_answer(
+        book.dataset,
+        filters,
+        sort,
+        page,
+        page_size,
+        len(matches),
+        [account_row(e) for e in shown],
+        [NOTE_SYNTHETIC, NOTE_RULES, NOTE_NOT_ASSESSED, NOTE_CURRENCY],
+    )
+    if sort != "call_order":
+        return answer  # without the two fields of ``call_order``, as it always was
+    return with_groups(
+        answer,
+        [call_group(e.assessment) for e in shown],
+        Counter((e.assessment.level, call_group(e.assessment)) for e in matches),
+    )
+
+
 # --- one account -------------------------------------------------------------------------------
 
 
 def account_detail(account: synthetic.Account, dataset: out.DatasetInfo) -> out.AccountDetail:
     """The account's latest snapshot and assessment, and each snapshot assessed as it stood."""
     history = risk.assess_history(account.snapshots)
-    latest, current = account.latest, history[-1]
+    return account_detail_of(
+        list(zip(account.snapshots, history, strict=True)),
+        dataset,
+        notes=[NOTE_SYNTHETIC, NOTE_RULES, NOTE_STATELESS],
+    )
+
+
+def account_detail_of(
+    history: Sequence[tuple[Snapshot, risk.Assessment]], dataset: out.DatasetInfo, notes: list[str]
+) -> out.AccountDetail:
+    """The answer for one account from its assessed snapshots, oldest first."""
+    latest, current = history[-1]
     tenure = (
         (latest.as_of_date - latest.customer_since).days
         if latest.customer_since is not None
@@ -363,7 +436,7 @@ def account_detail(account: synthetic.Account, dataset: out.DatasetInfo) -> out.
     )
     return out.AccountDetail(
         dataset=dataset,
-        account_id=account.account_id,
+        account_id=latest.account_external_id,
         account_name=latest.account_name,
         latest=snapshot_record(latest),
         subscription=out.Subscription(
@@ -381,9 +454,9 @@ def account_detail(account: synthetic.Account, dataset: out.DatasetInfo) -> out.
         next_step_context=next_step_context(current),
         history=[
             out.HistoryEntry(snapshot=snapshot_record(s), assessment=assessment_out(a))
-            for s, a in zip(account.snapshots, history, strict=True)
+            for s, a in history
         ],
-        notes=[NOTE_SYNTHETIC, NOTE_RULES, NOTE_STATELESS],
+        notes=notes,
     )
 
 
@@ -411,7 +484,10 @@ def portfolio_summary(book: Book) -> out.PortfolioSummary:
         eligible_accounts=eligible,
         excluded_accounts=len(entries) - eligible,
         not_assessed=out.NotAssessedCounts(
-            trialing=excluded["trialing"], paused=excluded["paused"], canceled=excluded["canceled"]
+            trialing=excluded["trialing"],
+            paused=excluded["paused"],
+            canceled=excluded["canceled"],
+            trial_ended=excluded["trial_ended"] if book.told.trials_end else None,
         ),
         levels=out.LevelCounts(
             attention=levels["attention"], watch=levels["watch"], no_signals=levels["no_signals"]
@@ -446,26 +522,26 @@ def portfolio_summary(book: Book) -> out.PortfolioSummary:
         ],
         methodology=out.Methodology(
             method=risk.METHOD,
-            method_version=risk.METHOD_VERSION,
+            method_version=book.told.method_version,
             rules=[
-                out.RuleDescription(code=code, rule=text) for code, text in rules.describe().items()
+                out.RuleDescription(code=code, rule=text) for code, text in book.told.rules.items()
             ],
-            statement=NOTE_RULES,
+            statement=book.told.statement,
         ),
         definitions={
             "active_mrr": portfolio.ACTIVE_MRR_DEFINITION,
             "exposed_mrr": portfolio.EXPOSED_MRR_DEFINITION,
             "currency": portfolio.CURRENCY_DEFINITION,
         },
-        notes=[NOTE_SYNTHETIC, NOTE_NOT_ASSESSED, NOTE_STATELESS],
-        rule_counts=[out.RuleCount(code=c, accounts=marked[c]) for c in rules.describe()],
+        notes=list(book.told.summary_notes),
+        rule_counts=[out.RuleCount(code=c, accounts=marked[c]) for c in book.told.rules],
     )
 
 
-def status_filter(values: Iterable[AccountStatus]) -> tuple[str, ...]:
-    """Requested statuses, each once, in the contract's order."""
+def status_filter(values: Iterable[out.AccountState]) -> tuple[str, ...]:
+    """Requested statuses, each once, in the contract's order; a trial that ended comes last."""
     wanted = set(values)
-    return tuple(s for s in contract.STATUSES if s in wanted)
+    return tuple(s for s in (*contract.STATUSES, "trial_ended") if s in wanted)
 
 
 def level_filter(values: Iterable[out.LevelFilter]) -> tuple[str, ...]:

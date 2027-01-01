@@ -7,6 +7,7 @@
  */
 import { param, useParams } from '../../../app/params';
 import { Link } from '../../../app/router';
+import { V25_HISTORY } from '../../../app/words';
 import { Header } from '../../../components/shell/Header';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { Disclosure } from '../../../components/ui/Disclosure';
@@ -15,6 +16,7 @@ import { PageHeader } from '../../../components/ui/PageHeader';
 import { Skeleton } from '../../../components/ui/States';
 import { TermTip } from '../../../components/ui/TermTip';
 import { Segmented } from '../../../components/ui/Toggle';
+import { cx } from '../../../lib/style';
 import { usePortfolioSummary, type PortfolioSummary } from '../../api';
 import { LEVEL_LABEL, SECTION } from '../../copy';
 import { byAccounts } from '../../currencies';
@@ -22,7 +24,7 @@ import { count, longDate } from '../../format';
 import { ApiText, LevelBadge, Notes } from '../../parts';
 import { SIGNAL_TITLE } from '../workbench/signals';
 import { Dots } from './Dots';
-import { barWidth, LEVELS, rankedRules, type LevelKey } from './figures';
+import { barWidth, LEVELS, perDot, rankedRules, type LevelKey } from './figures';
 import { t } from './messages';
 import { Money } from './Money';
 import styles from './Portfolio.module.css';
@@ -65,7 +67,11 @@ export default function PortfolioRulesPage() {
           )}
         </div>
         {summary.isPending ? (
-          <Skeleton label={t('Loading the portfolio')} rows={5} className={styles.loading} />
+          <Skeleton
+            label={t('Loading the portfolio')}
+            rows={5}
+            className={cx(styles.loading, V25_HISTORY && styles.many)}
+          />
         ) : summary.isError ? (
           <Failed onRetry={() => void summary.refetch()} />
         ) : summary.data.total_accounts === 0 ? (
@@ -136,6 +142,8 @@ function Seen({ data, codes }: { data: PortfolioSummary; codes: readonly string[
   const signalled = levels.attention + levels.watch;
   const to = (level: LevelKey | 'not_assessed') =>
     `/v2/accounts?level=${level}${chosen ? `&currency=${chosen.currency}` : ''}`;
+  const per = perDot(data.eligible_accounts);
+  const ended = data.not_assessed.trial_ended ?? null;
   const figure = <b key="figure">{count(signalled)}</b>;
   return (
     <section aria-labelledby="seen-title" className={styles.seen}>
@@ -176,7 +184,13 @@ function Seen({ data, codes }: { data: PortfolioSummary; codes: readonly string[
             </Link>
           ))}
         </div>
-        {paying > 0 && <span className={styles.small}>{t('One dot is one account')}</span>}
+        {paying > 0 && (
+          <span className={styles.small}>
+            {per === 1
+              ? t('One dot is one account')
+              : t('One dot is about {0} {0|account|accounts}', per)}
+          </span>
+        )}
       </div>
       <p className={styles.small}>
         <Assessed data={data} chosen={chosen} />{' '}
@@ -188,12 +202,14 @@ function Seen({ data, codes }: { data: PortfolioSummary; codes: readonly string[
               </Link>,
             )
           : t.rich(
-              'Not assessed: {0} ({1} canceled, {2} paused, {3} on trial).',
+              ended === null
+                ? 'Not assessed: {0} ({1} canceled, {2} paused, {3} on trial).'
+                : 'Not assessed: {0} ({1} canceled, {2} whose trial ended, {3} on trial).',
               <Link key="list" to={to('not_assessed')}>
                 {t('{0} with no paid subscription', data.excluded_accounts)}
               </Link>,
               data.not_assessed.canceled,
-              data.not_assessed.paused,
+              ended ?? data.not_assessed.paused,
               data.not_assessed.trialing,
             )}
         <TermTip term={t('Assessed')} label={t('What is assessed?')}>

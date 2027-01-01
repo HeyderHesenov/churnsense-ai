@@ -3,13 +3,16 @@
  * drawn on the scale of its rule. The scale's limits are in the rule's own sentence; the page
  * draws them only for a sentence it knows, so a rule that changes is never drawn wrong.
  */
+import { V25_HISTORY } from '../../../app/words';
 import { Disclosure } from '../../../components/ui/Disclosure';
 import { counted } from '../../../i18n/translate';
 import { localDigits } from '../../../lib/format';
 import type { AccountDetail, Assessment, Indicator } from '../../api';
 import { LEVEL_LABEL } from '../../copy';
-import { count, longDate, shortDate } from '../../format';
+import { decimalText, count, longDate, shortDate } from '../../format';
 import { ApiText } from '../../parts';
+import { cents } from '../../percent';
+import type { Used } from '../../usage';
 import { Dot } from '../accounts/Dot';
 import { CODES, phrase, SIGNAL_SHORT } from '../workbench/short';
 import { explanation, nextStep, percentText, signalTitle, type Code } from '../workbench/signals';
@@ -117,6 +120,8 @@ function How({
 interface Scale {
   /** The rule whose limits these are, as the API writes it. */
   rule: string;
+  /** The same limits in the words of the generated history. */
+  also?: string;
   /** Where the scale ends. */
   top: number;
   /** From, to, and the level between them. */
@@ -145,6 +150,9 @@ const SCALES: Partial<Record<Code, Scale>> = {
   },
   low_active_user_coverage: {
     rule: 'Active users as a share of purchased seats: attention below 10%; watch from 10% to below 25%.',
+    ...(V25_HISTORY && {
+      also: 'Average weekly active users as a share of purchased seats: attention below 10%; watch from 10% to below 25%.',
+    }),
     top: 50,
     zones: [
       [0, 10, 'attention'],
@@ -201,7 +209,9 @@ function Signal({
         )}
       </div>
       {value !== null && <p className={styles.observed}>{value}</p>}
-      {scale && indicator.observed !== null && indicator.rule === scale.rule ? (
+      {scale &&
+      indicator.observed !== null &&
+      (indicator.rule === scale.rule || indicator.rule === scale.also) ? (
         <ScaleBar scale={scale} indicator={indicator} value={Number(indicator.observed)} />
       ) : (
         <Pair indicator={indicator} />
@@ -242,6 +252,7 @@ function Signal({
 /** An evidence value: a count in the language's digits, a date written out, else as sent. */
 function evidenceValue(value: number | string): string {
   if (typeof value === 'number') return count(value);
+  if (/^\d+\.\d{2}$/.test(value)) return decimalText(value);
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? shortDate(value) : value;
 }
 
@@ -292,18 +303,29 @@ function ScaleBar({
   );
 }
 
-/** A fall's two counts, the earlier 30 days' and the last ones', as the evidence gives them. */
+/** A count of 30 days, or a weekly average as the API writes one ("14.25"). */
+function countOf(value: number | string | undefined): Used | null {
+  if (typeof value === 'number') return { size: value, text: count(value) };
+  return V25_HISTORY && value !== undefined && /^\d+\.\d{2}$/.test(value)
+    ? { size: cents(value), text: decimalText(value) }
+    : null;
+}
+
+/** A fall's two counts, the earlier period's and the last one's, as the evidence gives them. */
 function Pair({ indicator: { code, evidence, severity } }: { indicator: Indicator }) {
   if (code !== 'sessions_decline' && code !== 'key_actions_decline') return null;
   const [before, now] = evidence;
-  if (typeof before?.value !== 'number' || typeof now?.value !== 'number') return null;
-  const top = Math.max(before.value, now.value, 1);
+  const [from, to] = [countOf(before?.value), countOf(now?.value)];
+  if (from === null || to === null) return null;
+  // Both are of one kind: the evidence of a fall is one metric twice.
+  const weekly = typeof before?.value === 'string';
+  const top = Math.max(from.size, to.size, 1);
   return (
     <dl className={styles.pair}>
       {(
         [
-          ['30 days before', before.value],
-          ['Last 30 days', now.value],
+          [weekly ? '4 weeks before' : '30 days before', from],
+          [weekly ? 'Last 4 weeks' : 'Last 30 days', to],
         ] as const
       ).map(([name, value], i) => (
         <div key={name}>
@@ -312,13 +334,13 @@ function Pair({ indicator: { code, evidence, severity } }: { indicator: Indicato
             <svg aria-hidden="true" viewBox="0 0 100 9" preserveAspectRatio="none">
               <rect width="100" height="9" className={styles.track} />
               <rect
-                width={(value / top) * 100}
+                width={(value.size / top) * 100}
                 height="9"
                 className={i === 0 ? styles.before : styles.zone}
                 data-level={severity}
               />
             </svg>
-            <span>{count(value)}</span>
+            <span>{value.text}</span>
           </dd>
         </div>
       ))}

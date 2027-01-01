@@ -4,13 +4,17 @@
  * leaves the preview out, holds none of them. A V2 page reads its own
  * dictionary, then this one, then the dashboard's shared words.
  */
+import { V25_HISTORY } from '../app/words';
 import { SHARED } from '../i18n/shared';
 import { translator, type Messages } from '../i18n/translate';
 import { PROFILE_MESSAGES } from './profileMessages';
+import { WEEKLY, WEEKLY_SERVER, WEEKLY_SERVER_ARGS } from './weekly';
 
 export const V2_SHARED: Messages = {
   // --- this build's own sentences: the local preview's or the public demo's (``profile``) ---
   ...PROFILE_MESSAGES,
+  // Asked here and not in ``weekly``: the bundler drops a dictionary nothing reads only then.
+  ...(V25_HISTORY ? WEEKLY : {}),
 
   // --- the sidebar's V2 Prototype group, and the workspace ----------------
   'V2 Prototype': ['V2 prototipi', 'Прототип V2'],
@@ -120,6 +124,7 @@ export const V2_SHARED: Messages = {
  * spells an identifier out and nothing the API wrote is parsed.
  */
 export const V2_SERVER: Messages = {
+  ...(V25_HISTORY ? WEEKLY_SERVER : {}),
   // The rules, as ``Rules.text`` words them.
   "Attention when the account's status is {=0}.": [
     'Hesabın statusu {=0} olduqda diqqət.',
@@ -250,6 +255,7 @@ export const V2_SERVER_ARGS: Readonly<Record<string, readonly string[]>> = {
     ['workbench_rules.v1'],
   'Active MRR is the monthly recurring revenue of the assessed accounts (status {=0} or {=1}): trialing, paused and canceled accounts have no active paid subscription.':
     ['active', 'past_due'],
+  ...(V25_HISTORY ? WEEKLY_SERVER_ARGS : {}),
 };
 
 /**

@@ -8,6 +8,7 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ApiError } from '../../../api/client';
 import { useParams, type SetParams } from '../../../app/params';
+import { V25_HISTORY } from '../../../app/words';
 import { useSettledDraft } from '../../../app/useSettledDraft';
 import { Header } from '../../../components/shell/Header';
 import { Button, ButtonLink } from '../../../components/ui/Button';
@@ -26,7 +27,6 @@ import {
 } from '../../api';
 import { LEVEL_LABEL, SECTION, STATUS_LABEL } from '../../copy';
 import { byAccounts } from '../../currencies';
-import { STATUSES } from '../../fields';
 import { V2_PUBLIC } from '../../flag';
 import { count, longDate } from '../../format';
 import { PageTop } from '../../DataLine';
@@ -44,6 +44,7 @@ import {
   LIST_PARAMS,
   listQuery,
   orderOf,
+  STATUSES,
   viewOf,
   VIEWS,
   type LevelKey,
@@ -57,7 +58,9 @@ const TITLE_ID = 'accounts-title';
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 const WINDOWS = [30, 60, 90, 180, 366] as const;
 /** Two of the demo's accounts, by ID and by name: what the search box takes. */
-const EXAMPLE = ['DEMO-ACC-000188', 'Copper Works'] as const;
+const EXAMPLE = V25_HISTORY
+  ? (['SYN-10136', 'Cobalt Logistics'] as const)
+  : (['DEMO-ACC-000188', 'Copper Works'] as const);
 
 const ORDER_LABEL: Readonly<Record<Order, string>> = {
   call_order: 'Call order',
@@ -311,7 +314,7 @@ function MoreFilters({
                   key={status}
                   pressed={state.status.includes(status)}
                   onToggle={() => set({ status: toggle(state.status, status), page: 1 })}
-                  {...(n === undefined ? {} : { count: count(n) })}
+                  {...(typeof n === 'number' ? { count: count(n) } : {})}
                 >
                   {t(STATUS_LABEL[status])}
                 </ToggleChip>

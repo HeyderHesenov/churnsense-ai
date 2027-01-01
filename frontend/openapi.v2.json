@@ -351,6 +351,22 @@
           "assessment": {
             "$ref": "#/components/schemas/Assessment"
           },
+          "billing_interval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "annual",
+                  "monthly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of the generated history. A monthly account has no renewal date.",
+            "title": "Billing Interval"
+          },
           "call_group": {
             "anyOf": [
               {
@@ -445,7 +461,8 @@
               "active",
               "past_due",
               "paused",
-              "canceled"
+              "canceled",
+              "trial_ended"
             ],
             "title": "Status",
             "type": "string"
@@ -688,6 +705,91 @@
         "title": "AccountSnapshot",
         "type": "object"
       },
+      "AccountYear": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/YearEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "late_invoices": {
+            "items": {
+              "$ref": "#/components/schemas/LateInvoice"
+            },
+            "title": "Late Invoices",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "rules": {
+            "description": "What the rules said every four weeks.",
+            "items": {
+              "$ref": "#/components/schemas/RulesSaid"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "slow_tickets": {
+            "items": {
+              "$ref": "#/components/schemas/SlowTicket"
+            },
+            "title": "Slow Tickets",
+            "type": "array"
+          },
+          "weeks": {
+            "description": "Every week of the period, the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/YearWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "account_id",
+          "account_name",
+          "period",
+          "weeks",
+          "events",
+          "slow_tickets",
+          "late_invoices",
+          "rules",
+          "definitions",
+          "notes"
+        ],
+        "title": "AccountYear",
+        "type": "object"
+      },
       "AdvanceClockRequest": {
         "additionalProperties": false,
         "description": "Move the simulated date forward. It never moves back.",
@@ -867,7 +969,8 @@
                 "active",
                 "past_due",
                 "paused",
-                "canceled"
+                "canceled",
+                "trial_ended"
               ],
               "type": "string"
             },
@@ -1700,6 +1803,31 @@
         "title": "BatchSummary",
         "type": "object"
       },
+      "BeforeData": {
+        "additionalProperties": false,
+        "description": "Customers who had joined before the data starts: followed only from the age they had.",
+        "properties": {
+          "customers": {
+            "title": "Customers",
+            "type": "integer"
+          },
+          "largest_week": {
+            "$ref": "#/components/schemas/Span",
+            "description": "The week in which most of them joined."
+          },
+          "largest_week_customers": {
+            "title": "Largest Week Customers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "customers",
+          "largest_week",
+          "largest_week_customers"
+        ],
+        "title": "BeforeData",
+        "type": "object"
+      },
       "Body_batch_score_api_batch_score_post": {
         "properties": {
           "file": {
@@ -2495,6 +2623,36 @@
         "title": "CreateTaskRequest",
         "type": "object"
       },
+      "CurrencyMovement": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/RevenueMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/RevenueTotal"
+          },
+          "year": {
+            "$ref": "#/components/schemas/YearRetention"
+          }
+        },
+        "required": [
+          "currency",
+          "months",
+          "total",
+          "year"
+        ],
+        "title": "CurrencyMovement",
+        "type": "object"
+      },
       "CurrencyRevenueRetention": {
         "additionalProperties": false,
         "description": "GRR and NRR of one currency's starting cohort. Never added to another currency's.",
@@ -2888,6 +3046,58 @@
         "title": "CustomerFeatures",
         "type": "object"
       },
+      "CustomerLifetime": {
+        "additionalProperties": false,
+        "properties": {
+          "before_data": {
+            "$ref": "#/components/schemas/BeforeData"
+          },
+          "customers": {
+            "title": "Customers",
+            "type": "integer"
+          },
+          "data_starts": {
+            "format": "date",
+            "title": "Data Starts",
+            "type": "string"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/LifetimeSplit"
+            },
+            "title": "Splits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "data_starts",
+          "customers",
+          "before_data",
+          "splits",
+          "definitions",
+          "notes"
+        ],
+        "title": "CustomerLifetime",
+        "type": "object"
+      },
       "CustomerPage": {
         "additionalProperties": false,
         "properties": {
@@ -3168,6 +3378,18 @@
           "generator_version": {
             "title": "Generator Version",
             "type": "string"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of the generated history: how large its set is. Such an answer gives usage as the average week of the four weeks before a snapshot, never of 30 days, and an account that joined later has fewer snapshots.",
+            "title": "Scale"
           },
           "seed": {
             "title": "Seed",
@@ -5110,6 +5332,32 @@
         "title": "IttRetentionRate",
         "type": "object"
       },
+      "JoinedWeek": {
+        "additionalProperties": false,
+        "description": "The week whose joiners make up most of a month's departures.",
+        "properties": {
+          "joined": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "mrr": {
+            "description": "What they paid, below zero like the departures.",
+            "title": "Mrr",
+            "type": "string"
+          },
+          "percent": {
+            "description": "Their share of the month's departures.",
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "joined",
+          "mrr",
+          "percent"
+        ],
+        "title": "JoinedWeek",
+        "type": "object"
+      },
       "LabelCheck": {
         "additionalProperties": false,
         "description": "Precision and recall against the file's own labels, outside the held-out test rows;\nneither for fewer than 20 labelled rows.",
@@ -5209,6 +5457,56 @@
         "title": "LastTry",
         "type": "object"
       },
+      "LateInvoice": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_late": {
+            "title": "Days Late",
+            "type": "integer"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "issued_on": {
+            "format": "date",
+            "title": "Issued On",
+            "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while it is unpaid.",
+            "title": "Paid On"
+          }
+        },
+        "required": [
+          "issued_on",
+          "due_on",
+          "paid_on",
+          "amount",
+          "currency",
+          "days_late"
+        ],
+        "title": "LateInvoice",
+        "type": "object"
+      },
       "LevelCounts": {
         "additionalProperties": false,
         "properties": {
@@ -5298,6 +5596,146 @@
           "median_tenure_stayed"
         ],
         "title": "Lifecycle",
+        "type": "object"
+      },
+      "LifetimeGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "customers": {
+            "title": "Customers",
+            "type": "integer"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "readings": {
+            "description": "Shortly after each annual renewal.",
+            "items": {
+              "$ref": "#/components/schemas/LifetimeReading"
+            },
+            "title": "Readings",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/LifetimePoint"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group",
+          "customers",
+          "left",
+          "readings",
+          "weeks"
+        ],
+        "title": "LifetimeGroup",
+        "type": "object"
+      },
+      "LifetimePoint": {
+        "additionalProperties": false,
+        "properties": {
+          "high": {
+            "description": "Upper end of the 95% range.",
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "description": "Lower end of the 95% range.",
+            "title": "Low",
+            "type": "string"
+          },
+          "observed": {
+            "description": "Customers followed at that age, inside the data.",
+            "title": "Observed",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "Share still customers.",
+            "title": "Percent",
+            "type": "string"
+          },
+          "week": {
+            "description": "Whole weeks since the customer's first day.",
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "observed",
+          "percent",
+          "low",
+          "high"
+        ],
+        "title": "LifetimePoint",
+        "type": "object"
+      },
+      "LifetimeReading": {
+        "additionalProperties": false,
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "months",
+          "observed",
+          "percent",
+          "low",
+          "high"
+        ],
+        "title": "LifetimeReading",
+        "type": "object"
+      },
+      "LifetimeSplit": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "billing_interval",
+              "segment"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/LifetimeGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "groups"
+        ],
+        "title": "LifetimeSplit",
         "type": "object"
       },
       "Limitation": {
@@ -5980,6 +6418,18 @@
           "paused": {
             "title": "Paused",
             "type": "integer"
+          },
+          "trial_ended": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of the generated history: trials that ended without a paid subscription. These accounts never were customers.",
+            "title": "Trial Ended"
           },
           "trialing": {
             "title": "Trialing",
@@ -7051,6 +7501,46 @@
         "title": "OverviewResponse",
         "type": "object"
       },
+      "Parts": {
+        "additionalProperties": false,
+        "description": "What came in is above zero, what left below it; start + the six parts = end, to the cent.",
+        "properties": {
+          "contraction": {
+            "title": "Contraction",
+            "type": "string"
+          },
+          "departures": {
+            "title": "Departures",
+            "type": "string"
+          },
+          "expansion": {
+            "title": "Expansion",
+            "type": "string"
+          },
+          "new": {
+            "title": "New",
+            "type": "string"
+          },
+          "price_rise": {
+            "title": "Price Rise",
+            "type": "string"
+          },
+          "returned": {
+            "title": "Returned",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new",
+          "returned",
+          "expansion",
+          "price_rise",
+          "contraction",
+          "departures"
+        ],
+        "title": "Parts",
+        "type": "object"
+      },
       "PerformanceResponse": {
         "additionalProperties": false,
         "properties": {
@@ -7774,6 +8264,39 @@
         "title": "Provenance",
         "type": "object"
       },
+      "QuarterJoined": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "description": "One for every three months that have passed for the whole quarter. A time that has not come yet has no cell: it is not zero.",
+            "items": {
+              "$ref": "#/components/schemas/RetentionCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "customers": {
+            "title": "Customers",
+            "type": "integer"
+          },
+          "joined": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "quarter": {
+            "description": "For example 2025-Q1.",
+            "title": "Quarter",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quarter",
+          "joined",
+          "customers",
+          "cells"
+        ],
+        "title": "QuarterJoined",
+        "type": "object"
+      },
       "RateDifference": {
         "additionalProperties": false,
         "description": "Treatment's retention rate minus control's, in percentage points: a description.\n\n``basis`` says which rates were compared. Only ``intention_to_treat_complete_data``\nis the primary comparison; ``observed_outcomes_only`` is a diagnostic.",
@@ -8196,6 +8719,83 @@
         "title": "ReportedCell",
         "type": "object"
       },
+      "RetentionByQuarter": {
+        "additionalProperties": false,
+        "properties": {
+          "data_starts": {
+            "format": "date",
+            "title": "Data Starts",
+            "type": "string"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "quarters": {
+            "items": {
+              "$ref": "#/components/schemas/QuarterJoined"
+            },
+            "title": "Quarters",
+            "type": "array"
+          },
+          "returned": {
+            "$ref": "#/components/schemas/Returns"
+          },
+          "trials": {
+            "$ref": "#/components/schemas/Trials"
+          }
+        },
+        "required": [
+          "dataset",
+          "data_starts",
+          "quarters",
+          "trials",
+          "returned",
+          "definitions",
+          "notes"
+        ],
+        "title": "RetentionByQuarter",
+        "type": "object"
+      },
+      "RetentionCell": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "description": "Whole months since each customer's own first day.",
+            "title": "Months",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          },
+          "stayed": {
+            "description": "Customers who had not left by then, not even once.",
+            "title": "Stayed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "months",
+          "stayed",
+          "percent"
+        ],
+        "title": "RetentionCell",
+        "type": "object"
+      },
       "RetentionMetrics": {
         "additionalProperties": false,
         "description": "Logo retention, GRR and NRR for one measurement window, with full coverage.",
@@ -8412,6 +9012,170 @@
           "updated_at"
         ],
         "title": "RetentionTask",
+        "type": "object"
+      },
+      "Returns": {
+        "additionalProperties": false,
+        "properties": {
+          "customers": {
+            "description": "Customers who did so at least once.",
+            "title": "Customers",
+            "type": "integer"
+          },
+          "returns": {
+            "description": "Times a customer who had left began to pay again.",
+            "title": "Returns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "returns",
+          "customers"
+        ],
+        "title": "Returns",
+        "type": "object"
+      },
+      "RevenueMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "came_in": {
+            "description": "new + returned + expansion + price_rise.",
+            "title": "Came In",
+            "type": "string"
+          },
+          "end_mrr": {
+            "title": "End Mrr",
+            "type": "string"
+          },
+          "largest_departure_week": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JoinedWeek"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null if nobody left."
+          },
+          "left": {
+            "description": "contraction + departures, below zero.",
+            "title": "Left",
+            "type": "string"
+          },
+          "month": {
+            "description": "For example 2025-11.",
+            "title": "Month",
+            "type": "string"
+          },
+          "more_left_than_came": {
+            "title": "More Left Than Came",
+            "type": "boolean"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/Parts"
+          },
+          "start_mrr": {
+            "title": "Start Mrr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "start_mrr",
+          "parts",
+          "came_in",
+          "left",
+          "end_mrr",
+          "more_left_than_came",
+          "largest_departure_week"
+        ],
+        "title": "RevenueMonth",
+        "type": "object"
+      },
+      "RevenueMovement": {
+        "additionalProperties": false,
+        "properties": {
+          "currencies": {
+            "description": "Never added to one another.",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyMovement"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "currencies",
+          "definitions",
+          "notes"
+        ],
+        "title": "RevenueMovement",
+        "type": "object"
+      },
+      "RevenueTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "came_in": {
+            "title": "Came In",
+            "type": "string"
+          },
+          "end_mrr": {
+            "title": "End Mrr",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "months_more_left": {
+            "description": "Months in which more left than came in.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Months More Left",
+            "type": "array"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/Parts"
+          },
+          "start_mrr": {
+            "title": "Start Mrr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_mrr",
+          "parts",
+          "came_in",
+          "left",
+          "end_mrr",
+          "months",
+          "months_more_left"
+        ],
+        "title": "RevenueTotal",
         "type": "object"
       },
       "ReviseExperimentRequest": {
@@ -8654,6 +9418,67 @@
           "reason"
         ],
         "title": "RuleNotApplied",
+        "type": "object"
+      },
+      "RulesSaid": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of_date": {
+            "format": "date",
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "attention",
+                  "watch",
+                  "no_signals"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "signals": {
+            "items": {
+              "enum": [
+                "payment_past_due",
+                "renewal_due",
+                "inactivity",
+                "sessions_decline",
+                "key_actions_decline",
+                "low_active_user_coverage"
+              ],
+              "type": "string"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "trialing",
+              "active",
+              "past_due",
+              "paused",
+              "canceled",
+              "trial_ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of_date",
+          "status",
+          "level",
+          "signals"
+        ],
+        "title": "RulesSaid",
         "type": "object"
       },
       "Scenario": {
@@ -9178,6 +10003,70 @@
         "title": "Sensitivity",
         "type": "object"
       },
+      "Share": {
+        "additionalProperties": false,
+        "properties": {
+          "denominator": {
+            "title": "Denominator",
+            "type": "string"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "percent",
+          "numerator",
+          "denominator"
+        ],
+        "title": "Share",
+        "type": "object"
+      },
+      "SlowTicket": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "description": "Whole hours it took, or has waited until the data's day ends.",
+            "title": "Hours",
+            "type": "integer"
+          },
+          "opened_on": {
+            "format": "date",
+            "title": "Opened On",
+            "type": "string"
+          },
+          "priority": {
+            "title": "Priority",
+            "type": "string"
+          },
+          "resolved_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while it is open.",
+            "title": "Resolved On"
+          }
+        },
+        "required": [
+          "opened_on",
+          "resolved_on",
+          "hours",
+          "priority"
+        ],
+        "title": "SlowTicket",
+        "type": "object"
+      },
       "SmallestDifference": {
         "additionalProperties": false,
         "description": "How small a difference an experiment of this design can show, before it is declared.",
@@ -9408,7 +10297,8 @@
               "active",
               "past_due",
               "paused",
-              "canceled"
+              "canceled",
+              "trial_ended"
             ],
             "title": "Status",
             "type": "string"
@@ -9436,6 +10326,17 @@
               }
             ],
             "title": "Usage Period Start"
+          },
+          "weekly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeeklyUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of the generated history, in place of the three counts above."
           }
         },
         "required": [
@@ -9446,6 +10347,28 @@
           "currency"
         ],
         "title": "SnapshotRecord",
+        "type": "object"
+      },
+      "Span": {
+        "additionalProperties": false,
+        "description": "Days from ``starts`` to ``ends``, both included.",
+        "properties": {
+          "ends": {
+            "format": "date",
+            "title": "Ends",
+            "type": "string"
+          },
+          "starts": {
+            "format": "date",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts",
+          "ends"
+        ],
+        "title": "Span",
         "type": "object"
       },
       "Stamp": {
@@ -9498,6 +10421,22 @@
       "Subscription": {
         "additionalProperties": false,
         "properties": {
+          "billing_interval": {
+            "anyOf": [
+              {
+                "enum": [
+                  "annual",
+                  "monthly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only of the generated history. A monthly account has no renewal date.",
+            "title": "Billing Interval"
+          },
           "canceled_at": {
             "anyOf": [
               {
@@ -9570,7 +10509,8 @@
               "active",
               "past_due",
               "paused",
-              "canceled"
+              "canceled",
+              "trial_ended"
             ],
             "title": "Status",
             "type": "string"
@@ -10818,6 +11758,36 @@
         "title": "TransitionTaskRequest",
         "type": "object"
       },
+      "Trials": {
+        "additionalProperties": false,
+        "description": "Trials that began inside the data.",
+        "properties": {
+          "converted": {
+            "title": "Converted",
+            "type": "integer"
+          },
+          "ended_unpaid": {
+            "title": "Ended Unpaid",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "started": {
+            "title": "Started",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started",
+          "converted",
+          "ended_unpaid",
+          "running"
+        ],
+        "title": "Trials",
+        "type": "object"
+      },
       "Tries": {
         "additionalProperties": false,
         "description": "The calls recorded on a task: how many ``contact_tried`` events, and the last one.",
@@ -11354,6 +12324,52 @@
         "title": "ValidationSegment",
         "type": "object"
       },
+      "WeeklyUsage": {
+        "additionalProperties": false,
+        "description": "The average week of the four weeks ``usage_period_start`` to ``usage_period_end``.",
+        "properties": {
+          "active_users": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Users"
+          },
+          "key_actions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Actions"
+          },
+          "sessions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessions"
+          }
+        },
+        "required": [
+          "active_users",
+          "sessions",
+          "key_actions"
+        ],
+        "title": "WeeklyUsage",
+        "type": "object"
+      },
       "WorkflowStatus": {
         "additionalProperties": false,
         "description": "What the local workflow preview is, who acts in it and what day it is there.",
@@ -11442,6 +12458,150 @@
           "notes"
         ],
         "title": "WorkflowStatus",
+        "type": "object"
+      },
+      "YearEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "success_call",
+              "price_increase_notice",
+              "primary_contact_changed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "kind"
+        ],
+        "title": "YearEvent",
+        "type": "object"
+      },
+      "YearRetention": {
+        "additionalProperties": false,
+        "description": "The accounts that were customers a year before ``ends``, and what became of them.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "customers_kept": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "end_mrr": {
+            "title": "End Mrr",
+            "type": "string"
+          },
+          "ends": {
+            "format": "date",
+            "title": "Ends",
+            "type": "string"
+          },
+          "grr": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "nrr": {
+            "$ref": "#/components/schemas/Share"
+          },
+          "start_mrr": {
+            "title": "Start Mrr",
+            "type": "string"
+          },
+          "starts": {
+            "format": "date",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "accounts",
+          "kept",
+          "start_mrr",
+          "end_mrr",
+          "nrr",
+          "grr",
+          "customers_kept"
+        ],
+        "title": "YearRetention",
+        "type": "object"
+      },
+      "YearWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "active_users": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no usage is known for the week.",
+            "title": "Active Users"
+          },
+          "key_actions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Actions"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seats paid for on the week's last day.",
+            "title": "Seats"
+          },
+          "sessions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessions"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_on",
+          "active_users",
+          "sessions",
+          "key_actions",
+          "seats"
+        ],
+        "title": "YearWeek",
         "type": "object"
       }
     }
@@ -13237,7 +14397,8 @@
                       "active",
                       "past_due",
                       "paused",
-                      "canceled"
+                      "canceled",
+                      "trial_ended"
                     ],
                     "type": "string"
                   },
@@ -13532,6 +14693,347 @@
           }
         },
         "summary": "Account",
+        "tags": [
+          "v2 retention workbench"
+        ]
+      }
+    },
+    "/api/v2/accounts/{account_id}/year": {
+      "get": {
+        "description": "The last 52 weeks of one account: its use, the calls and notices, slow support tickets,\nlate invoices, and what the rules said every four weeks.",
+        "operationId": "account_year_api_v2_accounts__account_id__year_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountYear"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Account Year",
+        "tags": [
+          "v2 retention workbench"
+        ]
+      }
+    },
+    "/api/v2/cohorts/lifetime": {
+      "get": {
+        "description": "The share still customers by age, by billing and by segment, with its 95% range.",
+        "operationId": "customer_lifetime_api_v2_cohorts_lifetime_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerLifetime"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Customer Lifetime",
+        "tags": [
+          "v2 retention workbench"
+        ]
+      }
+    },
+    "/api/v2/cohorts/retention": {
+      "get": {
+        "description": "Of the customers who joined in each quarter, how many had not left 3, 6, 9... months\nlater; with the trials, and those who came back.",
+        "operationId": "cohort_retention_api_v2_cohorts_retention_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionByQuarter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Cohort Retention",
+        "tags": [
+          "v2 retention workbench"
+        ]
+      }
+    },
+    "/api/v2/cohorts/revenue": {
+      "get": {
+        "description": "What came into the MRR and what left it, month by month and per currency, and what\nbecame of the accounts of a year before.",
+        "operationId": "revenue_movement_api_v2_cohorts_revenue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueMovement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Revenue Movement",
         "tags": [
           "v2 retention workbench"
         ]

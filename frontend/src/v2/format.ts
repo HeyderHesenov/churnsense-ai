@@ -150,6 +150,12 @@ export function count(value: number): string {
   return Number.isInteger(value) ? int(value) : String(value);
 }
 
+/** An exact decimal ("1284.25") with the language's separators: "1,284.25", "1.284,25". */
+export function decimalText(value: string): string {
+  const [whole = '', part] = value.split('.');
+  return localDigits(`${Number(whole).toLocaleString('en-US')}${part ? `.${part}` : ''}`);
+}
+
 /** "1 account" / "3 accounts". */
 export function plural(value: number, one: string, many = `${one}s`): string {
   return `${count(value)} ${value === 1 ? one : many}`;

@@ -11,16 +11,37 @@ export const LEVELS = ['attention', 'watch', 'no_signals'] as const;
 export type LevelKey = (typeof LEVELS)[number];
 export type LevelCounts = PortfolioSummary['levels'];
 
-/** One dot is one account: 85 in a row, and as many rows as all of them need. */
+/** 85 dots in a row, and as many rows as all of them need. */
 export const COLUMNS = 85;
 /** The side of one dot's square, in the drawing's own units. */
 export const STEP = 11;
+
+/** The most dots drawn: with more accounts, one dot stands for several of them. */
+const MOST_DOTS = 1100;
+
+/** How many accounts one dot stands for: 1, 2, 5, 10, 20, ... */
+export function perDot(accounts: number): number {
+  for (let ten = 1; ; ten *= 10) {
+    const fits = [1, 2, 5].find((n) => accounts <= n * ten * MOST_DOTS);
+    if (fits !== undefined) return fits * ten;
+  }
+}
+
+/** The dots of each level. A level that has an account has a dot. */
+export function dotsOf(counts: LevelCounts, per: number): LevelCounts {
+  const dot = (n: number) => (n === 0 ? 0 : Math.max(1, Math.round(n / per)));
+  return {
+    attention: dot(counts.attention),
+    watch: dot(counts.watch),
+    no_signals: dot(counts.no_signals),
+  };
+}
 
 export function rowsFor(accounts: number): number {
   return Math.max(1, Math.ceil(accounts / COLUMNS));
 }
 
-/** A dot for each account of each level, column by column: a line of no length, its cap round. */
+/** The dots of each level, column by column: a line of no length, its cap round. */
 export function dots(counts: LevelCounts, rows: number): Record<LevelKey, string> {
   const line = (from: number, many: number) =>
     Array.from({ length: many }, (_, i) => {

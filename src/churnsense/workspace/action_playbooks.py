@@ -36,6 +36,10 @@ from churnsense.workspace.risk import IndicatorCode
 CATALOG_VERSION: Final = "action_playbooks.v1"
 #: The indicator rules this catalog's triggers were written against.
 INDICATOR_RULES_VERSION: Final = risk.METHOD_VERSION
+#: The same rules as they are said of the generated history, over weeks and not 30 days
+#: (``churnsense.saas_site.rules``).
+WEEKLY_RULES_VERSION: Final = f"{INDICATOR_RULES_VERSION}-weekly"
+_KNOWN_RULES: Final = frozenset({INDICATOR_RULES_VERSION, WEEKLY_RULES_VERSION})
 
 PlaybookId = Literal[
     "payment_resolution",
@@ -230,7 +234,7 @@ def applicable(assessment: risk.Assessment) -> tuple[Match, ...]:
     Reads the indicators M2 recorded and nothing else. A not-assessed account,
     an account with no signal and an unknown indicator code get no playbook.
     """
-    if assessment.method != risk.METHOD or assessment.method_version != INDICATOR_RULES_VERSION:
+    if assessment.method != risk.METHOD or assessment.method_version not in _KNOWN_RULES:
         raise ValueError(
             "the assessment was not made by the indicator rules this catalog was written for"
         )

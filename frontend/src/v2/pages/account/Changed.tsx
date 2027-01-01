@@ -1,33 +1,33 @@
 /**
  * What has changed in an account (V2.5, release 1): the snapshots of ``history``, 30 days
- * apart, the last beside the one before it. The numbers are the API's; the page works out only
- * how far one is from the other.
+ * apart (28 in the generated history), the last beside the one before it. The numbers are the
+ * API's; the page works out only how far one is from the other.
  */
-import type { AccountDetail, HistoryEntry } from '../../api';
+import type { AccountDetail } from '../../api';
 import { LEVEL_LABEL } from '../../copy';
 import { amount, count, shortDate } from '../../format';
 import { cents, cutPercent } from '../../percent';
+import { isWeekly, used, type Snapshot, type Used } from '../../usage';
 import { daysBetween } from '../../workflow/parts';
 import { Dot } from '../accounts/Dot';
 import styles from './Account.module.css';
 import { t } from './messages';
 
-type Snapshot = HistoryEntry['snapshot'];
-
-const ROWS: readonly {
-  name: string;
-  value: (snapshot: Snapshot) => number | null | undefined;
-}[] = [
-  { name: 'Active users', value: (s) => s.active_users },
-  { name: 'Sessions', value: (s) => s.sessions_30d },
-  { name: 'Key actions', value: (s) => s.key_actions_30d },
-  { name: 'Seats', value: (s) => s.seats_purchased },
+const ROWS: readonly { name: string; value: (snapshot: Snapshot) => Used | null }[] = [
+  { name: 'Active users', value: (s) => used(s, 'active_users') },
+  { name: 'Sessions', value: (s) => used(s, 'sessions_30d') },
+  { name: 'Key actions', value: (s) => used(s, 'key_actions_30d') },
+  {
+    name: 'Seats',
+    value: ({ seats_purchased: seats }) =>
+      typeof seats === 'number' ? { size: seats, text: count(seats) } : null,
+  },
 ];
 
 /** "+8.6%", "−100.0%", "same"; from nothing there is no percentage, so what it was is said. */
-export function change(before: number, now: number): string {
+export function change(before: number, now: number, was = count(before)): string {
   if (before === now) return t('same');
-  if (before <= 0) return t('was {0}', count(before));
+  if (before <= 0) return t('was {0}', was);
   // Cut as the rules cut it: one fall is one number on the page, here and among its signals.
   return `${now > before ? '+' : '−'}${cutPercent(Math.abs(now - before), before)}`;
 }
@@ -38,12 +38,15 @@ export function Changed({ history }: { history: AccountDetail['history'] }) {
   if (!last) return null;
   const said = !before
     ? t('Only one snapshot, so there is nothing to compare with.')
-    : daysBetween(before.snapshot.as_of_date, last.snapshot.as_of_date) === 30
-      ? t('Now, against 30 days before. Sessions and key actions are of 30 days.')
-      : t(
-          'Now, against {0}. Sessions and key actions are of 30 days.',
-          shortDate(before.snapshot.as_of_date),
-        );
+    : isWeekly(last.snapshot) &&
+        daysBetween(before.snapshot.as_of_date, last.snapshot.as_of_date) === 28
+      ? t('Now, against 4 weeks before. Use is the average week of 4 weeks.')
+      : daysBetween(before.snapshot.as_of_date, last.snapshot.as_of_date) === 30
+        ? t('Now, against 30 days before. Sessions and key actions are of 30 days.')
+        : t(
+            'Now, against {0}. Sessions and key actions are of 30 days.',
+            shortDate(before.snapshot.as_of_date),
+          );
   const mrr = history.map(({ snapshot }) => cents(snapshot.mrr));
   // Amounts in two currencies are not compared.
   const oneCurrency = before?.snapshot.currency === last.snapshot.currency;
@@ -70,16 +73,17 @@ export function Changed({ history }: { history: AccountDetail['history'] }) {
           </span>
         </div>
         {ROWS.map(({ name, value }) => {
-          const values = history.map(({ snapshot }) => value(snapshot) ?? null);
+          const values = history.map(({ snapshot }) => value(snapshot));
           const now = values.at(-1) ?? null;
           const then = values.at(-2) ?? null;
           return (
             <Row
               key={name}
               name={t(name)}
-              values={values}
-              now={now === null ? '—' : count(now)}
-              change={now === null || then === null ? '—' : change(then, now)}
+              values={values.map((v) => v?.size ?? null)}
+              heard={values.map((v) => v?.text ?? t('not recorded'))}
+              now={now?.text ?? '—'}
+              change={now === null || then === null ? '—' : change(then.size, now.size, then.text)}
             />
           );
         })}
@@ -121,7 +125,7 @@ export function Changed({ history }: { history: AccountDetail['history'] }) {
 function Row({
   name,
   values,
-  heard = values.map((v) => (v === null ? t('not recorded') : count(v))),
+  heard,
   now,
   change,
 }: {
@@ -129,7 +133,7 @@ function Row({
   /** What the line is drawn from. */
   values: readonly (number | null)[];
   /** The same values as a screen reader says them. */
-  heard?: readonly string[];
+  heard: readonly string[];
   now: string;
   change: string;
 }) {

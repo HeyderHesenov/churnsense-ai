@@ -6,12 +6,12 @@ person is in it, and the relations between the tables were written by us, not ob
 result on this data shows that a method works on data of this shape; it proves nothing about a
 real customer.
 
-It covers 104 weeks, 2024-10-28 to 2026-10-25. Nothing in the application reads it yet: no
-page, no endpoint, and it is in no image.
+It covers 104 weeks, 2024-10-28 to 2026-10-25. The V2 pages can show it, by a setting that is off
+in the deployed demo: [the generated history on the V2 pages](V2_SITE_DATA.md).
 
 | Data set | Command | Accounts | For |
 |---|---|---|---|
-| Site | `--seed 777 --scale 4` | 15,989 | the data the V2.5 pages are to show |
+| Site | `--seed 777 --scale 4` | 15,989 | the data the V2.5 pages show with release 2 |
 | Small | `--seed 20261222 --scale 1` | 4,015 | tests: CI generates it again on every run |
 
 ## Making it

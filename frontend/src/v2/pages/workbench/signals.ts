@@ -13,6 +13,7 @@
  * wrote is parsed, and no figure is computed: ``observed`` is the API's decimal
  * text, written with the language's decimal mark.
  */
+import { V25_HISTORY } from '../../../app/words';
 import { counted } from '../../../i18n/translate';
 import { language } from '../../../i18n/lang';
 import { localDigits } from '../../../lib/format';
@@ -79,6 +80,17 @@ function wholeValue(value: number | string | undefined): number | null {
   return typeof value === 'number' && Number.isInteger(value) ? value : null;
 }
 
+/** A weekly average as the API writes one ("1284.25"), or null. */
+function averageValue(value: number | string | undefined): string | null {
+  return V25_HISTORY && typeof value === 'string' && /^\d+\.\d{2}$/.test(value) ? value : null;
+}
+
+/** An average as Python writes it in a sentence, with separators: "1,284.25". */
+function englishAverage(value: string): string {
+  const [whole = '', part = ''] = value.split('.');
+  return `${englishInt(Number(whole))}.${part}`;
+}
+
 function dateValue(value: number | string | undefined): string | null {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 }
@@ -138,10 +150,30 @@ export function explanation(indicator: Indicator): Shown {
     }
     case 'sessions_decline':
     case 'key_actions_decline': {
-      const before = wholeValue(first?.value);
-      const now = wholeValue(second?.value);
       const baseline = first?.as_of_date;
       const observed = indicator.observed;
+      const averages = [averageValue(first?.value), averageValue(second?.value)] as const;
+      if (averages[0] !== null && averages[1] !== null && baseline && observed !== null) {
+        const [from, to] = [englishAverage(averages[0]), englishAverage(averages[1])];
+        const [key, what] =
+          indicator.code === 'sessions_decline'
+            ? ([
+                'Average weekly sessions fell from {0} to {1} ({2} lower) against the 4 weeks to {3}.',
+                'sessions',
+              ] as const)
+            : ([
+                'Average weekly key product actions fell from {0} to {1} ({2} lower) against the 4 weeks to {3}.',
+                'key product actions',
+              ] as const);
+        return rebuilt(
+          served,
+          `Average weekly ${what} fell from ${from} to ${to} (${observed}% lower) against the 4 weeks to ${baseline}.`,
+          () =>
+            t(key, localDigits(from), localDigits(to), percentText(observed), longDate(baseline)),
+        );
+      }
+      const before = wholeValue(first?.value);
+      const now = wholeValue(second?.value);
       if (before === null || now === null || !baseline || observed === null) {
         return asSent(served);
       }
@@ -163,9 +195,24 @@ export function explanation(indicator: Indicator): Shown {
       );
     }
     case 'low_active_user_coverage': {
-      const users = wholeValue(first?.value);
       const seats = wholeValue(second?.value);
       const observed = indicator.observed;
+      const average = averageValue(first?.value);
+      if (average !== null && seats !== null && observed !== null) {
+        const users = englishAverage(average);
+        return rebuilt(
+          served,
+          `${users} active users in an average week for ${englishPlural(seats, 'purchased seat')}: ${observed}% coverage.`,
+          () =>
+            t(
+              '{0} active users in an average week for {1} {1|purchased seat|purchased seats}: {2} coverage.',
+              localDigits(users),
+              seats,
+              percentText(observed),
+            ),
+        );
+      }
+      const users = wholeValue(first?.value);
       if (users === null || seats === null || observed === null) return asSent(served);
       const english = `${englishPlural(users, 'active user')} for ${englishPlural(seats, 'purchased seat')}: ${observed}% coverage.`;
       return rebuilt(served, english, () =>
@@ -226,6 +273,9 @@ const NOT_REVIEWED: Partial<Record<AccountStatus, string>> = {
   trialing: 'No review indicated by these rules: the account is trialing.',
   paused: 'No review indicated by these rules: the account is paused.',
   canceled: 'No review indicated by these rules: the account is canceled.',
+  ...(V25_HISTORY && {
+    trial_ended: 'No review indicated by these rules: the trial ended without a subscription.',
+  }),
 };
 
 const NO_SIGNAL = "No rule signal: nothing in this account's latest data meets a rule threshold.";

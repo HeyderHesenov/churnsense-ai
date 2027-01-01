@@ -2136,3 +2136,102 @@ def test_the_measurement_helper_never_reads_the_dataset_or_trains():
         "joblib",
     ):
         assert forbidden not in source.replace("trains, evaluates", "")
+
+
+# --- the accounts V2 shows: the front end, the configuration and the file agree ------------------
+
+
+HISTORY_SECTION = DEPLOYED_SECTION + "  v2_accounts: saas_history\n"
+OPEN_PAGE = '<!doctype html><meta name="churnsense:releases" content="1,2">'
+
+
+def _shows_history(image: Path) -> None:
+    text = (image / bundle.DEPLOY_CONFIG).read_text()
+    assert text.count(DEPLOYED_SECTION) == 1
+    _write(image, bundle.DEPLOY_CONFIG, text.replace(DEPLOYED_SECTION, HISTORY_SECTION))
+
+
+def _with_site_file(monkeypatch, image: Path, *, right: bool = True) -> None:
+    """A file at its place, and the history's own check answering as it would of that file."""
+    from churnsense.saas_site import identity
+
+    def check(path: Path) -> str:
+        if not path.is_file():
+            raise identity.SiteMismatch(
+                f"{path.name} does not exist: make it with `make saas-site`"
+            )
+        if not right:
+            raise identity.SiteMismatch(f"{path.name} was built from another seed")
+        return "a" * 64
+
+    monkeypatch.setattr(identity, "check", check)
+    _write(image, bundle.SITE_DATA, b"rows")
+
+
+def test_the_place_of_the_file_is_the_one_the_server_reads():
+    from churnsense.saas_site import identity
+
+    assert identity.SITE_FILE.relative_to(REPO).as_posix() == bundle.SITE_DATA
+    # The folder the Dockerfile copies out of the stage that made it.
+    assert f"/out/{bundle.SITE_DATA}" in (REPO / "Dockerfile").read_text()
+
+
+def test_an_image_with_the_history_everywhere_is_complete(image, monkeypatch):
+    _shows_history(image)
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE)
+    _with_site_file(monkeypatch, image)
+    assert _problems(image) == []
+
+
+def test_the_front_end_and_the_server_must_show_the_same_accounts(image, monkeypatch):
+    """Weekly averages under the words of 30 days, or the other way round, never leave a build."""
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE)
+    assert [p for p in _problems(image) if "built with release 2" in p]
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE.replace("1,2", "1"))
+    assert _problems(image) == []
+    _shows_history(image)
+    _with_site_file(monkeypatch, image)
+    assert [p for p in _problems(image) if "built without release 2" in p]
+
+
+def test_the_history_needs_its_own_file_and_other_accounts_need_none(image, monkeypatch):
+    _with_site_file(monkeypatch, image)
+    assert [p for p in _problems(image) if "shows other accounts" in p]
+    _shows_history(image)
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE)
+    (image / bundle.SITE_DATA).unlink()
+    assert [p for p in _problems(image) if "does not exist" in p]
+    _with_site_file(monkeypatch, image, right=False)
+    assert [p for p in _problems(image) if "another seed" in p]
+    _with_site_file(monkeypatch, image)
+    _write(image, f"{bundle.SITE_FOLDER}/history.sqlite3", b"the tables")
+    assert [p for p in _problems(image) if "history.sqlite3" in p]
+
+
+def test_a_real_check_refuses_a_file_that_is_not_the_sites(image):
+    _shows_history(image)
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE)
+    _write(image, bundle.SITE_DATA, b"not a database")
+    assert [p for p in _problems(image) if "not a readable site file" in p]
+
+
+def test_the_file_is_made_in_a_stage_of_its_own_and_only_it_is_copied():
+    dockerfile = (REPO / "Dockerfile").read_text()
+    made = _stage(dockerfile, "accounts")
+    assert [line for line in made if line.startswith("RUN ")] == [
+        f"RUN python -m churnsense.saas_site.build --if-shown /out/{bundle.SITE_DATA}"
+    ]
+    runtime = _stage(dockerfile, "runtime")
+    assert [line for line in runtime if "--from=accounts" in line] == [
+        "COPY --from=accounts /out/ ./"
+    ]
+    copied = next(n for n, line in enumerate(runtime) if "--from=accounts" in line)
+    checked = next(
+        n for n, line in enumerate(runtime) if "verify_deploy_bundle.py --in-image" in line
+    )
+    assert copied < checked
+
+
+def test_the_deployed_site_shows_the_500_accounts_until_a_change_opens_the_others():
+    deploy = yaml.safe_load((REPO / bundle.DEPLOY_CONFIG).read_text())
+    assert "v2_accounts" not in deploy["deployment"]

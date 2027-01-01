@@ -28,17 +28,23 @@ Both refuse a documentation domain (``demo.example.com``) in the deploy config;
 ``--allow-example-domain`` waives that one check, for a local test build only
 (the Dockerfile passes it only when built with ``--build-arg ALLOW_EXAMPLE_DOMAIN=1``).
 
-**Two deployment profiles, and no other.** The deploy configuration's
+**These deployment profiles, and no other.** The deploy configuration's
 ``deployment`` section must be exactly one of:
 
 * ``{mode: public_demo, customer_records: synthetic}``, or the same with
   ``v2: "off"`` - the public demo as deployed, the V2 gate shut;
 * ``{mode: public_demo, customer_records: synthetic, v2: public_synthetic}`` - the
-  public V2 demo, its gate open.
+  public V2 demo, its gate open, showing the 500 generated accounts; the same with
+  ``v2_accounts: generated`` says so;
+* the last one with ``v2_accounts: saas_history`` - V2 shows the generated history of
+  about 16,000 accounts instead.
 
-Any other key or value is refused. Nothing checked here depends on which one is stated:
-both front ends, the workspaces' tmpfs and Caddy's upload path are required either way,
-so the public V2 profile passes only where everything it needs has passed too.
+Any other key or value is refused. Both front ends, the workspaces' tmpfs and Caddy's
+upload path are required with every profile, so the public V2 one passes only where
+everything it needs has passed too. One thing depends on the profile: with
+``saas_history`` the image must hold ``site_data/accounts.sqlite3``, as this source makes
+it and with what was written into it, and a public V2 build that opens release 2; with any
+other, neither (``check_accounts``).
 
 **No customer record of the dataset may be in reach of a public demo.** The
 deploy configuration must state one of those profiles; the app container must
@@ -111,6 +117,11 @@ LEDGER = "governance/held_out_release.json"
 CONFIG = "configs/config.yaml"
 DEPLOY_CONFIG = "configs/deploy.yaml"
 LOCK = "requirements.txt"
+#: The generated history as the site shows it, made by the image's own build
+#: (``churnsense.saas_site.identity.SITE_FILE``): there when the configuration names those
+#: accounts, and only then.
+SITE_FOLDER = "site_data"
+SITE_DATA = f"{SITE_FOLDER}/accounts.sqlite3"
 REPORTS = ("reports/association_ranking.csv", "reports/model_comparison.csv")
 
 #: Every file the image holds for the service, besides its source and front end.
@@ -185,7 +196,17 @@ DOCKER_EXCLUDED = ("build", "frontend/node_modules", "frontend/dist", "frontend/
 
 #: Top-level entries an image may hold under its root, and only these.
 IMAGE_TOP_LEVEL = frozenset(
-    {"src", "configs", "governance", "reports", "artifacts", "frontend", "scripts", LOCK}
+    {
+        "src",
+        "configs",
+        "governance",
+        "reports",
+        "artifacts",
+        "frontend",
+        "scripts",
+        SITE_FOLDER,
+        LOCK,
+    }
 )
 #: File names that must never appear anywhere in an image: ``make explain``'s
 #: cache holds rows of the dataset's validation partition, and the generator of the synthetic
@@ -229,6 +250,7 @@ EXACT_FOLDERS = {
     "governance": {LEDGER},
     "configs": {CONFIG, DEPLOY_CONFIG},
     "scripts": {"scripts/verify_deploy_bundle.py"},
+    SITE_FOLDER: {SITE_DATA},
 }
 
 #: The deploy config may differ from the development one in these ``api`` keys,
@@ -238,11 +260,15 @@ DEPLOY_ONLY_KEYS = frozenset({"allowed_hosts", "trusted_proxies"})
 PUBLIC_DEPLOYMENT = {"mode": "public_demo", "customer_records": "synthetic"}
 #: The public V2 demo: the same policy, its gate open (``churnsense.workspace.public_gate``).
 PUBLIC_V2_DEPLOYMENT = {**PUBLIC_DEPLOYMENT, "v2": "public_synthetic"}
+#: The same, V2 showing the generated history of release 2 (``churnsense.saas_history``).
+HISTORY_DEPLOYMENT = {**PUBLIC_V2_DEPLOYMENT, "v2_accounts": "saas_history"}
 #: Every deployment section a public bundle may state, exactly (``v2`` absent is ``off``).
 SUPPORTED_DEPLOYMENTS = (
     PUBLIC_DEPLOYMENT,
     {**PUBLIC_DEPLOYMENT, "v2": "off"},
     PUBLIC_V2_DEPLOYMENT,
+    {**PUBLIC_V2_DEPLOYMENT, "v2_accounts": "generated"},
+    HISTORY_DEPLOYMENT,
 )
 
 #: The image's user (the Dockerfile's ``useradd --uid``): the one that owns the workspaces.
@@ -639,9 +665,10 @@ def check_config(root: Path, problems: Problems, notes: list[str]) -> dict[str, 
         problems.add(
             f"{DEPLOY_CONFIG} must set deployment to mode public_demo with customer_records "
             "synthetic: a public demo lists generated customers only - with v2 absent, "
-            '"off" or public_synthetic, and nothing else'
+            '"off" or public_synthetic, v2_accounts (beside public_synthetic) absent, '
+            "generated or saas_history, and nothing else"
         )
-    elif _same(stated, PUBLIC_V2_DEPLOYMENT):
+    elif stated.get("v2") == PUBLIC_V2_DEPLOYMENT["v2"]:
         notes.append("deployment profile: the public V2 demo, its gate open")
     # The service's own validation, from this script's checkout (in the image: /app/src).
     sys.path.insert(0, str(ROOT / "src"))
@@ -1072,6 +1099,57 @@ def check_bundles(root: Path, problems: Problems, notes: list[str]) -> None:
         notes.append("front ends: the default build and the public V2 build, each its own")
 
 
+#: The page's own line that names the V2.5 releases its build opens (``vite.config.ts``).
+_RELEASES = re.compile(r'<meta name="churnsense:releases" content="([^"]*)"')
+#: The release whose pages speak of the generated history.
+HISTORY_RELEASE = "2"
+
+
+def check_accounts(
+    root: Path, deploy: dict[str, Any], problems: Problems, notes: list[str]
+) -> None:
+    """The accounts the server shows are those the front end speaks of, and their file is whole.
+
+    The server names them (``deployment.v2_accounts``) and the front end was built for them
+    (release 2), in two places: a deployment that changed one alone would show weekly averages
+    under the words of 30 days, or the other way round.
+    """
+    shown = _same(deploy.get("deployment"), HISTORY_DEPLOYMENT)
+    page = root / "frontend" / PUBLIC_V2_BUNDLE / "index.html"
+    if page.is_file():
+        named = _RELEASES.search(page.read_text(encoding="utf-8", errors="replace"))
+        built = named is not None and HISTORY_RELEASE in named[1].split(",")
+        if built is not shown:
+            problems.add(
+                f"frontend/{PUBLIC_V2_BUNDLE} was built {'with' if built else 'without'} release "
+                f"{HISTORY_RELEASE}, but {DEPLOY_CONFIG} "
+                f"{'names' if shown else 'does not name'} its accounts (deployment.v2_accounts: "
+                "saas_history): open both, or neither"
+            )
+    path = root / SITE_DATA
+    if not shown:
+        if path.exists() or path.is_symlink():
+            problems.add(f"{SITE_DATA} is in the image, but {DEPLOY_CONFIG} shows other accounts")
+        return
+    if path.is_symlink():
+        problems.add(f"{SITE_DATA} must be a file, not a link")
+        return
+    sys.path.insert(0, str(ROOT / "src"))
+    try:
+        from churnsense.saas_site import identity
+    except ImportError as exc:
+        problems.add(f"the generated history's own check could not be imported: {exc}")
+        return
+    finally:
+        sys.path.pop(0)
+    try:
+        holds = identity.check(path)
+    except identity.SiteMismatch as exc:
+        problems.add(f"{SITE_DATA}: {exc}")
+        return
+    notes.append(f"generated history: {holds[:12]}")
+
+
 # --- the interpreter: no package installer -------------------------------------------------
 
 #: The installer the image needs for its build only: it installs the hash-locked lock
@@ -1187,6 +1265,8 @@ def verify(
         check_domain(deploy, problems)
     if in_image:
         check_image(root, problems, notes)
+        if deploy is not None:
+            check_accounts(root, deploy, problems, notes)
         check_no_installer(running_interpreter(), problems, notes)
     else:
         check_images(root, problems, notes)

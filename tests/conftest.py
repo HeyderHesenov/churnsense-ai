@@ -684,3 +684,51 @@ def dashboard(monkeypatch, dashboard_predictor, book):
         return at
 
     return open_section
+
+
+# --- the generated SaaS history (V2.5, release 2) ---------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def history_tables() -> dict[str, pd.DataFrame]:
+    """The clean tables the site's data is made from: ``make saas-history``'s file, or made now."""
+    from churnsense.saas_history import expected, store
+
+    seed, scale = expected.SITE
+    path = Path(__file__).resolve().parents[1] / "build" / "saas_history" / "history.sqlite3"
+    if not path.is_file():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        store.build(path, seed, scale)
+    con = store.connect(path, seed, scale)
+    try:
+        return store.read_tables(con)
+    finally:
+        con.close()
+
+
+@pytest.fixture(scope="session")
+def history_file(history_tables) -> Path:
+    """The file the site reads, as this source makes it: ``make saas-site``'s, or made now."""
+    from churnsense.saas_site import build, identity
+
+    try:
+        identity.check(identity.SITE_FILE)
+    except identity.SiteMismatch:
+        kept = Path(__file__).resolve().parents[1] / "build" / "saas_history" / "history.sqlite3"
+        build.build(identity.SITE_FILE, kept)
+    return identity.SITE_FILE
+
+
+@pytest.fixture
+def history(history_file, monkeypatch):
+    """This process shows the generated history, as ``deployment.v2_accounts`` would have it."""
+    import dataclasses
+
+    from churnsense.workspace import accounts
+
+    shown = load_config()
+    shown = dataclasses.replace(
+        shown, deployment=dataclasses.replace(shown.deployment, v2_accounts="saas_history")
+    )
+    monkeypatch.setattr(accounts, "load_config", lambda: shown)
+    return accounts.chosen()

@@ -223,6 +223,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Three amounts of tens of millions beside each other, in the longest way to write them. */
+@container (min-width: 661px) and (max-width: 780px) {
+  .moneyRow[data-kind='active'] .amount {
+    font-size: 16px;
+  }
+}
 /* Narrower than three amounts with their cents: each row lists its currencies. */
 @container (max-width: 660px) {
   .money {
@@ -391,6 +397,16 @@
 .loading > :nth-child(6) {
   height: 46px;
 }
+/* The generated history has ten times the accounts, and more dots for them. */
+.many > :nth-child(2) {
+  height: 340px;
+}
+.many:lang(az) > :nth-child(2) {
+  height: 361px;
+}
+.many:lang(ru) > :nth-child(2) {
+  height: 379px;
+}
 /* The panel's own padding aside, where its amounts are stacked. */
 @container (max-width: 700px) {
   .loading > :nth-child(3) {
@@ -431,6 +447,11 @@
   .loading:lang(ru) > :nth-child(2) {
     height: 365px;
   }
+  .many:lang(en) > :nth-child(2),
+  .many:lang(az) > :nth-child(2),
+  .many:lang(ru) > :nth-child(2) {
+    height: 425px;
+  }
   .loading:lang(ru) > :nth-child(4) {
     height: 178px;
   }
@@ -456,6 +477,15 @@
   }
   .loading:lang(ru) > :nth-child(2) {
     height: 458px;
+  }
+  .many:lang(en) > :nth-child(2) {
+    height: 454px;
+  }
+  .many:lang(az) > :nth-child(2) {
+    height: 447px;
+  }
+  .many:lang(ru) > :nth-child(2) {
+    height: 472px;
   }
   .loading:lang(ru) > :nth-child(3) {
     height: 1182px;

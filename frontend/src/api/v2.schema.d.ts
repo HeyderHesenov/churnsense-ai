@@ -424,6 +424,89 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/accounts/{account_id}/year': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Account Year
+     * @description The last 52 weeks of one account: its use, the calls and notices, slow support tickets,
+     *     late invoices, and what the rules said every four weeks.
+     */
+    get: operations['account_year_api_v2_accounts__account_id__year_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/cohorts/lifetime': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Customer Lifetime
+     * @description The share still customers by age, by billing and by segment, with its 95% range.
+     */
+    get: operations['customer_lifetime_api_v2_cohorts_lifetime_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/cohorts/retention': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cohort Retention
+     * @description Of the customers who joined in each quarter, how many had not left 3, 6, 9... months
+     *     later; with the trials, and those who came back.
+     */
+    get: operations['cohort_retention_api_v2_cohorts_retention_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/cohorts/revenue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Revenue Movement
+     * @description What came into the MRR and what left it, month by month and per currency, and what
+     *     became of the accounts of a year before.
+     */
+    get: operations['revenue_movement_api_v2_cohorts_revenue_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/imports/preview': {
     parameters: {
       query?: never;
@@ -1395,6 +1478,11 @@ export interface components {
       account_name: string | null;
       assessment: components['schemas']['Assessment'];
       /**
+       * Billing Interval
+       * @description Only of the generated history. A monthly account has no renewal date.
+       */
+      billing_interval?: ('annual' | 'monthly') | null;
+      /**
        * Call Group
        * @description Only with sort=call_order. Which attention accounts the row stands with: 1 the renewal rule and at least one other signal, 2 payment past due without a close renewal, 3 the renewal rule alone, 4 the other signals; null outside attention. An order of work, not a prediction.
        */
@@ -1425,7 +1513,7 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled';
+      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended';
     };
     /**
      * AccountSnapshot
@@ -1480,6 +1568,37 @@ export interface components {
       usage_period_end?: string | null;
       /** Usage Period Start */
       usage_period_start?: string | null;
+    };
+    /** AccountYear */
+    AccountYear: {
+      /** Account Id */
+      account_id: string;
+      /** Account Name */
+      account_name: string;
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /** Events */
+      events: components['schemas']['YearEvent'][];
+      /** Late Invoices */
+      late_invoices: components['schemas']['LateInvoice'][];
+      /** Notes */
+      notes: string[];
+      period: components['schemas']['Span'];
+      /**
+       * Rules
+       * @description What the rules said every four weeks.
+       */
+      rules: components['schemas']['RulesSaid'][];
+      /** Slow Tickets */
+      slow_tickets: components['schemas']['SlowTicket'][];
+      /**
+       * Weeks
+       * @description Every week of the period, the oldest first.
+       */
+      weeks: components['schemas']['YearWeek'][];
     };
     /**
      * AdvanceClockRequest
@@ -1539,7 +1658,7 @@ export interface components {
       /** Segment */
       segment: string | null;
       /** Status */
-      status: ('trialing' | 'active' | 'past_due' | 'paused' | 'canceled')[];
+      status: ('trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended')[];
     };
     /** ArmDesign */
     ArmDesign: {
@@ -1851,6 +1970,18 @@ export interface components {
       mean_probability: number | null;
       /** Rows */
       rows: number;
+    };
+    /**
+     * BeforeData
+     * @description Customers who had joined before the data starts: followed only from the age they had.
+     */
+    BeforeData: {
+      /** Customers */
+      customers: number;
+      /** @description The week in which most of them joined. */
+      largest_week: components['schemas']['Span'];
+      /** Largest Week Customers */
+      largest_week_customers: number;
     };
     /** Body_batch_score_api_batch_score_post */
     Body_batch_score_api_batch_score_post: {
@@ -2212,6 +2343,15 @@ export interface components {
         | 'product_usage_investigation'
         | 'adoption_coverage_improvement';
     };
+    /** CurrencyMovement */
+    CurrencyMovement: {
+      /** Currency */
+      currency: string;
+      /** Months */
+      months: components['schemas']['RevenueMonth'][];
+      total: components['schemas']['RevenueTotal'];
+      year: components['schemas']['YearRetention'];
+    };
     /**
      * CurrencyRevenueRetention
      * @description GRR and NRR of one currency's starting cohort. Never added to another currency's.
@@ -2416,6 +2556,26 @@ export interface components {
        */
       tenure: number;
     };
+    /** CustomerLifetime */
+    CustomerLifetime: {
+      before_data: components['schemas']['BeforeData'];
+      /** Customers */
+      customers: number;
+      /**
+       * Data Starts
+       * Format: date
+       */
+      data_starts: string;
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /** Notes */
+      notes: string[];
+      /** Splits */
+      splits: components['schemas']['LifetimeSplit'][];
+    };
     /** CustomerPage */
     CustomerPage: {
       /** Band Counts */
@@ -2521,6 +2681,11 @@ export interface components {
       as_of_date: string;
       /** Generator Version */
       generator_version: string;
+      /**
+       * Scale
+       * @description Only of the generated history: how large its set is. Such an answer gives usage as the average week of the four weeks before a snapshot, never of 30 days, and an account that joined later has fewer snapshots.
+       */
+      scale?: number | null;
       /** Seed */
       seed: number;
       /** Snapshot Interval Days */
@@ -3393,6 +3558,23 @@ export interface components {
       unknown: number;
     };
     /**
+     * JoinedWeek
+     * @description The week whose joiners make up most of a month's departures.
+     */
+    JoinedWeek: {
+      joined: components['schemas']['Span'];
+      /**
+       * Mrr
+       * @description What they paid, below zero like the departures.
+       */
+      mrr: string;
+      /**
+       * Percent
+       * @description Their share of the month's departures.
+       */
+      percent: string;
+    };
+    /**
      * LabelCheck
      * @description Precision and recall against the file's own labels, outside the held-out test rows;
      *     neither for fewer than 20 labelled rows.
@@ -3428,6 +3610,30 @@ export interface components {
        */
       said?: ('plans_to_stay' | 'not_sure' | 'plans_to_leave') | null;
     };
+    /** LateInvoice */
+    LateInvoice: {
+      /** Amount */
+      amount: string;
+      /** Currency */
+      currency: string;
+      /** Days Late */
+      days_late: number;
+      /**
+       * Due On
+       * Format: date
+       */
+      due_on: string;
+      /**
+       * Issued On
+       * Format: date
+       */
+      issued_on: string;
+      /**
+       * Paid On
+       * @description null while it is unpaid.
+       */
+      paid_on: string | null;
+    };
     /** LevelCounts */
     LevelCounts: {
       /** Attention */
@@ -3449,6 +3655,73 @@ export interface components {
       median_tenure_stayed: number | null;
       /** Partition Customers */
       partition_customers: number;
+    };
+    /** LifetimeGroup */
+    LifetimeGroup: {
+      /** Customers */
+      customers: number;
+      /** Group */
+      group: string;
+      /** Left */
+      left: number;
+      /**
+       * Readings
+       * @description Shortly after each annual renewal.
+       */
+      readings: components['schemas']['LifetimeReading'][];
+      /** Weeks */
+      weeks: components['schemas']['LifetimePoint'][];
+    };
+    /** LifetimePoint */
+    LifetimePoint: {
+      /**
+       * High
+       * @description Upper end of the 95% range.
+       */
+      high: string;
+      /**
+       * Low
+       * @description Lower end of the 95% range.
+       */
+      low: string;
+      /**
+       * Observed
+       * @description Customers followed at that age, inside the data.
+       */
+      observed: number;
+      /**
+       * Percent
+       * @description Share still customers.
+       */
+      percent: string;
+      /**
+       * Week
+       * @description Whole weeks since the customer's first day.
+       */
+      week: number;
+    };
+    /** LifetimeReading */
+    LifetimeReading: {
+      /** High */
+      high: string;
+      /** Low */
+      low: string;
+      /** Months */
+      months: number;
+      /** Observed */
+      observed: number;
+      /** Percent */
+      percent: string;
+    };
+    /** LifetimeSplit */
+    LifetimeSplit: {
+      /**
+       * By
+       * @enum {string}
+       */
+      by: 'billing_interval' | 'segment';
+      /** Groups */
+      groups: components['schemas']['LifetimeGroup'][];
     };
     /** Limitation */
     Limitation: {
@@ -3737,6 +4010,11 @@ export interface components {
       canceled: number;
       /** Paused */
       paused: number;
+      /**
+       * Trial Ended
+       * @description Only of the generated history: trials that ended without a paid subscription. These accounts never were customers.
+       */
+      trial_ended?: number | null;
       /** Trialing */
       trialing: number;
     };
@@ -4196,6 +4474,24 @@ export interface components {
       /** Withheld Reason */
       withheld_reason: string | null;
     };
+    /**
+     * Parts
+     * @description What came in is above zero, what left below it; start + the six parts = end, to the cent.
+     */
+    Parts: {
+      /** Contraction */
+      contraction: string;
+      /** Departures */
+      departures: string;
+      /** Expansion */
+      expansion: string;
+      /** New */
+      new: string;
+      /** Price Rise */
+      price_rise: string;
+      /** Returned */
+      returned: string;
+    };
     /** PerformanceResponse */
     PerformanceResponse: {
       /** Bands */
@@ -4493,6 +4789,22 @@ export interface components {
       /** Withheld Reason */
       withheld_reason: string | null;
     };
+    /** QuarterJoined */
+    QuarterJoined: {
+      /**
+       * Cells
+       * @description One for every three months that have passed for the whole quarter. A time that has not come yet has no cell: it is not zero.
+       */
+      cells: components['schemas']['RetentionCell'][];
+      /** Customers */
+      customers: number;
+      joined: components['schemas']['Span'];
+      /**
+       * Quarter
+       * @description For example 2025-Q1.
+       */
+      quarter: string;
+    };
     /**
      * RateDifference
      * @description Treatment's retention rate minus control's, in percentage points: a description.
@@ -4673,6 +4985,40 @@ export interface components {
        */
       suppressed: false;
     };
+    /** RetentionByQuarter */
+    RetentionByQuarter: {
+      /**
+       * Data Starts
+       * Format: date
+       */
+      data_starts: string;
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /** Notes */
+      notes: string[];
+      /** Quarters */
+      quarters: components['schemas']['QuarterJoined'][];
+      returned: components['schemas']['Returns'];
+      trials: components['schemas']['Trials'];
+    };
+    /** RetentionCell */
+    RetentionCell: {
+      /**
+       * Months
+       * @description Whole months since each customer's own first day.
+       */
+      months: number;
+      /** Percent */
+      percent: string;
+      /**
+       * Stayed
+       * @description Customers who had not left by then, not even once.
+       */
+      stayed: number;
+    };
     /**
      * RetentionMetrics
      * @description Logo retention, GRR and NRR for one measurement window, with full coverage.
@@ -4757,6 +5103,80 @@ export interface components {
        * Format: date-time
        */
       updated_at: string;
+    };
+    /** Returns */
+    Returns: {
+      /**
+       * Customers
+       * @description Customers who did so at least once.
+       */
+      customers: number;
+      /**
+       * Returns
+       * @description Times a customer who had left began to pay again.
+       */
+      returns: number;
+    };
+    /** RevenueMonth */
+    RevenueMonth: {
+      /**
+       * Came In
+       * @description new + returned + expansion + price_rise.
+       */
+      came_in: string;
+      /** End Mrr */
+      end_mrr: string;
+      /** @description null if nobody left. */
+      largest_departure_week: components['schemas']['JoinedWeek'] | null;
+      /**
+       * Left
+       * @description contraction + departures, below zero.
+       */
+      left: string;
+      /**
+       * Month
+       * @description For example 2025-11.
+       */
+      month: string;
+      /** More Left Than Came */
+      more_left_than_came: boolean;
+      parts: components['schemas']['Parts'];
+      /** Start Mrr */
+      start_mrr: string;
+    };
+    /** RevenueMovement */
+    RevenueMovement: {
+      /**
+       * Currencies
+       * @description Never added to one another.
+       */
+      currencies: components['schemas']['CurrencyMovement'][];
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /** Notes */
+      notes: string[];
+    };
+    /** RevenueTotal */
+    RevenueTotal: {
+      /** Came In */
+      came_in: string;
+      /** End Mrr */
+      end_mrr: string;
+      /** Left */
+      left: string;
+      /** Months */
+      months: number;
+      /**
+       * Months More Left
+       * @description Months in which more left than came in.
+       */
+      months_more_left: string[];
+      parts: components['schemas']['Parts'];
+      /** Start Mrr */
+      start_mrr: string;
     };
     /**
      * ReviseExperimentRequest
@@ -4896,6 +5316,30 @@ export interface components {
         | 'sessions_decline'
         | 'key_actions_decline'
         | 'low_active_user_coverage';
+    };
+    /** RulesSaid */
+    RulesSaid: {
+      /**
+       * As Of Date
+       * Format: date
+       */
+      as_of_date: string;
+      /** Level */
+      level: ('attention' | 'watch' | 'no_signals') | null;
+      /** Signals */
+      signals: (
+        | 'payment_past_due'
+        | 'renewal_due'
+        | 'inactivity'
+        | 'sessions_decline'
+        | 'key_actions_decline'
+        | 'low_active_user_coverage'
+      )[];
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended';
     };
     /** Scenario */
     Scenario: {
@@ -5047,6 +5491,35 @@ export interface components {
       /** Threshold */
       threshold: number;
     };
+    /** Share */
+    Share: {
+      /** Denominator */
+      denominator: string;
+      /** Numerator */
+      numerator: string;
+      /** Percent */
+      percent: string;
+    };
+    /** SlowTicket */
+    SlowTicket: {
+      /**
+       * Hours
+       * @description Whole hours it took, or has waited until the data's day ends.
+       */
+      hours: number;
+      /**
+       * Opened On
+       * Format: date
+       */
+      opened_on: string;
+      /** Priority */
+      priority: string;
+      /**
+       * Resolved On
+       * @description null while it is open.
+       */
+      resolved_on: string | null;
+    };
     /**
      * SmallestDifference
      * @description How small a difference an experiment of this design can show, before it is declared.
@@ -5116,11 +5589,29 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled';
+      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended';
       /** Usage Period End */
       usage_period_end?: string | null;
       /** Usage Period Start */
       usage_period_start?: string | null;
+      /** @description Only of the generated history, in place of the three counts above. */
+      weekly?: components['schemas']['WeeklyUsage'] | null;
+    };
+    /**
+     * Span
+     * @description Days from ``starts`` to ``ends``, both included.
+     */
+    Span: {
+      /**
+       * Ends
+       * Format: date
+       */
+      ends: string;
+      /**
+       * Starts
+       * Format: date
+       */
+      starts: string;
     };
     /**
      * Stamp
@@ -5152,6 +5643,11 @@ export interface components {
     };
     /** Subscription */
     Subscription: {
+      /**
+       * Billing Interval
+       * @description Only of the generated history. A monthly account has no renewal date.
+       */
+      billing_interval?: ('annual' | 'monthly') | null;
       /** Canceled At */
       canceled_at: string | null;
       /** Cancellation Reason */
@@ -5170,7 +5666,7 @@ export interface components {
        * Status
        * @enum {string}
        */
-      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled';
+      status: 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended';
       /**
        * Tenure Days
        * @description Days from customer_since to the snapshot.
@@ -5696,6 +6192,20 @@ export interface components {
       to_status: 'approved' | 'in_progress' | 'completed' | 'dismissed' | 'cancelled';
     };
     /**
+     * Trials
+     * @description Trials that began inside the data.
+     */
+    Trials: {
+      /** Converted */
+      converted: number;
+      /** Ended Unpaid */
+      ended_unpaid: number;
+      /** Running */
+      running: number;
+      /** Started */
+      started: number;
+    };
+    /**
      * Tries
      * @description The calls recorded on a task: how many ``contact_tried`` events, and the last one.
      */
@@ -5878,6 +6388,18 @@ export interface components {
       unscanned: boolean | null;
     };
     /**
+     * WeeklyUsage
+     * @description The average week of the four weeks ``usage_period_start`` to ``usage_period_end``.
+     */
+    WeeklyUsage: {
+      /** Active Users */
+      active_users: string | null;
+      /** Key Actions */
+      key_actions: string | null;
+      /** Sessions */
+      sessions: string | null;
+    };
+    /**
      * WorkflowStatus
      * @description What the local workflow preview is, who acts in it and what day it is there.
      */
@@ -5925,6 +6447,68 @@ export interface components {
        * @constant
        */
       tenant_isolation: 'none';
+    };
+    /** YearEvent */
+    YearEvent: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: 'success_call' | 'price_increase_notice' | 'primary_contact_changed';
+      /**
+       * On
+       * Format: date
+       */
+      on: string;
+    };
+    /**
+     * YearRetention
+     * @description The accounts that were customers a year before ``ends``, and what became of them.
+     */
+    YearRetention: {
+      /** Accounts */
+      accounts: number;
+      customers_kept: components['schemas']['Share'];
+      /** End Mrr */
+      end_mrr: string;
+      /**
+       * Ends
+       * Format: date
+       */
+      ends: string;
+      grr: components['schemas']['Share'];
+      /** Kept */
+      kept: number;
+      nrr: components['schemas']['Share'];
+      /** Start Mrr */
+      start_mrr: string;
+      /**
+       * Starts
+       * Format: date
+       */
+      starts: string;
+    };
+    /** YearWeek */
+    YearWeek: {
+      /**
+       * Active Users
+       * @description null when no usage is known for the week.
+       */
+      active_users: number | null;
+      /** Key Actions */
+      key_actions: number | null;
+      /**
+       * Seats
+       * @description Seats paid for on the week's last day.
+       */
+      seats: number | null;
+      /** Sessions */
+      sessions: number | null;
+      /**
+       * Starts On
+       * Format: date
+       */
+      starts_on: string;
     };
   };
   responses: never;
@@ -6999,7 +7583,8 @@ export interface operations {
     parameters: {
       query?: {
         level?: ('attention' | 'watch' | 'no_signals' | 'not_assessed')[] | null;
-        status?: ('trialing' | 'active' | 'past_due' | 'paused' | 'canceled')[] | null;
+        status?:
+          ('trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended')[] | null;
         currency?: string | null;
         segment?: string | null;
         renewal_within_days?: number | null;
@@ -7097,6 +7682,304 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['AccountDetail'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  account_year_api_v2_accounts__account_id__year_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        account_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountYear'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  customer_lifetime_api_v2_cohorts_lifetime_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerLifetime'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  cohort_retention_api_v2_cohorts_retention_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RetentionByQuarter'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  revenue_movement_api_v2_cohorts_revenue_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RevenueMovement'];
         };
       };
       /** @description Bad Request */

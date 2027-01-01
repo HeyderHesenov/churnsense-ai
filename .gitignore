@@ -67,3 +67,6 @@ frontend/openapi.json
 
 # --- Local browser-automation output (screenshots, snapshots) ---
 .playwright-mcp/
+
+# The generated history as the site reads it (`make saas-site`): made at the build, never committed.
+/site_data/

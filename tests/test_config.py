@@ -417,5 +417,7 @@ def test_a_v2_value_that_is_not_text_does_not_load(value: object):
 
 @pytest.mark.parametrize("key", ["v2_pages", "V2", "v2_api", "public_v2"])
 def test_another_v2_key_does_not_load(tmp_path: Path, key: str):
-    with pytest.raises(ConfigError, match="deployment may only set mode, customer_records and v2"):
+    with pytest.raises(
+        ConfigError, match="deployment may only set mode, customer_records, v2, v2_accounts, not"
+    ):
         load_config(_config_with(tmp_path, PUBLIC_SYNTHETIC + f"  {key}: public_synthetic\n"))

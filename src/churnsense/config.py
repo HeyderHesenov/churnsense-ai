@@ -245,8 +245,10 @@ CUSTOMER_RECORDS: tuple[str, ...] = ("dataset", "synthetic")
 #: Whether the deployment serves the V2 workspace to the public: ``off``, or
 #: ``public_synthetic`` - only in a public demo of generated customers.
 V2_MODES: tuple[str, ...] = ("off", "public_synthetic")
+#: The accounts the V2 workspace shows (``churnsense.workspace.accounts``).
+V2_ACCOUNTS: tuple[str, ...] = ("generated", "saas_history")
 #: The keys a ``deployment`` section may set.
-DEPLOYMENT_KEYS: tuple[str, ...] = ("mode", "customer_records", "v2")
+DEPLOYMENT_KEYS: tuple[str, ...] = ("mode", "customer_records", "v2", "v2_accounts")
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,11 +265,16 @@ class Deployment:
     workspace is never a local deployment's, and never one of the dataset's rows.
     The local V2 preview has switches of its own (``churnsense.workspace.api``),
     which this setting neither reads nor turns on.
+
+    ``v2_accounts`` is which synthetic accounts V2 shows, there or in the local preview: the
+    500 ``generated`` ones unless stated, or the ``saas_history``. A public deployment that
+    does not serve V2 may not name the second, because nothing would show it.
     """
 
     mode: str = "local"
     customer_records: str = "dataset"
     v2: str = "off"
+    v2_accounts: str = "generated"
 
     def __post_init__(self) -> None:
         # Compared as text only: YAML reads a bare ``yes`` as a boolean.
@@ -296,6 +303,13 @@ class Deployment:
                 "customer records: set deployment.mode to public_demo and "
                 "deployment.customer_records to synthetic, or deployment.v2 to off"
             )
+        if not isinstance(self.v2_accounts, str) or self.v2_accounts not in V2_ACCOUNTS:
+            raise ConfigError(f"deployment.v2_accounts must be one of {list(V2_ACCOUNTS)}")
+        if self.v2_accounts != "generated" and self.public and self.v2 == "off":
+            raise ConfigError(
+                "deployment.v2_accounts names accounts only V2 shows: set deployment.v2 to "
+                "public_synthetic, or leave it out"
+            )
 
     @property
     def synthetic(self) -> bool:
@@ -312,9 +326,9 @@ def _deployment(given: object) -> Deployment:
     if given is None:
         return Deployment()
     if not isinstance(given, dict):
-        raise ConfigError("deployment must map mode, customer_records and v2 to their values")
+        raise ConfigError(f"deployment must map {', '.join(DEPLOYMENT_KEYS)} to their values")
     if unknown := sorted(set(given) - set(DEPLOYMENT_KEYS)):
-        raise ConfigError(f"deployment may only set mode, customer_records and v2, not {unknown}")
+        raise ConfigError(f"deployment may only set {', '.join(DEPLOYMENT_KEYS)}, not {unknown}")
     return Deployment(**given)
 
 

@@ -11,7 +11,7 @@
 # (docs/DEPLOYMENT.md, section 3: node 2026-11-10, python 2026-11-15).
 # scripts/verify_deploy_bundle.py refuses an image reference without a digest.
 #
-# No dataset is in the image, and none is mounted beside it (docs/DEPLOYMENT.md,
+# The telecom dataset is not in the image, nor mounted beside it (docs/DEPLOYMENT.md,
 # section 6): the public demo lists generated customers, and shows the dataset's
 # training and validation partitions only as published aggregates.
 
@@ -30,11 +30,14 @@ COPY tests/fixtures/demo_customers.csv /build/tests/fixtures/demo_customers.csv
 # so /build/build/public-v2, and refuses any other folder. The service serves it only
 # where the gate is open (src/churnsense/api/spa.py). The local V2 Preview is never
 # built here.
+# No V2.5 release is open here: opening one is a change of this file. The bundle check below
+# refuses a public build of release 2 beside other accounts than its own
+# (deployment.v2_accounts in configs/deploy.yaml), and those accounts without release 2.
 RUN npm run build
 RUN npm run build:public-v2
 
-# --- 2. the runtime: locked runtime dependencies, the source, the approved assets ----------
-FROM python:3.12.16-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
+# --- 2. the Python both stages below run on: the locked runtime dependencies ---------------
+FROM python:3.12.16-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS locked
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -73,6 +76,22 @@ RUN apt-get update \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.12 \
     && rm -f /usr/local/lib/python3.12/ensurepip/_bundled/pip-*.whl
 
+# --- 3. the accounts V2 shows, when the configuration asks for the generated history --------
+# Everything the site shows of it is worked out here, once, into one read-only file; the
+# build stops unless the tables hash to what this source expects of them. No table, and
+# nothing the generator hides from its readers, leaves this stage: only that file does.
+# With any other configuration the folder stays empty, and nothing is copied.
+FROM locked AS accounts
+# The folder copied below, there whether the file is or not.
+WORKDIR /out
+WORKDIR /app
+COPY src/ src/
+COPY configs/config.yaml configs/deploy.yaml configs/
+RUN python -m churnsense.saas_site.build --if-shown /out/site_data/accounts.sqlite3
+
+# --- 4. the runtime: the source and the approved assets ------------------------------------
+FROM locked AS runtime
+
 # The source runs from the repository layout: config.PROJECT_ROOT is two levels
 # above src/churnsense, so the package is not installed as a wheel.
 COPY src/ src/
@@ -86,6 +105,7 @@ COPY artifacts/public_evidence.json artifacts/demo_explanations.json artifacts/
 COPY --from=frontend /build/frontend/dist frontend/dist
 COPY --from=frontend /build/build/public-v2 frontend/public-v2
 COPY scripts/verify_deploy_bundle.py scripts/
+COPY --from=accounts /out/ ./
 
 # Hashes and layout of what was copied: no model is loaded, nothing is scored.
 # It refuses the example domain; only a local test build may waive that, with

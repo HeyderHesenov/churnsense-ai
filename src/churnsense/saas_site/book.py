@@ -1,0 +1,259 @@
+"""The site's file as the pages read it: rows and ready answers, and nothing worked out."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import zlib
+from collections.abc import Iterator
+from datetime import date
+from pathlib import Path
+from typing import Any, Final, Literal
+
+from fastapi import Response
+
+from churnsense.saas_site import identity
+from churnsense.workspace import risk, workbench
+from churnsense.workspace import workbench_schemas as out
+from churnsense.workspace.accounts import OWN_OUTCOMES, SAAS_HISTORY, Account, Name
+from churnsense.workspace.outcome_schemas import AccountOutcome
+from churnsense.workspace.snapshot import Snapshot
+
+Answer = Literal["summary", "retention", "lifetime", "revenue"]
+_PREFIX: Final = "SYN-"
+
+
+def _number(account_id: str) -> int | None:
+    """The number in an ID of the set, or None: only the one spelling the set uses is its ID."""
+    digits = account_id.removeprefix(_PREFIX)
+    if account_id == digits or not digits.isascii() or not digits.isdigit() or len(digits) > 9:
+        return None
+    return int(digits) if f"{int(digits):05}" == digits else None
+
+
+def _snapshot(record: out.SnapshotRecord) -> Snapshot:
+    return Snapshot(**record.model_dump(exclude={"weekly"}))
+
+
+def _assessment(account_id: str, status: str, a: out.Assessment) -> risk.Assessment:
+    return risk.Assessment(
+        account_id=account_id,
+        as_of_date=a.as_of_date,
+        status=status,
+        assessed=a.eligibility == "assessed",
+        level=a.level,
+        not_assessed_reason=a.not_assessed_reason,
+        indicators=tuple(
+            risk.Indicator(
+                code=i.code,
+                severity=i.severity,
+                title=i.title,
+                explanation=i.explanation,
+                observed=i.observed,
+                unit=i.unit,
+                rule=i.rule,
+                observed_on=i.observed_on,
+                compared_with=i.compared_with,
+                evidence=tuple(risk.Evidence(e.field, e.as_of_date, e.value) for e in i.evidence),
+            )
+            for i in a.indicators
+        ),
+        skipped=tuple(risk.SkippedRule(r.rule, r.reason) for r in a.rules_not_applied),
+        trend_baseline=a.trend_compared_with,
+        method_version=a.method_version,
+    )
+
+
+class SiteBook:
+    """Read-only, and safe from any thread: each keeps a connection of its own."""
+
+    name: Name = SAAS_HISTORY
+    unknown = "This account is not in the demo data."
+
+    def __init__(self, path: Path = identity.SITE_FILE) -> None:
+        self.contents_sha256 = identity.check(path)
+        self._path = path
+        self._local = threading.local()
+        said = dict(self._rows("SELECT name, value FROM meta"))
+        self._dataset = identity.dataset_info(
+            int(said["accounts"]), int(said["seed"]), int(said["scale"])
+        )
+        self.as_of: date = self._dataset.as_of_date
+        self.mark = f"{self._dataset.generator_version}/{said['seed']}/{said['scale']}"
+        # Kept, because every page of Measure counts them all: about 10,000 small records.
+        self._outcomes = tuple(
+            AccountOutcome.model_validate_json(record)
+            for (record,) in self._rows("SELECT record FROM outcomes ORDER BY account_id")
+        )
+        self._paying = tuple(
+            f"{_PREFIX}{number:05}"
+            for (number,) in self._rows("SELECT number FROM accounts WHERE mrr > 0 ORDER BY number")
+        )
+
+    def _rows(self, sql: str, values: tuple[Any, ...] = ()) -> list[Any]:
+        con: sqlite3.Connection | None = getattr(self._local, "con", None)
+        if con is None:
+            con = self._local.con = identity.connect(self._path)
+        return con.execute(sql, values).fetchall()
+
+    def dataset(self) -> out.DatasetInfo:
+        return self._dataset
+
+    # --- one account ---------------------------------------------------------------------------
+
+    def _body(self, table: Literal["details", "years"], account_id: str) -> bytes | None:
+        number = _number(account_id)
+        if number is None:
+            return None
+        rows = self._rows(f"SELECT body FROM {table} WHERE number = ?", (number,))
+        return zlib.decompress(rows[0][0]) if rows else None
+
+    def _whole(self, body: bytes, **rest: object) -> Response:
+        """A stored answer with the parts every account's shares: the data set and the notes."""
+        shared = {"dataset": self._dataset.model_dump(mode="json"), **rest}
+        head = json.dumps(shared, ensure_ascii=False, separators=(",", ":")).encode()
+        return Response(head[:-1] + b"," + body[1:], media_type="application/json")
+
+    def detail(self, account_id: str) -> Response | None:
+        body = self._body("details", account_id)
+        return None if body is None else self._whole(body, notes=identity.DETAIL_NOTES)
+
+    def year(self, account_id: str) -> Response | None:
+        body = self._body("years", account_id)
+        if body is None:
+            return None
+        return self._whole(
+            body,
+            definitions=identity.YEAR_DEFINITIONS,
+            notes=[workbench.NOTE_SYNTHETIC, identity.NOTE_HISTORY],
+        )
+
+    @staticmethod
+    def _account(body: bytes) -> Account:
+        held = json.loads(zlib.decompress(body))
+        history = [out.HistoryEntry.model_validate(h) for h in held["history"]]
+        account_id = held["account_id"]
+        return Account(
+            account_id,
+            tuple(_snapshot(h.snapshot) for h in history),
+            lambda: tuple(
+                _assessment(account_id, h.snapshot.status, h.assessment) for h in history
+            ),
+        )
+
+    def find(self, account_id: str) -> Account | None:
+        number = _number(account_id)
+        rows = (
+            []
+            if number is None
+            else self._rows("SELECT body FROM details WHERE number = ?", (number,))
+        )
+        return self._account(rows[0][0]) if rows else None
+
+    def all(self) -> Iterator[Account]:
+        """Every account, one after another: for tests and measurements, never for a request."""
+        for (body,) in self._rows("SELECT body FROM details ORDER BY number"):
+            yield self._account(body)
+
+    # --- for the workflow ----------------------------------------------------------------------
+
+    def paying(self) -> tuple[str, ...]:
+        return self._paying
+
+    def outcomes(self) -> tuple[AccountOutcome, ...]:
+        return self._outcomes
+
+    def scenario_book(self) -> Iterator[Account]:
+        """Enough of the first accounts for every choice the scenario makes (``build``)."""
+        for (body,) in self._rows(
+            "SELECT body FROM details WHERE number IN (SELECT number FROM scenario_accounts) "
+            "ORDER BY number"
+        ):
+            yield self._account(body)
+
+    def prepare(self, connection: sqlite3.Connection) -> None:
+        uri = f"{self._path.resolve().as_uri()}?mode=ro&immutable=1"
+        connection.execute("ATTACH DATABASE ? AS site", (uri,))
+        connection.execute(
+            f"CREATE TEMP VIEW known_outcomes AS {OWN_OUTCOMES} UNION ALL "
+            "SELECT outcome_id, account_id, window_start, window_end, source_system, "
+            "recorded_at, record, 0 FROM site.outcomes AS d WHERE NOT EXISTS "
+            "(SELECT 1 FROM main.outcomes AS o WHERE o.outcome_id = d.outcome_id)"
+        )
+
+    # --- ready answers -------------------------------------------------------------------------
+
+    def answer(self, name: Answer) -> Response:
+        body = self._rows("SELECT body FROM answers WHERE name = ?", (name,))[0][0]
+        return Response(body, media_type="application/json")
+
+    def summary(self) -> Response:
+        return self.answer("summary")
+
+    # --- the list ------------------------------------------------------------------------------
+
+    @staticmethod
+    def _where(f: workbench.Filters) -> tuple[str, list[Any]]:
+        parts: list[str] = []
+        values: list[Any] = []
+        for column, wanted in (("level", f.level), ("status", f.status)):
+            if wanted:
+                parts.append(f"{column} IN ({', '.join('?' * len(wanted))})")
+                values += wanted
+        if f.currency is not None:
+            parts.append("currency = ?")
+            values.append(f.currency)
+        if f.segment is not None:
+            parts.append("segment = ?")
+            values.append(f.segment.casefold())
+        if f.renewal_within_days is not None:
+            parts.append("days_to_renewal <= ?")
+            values.append(f.renewal_within_days)
+        if f.q is not None:
+            parts.append("instr(search, ?) > 0")
+            values.append(f.q.casefold())
+        return (f" WHERE {' AND '.join(parts)}" if parts else ""), values
+
+    def page(
+        self, filters: workbench.Filters, sort: out.SortKey, page: int, page_size: int
+    ) -> out.AccountPage:
+        workbench.check_page(filters, sort, page_size)
+        where, values = self._where(filters)
+        held = {
+            (rank, group): n
+            for rank, group, n in self._rows(
+                f"SELECT level_rank, call_group, COUNT(*) FROM accounts{where} GROUP BY 1, 2",
+                tuple(values),
+            )
+        }
+        total = sum(held.values())
+        pages = max(1, -(-total // page_size))
+        page = min(max(1, page), pages)
+        found = self._rows(
+            f"SELECT number, call_group FROM accounts{where} "
+            f"ORDER BY {identity.ORDERS[sort]}, number LIMIT ? OFFSET ?",
+            (*values, page_size, (page - 1) * page_size),
+        )
+        marks = ", ".join("?" * len(found))
+        bodies = dict(
+            self._rows(
+                f"SELECT number, body FROM rows WHERE number IN ({marks})",
+                tuple(n for n, _ in found),
+            )
+        )
+        rows = [out.AccountRow.model_validate_json(bodies[n]) for n, _ in found]
+        answer = workbench.page_answer(
+            self._dataset, filters, sort, page, page_size, total, rows, list(identity.LIST_NOTES)
+        )
+        if sort != "call_order":
+            return answer
+        rank = workbench.LEVEL_RANK
+        return workbench.with_groups(
+            answer,
+            [group or None for _, group in found],
+            {
+                (level, group): held.get((rank[level], group or 0), 0)
+                for level, group in workbench.CALL_HEADINGS
+            },
+        )

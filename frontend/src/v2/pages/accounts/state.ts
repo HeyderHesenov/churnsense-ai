@@ -5,7 +5,11 @@
  */
 import { param, type Values } from '../../../app/params';
 import type { AccountQuery, PortfolioSummary } from '../../api';
-import { STATUSES } from '../../fields';
+import { V25_HISTORY } from '../../../app/words';
+import { STATUSES as CONTRACT } from '../../fields';
+
+/** The contract's statuses; the generated history (release 2) has one more. */
+export const STATUSES = [...CONTRACT, ...(V25_HISTORY ? (['trial_ended'] as const) : [])];
 
 export const LEVELS = ['attention', 'watch', 'no_signals', 'not_assessed'] as const;
 export type LevelKey = (typeof LEVELS)[number];

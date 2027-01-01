@@ -25,7 +25,7 @@ V2_API_PORT ?= 8010
 V2_WEB_PORT ?= 5180
 
 .DEFAULT_GOAL := help
-.PHONY: help setup worktree needs-venv setup-runtime check-python lock sbom data eda train explain demo-data saas-history saas-history-measure saas-forecast-report saas-forecast-check dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
+.PHONY: help setup worktree needs-venv setup-runtime check-python lock sbom data eda train explain demo-data saas-history saas-history-measure saas-site saas-forecast-report saas-forecast-check dev cv-evaluate evaluate all test lint format audit app api frontend-install frontend frontend-test v2-preview v2-preview-api v2-preview-reset v2-preview-backup v2-preview-restore v2-preview-build v2-preview-serve e2e clean
 
 help:  ## Show the available targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -121,11 +121,17 @@ demo-data:  ## Publish the dataset's aggregates and the demo attributions for th
 	$(PY) -m churnsense.demo.build
 
 # The generated SaaS history of V2.5 (docs/V2_SAAS_HISTORY.md): about 16,000 accounts in one
-# read-only file. Nothing reads it yet. Both take a minute or two and about 1 GB of memory.
+# read-only file, for whoever wants the tables: the site reads its own file, made below. Each
+# takes a minute or two and about 1 GB of memory.
 SAAS_HISTORY = build/saas_history/history.sqlite3
 
 saas-history:  ## Generate the synthetic SaaS history into one file, refused unless its hashes match
 	$(PY) -m churnsense.saas_history.store build $(SAAS_HISTORY)
+
+# What the site shows of that history, in one read-only file (deployment.v2_accounts:
+# saas_history). The image makes its own; this one is for this machine.
+saas-site:  ## Build the file the site reads the generated history from
+	$(PY) -m churnsense.saas_site.build site_data/accounts.sqlite3
 
 saas-history-measure:  ## Build that file and measure its size, build time, memory and reads
 	$(PY) scripts/measure_saas_history.py $(SAAS_HISTORY)

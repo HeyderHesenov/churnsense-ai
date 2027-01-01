@@ -24,6 +24,9 @@ For each phase it prints one JSON line:
 * ``requests`` - every request by its id ("one-client-max-batch-07"), with its
   own outcome: status, error code and Retry-After, or stage, exception class,
   errno and reason.
+  The phase ``readers`` names only those that were not answered with 200.
+* ``answer_times`` (``readers`` only) - of each kind of answer the median, the 95th
+  percentile and the longest, in milliseconds, with eight readers at once.
 * the cgroup's memory.current, .peak and .max and the oom / oom_kill counters.
 
 ``memory_peak`` is the kernel's high-water mark since the container's cgroup
@@ -52,6 +55,11 @@ from urllib.parse import urlsplit
 CGROUP = Path("/sys/fs/cgroup")
 BOUNDARY = "churnsense-measure-boundary"
 TIMEOUT_SECONDS = 120
+#: The phase ``readers``: so many people at once, for so long, and so often. One visitor may ask
+#: for two such answers a second (``api.rate_limits``, "query"), and a round asks for five.
+READERS = 8
+READING_SECONDS = 40.0
+ROUND_SECONDS = 2.5
 
 
 def synthetic_rows(n: int, seed: int = 0) -> list[dict[str, object]]:
@@ -124,7 +132,13 @@ def _error_code(payload: bytes) -> str | None:
 
 
 def _exchange(
-    base: str, method: str, path: str, body: bytes | None, content_type: str | None, timeout: float
+    base: str,
+    method: str,
+    path: str,
+    body: bytes | None,
+    content_type: str | None,
+    timeout: float,
+    source: str | None = None,
 ) -> dict[str, object]:
     """One request on its own connection: the HTTP answer, or how the transport failed.
 
@@ -135,7 +149,12 @@ def _exchange(
     ended. Only a request with no answer at all is a transport outcome.
     """
     target = urlsplit(base)
-    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=timeout)
+    connection = http.client.HTTPConnection(
+        target.hostname,
+        target.port,
+        timeout=timeout,
+        source_address=(source, 0) if source else None,
+    )
     headers = {"Connection": "close"}
     if content_type:
         headers["Content-Type"] = content_type
@@ -186,10 +205,11 @@ def _request(
     body: bytes | None = None,
     content_type: str | None = None,
     timeout: float = TIMEOUT_SECONDS,
+    source: str | None = None,
 ) -> dict[str, object]:
     """``_exchange``, named: every result carries the id of the request it belongs to."""
     started = time.monotonic()
-    outcome = _exchange(base, method, path, body, content_type, timeout)
+    outcome = _exchange(base, method, path, body, content_type, timeout, source)
     return {"id": request_id, **outcome, "seconds": round(time.monotonic() - started, 2)}
 
 
@@ -293,10 +313,89 @@ def phase_one_client_max(base: str, upload_limit: int) -> list[dict[str, object]
     return _concurrently(one_client_max_calls(base, upload_limit))
 
 
+def reader_paths(base: str) -> dict[str, list[str]]:
+    """What a reader of the generated SaaS history asks for, by kind."""
+    target = urlsplit(base)
+    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=10)
+    try:
+        connection.request("GET", "/api/v2/accounts?page_size=25&sort=call_order")
+        answer = connection.getresponse()
+        page = json.loads(answer.read())
+    finally:
+        connection.close()
+    if answer.status != 200:
+        raise SystemExit(f"the accounts cannot be read: {answer.status} {page.get('error')}")
+    pages = [f"/api/v2/accounts?page_size=25&sort=call_order&page={n}" for n in range(1, 26)]
+    ids = [row["account_id"] for row in page["rows"]]
+    return {
+        "accounts page": pages,
+        "account": [f"/api/v2/accounts/{account}" for account in ids],
+        "account's 52 weeks": [f"/api/v2/accounts/{account}/year" for account in ids],
+        "summary": ["/api/v2/portfolio/summary"],
+        "cohorts": [f"/api/v2/cohorts/{part}" for part in ("retention", "lifetime", "revenue")],
+    }
+
+
+def own_address(number: int) -> str | None:
+    """A loopback address for each reader, so that the service counts them as visitors apart.
+    Only Linux, where the container runs, answers on every address of 127.0.0.0/8."""
+    return f"127.0.0.{number + 1}" if sys.platform == "linux" else None
+
+
+def phase_readers(
+    base: str, readers: int = READERS, seconds: float = READING_SECONDS
+) -> list[dict[str, object]]:
+    """``readers`` people at once, each as fast as the service lets one visitor ask.
+
+    All begin a round at the same moment: one answer of each kind, one after another. A person
+    reads between two pages and this does not, so it is more than as many visitors would ask
+    for. The readers run on the container's own processor, beside the service.
+    """
+    paths = reader_paths(base)
+    began = time.monotonic()
+
+    def reader(number: int) -> list[dict[str, object]]:
+        results = []
+        turn = number  # each starts elsewhere, so that they are not all on the same page
+        while True:  # one round at least, however slow the first one is
+            for kind, asked in paths.items():
+                started = time.monotonic()
+                path = asked[turn % len(asked)]
+                name = f"reader-{number}-{turn:04d} {kind}"
+                result = _request(name, base, "GET", path, source=own_address(number))
+                results.append({**result, "kind": kind, "ms": (time.monotonic() - started) * 1000})
+            turn += 1
+            following = began + ROUND_SECONDS * (turn - number)
+            if max(following, time.monotonic()) >= began + seconds:
+                return results
+            time.sleep(max(0.0, following - time.monotonic()))
+
+    with ThreadPoolExecutor(max_workers=readers) as pool:
+        return [result for own in pool.map(reader, range(1, readers + 1)) for result in own]
+
+
+def answer_times(results: list[dict[str, object]]) -> dict[str, dict[str, float]]:
+    """Of each kind: how many were asked for, and within how long half, 95% and all were there."""
+    times: dict[str, list[float]] = {}
+    for result in results:
+        times.setdefault(str(result["kind"]), []).append(float(str(result["ms"])))
+    return {
+        kind: {
+            "answers": len(all_of),
+            "p50_ms": round(sorted(all_of)[(len(all_of) - 1) // 2], 1),
+            "p95_ms": round(sorted(all_of)[-(-len(all_of) * 95 // 100) - 1], 1),
+            "max_ms": round(max(all_of), 1),
+        }
+        for kind, all_of in times.items()
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
-    parser.add_argument("--phases", default="all", help="idle,typical,one-client-max or all")
+    parser.add_argument(
+        "--phases", default="all", help="idle,typical,one-client-max, all (those three), or readers"
+    )
     args = parser.parse_args(argv)
     from churnsense.config import load_config
 
@@ -305,8 +404,11 @@ def main(argv: list[str] | None = None) -> int:
         "idle": lambda: phase_idle(args.base_url),
         "typical": lambda: phase_typical(args.base_url),
         "one-client-max": lambda: phase_one_client_max(args.base_url, upload_limit),
+        "readers": lambda: phase_readers(args.base_url),
     }
-    chosen = list(phases) if args.phases == "all" else args.phases.split(",")
+    # The readers need the accounts of the generated history, which not every image shows.
+    usual = [name for name in phases if name != "readers"]
+    chosen = usual if args.phases == "all" else args.phases.split(",")
     for name in chosen:
         peak_before = cgroup_memory()["memory_peak"]
         started = time.monotonic()
@@ -320,6 +422,10 @@ def main(argv: list[str] | None = None) -> int:
             **cgroup_memory(),
             "requests": results,
         }
+        if name == "readers":
+            record["answer_times"] = answer_times(results)
+            # Thousands of them: only those that were not answered as they should be.
+            record["requests"] = [r for r in results if r.get("status") != 200]
         print(json.dumps(record), flush=True)
     return 0
 

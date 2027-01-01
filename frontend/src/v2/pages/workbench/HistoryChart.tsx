@@ -14,27 +14,23 @@ import { Segmented } from '../../../components/ui/Toggle';
 import { cx } from '../../../lib/style';
 import type { AccountDetail, HistoryEntry } from '../../api';
 import { LEVEL_LABEL, STATUS_LABEL } from '../../copy';
-import { amount, count, shortDate } from '../../format';
+import { amount, shortDate } from '../../format';
 import { LevelBadge } from '../../parts';
+import { USE_METRICS, used, metricName, type Used, type UseMetric } from '../../usage';
 import styles from '../../V2.module.css';
 import { t } from './messages';
 import { signalTitle } from './signals';
 import w from './Workbench.module.css';
 
-export const HISTORY_METRICS = ['sessions_30d', 'key_actions_30d', 'active_users'] as const;
-export type HistoryMetric = (typeof HISTORY_METRICS)[number];
+export const HISTORY_METRICS = USE_METRICS;
+export type HistoryMetric = UseMetric;
 
-/** The switch's short name, and the full name the chart and its table use. */
-const METRIC: Readonly<Record<HistoryMetric, { short: string; long: string }>> = {
-  sessions_30d: { short: 'Sessions', long: 'Sessions, 30 days' },
-  key_actions_30d: { short: 'Key actions', long: 'Key actions, 30 days' },
-  active_users: { short: 'Active users', long: 'Active users' },
+/** The switch's short names; the chart and its table use the full ones (``metricName``). */
+const SHORT: Readonly<Record<HistoryMetric, string>> = {
+  sessions_30d: 'Sessions',
+  key_actions_30d: 'Key actions',
+  active_users: 'Active users',
 };
-
-function valueOf(entry: HistoryEntry, metric: HistoryMetric): number | null {
-  const value = entry.snapshot[metric];
-  return typeof value === 'number' ? value : null;
-}
 
 function titles(entry: HistoryEntry): string {
   return entry.assessment.indicators.map((i) => signalTitle(i)).join(', ');
@@ -50,10 +46,11 @@ export function HistoryChart({
   onMetric: (metric: HistoryMetric) => void;
 }) {
   const { history } = data;
-  const name = t(METRIC[metric].long);
-  const values = history.map((entry) => valueOf(entry, metric));
-  const top = Math.max(1, ...values.map((v) => v ?? 0));
-  const shown = (v: number | null) => (v === null ? t('not recorded') : count(v));
+  const full = (m: HistoryMetric) => t(metricName(m, history.at(-1)?.snapshot));
+  const name = full(metric);
+  const values = history.map((entry) => used(entry.snapshot, metric));
+  const top = Math.max(1, ...values.map((v) => v?.size ?? 0));
+  const shown = (v: Used | null) => v?.text ?? t('not recorded');
   return (
     <Card titleId="history-title">
       <CardHeader
@@ -69,7 +66,7 @@ export function HistoryChart({
             small
             value={metric}
             onChange={onMetric}
-            options={HISTORY_METRICS.map((m) => ({ value: m, label: t(METRIC[m].short) }))}
+            options={HISTORY_METRICS.map((m) => ({ value: m, label: t(SHORT[m]) }))}
           />
         }
       />
@@ -97,11 +94,11 @@ export function HistoryChart({
           <div className={w.history}>
             {history.map((entry, i) => {
               const value = values[i] ?? null;
-              const height = value === null ? 0 : (value / top) * 100;
+              const height = value === null ? 0 : (value.size / top) * 100;
               const level = entry.assessment.level ?? 'not_assessed';
               return (
                 <div key={entry.snapshot.as_of_date} className={w.historyColumn}>
-                  <span className={w.historyValue}>{value === null ? '—' : count(value)}</span>
+                  <span className={w.historyValue}>{value?.text ?? '—'}</span>
                   <svg className={w.historyBar} viewBox="0 0 10 100" preserveAspectRatio="none">
                     <rect
                       x="0"
@@ -152,13 +149,13 @@ export function HistoryChart({
                 MRR
               </th>
               <th scope="col" role="columnheader" className={styles.num}>
-                {t('Active users')}
+                {full('active_users')}
               </th>
               <th scope="col" role="columnheader" className={styles.num}>
-                {t('Sessions, 30 days')}
+                {full('sessions_30d')}
               </th>
               <th scope="col" role="columnheader" className={styles.num}>
-                {t('Key actions, 30 days')}
+                {full('key_actions_30d')}
               </th>
               <th scope="col" role="columnheader">
                 {t('Level')}
@@ -179,14 +176,14 @@ export function HistoryChart({
                   <td role="cell" className={styles.num} data-label="MRR">
                     {amount(snapshot.mrr, snapshot.currency)}
                   </td>
-                  <td role="cell" className={styles.num} data-label={t('Active users')}>
-                    {maybe(snapshot.active_users)}
+                  <td role="cell" className={styles.num} data-label={full('active_users')}>
+                    {used(snapshot, 'active_users')?.text ?? '—'}
                   </td>
-                  <td role="cell" className={styles.num} data-label={t('Sessions, 30 days')}>
-                    {maybe(snapshot.sessions_30d)}
+                  <td role="cell" className={styles.num} data-label={full('sessions_30d')}>
+                    {used(snapshot, 'sessions_30d')?.text ?? '—'}
                   </td>
-                  <td role="cell" className={styles.num} data-label={t('Key actions, 30 days')}>
-                    {maybe(snapshot.key_actions_30d)}
+                  <td role="cell" className={styles.num} data-label={full('key_actions_30d')}>
+                    {used(snapshot, 'key_actions_30d')?.text ?? '—'}
                   </td>
                   <td role="cell" data-label={t('Level')}>
                     <LevelBadge level={assessment.level} />
@@ -202,8 +199,4 @@ export function HistoryChart({
       </div>
     </Card>
   );
-}
-
-function maybe(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : count(value);
 }

@@ -11,3 +11,10 @@ import { releaseOpen } from './releases';
 
 export const V25_WORDS: boolean =
   (import.meta.env.V25_WORDS as boolean | undefined) ?? releaseOpen(1);
+
+/**
+ * Whether this build speaks of the generated history of V2.5, release 2: weekly averages,
+ * trials that ended, accounts that pay monthly. Written into a build the same way.
+ */
+export const V25_HISTORY: boolean =
+  (import.meta.env.V25_HISTORY as boolean | undefined) ?? releaseOpen(2);

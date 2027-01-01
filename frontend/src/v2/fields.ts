@@ -10,7 +10,7 @@
  * Which column feeds which field, and whether a mapping is valid, is the
  * server's to decide: nothing here checks a mapping.
  */
-import type { AccountSnapshot, AccountStatus } from './api';
+import type { AccountSnapshot } from './api';
 
 export type CanonicalField = Exclude<keyof AccountSnapshot, 'row'>;
 
@@ -66,6 +66,9 @@ export function isRequired(field: string): boolean {
   return (REQUIRED as readonly string[]).includes(field);
 }
 
+/** A status of the contract. The Workbench has one more, which no file can hold (``copy``). */
+type ContractStatus = AccountSnapshot['status'];
+
 /** The statuses a status mapping may translate to, in the contract's order. */
 export const STATUSES = [
   'trialing',
@@ -73,8 +76,8 @@ export const STATUSES = [
   'past_due',
   'paused',
   'canceled',
-] as const satisfies readonly AccountStatus[];
-const STATUSES_MATCH_SCHEMA: Exact<(typeof STATUSES)[number], AccountStatus> = true;
+] as const satisfies readonly ContractStatus[];
+const STATUSES_MATCH_SCHEMA: Exact<(typeof STATUSES)[number], ContractStatus> = true;
 
 /** For the tests: the three compile-time checks, so none is an unused binding. */
 export const SCHEMA_CHECKS = [LABELS_MATCH_SCHEMA, REQUIRED_MATCH_SCHEMA, STATUSES_MATCH_SCHEMA];

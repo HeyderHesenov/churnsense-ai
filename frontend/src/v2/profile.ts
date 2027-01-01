@@ -10,6 +10,7 @@
  * local preview (a local server, a switch, a file on this machine).
  */
 import { releaseOpen } from '../app/releases';
+import { V25_HISTORY } from '../app/words';
 import { V2_PUBLIC } from './flag';
 
 /** A title and the sentence after it. */
@@ -196,7 +197,9 @@ export const PUBLIC_COPY: ProfileCopy = {
   },
   simulatedDate: {
     title: 'A simulated date.',
-    body: 'The demo accounts live on a synthetic timeline, so this session’s workspace keeps its own date. It starts on October 31, 2026, the date of the newest account snapshot, and moves only forward, only when you move it: never with real time or a reload, and never in another visitor’s workspace.',
+    body: V25_HISTORY
+      ? 'The demo accounts live on a synthetic timeline, so this workspace keeps its own date. It starts on the date of the newest account snapshot and moves only forward, only when you move it: never with real time or a reload.'
+      : 'The demo accounts live on a synthetic timeline, so this session’s workspace keeps its own date. It starts on October 31, 2026, the date of the newest account snapshot, and moves only forward, only when you move it: never with real time or a reload, and never in another visitor’s workspace.',
   },
   // With release 1 a new session opens no workspace: its reader sees the shared example.
   expiredRecover: releaseOpen(1)

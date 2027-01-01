@@ -76,8 +76,8 @@ from pydantic import BaseModel, ConfigDict
 from churnsense.api import middleware
 from churnsense.api.schemas import ErrorResponse
 from churnsense.config import Config
+from churnsense.workspace import accounts, public_gate, workbench_api, workflow_api
 from churnsense.workspace import api as data_hub_api
-from churnsense.workspace import public_gate, workbench_api, workflow_api
 from churnsense.workspace.public_sessions import (
     COOKIE,
     PublicError,
@@ -218,16 +218,17 @@ workflow_router.include_router(workflow_api.routes)
 
 #: Paths whose whole-dataset reads spend the ``query`` budget: the summary and the list
 #: exactly, and every account under the list's path (``QUERY_PREFIXES``).
-QUERY_PATHS: Final = frozenset(
-    {PREFIX + workbench_api.SUMMARY_PATH, PREFIX + workbench_api.ACCOUNTS_PATH}
-)
+QUERY_PATHS: Final = frozenset(PREFIX + path for path in workbench_api.QUERY_PATHS)
 QUERY_PREFIXES: Final = frozenset({PREFIX + workbench_api.ACCOUNTS_PATH + "/"})
 
-#: The Workbench's three reads of the synthetic book.
+#: The Workbench's reads of the synthetic accounts.
 workbench_router = APIRouter(
     tags=["v2 public workbench"], dependencies=[Depends(public_gate.require)]
 )
 workbench_router.include_router(workbench_api.routes)
+#: Those that only the generated history has: installed where it is the data shown.
+history_router = APIRouter(tags=workbench_router.tags, dependencies=workbench_router.dependencies)
+history_router.include_router(workbench_api.history_routes)
 
 #: The Data Hub's validation-only check of a CSV.
 data_hub_router = APIRouter(
@@ -274,16 +275,21 @@ def install(
     """
     if not public_gate.enabled(cfg):
         return False
+    accounts.chosen()  # a missing or a foreign file of the history: the server does not start
     app.include_router(session_router)
     app.include_router(workflow_router, prefix=PREFIX)
     app.include_router(workbench_router, prefix=PREFIX)
+    queries = workflow_api.QUERY_PATHS | QUERY_PATHS
+    if accounts.history_shown():
+        app.include_router(history_router, prefix=PREFIX)
+        queries |= {PREFIX + path for path in workbench_api.HISTORY_QUERY_PATHS}
     app.include_router(data_hub_router, prefix=PREFIX)
     # The workflow's whole-table reads and the Workbench's reads spend the per-client
     # ``query`` budget; the Data Hub check takes the upload limit and the ``batch`` budget.
     middleware.add_local_paths(
         app,
         uploads={data_hub_api.PREVIEW_PATH},
-        queries=workflow_api.QUERY_PATHS | QUERY_PATHS,
+        queries=queries,
         query_prefixes=QUERY_PREFIXES,
     )
     # The workflow's own refusals, answered as the local preview answers them.

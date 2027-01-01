@@ -940,6 +940,8 @@ def test_the_m3_modules_serve_store_send_and_time_nothing(name):
 #: The local workflow preview, the only service that reaches M3 (``workflow_api`` serves it
 #: behind its own switch, in a local deployment only; tests/test_workspace_workflow_api.py).
 WORKFLOW_MODULES = ("workflow.py", "workflow_api.py", "workflow_schemas.py")
+#: It writes the file the workflow reads (outcomes, and the accounts the scenario chooses from).
+SITE_BUILDER = ROOT / "src" / "churnsense" / "saas_site" / "build.py"
 
 
 def test_only_the_local_workflow_preview_serves_or_imports_the_action_center():
@@ -950,6 +952,7 @@ def test_only_the_local_workflow_preview_serves_or_imports_the_action_center():
             path.name in M3_MODULES
             or path.name in CONTRACT_ONLY_IMPORTERS
             or (path.parent == WORKSPACE and path.name in WORKFLOW_MODULES)
+            or path == SITE_BUILDER
         ):
             continue
         imported = _imports(path)

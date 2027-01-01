@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import { ApiError } from '../../../api/client';
 import { param, useParams } from '../../../app/params';
+import { V25_HISTORY } from '../../../app/words';
 import { Header } from '../../../components/shell/Header';
 import { Button, ButtonLink } from '../../../components/ui/Button';
 import { CopyId } from '../../../components/ui/CopyId';
@@ -20,6 +21,7 @@ import { amount, count, longDate, shortDate } from '../../format';
 import { nameOf } from '../../names';
 import { DatasetBanner, Notes } from '../../parts';
 import { profileLine } from '../../segments';
+import { isWeekly, used } from '../../usage';
 import { useWorkspace } from '../../workflow/plan/offer';
 import { WorkspaceNotices } from '../../workflow/plan/WorkspaceNotices';
 import { HISTORY_METRICS, HistoryChart, type HistoryMetric } from '../workbench/HistoryChart';
@@ -187,7 +189,9 @@ function Body({
 }
 
 function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail }) {
-  const { active_users: users, seats_purchased: seats } = latest;
+  const { seats_purchased: seats } = latest;
+  const users = used(latest, 'active_users');
+  const monthly = V25_HISTORY && sub.billing_interval === 'monthly';
   const days = sub.days_to_renewal;
   return (
     <section aria-labelledby="contract-title" className={styles.contract}>
@@ -196,7 +200,12 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
         <Fact term={t('Status')}>{t(STATUS_LABEL[sub.status])}</Fact>
         <Fact term="MRR">{amount(sub.mrr, sub.currency)}</Fact>
         <Fact term={t('Renewal')}>
-          {sub.renewal_date ? shortDate(sub.renewal_date) : t('No renewal date')}
+          {sub.renewal_date
+            ? shortDate(sub.renewal_date)
+            : monthly
+              ? t('Pays monthly')
+              : t('No renewal date')}
+          {monthly && !sub.renewal_date && <small>{t('no renewal date')}</small>}
           {days !== null && (
             <small>{days === 0 ? t('today') : t('in {0} {0|day|days}', days)}</small>
           )}
@@ -215,9 +224,14 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
             )}
           </Fact>
         )}
-        {typeof users === 'number' && typeof seats === 'number' && seats > 0 && (
+        {users !== null && typeof seats === 'number' && seats > 0 && (
           <Fact term={t('Seats in use')}>
-            {t('{0} of {1} ({2})', count(users), count(seats), cutPercent(users, seats))}
+            {t(
+              '{0} of {1} ({2})',
+              users.text,
+              count(seats),
+              cutPercent(users.size, isWeekly(latest) ? seats * 100 : seats),
+            )}
           </Fact>
         )}
         <Fact term={t('Last activity')}>
