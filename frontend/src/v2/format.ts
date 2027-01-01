@@ -104,6 +104,20 @@ export function shortDate(iso: string): string {
   return date ? writeDate(date, 'short') : iso;
 }
 
+const englishMonth = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+
+/** The month of a date for an axis, with its year or without: "Nov 2025", "noy", "нояб. 2025". */
+export function monthName(iso: string, year: boolean): string {
+  const date = asDate(iso);
+  if (!date) return iso;
+  const lang = language();
+  const month =
+    lang === 'en'
+      ? englishMonth.format(date)
+      : MONTHS[lang].short[date.getUTCMonth()]?.replace('мая', 'май');
+  return year ? `${String(month)} ${String(date.getUTCFullYear())}` : String(month);
+}
+
 const moneyFormats = new Map<string, Intl.NumberFormat>();
 
 /** The symbols Azerbaijani and Russian write after an amount; any other currency by its code. */

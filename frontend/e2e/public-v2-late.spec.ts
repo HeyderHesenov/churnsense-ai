@@ -53,6 +53,12 @@ const PAGES: Record<string, Part> = {
   'Account, no rule fired': { address: (page) => account(page, 'level=no_signals') },
   'Account, canceled': { address: (page) => account(page, 'status=canceled') },
   ...(HISTORY && {
+    'Account, its table shown': {
+      address: '/v2/account?id=SYN-10180',
+      then: (page) => page.getByRole('button', { name: 'Show the table' }).click(),
+    },
+    'Account, no usage data': { address: '/v2/account?id=SYN-10070' },
+    'Account, on a trial': { address: '/v2/account?id=SYN-10225' },
     Cohorts: { address: '/v2/cohorts' },
     'Cohorts, the lifetime': { address: '/v2/cohorts?tab=lifetime' },
     'Cohorts, the revenue': { address: '/v2/cohorts?tab=revenue' },

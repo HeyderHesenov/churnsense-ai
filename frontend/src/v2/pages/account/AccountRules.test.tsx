@@ -281,6 +281,17 @@ describe('the contract and the changes', () => {
     expect(change(before, now)).toBe(said);
   });
 
+  it('keep it with release 2 open too, where the data has no year of weeks', async () => {
+    const asked = recordRequests();
+    server.use(v2Answer('get', ACCOUNT, accountDetail()), ...workflowApi([], fx()));
+    await open(HERE, '1,2');
+    expect(await screen.findByRole('region', { name: /history/i })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /^The last \d+ weeks$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show the table' })).toBeNull();
+    expect(within(region('Contract and use')).queryByText('Billing')).toBeNull();
+    expect(asked.filter((request) => JSON.stringify(request).includes('/year'))).toEqual([]);
+  });
+
   it('keep the history with its measure in the address', async () => {
     server.use(v2Answer('get', ACCOUNT, accountDetail()), ...workflowApi());
     await open(`${HERE}&metric=active_users`);

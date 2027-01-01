@@ -48,7 +48,9 @@ test('an account address opens and reloads directly', async ({ page, request }) 
   await settled(page);
   await page.reload();
   await settled(page);
-  await expect(page.getByRole('heading', { name: 'Snapshot history' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^(Snapshot history|The last \d+ weeks)$/ }),
+  ).toBeVisible();
 });
 
 test('the synthetic data is labelled with its own date', async ({ page }) => {

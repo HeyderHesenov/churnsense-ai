@@ -32,7 +32,6 @@ export const WEEKLY: Messages = {
     'Пробный период закончился без подписки, поэтому правила аккаунт не оценивают.',
   ],
   'Pays monthly': ['Aylıq ödəyir', 'Платит помесячно'],
-  'no renewal date': ['yenilənmə tarixi yoxdur', 'даты продления нет'],
   'Sessions a week': ['Həftədə sessiyalar', 'Сессии в неделю'],
   'Key actions a week': ['Həftədə əsas əməliyyatlar', 'Ключевые действия в неделю'],
   'Active users a week': ['Həftədə aktiv istifadəçilər', 'Активные пользователи в неделю'],

@@ -505,6 +505,9 @@
   grid-column: 3 / -1;
   font-size: 14px;
 }
+.toggle {
+  align-self: flex-start;
+}
 .spark {
   display: block;
   width: 100%;

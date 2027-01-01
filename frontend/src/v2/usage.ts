@@ -4,7 +4,7 @@
  * two decimals. A page asks here for a count's value and its name and need not know which.
  */
 import { V25_HISTORY } from '../app/words';
-import type { AccountDetail } from './api';
+import type { AccountDetail, AccountRow } from './api';
 import { count, decimalText } from './format';
 import { cents } from './percent';
 
@@ -29,6 +29,21 @@ const WEEKLY_NAMES: Readonly<Record<UseMetric, string>> = {
   key_actions_30d: 'Key actions a week',
   active_users: 'Active users a week',
 };
+
+/**
+ * Whether the account pays month by month now. Who is billed monthly but is on a trial, never
+ * paid or has left pays nothing.
+ */
+export function paysMonthly(account: {
+  status: AccountRow['status'];
+  billing_interval?: AccountRow['billing_interval'] | undefined;
+}): boolean {
+  return (
+    V25_HISTORY &&
+    account.billing_interval === 'monthly' &&
+    (account.status === 'active' || account.status === 'past_due')
+  );
+}
 
 export interface Used {
   /** To draw and to compare: the count, or the weekly average in whole hundredths. */
