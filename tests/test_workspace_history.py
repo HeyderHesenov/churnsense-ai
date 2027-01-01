@@ -28,6 +28,7 @@ from churnsense.workspace import (
 from churnsense.workspace import action_schemas as m3
 from churnsense.workspace import outcome_schemas as m4
 from churnsense.workspace import workflow_schemas as wf
+from churnsense.workspace.data_files import api as files_api
 from churnsense.workspace.workflow import WorkflowError, WorkflowService
 from tests.public_v2 import build_app, client, factory_for, open_gate, running, tmpfs_root
 
@@ -236,7 +237,10 @@ def test_the_history_routes_are_there_only_with_the_history(tmp_path, monkeypatc
     app, _ = _app(shown, tmpfs_root(tmp_path, "another"))
     without = set(app.openapi()["paths"])
     assert without < with_history
-    assert {p.split("/")[3] for p in with_history - without} == {"accounts", "cohorts"}
+    added = with_history - without
+    assert {p.split("/")[3] for p in added} == {"accounts", "cohorts", "imports"}
+    # Of the Data Hub only the example's two reads: the check of a visitor's files is always there.
+    assert {p for p in added if "/imports/" in p} == {files_api.EXAMPLE_PATH, files_api.SAMPLE_PATH}
 
 
 def test_thirty_three_visitors_who_only_read_open_no_workspace(tmp_path, cfg, history):

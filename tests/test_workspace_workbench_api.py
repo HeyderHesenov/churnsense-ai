@@ -28,6 +28,7 @@ from starlette.datastructures import State
 from churnsense.config import PROJECT_ROOT, load_config
 from churnsense.workspace import api as preview_api
 from churnsense.workspace import contract, risk, synthetic, workbench, workbench_api
+from churnsense.workspace.data_files import api as files_api
 from tests.workspace_csv import payload, row
 from tests.workspace_snapshots import AS_OF, snap
 
@@ -35,7 +36,7 @@ PREFIX = preview_api.PREFIX
 SUMMARY = PREFIX + workbench_api.SUMMARY_PATH
 ACCOUNTS = PREFIX + workbench_api.ACCOUNTS_PATH
 DETAIL = ACCOUNTS + "/{account_id}"
-V2_PATHS = {preview_api.PREVIEW_PATH, SUMMARY, ACCOUNTS, DETAIL}
+V2_PATHS = {preview_api.PREVIEW_PATH, files_api.FILES_PATH, SUMMARY, ACCOUNTS, DETAIL}
 LOCAL = "http://localhost"
 LOOPBACK = ("127.0.0.1", 50000)
 ON = {preview_api.FLAG: "1"}
