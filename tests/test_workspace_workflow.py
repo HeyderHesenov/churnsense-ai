@@ -1163,7 +1163,7 @@ def test_the_scenario_shows_a_week_of_work(tmp_path):
         assert row.playbook.playbook_id in {a.playbook.playbook_id for a in offered}
         for day in (row.due_date, row.next_call_on):
             assert day is None or day.weekday() < 5
-            renewal = workflow._account(row.account_id).account.latest.renewal_date
+            renewal = workflow._account(row.account_id).latest.renewal_date
             assert day is None or renewal is None or day < renewal
     assert {said for result, said in week if result == "talked"} == {
         "plans_to_stay",
@@ -1200,7 +1200,8 @@ def test_the_scenarios_outcomes_never_contradict_the_accounts_own_snapshots(tmp_
     by_account = {r.account_id: r for r in rows}
     statuses = set()
     for account in synthetic.iter_accounts():
-        first, last = workflow._snapshot_on(account, start), workflow._snapshot_on(account, end)
+        on = {s.as_of_date: s for s in account.snapshots}
+        first, last = on[start], on[end]
         got = by_account.get(account.account_id)
         if first.mrr <= 0:
             assert got is None

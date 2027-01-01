@@ -2,11 +2,12 @@
  * What an experiment can say on Measure (V2.5, release 1), in the public demo: the scenario's
  * pilot with its real answers. Its ranges, the unknown outcomes recorded one by one without
  * the arm until one rate is left, the first record still readable, and what a new design
- * could show. The figures are those the design was accepted with, on the scenario's date.
+ * could show. What the page must say is counted here from the pilot's own accounts.
  */
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { day, HISTORY, shortDay } from './demoDay';
 import { expect, press, refuse, settled, test } from './fixtures';
 import {
   chooseLanguage,
@@ -41,8 +42,108 @@ const version = async (page: Page) => {
   return `${W}/experiments/${String(id)}/versions/${String(n)}`;
 };
 const analysis = async (page: Page) =>
-  ask<Schemas['ExperimentAnalysis']>(page, `${await version(page)}/analysis?as_of=2026-10-31`);
-const NO_OVERLAP = /The two ranges do not overlap: the 5 accounts without a known outcome cannot/;
+  ask<Schemas['ExperimentAnalysis']>(page, `${await version(page)}/analysis?as_of=${day(0)}`);
+
+/** One arm of the pilot, counted account by account as a person records them. */
+interface Arm {
+  size: number;
+  retained: number;
+  left: number;
+}
+interface Pilot {
+  control: Arm;
+  treatment: Arm;
+  armOf: Map<string, 'control' | 'treatment'>;
+  /** The accounts nobody has recorded an outcome of, not even that it is unknown. */
+  never: string[];
+}
+/** The exact share, cut and not rounded, with its zero: "76.3%". */
+const share = (part: number, of: number) => {
+  const tenths = Math.floor((part * 1000) / of);
+  return `${String(Math.floor(tenths / 10))}.${String(tenths % 10)}%`;
+};
+/** What the page says of an arm: a range while an account of it is unknown, then one rate. */
+const shown = ({ size, retained, left }: Arm) =>
+  left === 0
+    ? share(retained, size)
+    : `${share(retained, size).slice(0, -1)}% to ${share(retained + left, size)}`;
+const meet = ({ control, treatment }: Pilot) => {
+  const [low, high] = [control, treatment].sort(
+    (a, b) => a.retained / a.size - b.retained / b.size,
+  ) as [Arm, Arm];
+  return (low.retained + low.left) * high.size >= high.retained * low.size;
+};
+/** The pilot from its assignments and the outcomes of their accounts, not from its analysis. */
+async function pilot(page: Page): Promise<Pilot> {
+  const found: Pilot = {
+    control: { size: 0, retained: 0, left: 0 },
+    treatment: { size: 0, retained: 0, left: 0 },
+    armOf: new Map(),
+    never: [],
+  };
+  const { rows, total } = await ask<Schemas['AssignmentPage']>(
+    page,
+    `${await version(page)}/assignments?page_size=100`,
+  );
+  expect(rows).toHaveLength(total);
+  const asked = await Promise.all(
+    rows.map(({ account_id: id }) =>
+      ask<Schemas['OutcomePage']>(page, `${W}/outcomes?account_id=${id}`),
+    ),
+  );
+  for (const [n, { account_id: id, arm }] of rows.entries()) {
+    const known = asked[n]?.rows ?? [];
+    found.armOf.set(id, arm);
+    found[arm].size += 1;
+    if (known.length === 0) found.never.push(id);
+    if (known[0]?.status === 'retained') found[arm].retained += 1;
+    else if (known[0]?.status !== 'churned') found[arm].left += 1;
+  }
+  return found;
+}
+/** An outcome a person records: one unknown fewer, and one retained more if the account stayed. */
+function told(of: Pilot, account: string, stayed: boolean): void {
+  const arm = of[of.armOf.get(account) ?? 'control'];
+  arm.left -= 1;
+  if (stayed) arm.retained += 1;
+}
+/** The list holds so many accounts at once, and the next ones as these are answered. */
+const inList = (left: number) => Math.min(left, 6);
+const unknown = (of: Pilot) => of.control.left + of.treatment.left;
+/** What the measures say of the scenario's one outcome window. */
+async function lastWindow(page: Page) {
+  const { rows } = await ask<Schemas['OutcomePage']>(page, `${W}/outcomes?page_size=1`);
+  const { window_start: from = '', window_end: to = '' } = rows[0] ?? {};
+  return ask<Schemas['RetentionMetrics']>(
+    page,
+    `${W}/retention-metrics?window_start=${from}&window_end=${to}&as_of=${day(0)}`,
+  );
+}
+/** The page of the table of records an account is on, ten to a page. */
+async function pageOf(page: Page, account: string | undefined): Promise<number> {
+  for (let n = 1, before = 0; ; n += 1) {
+    const { rows, pages } = await ask<Schemas['OutcomePage']>(
+      page,
+      `${W}/outcomes?page_size=100&page=${String(n)}`,
+    );
+    const at = rows.findIndex((row) => row.account_id === account);
+    if (at >= 0) return Math.floor((before + at) / 10) + 1;
+    expect(n, `${String(account)} is among the records`).toBeLessThan(pages);
+    before += rows.length;
+  }
+}
+/** "DEMO-ACC-000011" and "SYN-10002" as the page names them: "#11", "#10002". */
+const numberOf = (account: string) => `#${String(Number(/\d+$/.exec(account)?.[0]))}`;
+/** How many accounts of the pilot have no known outcome, as its analysis counts them. */
+async function unknownNow(page: Page): Promise<number> {
+  const { control, treatment } = await analysis(page);
+  return [control, treatment].reduce((sum, arm) => sum + arm.unknown + arm.missing, 0);
+}
+/** The accounts of the list, in its order. */
+const waiting = async (page: Page) =>
+  (await list(page).getByRole('listitem').allInnerTexts()).map(
+    (text) => /(DEMO-ACC|SYN)-\d+/.exec(text)?.[0] ?? '',
+  );
 
 async function visit(page: Page, address = '/v2/measure?tab=experiments'): Promise<void> {
   await page.goto(address);
@@ -60,68 +161,83 @@ async function record(page: Page, account: string, mrr: string | null): Promise<
 }
 
 /** The arms' figures, which stand only while the list is closed: closed, read, opened again. */
-async function rates(page: Page, control: string, treatment: string): Promise<void> {
+async function rates(page: Page, { control, treatment }: Pilot): Promise<void> {
   for (const arm of ['Control', 'Treatment']) await expect(rate(page, arm)).toHaveText('hidden');
   await press(page.getByRole('button', { name: 'Close the list' }));
-  await expect(rate(page, 'Control')).toHaveText(control);
-  await expect(rate(page, 'Treatment')).toHaveText(treatment);
+  await expect(rate(page, 'Control')).toHaveText(shown(control));
+  await expect(rate(page, 'Treatment')).toHaveText(shown(treatment));
   await press(opener(page));
 }
 
 test('the pilot narrows, account by account, to one rate for each arm', async ({ page }) => {
+  test.setTimeout(90_000);
   await visit(page);
-  await expect(rate(page, 'Control')).toHaveText('73.6% to 78.9%');
-  await expect(rate(page, 'Treatment')).toHaveText('88.0% to 95.2%');
-  await expect(trials(page).getByText(NO_OVERLAP)).toContainText('Chance still can.');
+  const now = await pilot(page);
+  const before = await lastWindow(page);
+  await expect(rate(page, 'Control')).toHaveText(shown(now.control));
+  await expect(rate(page, 'Treatment')).toHaveText(shown(now.treatment));
+  const ranges = trials(page).getByText(/^The two ranges/);
+  const n = `the ${String(unknown(now))} accounts without a known outcome`;
+  if (meet(now)) await expect(ranges).toContainText(`overlap: ${n} could explain`);
+  else await expect(ranges).toContainText(`do not overlap: ${n} cannot explain`);
+  await expect(ranges.filter({ hasText: 'Chance still can.' })).toHaveCount(meet(now) ? 0 : 1);
   await press(opener(page));
-  await expect(list(page).getByRole('listitem')).toHaveCount(5);
+  await expect(list(page).getByRole('listitem')).toHaveCount(inList(unknown(now)));
+  const all = unknown(now);
+  const [first = '', second = ''] = await waiting(page);
 
-  await record(page, 'DEMO-ACC-000011', '4615.21');
-  await expect(page.getByText(/^Recorded for .*#11: retained\./)).toBeFocused();
-  await rates(page, '76.3% to 78.9%', '88.0% to 95.2%');
-  await record(page, 'DEMO-ACC-000012', '200');
-  await rates(page, '76.3% to 78.9%', '90.4% to 95.2%');
-  await record(page, 'DEMO-ACC-000070', null);
-  await rates(page, '76.3% to 78.9%', '90.4% to 92.8%');
-  await record(page, 'DEMO-ACC-000090', null);
-  // Nothing is unknown in one arm now: every account still listed is of the other.
-  await rates(page, '76.3%', '90.4% to 92.8%');
-  await record(page, 'DEMO-ACC-000092', null);
-  await expect(rate(page, 'Control')).toHaveText('76.3%');
-  await expect(rate(page, 'Treatment')).toHaveText('90.4%');
+  await record(page, first, '4615.21');
+  told(now, first, true);
+  await expect(page.getByText(/^Recorded for .*: retained\./)).toBeFocused();
+  await expect(page.getByText(/^Recorded for /)).toContainText(numberOf(first));
+  await rates(page, now);
+  while (unknown(now) > 0) {
+    const [account = ''] = await waiting(page);
+    await record(page, account, account === second ? '200' : null);
+    told(now, account, account === second);
+    if (unknown(now) > 0) await rates(page, now);
+  }
+  await expect(rate(page, 'Control')).toHaveText(shown(now.control));
+  await expect(rate(page, 'Treatment')).toHaveText(shown(now.treatment));
   await expect(trials(page).getByText(/two ranges/)).toHaveCount(0);
   await expect(page.getByText('No account without a known outcome is left.')).toBeVisible();
   await expect(opener(page)).toHaveCount(0);
 
-  // The page, the analysis, the measures and the list of outcomes say the same of October.
+  // The page, the analysis, the measures and the list of outcomes say the same.
   const { control, treatment } = await analysis(page);
-  expect([control.itt_retention_rate.percent, treatment.itt_retention_rate.percent]).toEqual([
-    '76.3',
-    '90.4',
-  ]);
-  const measures = await ask<Schemas['RetentionMetrics']>(
-    page,
-    `${W}/retention-metrics?window_start=2026-10-01&window_end=2026-10-31&as_of=2026-10-31`,
-  );
-  expect(measures.logo_retention).toMatchObject({ numerator: 367, denominator: 410 });
+  expect([
+    `${String(control.itt_retention_rate.percent)}%`,
+    `${String(treatment.itt_retention_rate.percent)}%`,
+  ]).toEqual([shown(now.control), shown(now.treatment)]);
+  const measures = await lastWindow(page);
+  const { numerator: stayed, denominator: known } = measures.logo_retention;
+  expect(stayed).toBe(before.logo_retention.numerator + 2); // the two recorded as retained
+  expect(known).toBe(before.logo_retention.denominator + all);
+  if (!HISTORY) expect([stayed, known]).toEqual([367, 410]);
   await page.getByRole('tab', { name: 'Retention' }).click();
-  const share = `${String(measures.logo_retention.percent)}% of the 410`;
-  await expect(page.getByText(`${share} customers with a known outcome stayed.`)).toBeVisible();
-  await expect(page.getByText(`${share} with a known outcome`)).toBeVisible();
+  expect(`${String(measures.logo_retention.percent)}%`).toBe(share(stayed, known));
+  const of = `${share(stayed, known)} of the ${known.toLocaleString('en-US')}`;
+  await expect(page.getByText(`${of} customers with a known outcome stayed.`)).toBeVisible();
+  await expect(page.getByText(`${of} with a known outcome`)).toBeVisible();
   // The first record is read below its correction; an account never recorded has only one.
   await page.getByRole('tab', { name: 'Outcomes' }).click();
   const facts = page.getByRole('table', { name: 'Recorded outcomes' });
-  const row = facts.getByRole('row').filter({ hasText: 'DEMO-ACC-000012' });
+  const row = facts.getByRole('row').filter({ hasText: second });
   await expect(row).toContainText('Retained');
-  await expect(row).toContainText('$200.00');
+  await expect(row).toContainText(/[$€£]200\.00/); // in the account's own currency
   const history = row.locator('xpath=following-sibling::*[1]').getByRole('listitem');
-  await expect(history.first()).toContainText(
-    /^Oct 31, 2026.*First record: Unknown \(Synthetic demo\)$/,
-  );
-  await expect(history.nth(1)).toContainText('Unknown → Retained, $200.00');
-  const first = facts.getByRole('row').filter({ hasText: 'DEMO-ACC-000011' });
-  await expect(first).toContainText('Manual import');
-  await expect(first.locator('xpath=following-sibling::*[1]')).not.toContainText('First record');
+  await expect(history.first()).toContainText(shortDay(0));
+  await expect(history.first()).toContainText(/First record: Unknown \(Synthetic demo\)$/);
+  await expect(history.nth(1)).toContainText(/Unknown → Retained, [$€£]200\.00/);
+  expect(now.never).not.toHaveLength(0);
+  const never = facts.getByRole('row').filter({ hasText: now.never[0] ?? '' });
+  if ((await never.count()) === 0) {
+    // The records stand by account, ten on a page: opened on the one that has it.
+    await page.goto(`/v2/measure?tab=outcomes&page=${String(await pageOf(page, now.never[0]))}`);
+    await settled(page);
+  }
+  await expect(never).toContainText('Manual import');
+  await expect(never.locator('xpath=following-sibling::*[1]')).not.toContainText('First record');
 });
 
 test('what the list is answered with does not tell the arm', async ({ page }) => {
@@ -130,10 +246,12 @@ test('what the list is answered with does not tell the arm', async ({ page }) =>
     if (response.url().includes('/accounts-without-outcome')) bodies.push(await response.text());
   });
   await visit(page);
+  const all = await unknownNow(page);
   await press(opener(page));
-  await expect(list(page).getByRole('listitem')).toHaveCount(5);
-  await record(page, 'DEMO-ACC-000011', null);
-  await record(page, 'DEMO-ACC-000012', null);
+  await expect(list(page).getByRole('listitem')).toHaveCount(inList(all));
+  const [first = '', second = ''] = await waiting(page);
+  await record(page, first, null);
+  await record(page, second, null);
   await settled(page);
   expect(bodies.length).toBeGreaterThanOrEqual(3);
   for (const body of bodies) {
@@ -144,7 +262,11 @@ test('what the list is answered with does not tell the arm', async ({ page }) =>
 
 test('an outcome whose answer is lost is written once', async ({ page, guard }) => {
   await visit(page);
+  const now = await pilot(page);
   await press(opener(page));
+  await expect(list(page).getByRole('listitem')).toHaveCount(inList(unknown(now)));
+  const [, account = ''] = await waiting(page);
+  const first = await analysis(page);
   guard.allowConsole(/ERR_FAILED/, /^\/api\/v2\//);
   guard.allowFailedRequest(/\/accounts-without-outcome$/);
   let left = 1;
@@ -155,21 +277,28 @@ test('an outcome whose answer is lost is written once', async ({ page, guard }) 
       await route.abort('failed');
     } else await route.fallback();
   });
-  const row = list(page).getByRole('listitem').filter({ hasText: 'DEMO-ACC-000012' });
+  const row = list(page).getByRole('listitem').filter({ hasText: account });
   await press(row.getByRole('button', { name: /^Churned/ }));
   await press(row.getByRole('button', { name: 'Save as churned' }));
-  await expect(page.getByText(/^The outcome of .*#12 is recorded\./)).toBeFocused();
-  await expect(list(page).getByRole('listitem')).toHaveCount(4);
-  await rates(page, '73.6% to 78.9%', '88.0% to 92.8%');
-  const { treatment } = await analysis(page);
-  expect([treatment.churned, treatment.unknown]).toEqual([3, 2]);
+  await expect(
+    page.getByText(/^The outcome of .* is recorded\./).filter({ hasText: numberOf(account) }),
+  ).toBeFocused();
+  told(now, account, false);
+  await expect(list(page).getByRole('listitem')).toHaveCount(inList(unknown(now)));
+  await rates(page, now);
+  const arm = now.armOf.get(account) ?? 'control';
+  const second = await analysis(page);
+  expect(second[arm].churned).toBe(first[arm].churned + 1);
+  expect(second[arm].unknown + second[arm].missing).toBe(now[arm].left);
 });
 
 test('the keyboard is enough, and focus is never lost', async ({ page }) => {
   await visit(page);
+  const now = await pilot(page);
   await opener(page).focus();
   await page.keyboard.press('Enter');
-  await expect(list(page).getByRole('listitem')).toHaveCount(5);
+  await expect(list(page).getByRole('listitem')).toHaveCount(inList(unknown(now)));
+  const [account = ''] = await waiting(page);
   await tabKey(page);
   await expect(list(page).getByRole('button').first()).toBeFocused();
   await page.keyboard.press('Enter');
@@ -180,13 +309,18 @@ test('the keyboard is enough, and focus is never lost', async ({ page }) => {
   await expect(field).toBeFocused();
   await page.keyboard.type('4000');
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/^Recorded for .*#11: retained\./)).toBeFocused();
-  await rates(page, '76.3% to 78.9%', '88.0% to 95.2%');
+  await expect(
+    page.getByText(/^Recorded for .*: retained\./).filter({ hasText: numberOf(account) }),
+  ).toBeFocused();
+  told(now, account, true);
+  await rates(page, now);
 });
 
 test('an older version is read with its ranges, and offers nothing to record', async ({ page }) => {
   await visit(page);
   const path = await version(page);
+  const now = await rate(page, 'Control').innerText();
+  expect(now).toMatch(/^[\d.]+% to [\d.]+%$/);
   const { experiments } = await ask<Schemas['ExperimentOverview']>(page, `${W}/experiments`);
   const found = experiments[0]?.definition;
   if (!found) throw new Error('no experiment');
@@ -195,17 +329,22 @@ test('an older version is read with its ranges, and offers nothing to record', a
   await ask(page, `${W}/experiments/${id}/versions`, {
     ...design,
     base_version: base,
-    enrollment_start: '2026-10-31',
-    enrollment_end: '2026-11-06',
+    enrollment_start: day(0),
+    enrollment_end: day(6),
   });
   await visit(page, `/v2/measure?version=${String(base)}`);
-  await expect(rate(page, 'Control')).toHaveText('73.6% to 78.9%');
+  await expect(rate(page, 'Control')).toHaveText(now);
   await expect(
     page.getByText('Read only. A newer version was declared, so this one changes no more.'),
   ).toBeVisible();
   await expect(opener(page)).toHaveCount(0);
   expect(path).toContain(id);
 });
+
+/** The form's own length: that of the scenario's window, the last that has ended. */
+const WINDOW = HISTORY ? 28 : 30;
+const design = (start: string, days: number, control: number) =>
+  `enrollment_start=${start}&outcome_window_days=${String(days)}&control_percent=${String(control)}`;
 
 test('a new design says which difference would probably not show', async ({ page }) => {
   await visit(page);
@@ -221,27 +360,31 @@ test('a new design says which difference would probably not show', async ({ page
     await expect(said).toContainText(
       `A difference under about ${String(answer.smallest_points)} points will probably not show.`,
     );
-    await expect(said).toContainText(`${String(answer.accounts)} in all`);
+    await expect(said).toContainText(`${answer.accounts.toLocaleString('en-US')} in all`);
   };
   await told(
-    await answered('enrollment_start=2026-10-31&outcome_window_days=30&control_percent=50', () =>
+    await answered(design(day(0), WINDOW, 50), () =>
       page.getByText('Declare a new experiment').click(),
     ),
   );
-  await expect(said).toContainText('9.8% of customers left. That window is Oct 1, 2026');
+  const { logo_retention: kept } = await lastWindow(page);
+  const left = share(kept.denominator - kept.numerator, kept.denominator);
+  if (!HISTORY) expect(left).toBe('9.8%');
+  await expect(said).toContainText(
+    `${left} of customers left. That window is ${shortDay(-WINDOW)}`,
+  );
   await told(
-    await answered('enrollment_start=2026-11-01&outcome_window_days=30&control_percent=50', () =>
-      page.getByLabel('Enrollment starts', { exact: true }).last().fill('2026-11-01'),
+    await answered(design(day(1), WINDOW, 50), () =>
+      page.getByLabel('Enrollment starts', { exact: true }).last().fill(day(1)),
     ),
   );
   await told(
-    await answered('enrollment_start=2026-11-01&outcome_window_days=30&control_percent=30', () =>
+    await answered(design(day(1), WINDOW, 30), () =>
       page.getByLabel('Control share', { exact: true }).last().selectOption('30'),
     ),
   );
-  const none = await answered(
-    'enrollment_start=2026-11-01&outcome_window_days=90&control_percent=30',
-    () => page.getByLabel('Outcome window, days', { exact: true }).last().fill('90'),
+  const none = await answered(design(day(1), 90, 30), () =>
+    page.getByLabel('Outcome window, days', { exact: true }).last().fill('90'),
   );
   expect([none.expected, none.smallest_points]).toEqual([null, null]);
   await expect(said).toHaveCount(0); // no window of that length has ended: nothing is said
@@ -251,6 +394,7 @@ for (const width of [1440, 375] as const) {
   test(`a late answer moves nothing under a hand, ${String(width)} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await visit(page);
+    const all = await unknownNow(page);
     const sent = recordApi(page);
     await late(page, /\/(smallest-difference|accounts-without-outcome)\?/);
     const top = (place: Locator) =>
@@ -259,9 +403,12 @@ for (const width of [1440, 375] as const) {
     await press(opener(page));
     const close = page.getByRole('button', { name: 'Close the list' });
     await expect(page.getByText('Loading the accounts…')).toBeAttached();
-    const [button, said] = [await top(close), page.getByText(/^5 accounts without/)];
+    const [button, said] = [
+      await top(close),
+      page.getByText(/^\d+ accounts without/).filter({ hasText: `${String(all)} accounts` }),
+    ];
     const words = await top(said);
-    await expect(list(page).getByRole('listitem')).toHaveCount(5);
+    await expect(list(page).getByRole('listitem')).toHaveCount(inList(all));
     expect([await top(close), await top(said)]).toEqual([button, words]);
 
     await page.getByText('Declare a new experiment').click();
@@ -282,6 +429,7 @@ for (const state of ['full', 'empty', 'refused'] as const) {
     guard,
   }) => {
     await visit(page);
+    const all = await unknownNow(page);
     const url = (at: URL) => at.pathname.endsWith('/accounts-without-outcome');
     if (state === 'refused') {
       guard.allowConsole(/status of 404/, /\/accounts-without-outcome$/);
@@ -308,7 +456,7 @@ for (const state of ['full', 'empty', 'refused'] as const) {
     await expect(page.getByText('Loading the accounts…')).toBeAttached();
     expect(await wrong(), 'while it is awaited').toEqual([]);
     answer();
-    if (state === 'full') await expect(list(page).getByRole('listitem')).toHaveCount(5);
+    if (state === 'full') await expect(list(page).getByRole('listitem')).toHaveCount(inList(all));
     else if (state === 'empty') {
       await expect(page.getByText('No account without a known outcome is left.')).toBeVisible();
     } else await expect(trials(page).getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -331,7 +479,7 @@ test('a language chosen meanwhile keeps the list, the account and what was typed
     .getByRole('list', { name: 'Nəticəsi bilinməyən hesablar' })
     .getByRole('textbox', { name: /MRR/ });
   await expect(field).toHaveValue('77.70');
-  await expect(page.getByText(/^İki aralıq üst-üstə düşmür/)).toBeVisible();
+  await expect(page.getByText(/^İki aralıq üst-üstə düş/)).toBeVisible();
 });
 
 for (const lang of LANGS) {

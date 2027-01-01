@@ -117,6 +117,16 @@ that wrote the file.
 
 ## The workspace
 
-Not on these accounts yet: the workflow (Actions, a task, Measure) still plans for the 500. A process
-that shows the history answers with its accounts on Portfolio, Accounts and an account's page only, so
-nothing deployed or tested as a whole names `saas_history` before that change.
+A visitor's workspace holds only what a person wrote. What became of an account in the last four
+weeks is in the data, so its 9,590 outcomes are read from the file, beside the workspace's own, by one
+view. Correcting one copies that record alone into the workspace, with its correction. Copying them all
+would have needed several times the 1.5 MiB a workspace may take.
+
+The starting scenario is the plan's mix on these accounts: 16 tasks (4 proposed, 4 approved, 3 in
+progress, 3 completed, 1 dismissed, 1 cancelled) and one pilot. No evidence is younger than its task and
+no event older. The 500 accounts keep their own scenario.
+
+A workspace names the accounts it was made with. The local preview keeps its workspace between runs, so
+it can meet the other set: then every page of the workflow says so, nothing in the file is read as
+belonging to the accounts shown, nothing is changed, and `make v2-preview-reset` starts a new one after
+keeping a copy.

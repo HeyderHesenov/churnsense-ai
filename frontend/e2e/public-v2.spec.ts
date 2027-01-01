@@ -9,7 +9,17 @@ import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { demoDate, skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
-import { COOKIE, count, localWords, recordApi, SESSION, sessionCookie, STATUS } from './publicV2';
+import {
+  ask,
+  COOKIE,
+  count,
+  localWords,
+  recordApi,
+  SESSION,
+  sessionCookie,
+  STATUS,
+  type Schemas,
+} from './publicV2';
 
 type AccountPage = components['schemas']['AccountPage'];
 
@@ -306,10 +316,14 @@ test('the addresses are the same in either build, but for the release’s own', 
   test.setTimeout(90_000);
   guard.allowConsole(/status of 404/, new RegExp(`^${NEW_ADDRESS}$`));
   const led = new Set<string>();
+  await page.goto('/v2/accounts');
+  await settled(page);
+  const { rows } = await ask<Schemas['AccountPage']>(page, '/api/v2/accounts?page_size=1');
+  const one = rows[0]?.account_id ?? '';
   const nowhere = page.getByRole('heading', { level: 1, name: /There is no demo page here/ });
   for (const address of ADDRESSES) {
     // An account's page is opened with one, as from the list.
-    await page.goto(address === '/v2/account' ? `${address}?id=DEMO-ACC-000188` : address);
+    await page.goto(address === '/v2/account' ? `${address}?id=${one}` : address);
     await settled(page);
     await expect(nowhere, address).toHaveCount(0);
     const links = await page

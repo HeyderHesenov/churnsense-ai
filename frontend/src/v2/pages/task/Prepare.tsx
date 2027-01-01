@@ -5,6 +5,7 @@
  * for it: a figure that has not arrived is not shown.
  */
 import type { ReactNode } from 'react';
+import { V25_HISTORY } from '../../../app/words';
 import { Link } from '../../../app/router';
 import { ErrorState } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
@@ -48,7 +49,14 @@ function renewal(date: string, today: string): string {
 }
 
 function Facts({ account, today }: { account: AccountDetail; today: string }) {
-  const { mrr, currency, status, renewal_date: date } = account.subscription;
+  const {
+    mrr,
+    currency,
+    status,
+    renewal_date: date,
+    billing_interval: billing,
+  } = account.subscription;
+  const none = V25_HISTORY && billing === 'monthly' ? 'Pays monthly' : 'No renewal date';
   return (
     <dl className={styles.three}>
       <div>
@@ -61,7 +69,7 @@ function Facts({ account, today }: { account: AccountDetail; today: string }) {
       </div>
       <div>
         <dt>{date ? renewal(date, today) : t('Renewal date')}</dt>
-        <dd>{date ? shortDate(date) : t('No renewal date')}</dd>
+        <dd>{date ? shortDate(date) : t(none)}</dd>
       </div>
     </dl>
   );

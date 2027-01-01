@@ -347,6 +347,8 @@ def synthetic_dataset(answer: Answer, where: str) -> DatasetInfo:
     """The dataset a portfolio summary is of, refused unless it is the documented synthetic one."""
     from pydantic import ValidationError
 
+    from churnsense.saas_history import expected
+    from churnsense.saas_site import identity
     from churnsense.workspace import workbench
     from churnsense.workspace.workbench_schemas import PortfolioSummary
 
@@ -361,7 +363,12 @@ def synthetic_dataset(answer: Answer, where: str) -> DatasetInfo:
         summary = PortfolioSummary.model_validate_json(answer.body)
     except ValidationError:
         raise StartupError(f"{where}: {SUMMARY} is not a portfolio summary.") from None
-    if summary.dataset != workbench.dataset_info() or summary.total_accounts == 0:
+    # Either of the two synthetic sets a process may show (``deployment.v2_accounts``).
+    documented = (
+        workbench.dataset_info(),
+        identity.dataset_info(summary.dataset.accounts, *expected.SITE),
+    )
+    if summary.dataset not in documented or summary.total_accounts == 0:
         raise StartupError(f"{where}: {SUMMARY} is not of the documented synthetic dataset.")
     return summary.dataset
 

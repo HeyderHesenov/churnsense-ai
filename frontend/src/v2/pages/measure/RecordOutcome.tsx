@@ -2,6 +2,7 @@
  * One outcome written by hand: every field is the person's. What cannot be right is said before
  * it is sent, in the page's words; the server checks them all.
  */
+import { V25_HISTORY } from '../../../app/words';
 import { useId, useRef, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
@@ -103,7 +104,7 @@ export function RecordOutcome({ today }: { today: string }) {
           value={account}
           onChange={setAccount}
           maxLength={128}
-          placeholder="DEMO-ACC-000001"
+          placeholder={V25_HISTORY ? 'SYN-10002' : 'DEMO-ACC-000001'}
         />
         <DateField label={t('Window starts')} value={start} onChange={setStart} />
         <DateField label={t('Window ends (observed on)')} value={end} onChange={setEnd} />

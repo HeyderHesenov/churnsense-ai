@@ -3,6 +3,7 @@
  * starts as the newest one's. Above the fields stands which difference it could show.
  */
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
+import { V25_HISTORY } from '../../../app/words';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Field';
 import {
@@ -20,6 +21,8 @@ import { t } from './messages';
 import styles from './Page.module.css';
 import { SmallestDifference } from './SmallestDifference';
 
+/** As long as the last window that has ended, so that the page can say what would show. */
+const WINDOW_DAYS = V25_HISTORY ? 28 : 30;
 const CONTROL_SHARES = ['50', '30', '70'] as const;
 /** Days an outcome is waited for, and days accounts may be enrolled in: the API's limits. */
 const [LEAST, MOST] = [7, 366];
@@ -55,7 +58,7 @@ export function Declare({
   const [hypothesis, setHypothesis] = useField(kept, 'hypothesis', was?.hypothesis ?? '');
   const [first, setFirst] = useField(kept, 'first', today);
   const [last, setLast] = useField(kept, 'last', addDays(today, 6));
-  const [days, setDays] = useField(kept, 'days', String(was?.outcome_window_days ?? 30));
+  const [days, setDays] = useField(kept, 'days', String(was?.outcome_window_days ?? WINDOW_DAYS));
   const [control, setControl] = useField<ControlShare>(kept, 'control', shareOf(base));
   // The date may move while the form is open: what was typed stays, and no past start is offered.
   const start = first !== '' && first < today ? today : first;

@@ -26,9 +26,10 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { demoDate, skipAhead } from './demoDay';
+import { demoDate, HISTORY, skipAhead } from './demoDay';
 import { expect, press, readEnded, settled, test } from './fixtures';
 import { chooseLanguage, overflow, sidewaysInside } from './languages';
 import { late } from './late';
@@ -316,7 +317,7 @@ test('Journey O: one experiment at a time per account, free again once its windo
     (await send(page, `/experiments/${firstId}/versions/1/assignments?page_size=100`)).text,
   ) as { rows: { account_id: string }[] };
   const account = enrolled.rows[0]?.account_id ?? '';
-  expect(account).toMatch(/^DEMO-ACC-/);
+  expect(account).toMatch(/^(DEMO-ACC|SYN)-\d+$/);
 
   // A second experiment: the account is not offered, and asking for it anyway is refused.
   const secondId = await declare(page, trials, `E2E second ${String(Date.now())}`, '7');
@@ -499,7 +500,7 @@ test('Journey C: a completed task linked to a later observed outcome, as an orde
 test('Journey T: the simulated date stays put across a wait, a reload and an API restart', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   test.setTimeout(120_000);
   const database = process.env['E2E_V2_WORKFLOW_DB'];
   expect(database, 'the run’s own temporary workflow file').toBeTruthy();
@@ -526,12 +527,20 @@ test('Journey T: the simulated date stays put across a wait, a reload and an API
     () => false,
   );
   expect(busy, `port ${String(port)} must be free`).toBe(false);
+  // It shows the same accounts too: a server of others refuses the file, and rightly.
+  const config = testInfo.outputPath('config.yaml');
+  const stated = readFileSync('../configs/config.yaml', 'utf8');
+  const accounts = `deployment:\n  v2_accounts: ${HISTORY ? 'saas_history' : 'generated'}\n`;
+  expect(stated.split('deployment:\n')).toHaveLength(2);
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- this test's own folder
+  writeFileSync(config, stated.replace('deployment:\n', accounts));
   const api = spawn(
     '../.venv/bin/python',
     ['-m', 'uvicorn', 'churnsense.api.main:app', '--host', '127.0.0.1', '--port', String(port)],
     {
       env: {
         ...process.env,
+        CHURNSENSE_CONFIG: config,
         CHURNSENSE_V2_DATA_HUB_PREVIEW: '1',
         CHURNSENSE_V2_WORKFLOW_PREVIEW: '1',
         CHURNSENSE_V2_WORKFLOW_DB: database,

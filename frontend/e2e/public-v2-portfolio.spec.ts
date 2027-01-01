@@ -5,6 +5,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { HISTORY } from './demoDay';
 import { expect, hold, press, settled, test } from './fixtures';
 import {
   englishInAzerbaijani,
@@ -35,20 +36,20 @@ async function visit(page: Page, address = PORTFOLIO): Promise<void> {
   await expect(headline(page)).toBeVisible();
 }
 
-/** Every account of the demo, from its own list. */
+/** Every account of the demo, from its own list: the first page, then the others at once. */
 async function accounts(page: Page): Promise<Row[]> {
-  const all: Row[] = [];
-  for (let number = 1; ; number += 1) {
-    const { rows, total } = await ask<Schemas['AccountPage']>(
-      page,
-      `/api/v2/accounts?page_size=100&page=${String(number)}`,
-    );
-    all.push(...rows);
-    if (all.length >= total) return all;
-  }
+  const read = (number: number) =>
+    ask<Schemas['AccountPage']>(page, `/api/v2/accounts?page_size=100&page=${String(number)}`);
+  const first = await read(1);
+  const others = await Promise.all(Array.from({ length: first.pages - 1 }, (_, n) => read(n + 2)));
+  return [first, ...others].flatMap(({ rows }) => rows);
 }
 
+/** A count as the English page writes it: "10,097". */
+const count = (n: number) => n.toLocaleString('en-US');
+
 test('its counts are the accounts’ own, in every currency and in all of them', async ({ page }) => {
+  test.setTimeout(90_000);
   await visit(page);
   const all = await accounts(page);
   const { currencies, total_accounts } = await ask<Schemas['PortfolioSummary']>(page, SUMMARY);
@@ -62,31 +63,33 @@ test('its counts are the accounts’ own, in every currency and in all of them',
     const paying = of.filter((row) => row.assessment.eligibility === 'assessed').length;
     expect(attention + watch + none, String(currency)).toBe(paying);
     await expect(headline(page)).toHaveText(
-      `The rules see a signal in ${String(attention + watch)} of ${String(paying)} paying accounts${currency ? ` in ${currency}` : ''}.`,
+      `The rules see a signal in ${count(attention + watch)} of ${count(paying)} paying accounts${currency ? ` in ${currency}` : ''}.`,
     );
     await expect(links(page)).toHaveText([
-      `${String(attention)} Attention →`,
-      `${String(watch)} Watch →`,
-      `${String(none)} No signals →`,
+      `${count(attention)} Attention →`,
+      `${count(watch)} Watch →`,
+      `${count(none)} No signals →`,
     ]);
     await expect(page.locator('main')).toContainText(
-      `${String(of.length - paying)} with no paid subscription`,
+      `${count(of.length - paying)} with no paid subscription`,
     );
     await expect(
       page.getByRole('img', {
-        name: `Attention ${String(attention)}, Watch ${String(watch)}, No signals ${String(none)}`,
+        name: `Attention ${count(attention)}, Watch ${count(watch)}, No signals ${count(none)}`,
       }),
     ).toBeVisible();
   }
   await press(page.getByRole('button', { name: 'All', exact: true }));
 
   // Active and past due, which the page takes from a rule's count, are the accounts' statuses.
-  const status = (name: string) => String(all.filter((row) => row.status === name).length);
+  const status = (name: string) => count(all.filter((row) => row.status === name).length);
   await expect(page.locator('main')).toContainText(
     `(${status('active')} active, ${status('past_due')} past due)`,
   );
   await expect(page.locator('main')).toContainText(
-    `(${status('canceled')} canceled, ${status('paused')} paused, ${status('trialing')} on trial)`,
+    HISTORY
+      ? `(${status('canceled')} canceled, ${status('trial_ended')} whose trial ended, ${status('trialing')} on trial)`
+      : `(${status('canceled')} canceled, ${status('paused')} paused, ${status('trialing')} on trial)`,
   );
 
   // Each rule's count, an account once for each rule that marks it.
@@ -97,8 +100,8 @@ test('its counts are the accounts’ own, in every currency and in all of them',
   expect(marked.size).toBe(6);
   const rules = page.getByRole('list', { name: 'Rules' }).locator('summary');
   await expect(rules).toHaveCount(6);
-  for (const [title, count] of marked) {
-    await expect(rules.filter({ hasText: title })).toContainText(`${String(count)} accounts`);
+  for (const [title, n] of marked) {
+    await expect(rules.filter({ hasText: title })).toContainText(`${count(n)} accounts`);
   }
 });
 
@@ -126,7 +129,7 @@ test('each link leads to as many accounts as it says', async ({ page }) => {
     for (const [i, level] of [...LEVELS, 'not_assessed'].entries()) {
       await visit(page, address);
       const link = page.locator('main section').first().getByRole('link').nth(i);
-      const said = /\d+/.exec(await link.innerText())?.[0] ?? '';
+      const said = /[\d,]+/.exec(await link.innerText())?.[0] ?? '';
       await press(link);
       await expect(page).toHaveURL(
         `/v2/accounts?level=${level}${currency ? `&currency=${currency}` : ''}`,

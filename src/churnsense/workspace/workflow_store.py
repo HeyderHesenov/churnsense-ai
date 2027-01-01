@@ -896,6 +896,9 @@ class Store:
 
     #: Whether everybody reads this one (``SharedCopy``), or it is one workspace's own.
     shared: bool = False
+    #: Run on every connection once it is set up, outside any transaction: what the workflow
+    #: reads beside the workspace's own tables (``accounts.AccountSet.prepare``).
+    prepare: Callable[[sqlite3.Connection], None] | None = None
 
     def __init__(
         self, path: Path, *, now: Now = _utc_now, profile: StoreProfile = LOCAL_PROFILE
@@ -951,6 +954,8 @@ class Store:
                 connection.execute("PRAGMA synchronous = NORMAL")
             else:
                 _bound(connection, self.profile.max_page_count)
+            if self.prepare is not None:
+                self.prepare(connection)
         except BaseException:
             connection.close()
             raise
@@ -1074,7 +1079,7 @@ class SharedCopy(Store):
 
     @staticmethod
     def _memory() -> sqlite3.Connection:
-        connection = sqlite3.connect(":memory:", isolation_level=None)
+        connection = sqlite3.connect("file::memory:", uri=True, isolation_level=None)
         connection.row_factory = sqlite3.Row
         return connection
 
@@ -1084,6 +1089,8 @@ class SharedCopy(Store):
             connection.deserialize(self._image)
             _identify(connection)
             connection.execute("PRAGMA temp_store = MEMORY")
+            if self.prepare is not None:
+                self.prepare(connection)
             connection.execute("PRAGMA query_only = ON")
             if connection.execute("PRAGMA query_only").fetchone()[0] != 1:
                 raise StoreError("the shared copy did not take the setting query_only")

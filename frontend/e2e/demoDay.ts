@@ -6,8 +6,26 @@
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { press } from './fixtures';
+import { plus } from './publicV2';
 
-const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
+const RELEASES = parseReleases(process.env[RELEASES_SWITCH]);
+const OPEN = RELEASES.has(1);
+/** Release 2 shows the generated history, whose last day is a Sunday; the 500 accounts end later. */
+export const HISTORY = RELEASES.has(2);
+const START = HISTORY ? '2026-10-25' : '2026-10-31';
+
+/** The day this many days after the scenario's first one, or before it: "2026-10-31". */
+export const day = (after: number): string => plus(START, after);
+/** A day as the pages write it: "Oct 31, 2026", or "October 31, 2026". */
+export const written = (iso: string, month: 'short' | 'long' = 'short'): string =>
+  new Intl.DateTimeFormat('en-US', {
+    month,
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(iso));
+export const shortDay = (after: number): string => written(day(after));
+export const longDay = (after: number): string => written(day(after), 'long');
 
 /** The strip or the bar: the date, the steps, the way to a new session and what was refused. */
 export const demoTime = (page: Page): Locator =>
@@ -17,8 +35,8 @@ export const demoTime = (page: Page): Locator =>
 export const demoDate = (page: Page): Locator =>
   demoTime(page).getByText(OPEN ? /^Today in this demo: / : /^Simulated date/);
 
-/** 31 October 2026, the scenario's first day, as that line writes it. */
-export const FIRST_DAY = OPEN ? 'Oct 31, 2026' : 'October 31, 2026';
+/** The scenario's first day, as that line writes it. */
+export const FIRST_DAY = OPEN ? shortDay(0) : longDay(0);
 
 /** Moves the date on by this many days, as a person does; what it brings is the caller's. */
 export async function skipAhead(page: Page, days: 1 | 7 | 30 = 7): Promise<void> {

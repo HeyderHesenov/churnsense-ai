@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { nameOf } from '../src/v2/names';
-import { taskRows } from './demoDay';
+import { taskRows, written } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import { act, ask, plus, step, W, type Schemas } from './publicV2';
 
@@ -21,14 +21,6 @@ const now = async (page: Page) =>
 const later = (page: Page, days: number) => ask(page, `${W}/clock/advance`, { days });
 const day = (page: Page) => step(page).getByLabel(/^Next call/);
 const said = (page: Page) => step(page).locator('h2 + [role="status"]');
-/** "Nov 9, 2026", as the pages write a date. */
-const written = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
 
 /** An approved call for ``member`` on an account that has no open task; its task's id. */
 async function plan(page: Page, account: Row, member: string): Promise<string> {
@@ -47,15 +39,21 @@ async function plan(page: Page, account: Row, member: string): Promise<string> {
 
 /** Accounts a call can be planned for, that have none open. */
 async function free(page: Page, wanted: (row: Row) => boolean, count: number): Promise<Row[]> {
-  const { rows } = await ask<Schemas['AccountPage']>(page, '/api/v2/accounts?page_size=100');
   const found: Row[] = [];
-  for (const row of rows.filter(wanted)) {
-    if (found.length === count) break;
-    const { applicable, tasks } = await ask<Schemas['AccountPlaybooks']>(
+  for (let [number, pages] = [1, 1]; number <= pages && found.length < count; number += 1) {
+    const list = await ask<Schemas['AccountPage']>(
       page,
-      `${W}/accounts/${row.account_id}/playbooks`,
+      `/api/v2/accounts?page_size=100&page=${String(number)}`,
     );
-    if (applicable.length > 0 && tasks.length === 0) found.push(row);
+    pages = list.pages;
+    for (const row of list.rows.filter(wanted)) {
+      if (found.length === count) break;
+      const { applicable, tasks } = await ask<Schemas['AccountPlaybooks']>(
+        page,
+        `${W}/accounts/${row.account_id}/playbooks`,
+      );
+      if (applicable.length > 0 && tasks.length === 0) found.push(row);
+    }
   }
   expect(found, 'enough accounts for the journey').toHaveLength(count);
   return found;
@@ -76,7 +74,8 @@ test('F1. nobody is lost over the weekend', { tag: '@engines' }, async ({ page, 
 
   // 1. Three accounts with a planned call for one person, none renewing within three weeks;
   //    and a fourth whose renewal is near.
-  await later(page, 5);
+  const start = new Date(await now(page)).getUTCDay();
+  await later(page, (4 - start + 7) % 7);
   const thursday = await now(page);
   expect(new Date(thursday).getUTCDay()).toBe(4);
   const monday = plus(thursday, 4);

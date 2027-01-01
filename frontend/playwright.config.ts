@@ -42,6 +42,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 import { WORKFLOW_FOLDER_PREFIX } from './e2e/global-teardown';
+import { parseReleases, RELEASES_SWITCH } from './src/app/releaseList';
 
 // Every server below runs on it; a new git worktree has none until it is installed.
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- one fixed path of this repository
@@ -91,6 +92,13 @@ const v2BuiltPort = Number(process.env['E2E_V2_BUILT_PORT'] ?? 5177);
 const v2BuiltURL = `http://127.0.0.1:${String(v2BuiltPort)}`;
 /** The spec that runs against the V2 Preview as built, and only against it. */
 const V2_BUILT_SPEC = /v2-built\.spec\.ts$/;
+/**
+ * The accounts V2 shows, as the front end was built for them: release 2 speaks of the generated
+ * history (``make saas-site`` makes its file first), any other build of the 500 accounts.
+ */
+export const V2_ACCOUNTS = parseReleases(process.env[RELEASES_SWITCH]).has(2)
+  ? 'saas_history'
+  : 'generated';
 const server = {
   // Never another server on the port: it could be serving the real book.
   reuseExistingServer: false,
@@ -178,7 +186,7 @@ export default defineConfig({
     },
     {
       ...server,
-      command: `../.venv/bin/python ../scripts/e2e_server.py --port ${String(v2ApiPort)}`,
+      command: `../.venv/bin/python ../scripts/e2e_server.py --port ${String(v2ApiPort)} --v2-accounts ${V2_ACCOUNTS}`,
       // Ready as the others are; that its V2 routes are on, global-setup proves.
       url: `http://127.0.0.1:${String(v2ApiPort)}/api/overview`,
       env: {
@@ -203,7 +211,7 @@ export default defineConfig({
     {
       ...server,
       // The public V2 demo: build/public-v2 (npm run build:public-v2) behind the public API.
-      command: `../.venv/bin/python ../scripts/e2e_server.py --public-v2 --port ${String(publicV2Port)}`,
+      command: `../.venv/bin/python ../scripts/e2e_server.py --public-v2 --port ${String(publicV2Port)} --v2-accounts ${V2_ACCOUNTS}`,
       url: `${publicV2URL}/api/overview`,
     },
   ],

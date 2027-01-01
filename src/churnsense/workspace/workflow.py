@@ -68,17 +68,18 @@ from uuid import UUID, uuid4, uuid5
 from pydantic import BaseModel, ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from churnsense.workspace import accounts as accounts_of
 from churnsense.workspace import action_lifecycle as lifecycle
 from churnsense.workspace import action_playbooks as playbooks
 from churnsense.workspace import action_schemas as m3
-from churnsense.workspace import contract, retention_metrics, risk, synthetic, synthetic_outcomes
+from churnsense.workspace import contract, retention_metrics, synthetic, synthetic_outcomes
 from churnsense.workspace import experiment_analysis as analysis
 from churnsense.workspace import experiment_planning as planning
 from churnsense.workspace import experiment_schemas as ex
 from churnsense.workspace import outcome_schemas as m4
 from churnsense.workspace import workflow_schemas as wf
+from churnsense.workspace.accounts import Account
 from churnsense.workspace.action_lifecycle import ActionRefused
-from churnsense.workspace.snapshot import Snapshot
 from churnsense.workspace.workflow_store import (
     CLOCK_FROM_V1,
     CLOCK_LAST_KEY,
@@ -99,11 +100,51 @@ _NAMESPACE: Final = UUID("6f1b8f8e-4a77-5b0e-9d0a-2b9b3c1f7e10")
 SCENARIO_TODAY: Final = synthetic.DEFAULT_AS_OF
 #: The scenario's history, all of it on or before ``SCENARIO_TODAY``: an October pilot,
 #: assigned on the 1 October snapshot, whose 30-day outcome window ends on 31 October.
-SCENARIO_EXPERIMENT_CREATED: Final = datetime(2026, 10, 1, 8, 0, tzinfo=UTC)
-SCENARIO_ASSIGNED: Final = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
 SCENARIO_OUTCOME_WINDOW: Final = (date(2026, 10, 1), date(2026, 10, 31))
-SCENARIO_RECORDED: Final = datetime(2026, 10, 31, 9, 15, tzinfo=UTC)
 SCENARIO_ENROLLED: Final = 80
+
+
+@dataclass(frozen=True, slots=True)
+class Scenario:
+    """When the starting scenario happens. What happens in it is the same for both sets."""
+
+    version: str
+    today: date
+    window: tuple[date, date]
+    #: How far its days are moved from those of ``_SCENARIO_TASKS``: whole weeks, so that a
+    #: call agreed for a Thursday is on a Thursday.
+    moved: timedelta = timedelta(0)
+
+    @property
+    def experiment_created(self) -> datetime:
+        return datetime.combine(self.window[0], time(8), tzinfo=UTC)
+
+    @property
+    def assigned(self) -> datetime:
+        return datetime.combine(self.window[0], time(9), tzinfo=UTC)
+
+    @property
+    def recorded(self) -> datetime:
+        return datetime.combine(self.window[1], time(9, 15), tzinfo=UTC)
+
+
+#: The generated accounts' scenario, as it has been since version 3.
+_GENERATED_SCENARIO: Final = Scenario(SCENARIO_VERSION, SCENARIO_TODAY, SCENARIO_OUTCOME_WINDOW)
+SCENARIO_RECORDED: Final = _GENERATED_SCENARIO.recorded
+#: The generated history's: the same story, one week earlier, on its own snapshots.
+_HISTORY_SCENARIO: Final = Scenario(
+    "workflow_scenario.v4",
+    date(2026, 10, 25),
+    (date(2026, 9, 27), date(2026, 10, 25)),
+    moved=timedelta(weeks=-1),
+)
+
+
+def scenario() -> Scenario:
+    """The starting scenario of the accounts this process shows."""
+    return _HISTORY_SCENARIO if accounts_of.history_shown() else _GENERATED_SCENARIO
+
+
 #: Evidence older than this, in days on the simulated date, is stale: shown, never acted on.
 MAX_EVIDENCE_AGE_DAYS: Final = 30
 #: The last simulated date: the contracts' own last date.
@@ -223,6 +264,15 @@ def _invalid(error: ValidationError, message: str) -> WorkflowError:
 DAY_START: Final = time(9, 0, tzinfo=UTC)
 _STEP: Final = timedelta(seconds=1)
 _SCENARIO_KEY: Final = "scenario"
+#: Which accounts the workspace is about (``AccountSet.mark``). A workspace of the 500 generated
+#: accounts has none, as every one written before there was a second set.
+_ACCOUNTS_KEY: Final = "accounts"
+OTHER_ACCOUNTS: Final = (
+    "This workspace was made with other demo accounts, so its tasks and outcomes do not belong "
+    "to the accounts shown now. Nothing in it was changed. To start one for these accounts, "
+    "reset it with the command below: a copy of this one is kept first."
+)
+_RESET: Final = ("make v2-preview-reset",)
 
 
 def _meta(connection: sqlite3.Connection, key: str) -> str | None:
@@ -279,10 +329,10 @@ class SimulatedClock:
 
 
 def _clock(connection: sqlite3.Connection) -> SimulatedClock:
-    """The stored clock; a workspace that has none yet is on ``SCENARIO_TODAY``."""
+    """The stored clock; a workspace that has none yet is on the scenario's day."""
     day, last = _meta(connection, SIMULATED_DATE_KEY), _meta(connection, CLOCK_LAST_KEY)
     try:
-        today = SCENARIO_TODAY if day is None else date.fromisoformat(day)
+        today = scenario().today if day is None else date.fromisoformat(day)
         stamp = None if last is None else datetime.fromisoformat(last)
     except ValueError:
         raise StoreError("the simulated date kept in the workflow database is not valid") from None
@@ -310,12 +360,6 @@ def _overlaps(windows: Iterable[tuple[date, date]], start: date, end: date) -> b
 def _pages(total: int, page: int, page_size: int) -> tuple[int, int]:
     pages = max(1, math.ceil(total / page_size))
     return pages, min(page, pages)
-
-
-@dataclass(frozen=True, slots=True)
-class _Account:
-    account: synthetic.Account
-    assessment: risk.Assessment
 
 
 #: The statuses in which a task is open: not in ``lifecycle.TERMINAL``.
@@ -375,20 +419,20 @@ def _days(today: date) -> dict[str, str]:
 
 
 def _renewal_of(account_id: str) -> str | None:
-    found = synthetic.find(account_id)
+    found = accounts_of.chosen().find(account_id)
     day = None if found is None else found.latest.renewal_date
     return None if day is None else day.isoformat()
 
 
 def _currency_of(account_id: str) -> str | None:
-    found = synthetic.find(account_id)
+    found = accounts_of.chosen().find(account_id)
     return None if found is None else found.latest.currency
 
 
 def _mrr_order(account_id: str) -> str | None:
     """A text that comes first for the highest MRR. Exact: in SQLite an amount would be a
     binary fraction."""
-    found = synthetic.find(account_id)
+    found = accounts_of.chosen().find(account_id)
     if found is None:
         return None
     amount = int(found.latest.mrr.scaleb(contract.MRR_FRACTION_DIGITS))
@@ -396,7 +440,7 @@ def _mrr_order(account_id: str) -> str | None:
 
 
 def _name_of(account_id: str) -> str | None:
-    found = synthetic.find(account_id)
+    found = accounts_of.chosen().find(account_id)
     return None if found is None else found.latest.account_name
 
 
@@ -409,11 +453,11 @@ _OF_THE_ACCOUNT: Final = {
 }
 
 
-def _account(account_id: str) -> _Account:
-    found = synthetic.find(account_id)
+def _account(account_id: str) -> Account:
+    found = accounts_of.chosen().find(account_id)
     if found is None:
         raise WorkflowError(404, "unknown_account", "No synthetic demo account with that ID.")
-    return _Account(found, risk.assess(found.latest, found.snapshots[:-1]))
+    return found
 
 
 def _contradicts_snapshots(fact: m4.OutcomeSubmission) -> str | None:
@@ -423,7 +467,7 @@ def _contradicts_snapshots(fact: m4.OutcomeSubmission) -> str | None:
     where a snapshot is dated on the window's first day, that snapshot's MRR is the
     starting MRR. A window starting between snapshots keeps the MRR the person entered.
     """
-    found = synthetic.find(fact.account_id)
+    found = accounts_of.chosen().find(fact.account_id)
     if found is None:
         return None
     currencies = {s.currency for s in found.snapshots}
@@ -461,11 +505,12 @@ def _enrollment_closed(
     return None
 
 
-#: SQL: every recorded outcome beside the last correction of it written on or before a day
+#: SQL: every known outcome - the data's own and the workspace's (``AccountSet.prepare``) - beside
+#: the last correction of it written on or before a day
 #: (its one parameter). Whatever reads outcomes reads this, so that a correction counts in
 #: all of them alike.
 _OUTCOMES: Final = (
-    "outcomes AS o LEFT JOIN outcome_corrections AS c ON c.outcome_id = o.outcome_id "
+    "known_outcomes AS o LEFT JOIN outcome_corrections AS c ON c.outcome_id = o.outcome_id "
     "AND c.sequence = (SELECT MAX(sequence) FROM outcome_corrections "
     "WHERE outcome_id = o.outcome_id AND substr(recorded_at, 1, 10) <= ?)"
 )
@@ -485,6 +530,7 @@ class WorkflowService:
         rng: random.Random | None = None,
         new_id: Callable[[], UUID] = uuid4,
     ) -> None:
+        store.prepare = accounts_of.chosen().prepare
         self.store = store
         self._rng = rng if rng is not None else random.SystemRandom()
         self._new_id = new_id
@@ -549,7 +595,7 @@ class WorkflowService:
                 "assignees": ASSIGNEES,
                 "clock": self._clock_out(clock),
                 "evidence_max_age_days": MAX_EVIDENCE_AGE_DAYS,
-                "evidence": evidence_freshness(synthetic.DEFAULT_AS_OF, clock.today),
+                "evidence": evidence_freshness(accounts_of.chosen().as_of, clock.today),
                 "clock_origin": "scenario" if origin is None else "migrated_from_v1",
                 "schema_version": SCHEMA_VERSION,
                 "scenario_version": _meta(connection, _SCENARIO_KEY) or "none",
@@ -574,7 +620,7 @@ class WorkflowService:
                 **common,
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     @staticmethod
     def _clock_out(clock: SimulatedClock) -> wf.DemoClock:
@@ -582,7 +628,7 @@ class WorkflowService:
             now=clock.now,
             today=clock.today,
             simulated=True,
-            dataset_as_of=synthetic.DEFAULT_AS_OF,
+            dataset_as_of=accounts_of.chosen().as_of,
         )
 
     def advance_clock(self, request: wf.AdvanceClockRequest) -> wf.DemoClock:
@@ -624,7 +670,7 @@ class WorkflowService:
 
         def work(connection: sqlite3.Connection) -> wf.AccountPlaybooks:
             freshness = evidence_freshness(assessment.as_of_date, self._today(connection))
-            account_id = found.account.account_id
+            account_id = found.account_id
             # The open task of each playbook, however many tasks the account has: at most one
             # per playbook (the partial unique index), so this is small and always complete.
             open_by_playbook = {
@@ -647,7 +693,7 @@ class WorkflowService:
             ).fetchall()
             tasks = tuple(_load(m3.RetentionTask, r["record"]) for r in rows)
             return wf.AccountPlaybooks(
-                account_id=found.account.account_id,
+                account_id=found.account_id,
                 assessed=assessment.assessed,
                 level=assessment.level,
                 assessment_as_of_date=assessment.as_of_date,
@@ -665,7 +711,7 @@ class WorkflowService:
                 notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL, m3.NOTE_RULES, NOTE_EVIDENCE),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def propose(self, request: m3.CreateTaskRequest) -> m3.TaskDetail:
         found = _account(request.account_id)
@@ -885,7 +931,7 @@ class WorkflowService:
         )
 
     def task(self, task_id: UUID) -> m3.TaskDetail:
-        return self.store.read(lambda c: self._detail(c, self._task(c, task_id)))
+        return self._read(lambda c: self._detail(c, self._task(c, task_id)))
 
     def task_events(self, task_id: UUID, page: int, page_size: int) -> m3.TaskEventPage:
         def work(connection: sqlite3.Connection) -> m3.TaskEventPage:
@@ -908,7 +954,7 @@ class WorkflowService:
                 events=tuple(_load(m3.TaskAuditEvent, r["record"]) for r in rows),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def events(self, query: m3.EventQuery) -> m3.PeriodEventPage:
         """The events of every task in a period, newest first, and its calls counted whole."""
@@ -972,7 +1018,7 @@ class WorkflowService:
                 ),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def tasks(self, query: m3.TaskListQuery) -> m3.TaskPage:
         where: list[str] = ["1 = 1"]
@@ -1030,12 +1076,12 @@ class WorkflowService:
                 notes=(m3.NOTE_GUIDANCE, m3.NOTE_MANUAL),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     @classmethod
     def _row(cls, connection: sqlite3.Connection, row: sqlite3.Row) -> m3.TaskRow:
         task = _load(m3.RetentionTask, row["record"])
-        found = synthetic.find(task.account_id)
+        found = accounts_of.chosen().find(task.account_id)
         latest = None if found is None else found.latest
         return m3.TaskRow(
             **task.model_dump(),
@@ -1069,7 +1115,7 @@ class WorkflowService:
                 **counts,
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def assign(self, task_id: UUID, request: m3.AssignTaskRequest) -> m3.TaskDetail:
         self._check_assignee(request.assignee_id)
@@ -1233,7 +1279,7 @@ class WorkflowService:
                     raise _reused()
                 return self._detail(connection, made)
             said = None if talk.completed is None else talk.completed.said
-            account = _account(talk.account_id).account.latest
+            account = _account(talk.account_id).latest
             try:
                 lifecycle.validate_next_call(talk.status, said, account.status)
                 lifecycle.validate_next_day(request.due_date, self._today(connection))
@@ -1287,10 +1333,31 @@ class WorkflowService:
         ).fetchone()
         return None if row is None else _load(m3.TaskAuditEvent, row["record"]).assignee_id
 
+    @staticmethod
+    def _same_accounts(connection: sqlite3.Connection) -> None:
+        """Refuse a workspace made with another set of accounts: its tasks and outcomes name
+        accounts these are not. Nothing of it is changed."""
+        if _meta(connection, _SCENARIO_KEY) is None:
+            return  # nothing was put into it yet
+        if (_meta(connection, _ACCOUNTS_KEY) or accounts_of.GENERATED) != accounts_of.chosen().mark:
+            raise WorkflowError(409, "other_accounts", OTHER_ACCOUNTS, _RESET)
+
+    def _read[R](self, work: Callable[[sqlite3.Connection], R]) -> R:
+        def checked(connection: sqlite3.Connection) -> R:
+            self._same_accounts(connection)
+            return work(connection)
+
+        return self.store.read(checked)
+
     def _write[R](self, work: Callable[[sqlite3.Connection], R]) -> R:
         """A write whose contract violations are refusals, never a 500 or a half-written change."""
+
+        def checked(connection: sqlite3.Connection) -> R:
+            self._same_accounts(connection)
+            return work(connection)
+
         try:
-            return self.store.write(work)
+            return self.store.write(checked)
         except ValidationError as error:
             raise _invalid(error, "The change would break a recorded contract.") from None
         except sqlite3.IntegrityError:
@@ -1305,7 +1372,7 @@ class WorkflowService:
         unknown = [
             f"outcome {n}: no synthetic demo account with that ID"
             for n, o in enumerate(request.outcomes, start=1)
-            if synthetic.find(o.account_id) is None
+            if accounts_of.chosen().find(o.account_id) is None
         ]
         if unknown:
             raise WorkflowError(
@@ -1345,7 +1412,7 @@ class WorkflowService:
                 problems.append(f"outcome {n}: observed_on is after today's date in the preview")
                 continue
             if connection.execute(
-                "SELECT 1 FROM outcomes WHERE account_id = ? AND window_start = ? AND window_end = ?",
+                "SELECT 1 FROM known_outcomes WHERE account_id = ? AND window_start = ? AND window_end = ?",
                 (fact.account_id, fact.window_start.isoformat(), fact.window_end.isoformat()),
             ).fetchone():
                 problems.append(
@@ -1411,7 +1478,7 @@ class WorkflowService:
     def _recorded(
         connection: sqlite3.Connection,
         as_of: date,
-        rest: str = "ORDER BY o.rowid",
+        rest: str = "",
         params: Sequence[object] = (),
     ) -> list[tuple[m4.AccountOutcome, m4.OutcomeCorrection | None]]:
         """Each outcome's first record with the correction that counts on ``as_of``."""
@@ -1430,8 +1497,31 @@ class WorkflowService:
     def _all_outcomes(
         cls, connection: sqlite3.Connection, as_of: date = date.max
     ) -> list[m4.AccountOutcome]:
-        """Every outcome as it counts on ``as_of``: a correction written later is not seen."""
-        return [m4.corrected(*pair) for pair in cls._recorded(connection, as_of)]
+        """Every outcome as it counts on ``as_of``: a correction written later is not seen.
+
+        The data's own are read once and kept (``AccountSet.outcomes``); only what the
+        workspace holds is read again. A record is in the workspace when a person wrote it,
+        or wrote a correction or a link beside it (``_own``)."""
+        held = [
+            m4.corrected(*pair)
+            for pair in cls._recorded(connection, as_of, "WHERE o.written > 0 ORDER BY o.written")
+        ]
+        if not (given := accounts_of.chosen().outcomes()):
+            return held
+        ids = {o.outcome_id for o in held}
+        return [o for o in given if o.outcome_id not in ids] + held
+
+    @staticmethod
+    def _own(connection: sqlite3.Connection, outcome_id: UUID) -> None:
+        """Take the data's own record into the workspace, as it stands, before something is
+        written about it: a correction and a link belong to a record of the same file."""
+        connection.execute(
+            "INSERT INTO outcomes (outcome_id, account_id, window_start, window_end, "
+            "source_system, recorded_at, record) SELECT outcome_id, account_id, window_start, "
+            "window_end, source_system, recorded_at, record FROM known_outcomes "
+            "WHERE outcome_id = ? AND written = 0",
+            (str(outcome_id),),
+        )
 
     def outcomes(self, filters: wf.OutcomeFilters, page: int, page_size: int) -> wf.OutcomePage:
         where, params = ["1 = 1"], []
@@ -1485,7 +1575,7 @@ class WorkflowService:
                 ),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     @staticmethod
     def _outcome_row(outcome: m4.AccountOutcome) -> wf.OutcomeRow:
@@ -1554,6 +1644,7 @@ class WorkflowService:
                 reason=request.reason,
             )
             fixed = m4.corrected(outcome, correction)
+            self._own(connection, outcome_id)
             self._insert_correction(connection, correction)
             return self._outcome_row(fixed)
 
@@ -1570,7 +1661,7 @@ class WorkflowService:
                 (date.max.isoformat(),),
             ).fetchall()
             total = connection.execute(
-                "SELECT COUNT(*) FROM (SELECT 1 FROM outcomes GROUP BY window_start, window_end)"
+                "SELECT COUNT(*) FROM (SELECT 1 FROM known_outcomes GROUP BY window_start, window_end)"
             ).fetchone()[0]
             return wf.OutcomeWindows(
                 total=total,
@@ -1586,7 +1677,7 @@ class WorkflowService:
                 ),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def metrics(self, query: m4.RetentionMetricsQuery) -> m4.RetentionMetrics:
         try:
@@ -1598,7 +1689,7 @@ class WorkflowService:
             self._check_as_of(connection, query.as_of)
             return self._all_outcomes(connection, query.as_of)
 
-        outcomes = self.store.read(work)
+        outcomes = self._read(work)
         return retention_metrics.retention_metrics(outcomes, window, query.as_of)
 
     def _check_as_of(self, connection: sqlite3.Connection, as_of: date) -> None:
@@ -1791,7 +1882,7 @@ class WorkflowService:
         )
 
     def experiment(self, experiment_id: UUID) -> wf.ExperimentDetail:
-        return self.store.read(lambda c: self._experiment_detail(c, experiment_id))
+        return self._read(lambda c: self._experiment_detail(c, experiment_id))
 
     def experiments(self) -> wf.ExperimentOverview:
         def work(connection: sqlite3.Connection) -> wf.ExperimentOverview:
@@ -1812,7 +1903,7 @@ class WorkflowService:
                 ),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def eligible_accounts(
         self, experiment_id: UUID, version: int, page: int, page_size: int
@@ -1838,7 +1929,7 @@ class WorkflowService:
                 )
             return found
 
-        return self.store.read(work)
+        return self._read(work)
 
     @staticmethod
     def _eligible_page(
@@ -1849,40 +1940,46 @@ class WorkflowService:
         page: int,
         page_size: int,
     ) -> wf.EligibleAccountPage:
-        rows = []
-        excluded: Counter[str] = Counter()
-        for account in synthetic.iter_accounts():
-            latest = account.latest
-            freshness = evidence_freshness(latest.as_of_date, today)
-            if latest.mrr <= 0:
-                excluded["not_paying"] += 1
-            elif account.account_id in here:
-                excluded["already_in_this_version"] += 1
-            elif _overlaps(windows.get(account.account_id, ()), today, end):
-                excluded["overlapping_assignment"] += 1
-            elif freshness.stale:
-                excluded["stale_assessment"] += 1
-            else:
-                rows.append(
-                    wf.EligibleAccount(
-                        account_id=account.account_id,
-                        account_name=latest.account_name,
-                        snapshot_date=latest.as_of_date,
-                        snapshot_age_days=freshness.age_days,
-                        baseline_mrr=latest.mrr,
-                        currency=latest.currency,
-                    )
-                )
-        pages, page_ = _pages(len(rows), page, page_size)
+        shown = accounts_of.chosen()
+        paying = shown.paying()
+        overlapping = {
+            account_id
+            for account_id in windows.keys() - here
+            if _overlaps(windows[account_id], today, end)
+        }
+        free = [a for a in paying if a not in here and a not in overlapping]
+        excluded = Counter(
+            "already_in_this_version" if a in here else "overlapping_assignment"
+            for a in paying
+            if a in here or a in overlapping
+        )
+        # The accounts' snapshots are of one date, so their age is one too.
+        freshness = evidence_freshness(shown.as_of, today)
+        if freshness.stale:
+            excluded["stale_assessment"], free = len(free), []
+        pages, page_ = _pages(len(free), page, page_size)
         start = (page_ - 1) * page_size
+        rows = []
+        for account_id in free[start : start + page_size]:
+            latest = _account(account_id).latest
+            rows.append(
+                wf.EligibleAccount(
+                    account_id=account_id,
+                    account_name=latest.account_name,
+                    snapshot_date=latest.as_of_date,
+                    snapshot_age_days=freshness.age_days,
+                    baseline_mrr=latest.mrr,
+                    currency=latest.currency,
+                )
+            )
         return wf.EligibleAccountPage(
-            total=len(rows),
+            total=len(free),
             page=page_,
             page_size=page_size,
             pages=pages,
-            rows=tuple(rows[start : start + page_size]),
+            rows=tuple(rows),
             excluded=wf.EligibilityExclusions(
-                not_paying=excluded["not_paying"],
+                not_paying=shown.dataset().accounts - len(paying),
                 already_in_this_version=excluded["already_in_this_version"],
                 overlapping_assignment=excluded["overlapping_assignment"],
                 stale_assessment=excluded["stale_assessment"],
@@ -1898,7 +1995,7 @@ class WorkflowService:
         accounts = {}
         problems = []
         for account_id in request.account_ids:
-            found = synthetic.find(account_id)
+            found = accounts_of.chosen().find(account_id)
             if found is None:
                 problems.append(f"{account_id}: no synthetic demo account with that ID")
                 continue
@@ -2024,7 +2121,7 @@ class WorkflowService:
                 rows=tuple(found[start : start + page_size]),
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def experiment_outcomes(self, experiment_id: UUID, version: int) -> wf.ExperimentOutcomeLinks:
         def work(connection: sqlite3.Connection) -> wf.ExperimentOutcomeLinks:
@@ -2044,7 +2141,7 @@ class WorkflowService:
                 links=tuple(links), assignments=len(found), without_outcome=len(found) - len(links)
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def analyze(self, experiment_id: UUID, version: int, as_of: date) -> ex.ExperimentAnalysis:
         def work(connection: sqlite3.Connection) -> ex.ExperimentAnalysis:
@@ -2061,7 +2158,7 @@ class WorkflowService:
             outcomes = [o for o in self._all_outcomes(connection, as_of) if o.key in windows]
             return analysis.analyze(definition, found, outcomes, as_of)
 
-        return self.store.read(work)
+        return self._read(work)
 
     # --- the accounts without a known outcome, whichever arm they are in ---
 
@@ -2108,7 +2205,7 @@ class WorkflowService:
             start = (page_ - 1) * page_size
             rows = []
             for assignment, window, _ in found[start : start + page_size]:
-                account = synthetic.find(assignment.account_id)
+                account = accounts_of.chosen().find(assignment.account_id)
                 rows.append(
                     wf.NotKnownAccount(
                         account_id=assignment.account_id,
@@ -2123,7 +2220,7 @@ class WorkflowService:
                 total=len(found), page=page_, page_size=page_size, pages=pages, rows=tuple(rows)
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def record_not_known(
         self, experiment_id: UUID, version: int, request: wf.RecordNotKnownRequest
@@ -2232,6 +2329,7 @@ class WorkflowService:
         if unknown is None:
             self._insert_outcome(connection, outcome)
         else:
+            self._own(connection, unknown.outcome_id)
             self._insert_correction(connection, correction)
 
     @staticmethod
@@ -2241,7 +2339,7 @@ class WorkflowService:
         """What an earlier request with this ID recorded: its ID is the record's own, whether
         that is an outcome or a correction of one."""
         for sql in (
-            "SELECT record, NULL AS correction FROM outcomes WHERE outcome_id = ?",
+            "SELECT record, NULL AS correction FROM known_outcomes WHERE outcome_id = ?",
             "SELECT o.record, c.record AS correction FROM outcome_corrections AS c "
             "JOIN outcomes AS o ON o.outcome_id = c.outcome_id WHERE c.correction_id = ?",
         ):
@@ -2273,7 +2371,7 @@ class WorkflowService:
                 set(), self._windows(connection), start, start + days, 1, 1
             ).total
             row = connection.execute(
-                "SELECT window_start, window_end FROM outcomes WHERE window_end <= ? AND "
+                "SELECT window_start, window_end FROM known_outcomes WHERE window_end <= ? AND "
                 "julianday(window_end) - julianday(window_start) = ? "
                 "ORDER BY window_end DESC LIMIT 1",
                 (today.isoformat(), query.outcome_window_days),
@@ -2308,7 +2406,7 @@ class WorkflowService:
                 smallest_points=smallest,
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def generate_synthetic_outcomes(
         self, experiment_id: UUID, version: int
@@ -2399,6 +2497,7 @@ class WorkflowService:
                 )
             except ActionRefused as refused:
                 raise _refused(refused) from None
+            self._own(connection, outcome.outcome_id)
             connection.execute(
                 "INSERT INTO task_outcome_links (association_id, task_id, outcome_id, created_at, "
                 "record) VALUES (?, ?, ?, ?, ?)",
@@ -2452,7 +2551,7 @@ class WorkflowService:
                 note=m4.ASSOCIATION_NOTE,
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     def associations(self) -> wf.AssociationList:
         def work(connection: sqlite3.Connection) -> wf.AssociationList:
@@ -2466,7 +2565,7 @@ class WorkflowService:
                 note=m4.ASSOCIATION_NOTE,
             )
 
-        return self.store.read(work)
+        return self._read(work)
 
     # --- the deterministic scenario -------------------------------------------------------------
 
@@ -2484,7 +2583,7 @@ def _synthetic_fact(
 ) -> m4.OutcomeSubmission | None:
     """A synthetic outcome: the account's own snapshot of the window's last day if it has one
     (so nothing the Workbench shows is contradicted), else a seeded draw."""
-    found = synthetic.find(account_id)
+    found = accounts_of.chosen().find(account_id)
     shown = (
         None
         if found is None
@@ -2512,7 +2611,7 @@ def _synthetic_fact(
 
 
 def _sid(key: str) -> UUID:
-    return uuid5(_NAMESPACE, f"{SCENARIO_VERSION}/{key}")
+    return uuid5(_NAMESPACE, f"{scenario().version}/{key}")
 
 
 @dataclass(frozen=True)
@@ -2638,25 +2737,26 @@ _SCENARIO_TASKS: Final = (
 _SCENARIO_LAST_DAY: Final = _november(14)
 
 
-def _snapshot_on(account: synthetic.Account, day: date) -> Snapshot:
-    for snapshot in account.snapshots:
-        if snapshot.as_of_date == day:
-            return snapshot
-    raise ValueError(f"the synthetic accounts have no snapshot on {day}")
+def _place_on(account: Account, day: date) -> int | None:
+    """Which of the account's snapshots is dated ``day``; None if it was not there yet."""
+    return next((n for n, s in enumerate(account.snapshots) if s.as_of_date == day), None)
 
 
 def _seed_scenario(connection: sqlite3.Connection) -> None:
-    """Write the deterministic sample scenario and set the simulated date to ``SCENARIO_TODAY``.
+    """Write the deterministic sample scenario and set the simulated date to its last day.
 
-    Everything in it happened on or before 31 October 2026, the date of the M2
-    evidence, so the workspace opens with fresh evidence and nothing in the future:
+    Everything in it happened on or before that day, the date of the M2 evidence, so the
+    workspace opens with fresh evidence and nothing in the future. For the 500 generated
+    accounts the days are those named here; the generated history's are one week earlier, on
+    its own snapshots (``Scenario``):
 
     * an October pilot, "Renewal check-in pilot (synthetic)", declared on 1 October,
       with ``SCENARIO_ENROLLED`` accounts that were paying on the 1 October snapshot
       assigned at random by a seeded generator (the same arms after every reset);
     * synthetic demo outcomes (``synthetic_demo``) of the window 1 to 31 October for
       every account paying on 1 October: ``_synthetic_fact`` reads each account's own
-      31 October snapshot, never a signal, and leaves some records missing or unknown;
+      31 October snapshot, never a signal, and leaves some records missing or unknown. The
+      generated history brings its own (``AccountSet.outcomes``), so none is written here;
     * sixteen retention tasks made from 19 to 30 October on the 1 October assessment, the
       newest there was, with their full audit trails: calls that nobody answered, a day a
       customer named, and talks with what was said (``_SCENARIO_TASKS``).
@@ -2664,16 +2764,18 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
     The pilot's windows end on 31 October, so its accounts can join another
     experiment from 1 November: the overlap rule shows on the first move forward.
     """
+    shown, told = accounts_of.chosen(), scenario()
     rng = random.Random(_ARMS_SEED)
-    book = list(synthetic.iter_accounts())
-    start, end = SCENARIO_OUTCOME_WINDOW
+    start, end = told.window
     principal = PRINCIPAL.member_id
-    baseline = {a.account_id: _snapshot_on(a, start) for a in book}
-    paying = [a for a in book if baseline[a.account_id].mrr > 0]
+    book = [(a, then) for a in shown.scenario_book() if (then := _place_on(a, start)) is not None]
+    baseline = {a.account_id: a.snapshots[then] for a, then in book}
+    paying = [a for a, _ in book if baseline[a.account_id].mrr > 0]
 
-    # Outcomes of the October window, read from each account's own 31 October snapshot.
-    outcomes: dict[str, m4.AccountOutcome] = {}
-    for account in paying:
+    # Outcomes of the October window, read from each account's own snapshot of its last day.
+    given = shown.outcomes()
+    outcomes: dict[str, m4.AccountOutcome] = {o.account_id: o for o in given}
+    for account in () if given else paying:
         first = baseline[account.account_id]
         fact = _synthetic_fact(account.account_id, start, end, first.mrr, first.currency)
         if fact is None:
@@ -2683,7 +2785,7 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
             outcome_id=_sid(f"outcome/{account.account_id}"),
             provenance=m4.OutcomeProvenance(
                 source_system="synthetic_demo",
-                recorded=m3.Stamp(by=principal, at=SCENARIO_RECORDED),
+                recorded=m3.Stamp(by=principal, at=told.recorded),
             ),
         )
         outcomes[account.account_id] = outcome
@@ -2695,7 +2797,7 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
         objective="Describe logo retention of accounts offered a human-led renewal check-in "
         "against accounts handled as usual, in the synthetic demo workspace.",
         hypothesis="Accounts offered a renewal check-in show a different logo retention rate "
-        "over 30 days than accounts handled as usual.",
+        f"over {(end - start).days} days than accounts handled as usual.",
         arms=(
             ex.ArmDesign(arm="control", allocation_percent=50, description="Handled as usual."),
             ex.ArmDesign(
@@ -2704,12 +2806,12 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
                 description="Offered a human-led renewal check-in (simulated, nothing is sent).",
             ),
         ),
-        enrollment_start=SCENARIO_ASSIGNED.date(),
-        enrollment_end=SCENARIO_ASSIGNED.date() + timedelta(days=6),
+        enrollment_start=start,
+        enrollment_end=start + timedelta(days=6),
         outcome_window_days=(end - start).days,
         experiment_id=_sid("experiment"),
         version=1,
-        created=m3.Stamp(by=principal, at=SCENARIO_EXPERIMENT_CREATED),
+        created=m3.Stamp(by=principal, at=told.experiment_created),
     )
     WorkflowService._insert_experiment(connection, definition)
     for account in paying[:SCENARIO_ENROLLED]:
@@ -2721,7 +2823,7 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
             experiment_version=1,
             account_id=account.account_id,
             arm=arm,
-            assigned_at=SCENARIO_ASSIGNED,
+            assigned_at=told.assigned,
             assignment_method="server_randomized",
             eligibility=evidence,
         )
@@ -2730,22 +2832,19 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
     # Each task's account is the first one free whose playbook applied on 1 October and still
     # does on 31 October, so the task and the account's own page tell the same; a completed
     # task's account has an observed outcome to link.
-    free: dict[str, list[tuple[synthetic.Account, playbooks.Match]]] = {}
-    for account in book:
-        then = next(n for n, s in enumerate(account.snapshots) if s.as_of_date == start)
-        before = playbooks.applicable(
-            risk.assess(account.snapshots[then], account.snapshots[:then])
-        )
-        now = playbooks.applicable(risk.assess(account.latest, account.snapshots[:-1]))
+    free: dict[str, list[tuple[Account, playbooks.Match]]] = {}
+    for account, then in book:
+        before = playbooks.applicable(account.assessments[then])
+        now = playbooks.applicable(account.assessment)
         renewal = account.latest.renewal_date
         if (
             before
             and now
             and before[0].playbook.playbook_id == now[0].playbook.playbook_id
-            and (renewal is None or renewal > _SCENARIO_LAST_DAY)
+            and (renewal is None or renewal > _SCENARIO_LAST_DAY + told.moved)
         ):
             free.setdefault(before[0].playbook.playbook_id, []).append((account, before[0]))
-    last = SCENARIO_RECORDED
+    last = told.recorded
     for n, example in enumerate(_SCENARIO_TASKS, start=1):
         talked = any(what == "talked" for _, what, _ in example.steps)
         offered = free[example.playbook_id]
@@ -2758,8 +2857,10 @@ def _seed_scenario(connection: sqlite3.Connection) -> None:
         offered.remove((account, match))
         last = max(last, _seed_task(connection, n, account.account_id, match, example))
 
-    _set_meta(connection, _SCENARIO_KEY, SCENARIO_VERSION)
-    _set_meta(connection, SIMULATED_DATE_KEY, SCENARIO_TODAY.isoformat())
+    _set_meta(connection, _SCENARIO_KEY, told.version)
+    if shown.mark != accounts_of.GENERATED:
+        _set_meta(connection, _ACCOUNTS_KEY, shown.mark)
+    _set_meta(connection, SIMULATED_DATE_KEY, told.today.isoformat())
     _set_meta(connection, CLOCK_LAST_KEY, _iso(last))
 
 
@@ -2773,10 +2874,11 @@ def _seed_task(
     """One scenario task and its audit trail; the time of its last event."""
     principal = PRINCIPAL.member_id
     p = match.playbook
+    moved = scenario().moved
     assignee = ASSIGNEES[n % len(ASSIGNEES)].member_id
 
     def on(day: int, hour: int) -> datetime:
-        return datetime(2026, 10, day, hour, n, tzinfo=UTC)
+        return datetime(2026, 10, day, hour, n, tzinfo=UTC) + moved
 
     created = on(example.made, 9)
     status = "proposed"
@@ -2813,7 +2915,9 @@ def _seed_task(
                 move("in_progress", on(day, 13))
             if what == "in_progress":
                 continue
-            said, stamps["next_call_on"] = facts.get("said"), facts.get("next_call_on")
+            said, day_named = facts.get("said"), facts.get("next_call_on")
+            assert day_named is None or isinstance(day_named, date)
+            stamps["next_call_on"] = None if day_named is None else day_named + moved
             events.append(
                 {
                     "action": "contact_tried",
@@ -2838,7 +2942,7 @@ def _seed_task(
         evidence=m3.task_evidence(match),
         status=status,
         assignee_id=assignee,
-        due_date=example.due,
+        due_date=example.due + moved,
         created=m3.Stamp(by=principal, at=created),
         updated_at=last,
         **stamps,
@@ -2865,10 +2969,11 @@ def shared_scenario(profile: StoreProfile) -> WorkflowService:
 
 def scenario_summary() -> dict[str, object]:
     """What the scenario holds, for the reset script's message."""
+    told = scenario()
     return {
-        "version": SCENARIO_VERSION,
-        "opens_on": SCENARIO_TODAY.isoformat(),
-        "outcome_window": [d.isoformat() for d in SCENARIO_OUTCOME_WINDOW],
+        "version": told.version,
+        "opens_on": told.today.isoformat(),
+        "outcome_window": [d.isoformat() for d in told.window],
         "experiment_assignments": SCENARIO_ENROLLED,
         "tasks": len(_SCENARIO_TASKS),
     }

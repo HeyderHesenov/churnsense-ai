@@ -8,6 +8,7 @@
 import { V25_WORDS } from '../../app/words';
 import { SHARED } from '../../i18n/shared';
 import { translator, type Messages } from '../../i18n/translate';
+import { V2_PUBLIC } from '../flag';
 import { V2_SHARED } from '../messages';
 import { PROFILE_WORKFLOW_SERVER } from '../profileMessages';
 
@@ -286,6 +287,15 @@ export const WORKFLOW: Messages = {
     'Bu artıq mövcud deyil və ya heç olmayıb.',
     'Этого больше нет или никогда не было.',
   ],
+  ...(V2_PUBLIC
+    ? {}
+    : {
+        'This workspace was made with other demo accounts, so its tasks and outcomes do not belong to the accounts shown now. Nothing in it was changed. To start one for these accounts, reset it with the command below: a copy of this one is kept first.':
+          [
+            'Bu iş sahəsi başqa demo hesabları ilə yaradılıb, ona görə tapşırıqları və nəticələri indi göstərilən hesablara aid deyil. Orada heç nə dəyişməyib. Bu hesablar üçün yenisini başlatmaq istəyirsinizsə, onu aşağıdakı əmrlə sıfırlayın: əvvəlcə bu iş sahəsinin surəti saxlanır.',
+            'Эта рабочая область создана с другими демо-аккаунтами, поэтому её задачи и исходы не относятся к показанным сейчас. В ней ничего не изменилось. Чтобы начать новую для этих аккаунтов, сбросьте её командой ниже: сначала сохраняется копия этой.',
+          ],
+      }),
   'There is no demo account with that ID.': [
     'Bu ID ilə demo hesab yoxdur.',
     'Демо-аккаунта с таким ID нет.',

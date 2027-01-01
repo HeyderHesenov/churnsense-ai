@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { taskRows } from './demoDay';
+import { day, shortDay, taskRows } from './demoDay';
 import { expect, press, readEnded, settled, test, timePasses, type Guard } from './fixtures';
 import {
   chooseLanguage,
@@ -44,6 +44,35 @@ const today = async (page: Page) =>
 /** Write down a call as another page would, straight to the API. */
 const record = (page: Page, task: Task | undefined, call: Schemas['RecordCallRequest']) =>
   ask<Schemas['TaskDetail']>(page, `${W}/tasks/${task?.task_id ?? ''}/calls`, call);
+
+/** Work begun on an account that renews in three weeks or later: not every example renews. */
+async function renewsLater(page: Page): Promise<{ task: Task; renewal: string }> {
+  const { rows } = await ask<Schemas['AccountPage']>(
+    page,
+    // The last page, whatever its number: those that renew latest.
+    '/api/v2/accounts?level=attention&sort=renewal_asc&renewal_within_days=60&page_size=100&page=999',
+  );
+  const soon = plus(await today(page), 21);
+  for (const { account_id: id, renewal_date: renewal } of rows) {
+    if (renewal === null || renewal < soon) continue;
+    const { applicable, tasks } = await ask<Schemas['AccountPlaybooks']>(
+      page,
+      `${W}/accounts/${id}/playbooks`,
+    );
+    const [first] = applicable;
+    if (!first || tasks.length > 0) continue;
+    const { assignees } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
+    const { task } = await ask<Schemas['TaskDetail']>(page, `${W}/tasks`, {
+      account_id: id,
+      playbook_id: first.playbook.playbook_id,
+      assignee_id: assignees[0]?.member_id,
+    });
+    for (const to_status of ['approved', 'in_progress'])
+      await ask(page, `${W}/tasks/${task.task_id}/transitions`, { to_status });
+    return { task, renewal };
+  }
+  throw new Error('no account that renews later can be planned for');
+}
 
 /** Every workflow request fails, as without a network, until the returned function is called. */
 async function cut(page: Page, guard: Guard): Promise<() => Promise<void>> {
@@ -209,7 +238,9 @@ test.describe('with release 1 open', () => {
     await act(page, 'No answer', 'Enter');
     const save = step(page).getByRole('button', { name: 'Save this try' });
     const next = step(page).getByLabel('Next call', { exact: true });
-    await expect(next).toHaveValue(plus(day, 2)); // from a Saturday: Monday
+    // The next working day: from a Saturday or a Sunday, Monday.
+    const ahead = [1, 2, 3].find((n) => ![0, 6].includes(new Date(plus(day, n)).getUTCDay()));
+    await expect(next).toHaveValue(plus(day, ahead ?? 0));
     await next.fill('');
     await press(save, 'Enter');
     await expect(step(page).getByRole('alert')).toHaveText('Choose a day, today or later.');
@@ -221,7 +252,7 @@ test.describe('with release 1 open', () => {
 
     await next.fill(plus(day, 3));
     await press(save, 'Enter');
-    await expect(said(page)).toHaveText('Saved. The task comes back on Nov 3, 2026.');
+    await expect(said(page)).toHaveText(`Saved. The task comes back on ${shortDay(3)}.`);
     await expect(said(page)).toBeFocused();
     expect(sent.map((body) => JSON.parse(body ?? '') as unknown)).toEqual([
       {
@@ -234,10 +265,10 @@ test.describe('with release 1 open', () => {
     await page.reload();
     await settled(page);
     await expect(history(page)).toHaveCount(before + 1);
-    await expect(history(page).first()).toContainText(/No answer · next call Nov 3, 2026/);
-    await expect(page.locator('main')).toContainText('Next call Nov 3, 2026');
+    await expect(history(page).first()).toContainText(`No answer · next call ${shortDay(3)}`);
+    await expect(page.locator('main')).toContainText(`Next call ${shortDay(3)}`);
     await expect(step(page)).toContainText(
-      '1 try so far. Last: No answer, Oct 31, 2026. Next call: Nov 3, 2026.',
+      `1 try so far. Last: No answer, ${shortDay(0)}. Next call: ${shortDay(3)}.`,
     );
     const { task: kept } = await ask<Schemas['TaskDetail']>(
       page,
@@ -273,13 +304,8 @@ test.describe('with release 1 open', () => {
   test('the page says that the renewal comes before the call, and the day is accepted', async ({
     page,
   }) => {
-    const { in_progress: task } = await examples(page);
-    const { subscription } = await ask<Schemas['AccountDetail']>(
-      page,
-      `/api/v2/accounts/${task?.account_id ?? ''}`,
-    );
-    const renewal = subscription.renewal_date ?? '';
-    expect(renewal > (await today(page)), 'the example renews later').toBe(true);
+    await examples(page);
+    const { task, renewal } = await renewsLater(page);
     await visit(page, task);
     await act(page, 'Asked to call back');
     const renews = step(page).getByText(/^The renewal is on .*, before this call\.$/);
@@ -776,7 +802,7 @@ test.describe('with release 1 open', () => {
     await page.route(at(`${W}/tasks/${proposed?.task_id ?? ''}`), async (route) => {
       const response = await route.fetch();
       const detail = (await response.json()) as Schemas['TaskDetail'];
-      detail.task.due_date = '2026-10-29';
+      detail.task.due_date = day(-2);
       detail.next_statuses = ['cancelled'];
       await route.fulfill({ response, json: detail });
     });
@@ -788,7 +814,7 @@ test.describe('with release 1 open', () => {
       'No renewal date',
       '77 paying accounts',
       ' · Media',
-      'Was due Oct 29, 2026, 2 days ago',
+      `Was due ${shortDay(-2)}, 2 days ago`,
     ]) {
       await expect(main).toContainText(said);
     }
@@ -805,16 +831,18 @@ test.describe('with release 1 open', () => {
       async (route) => {
         const response = await route.fetch();
         const detail = (await response.json()) as Schemas['TaskDetail'];
-        detail.task.next_call_on = '2026-10-28';
-        detail.tries = { count: 7, last: { on: '2026-10-27', result: 'call_back' } };
+        detail.task.next_call_on = day(-3);
+        detail.tries = { count: 7, last: { on: day(-4), result: 'call_back' } };
         await route.fulfill({ response, json: detail });
       },
     );
     await visit(page, task);
     await expect(step(page)).toContainText(
-      '7 tries so far. Last: Asked to call back, Oct 27, 2026. Next call: Oct 28, 2026.',
+      `7 tries so far. Last: Asked to call back, ${shortDay(-4)}. Next call: ${shortDay(-3)}.`,
     );
-    await expect(page.locator('main')).toContainText('The call was due Oct 28, 2026, 3 days ago');
+    await expect(page.locator('main')).toContainText(
+      `The call was due ${shortDay(-3)}, 3 days ago`,
+    );
   });
 
   test('the next call is the API’s: its day, its person and what was said', async ({ page }) => {
@@ -826,7 +854,7 @@ test.describe('with release 1 open', () => {
       detail.followed_by = {
         task_id: other,
         status: 'approved',
-        on: '2026-12-24',
+        on: day(54),
         assignee_id: assignees[1]?.member_id ?? null,
       };
     };
@@ -840,20 +868,22 @@ test.describe('with release 1 open', () => {
       },
     );
     await visit(page, task);
-    const next = step(page).getByRole('link', { name: /^Next call: Dec 24, 2026 · Demo CSM 2/ });
+    const next = step(page).getByRole('link', {
+      name: `Next call: ${shortDay(54)} · Demo CSM 2`,
+    });
     await expect(next).toHaveAttribute('href', `${TASK}?id=${other}`);
     change = (detail) => {
       detail.task.status = 'approved';
       detail.task.completed = null;
-      detail.task.due_date = '2026-12-24';
+      detail.task.due_date = day(54);
       detail.task.follows = detail.task.task_id;
       detail.tries = { count: 0, last: null };
-      detail.last_contact = { on: '2026-10-05', result: 'talked', said: 'plans_to_leave' };
+      detail.last_contact = { on: day(-26), result: 'talked', said: 'plans_to_leave' };
     };
     await page.reload();
-    await expect(page.locator('main')).toContainText('Next call Dec 24, 2026');
+    await expect(page.locator('main')).toContainText(`Next call ${shortDay(54)}`);
     await expect(
-      page.getByRole('link', { name: 'Last time, Oct 5, 2026: We talked · Plans to leave' }),
+      page.getByRole('link', { name: `Last time, ${shortDay(-26)}: We talked · Plans to leave` }),
     ).toBeVisible();
   });
 

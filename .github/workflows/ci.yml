@@ -433,8 +433,42 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The same V2 tests on a build that opens the V2.5 releases being built, twice, beside the
-  # job above. Nothing deployed sets the switch (tests/test_public_v2_frontend_build.py).
+  # The file of the generated history that V2 shows with release 2 open (docs/V2_SITE_DATA.md):
+  # made once here, and handed to the jobs below, which would each take minutes to make the same.
+  # Its hashes stand in it, and every server that opens it checks them against this source.
+  site-data:
+    name: the generated history's file
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install the dev lock with make setup
+        run: make setup PYTHON=python
+
+      - name: Generate the history, work the file out and check both
+        run: make saas-site
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: site-data
+          path: site_data/accounts.sqlite3
+          retention-days: 1
+          if-no-files-found: error
+
+  # The same V2 tests on a build that opens the V2.5 releases being built, with the generated
+  # history, twice, beside the job above: that one has every release closed and the 500 accounts,
+  # as deployed. Nothing deployed sets the switch (tests/test_public_v2_frontend_build.py).
   #
   # "late answers" holds every read of /api/v2 for a time of its own, 0 to 1200 ms
   # (scripts/e2e_server.py). On this one machine the answers otherwise come in the order they
@@ -450,6 +484,7 @@ jobs:
   # same environment shows a part. Look at the times when a spec file is added.
   e2e-open:
     name: ${{ matrix.name }}
+    needs: site-data
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -457,11 +492,11 @@ jobs:
       matrix:
         include:
           # The projects v2-workflow follows run whole in the part that has v2-workflow.
-          - name: e2e, release 1 open, part 1 of 2 (chromium)
+          - name: e2e, releases open, part 1 of 2 (chromium)
             report: playwright-report-open-1
             seed: ""
             arguments: --shard=1/2
-          - name: e2e, release 1 open, part 2 of 2 (chromium)
+          - name: e2e, releases open, part 2 of 2 (chromium)
             report: playwright-report-open-2
             seed: ""
             arguments: --shard=2/2
@@ -475,7 +510,7 @@ jobs:
             seed: "1"
             arguments: --no-deps --shard=2/2
     env:
-      VITE_CHURNSENSE_V25_RELEASES: "1"
+      VITE_CHURNSENSE_V25_RELEASES: "1,2"
       E2E_DELAY_SEED: ${{ matrix.seed }}
       PWTEST_SHARD_WEIGHTS: "2:3"
     steps:
@@ -494,6 +529,12 @@ jobs:
       - name: Install the dev lock with make setup
         run: make setup PYTHON=python
 
+      - name: The generated history's file, made by the job site-data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-data
+          path: site_data
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: frontend/.nvmrc
@@ -511,7 +552,7 @@ jobs:
         env:
           VITE_CHURNSENSE_V25_RELEASES: ""
 
-      - name: Build both V2 front ends, release 1 open
+      - name: Build both V2 front ends, releases 1 and 2 open
         working-directory: frontend
         run: |
           npm run build:v2-preview
@@ -521,7 +562,7 @@ jobs:
         working-directory: frontend
         run: npx --no-install playwright install --with-deps chromium
 
-      - name: Browser tests with V2.5 release 1 open
+      - name: Browser tests with V2.5 releases 1 and 2 open
         working-directory: frontend
         run: npx --no-install playwright test ${{ matrix.arguments }} --project=v2-workflow --project=public-v2
 
@@ -537,13 +578,14 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The public V2 demo, release 1 open, in the engines of Safari and Firefox: every page opens,
+  # The public V2 demo, releases 1 and 2 open, in the engines of Safari and Firefox: every page opens,
   # and one journey goes from its first page to its last (the tests tagged @engines). Over
   # HTTPS, as deployed: WebKit keeps no Secure cookie from a plain http address, and the
   # cookie is not weakened for a test. The whole of public-v2 runs there by hand
   # (frontend/playwright.engines.config.ts); here it would take longer than the jobs above.
   e2e-engines:
-    name: e2e, release 1 open (${{ matrix.engine }})
+    name: e2e, releases open (${{ matrix.engine }})
+    needs: site-data
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -551,7 +593,7 @@ jobs:
       matrix:
         engine: [firefox, webkit]
     env:
-      VITE_CHURNSENSE_V25_RELEASES: "1"
+      VITE_CHURNSENSE_V25_RELEASES: "1,2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -568,6 +610,12 @@ jobs:
       - name: Install the dev lock with make setup
         run: make setup PYTHON=python
 
+      - name: The generated history's file, made by the job site-data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-data
+          path: site_data
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: frontend/.nvmrc
@@ -578,7 +626,7 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Build the public V2 front end, release 1 open
+      - name: Build the public V2 front end, releases 1 and 2 open
         working-directory: frontend
         run: npm run build:public-v2
 

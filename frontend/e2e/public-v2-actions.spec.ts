@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { nameOf } from '../src/v2/names';
-import { skipAhead, taskRows } from './demoDay';
+import { day, shortDay, skipAhead, taskRows, written } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import {
   axe,
@@ -148,12 +148,14 @@ test('whoever only opens Actions sees two calls to continue, one of them agreed'
   await settled(page);
   const first = page.getByRole('list', { name: 'Continue these first' }).getByRole('listitem');
   await expect(first).toHaveCount(2);
-  await expect(first.nth(0)).toContainText('No answer, Oct 30, 2026');
-  await expect(first.nth(0)).toContainText('Nov 2, 2026');
-  await expect(first.nth(1)).toContainText('Asked to call back, Oct 29, 2026');
-  await expect(first.nth(1)).toContainText('Nov 5, 2026');
-  await expect(page.getByRole('button', { name: /^Agreed calls/ })).toContainText('1');
   const { rows: found } = await ask<Schemas['TaskPage']>(page, `${W}/tasks?to_continue=true`);
+  const said = ['No answer', 'Asked to call back'];
+  for (const [i, { last_contact: last, next_call_on: next }] of found.entries()) {
+    expect(last && next && last.on <= day(0) && next > day(0), String(i)).toBeTruthy();
+    await expect(first.nth(i)).toContainText(`${said[i] ?? ''}, ${written(last?.on ?? '')}`);
+    await expect(first.nth(i)).toContainText(written(next ?? ''));
+  }
+  await expect(page.getByRole('button', { name: /^Agreed calls/ })).toContainText('1');
   expect(found.map(({ agreed }) => agreed)).toEqual([false, true]);
   // Looking opened no workspace: the examples are everybody's until something changes.
   const { total } = await ask<Schemas['TaskStatusCounts']>(page, `${W}/tasks/counts`);
@@ -182,8 +184,8 @@ test('what to continue and its counts are the API’s: another answer, another p
       const list = (await response.json()) as Schemas['TaskPage'];
       const [first] = list.rows;
       if (first) {
-        first.last_contact = { on: '2026-10-07', result: 'talked', said: 'plans_to_leave' };
-        first.next_call_on = '2026-10-08';
+        first.last_contact = { on: day(-24), result: 'talked', said: 'plans_to_leave' };
+        first.next_call_on = day(-23);
       }
       await route.fulfill({ response, json: list });
     },
@@ -197,8 +199,8 @@ test('what to continue and its counts are the API’s: another answer, another p
     `/api/v2/accounts/${task.account_id}`,
   );
   await expect(first.first()).toContainText(nameOf(name ?? ''));
-  await expect(first.first()).toContainText('We talked · Plans to leave, Oct 7, 2026');
-  await expect(first.first()).toContainText('Oct 8, 2026, overdue');
+  await expect(first.first()).toContainText(`We talked · Plans to leave, ${shortDay(-24)}`);
+  await expect(first.first()).toContainText(`${shortDay(-23)}, overdue`);
   await expect(page.getByRole('button', { name: /^Agreed calls/ })).toContainText('41');
   await expect(page.getByRole('button', { name: /^Overdue/ })).toContainText('17');
 });
