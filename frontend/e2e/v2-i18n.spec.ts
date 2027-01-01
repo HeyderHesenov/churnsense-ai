@@ -6,6 +6,8 @@
  * the page's own in another language, axe; and on the dev server no message
  * the dictionaries lack (the translator warns of each in a development build).
  */
+import type { Page } from '@playwright/test';
+import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { expect, settled, test } from './fixtures';
 import {
@@ -24,20 +26,63 @@ import {
 /** The menu's width, the same in every language; V2.5, release 1, has a menu of its own. */
 const MENU = parseReleases(process.env[RELEASES_SWITCH]).has(1) ? 208 : 264;
 
-const PAGES = [
+/** The accounts the pages are looked at with: one the rules have a single reason to call, a
+ *  renewal; one they name a fall in use for as well; and one they do not assess, a trial. */
+interface Accounts {
+  due: string;
+  falling: string;
+  unassessed: string;
+}
+async function accountRows(page: Page, query: string) {
+  const answer = await page.request.get(`/api/v2/accounts?page_size=100&${query}`);
+  expect(answer.status(), query).toBe(200);
+  return ((await answer.json()) as components['schemas']['AccountPage']).rows;
+}
+async function accounts(page: Page): Promise<Accounts> {
+  const rows = (query: string) => accountRows(page, query);
+  const attention = await rows('level=attention&renewal_within_days=30');
+  const codes = (row: (typeof attention)[number]) => row.assessment.indicators.map((i) => i.code);
+  const found = {
+    due: attention.find((row) => codes(row).join() === 'renewal_due'),
+    falling: attention.find((row) =>
+      (['renewal_due', 'sessions_decline', 'key_actions_decline'] as const).every((code) =>
+        codes(row).includes(code),
+      ),
+    ),
+    unassessed: (await rows('status=trialing'))[0],
+  };
+  expect(Object.values(found), 'an account of each kind').not.toContain(undefined);
+  return {
+    due: found.due?.account_id ?? '',
+    falling: found.falling?.account_id ?? '',
+    unassessed: found.unassessed?.account_id ?? '',
+  };
+}
+
+/** The first account of a list that has a snapshot of all four dates. */
+async function withFour(page: Page, query: string): Promise<string> {
+  for (const { account_id: id } of await accountRows(page, query)) {
+    const answer = await page.request.get(`/api/v2/accounts/${id}`);
+    const { history } = (await answer.json()) as components['schemas']['AccountDetail'];
+    if (history.length === 4) return id;
+  }
+  throw new Error(`no account with four snapshots among the first of ${query}`);
+}
+
+const pagesOf = ({ due, falling, unassessed }: Accounts) => [
   { path: '/v2', label: 'Preview home' },
   { path: '/v2/data-hub', label: 'Data Hub' },
   { path: '/v2/portfolio', label: 'Portfolio' },
   { path: '/v2/accounts', label: 'Accounts' },
-  { path: '/v2/account?id=DEMO-ACC-000188', label: 'Account (renewal due)' },
-  { path: '/v2/account?id=DEMO-ACC-000404', label: 'Account (declines)' },
-  { path: '/v2/account?id=DEMO-ACC-000005', label: 'Account (not assessed)' },
+  { path: `/v2/account?id=${due}`, label: 'Account (renewal due)' },
+  { path: `/v2/account?id=${falling}`, label: 'Account (declines)' },
+  { path: `/v2/account?id=${unassessed}`, label: 'Account (not assessed)' },
   { path: '/v2/actions', label: 'Actions' },
   { path: '/v2/measure', label: 'Measure' },
   // Parts of their own with release 1 open; closed, the address opens the whole page.
   { path: '/v2/measure?tab=experiments', label: 'Measure, the experiments' },
   { path: '/v2/measure?tab=outcomes', label: 'Measure, the outcomes' },
-] as const;
+];
 
 for (const lang of LANGS) {
   for (const width of [1440, 375] as const) {
@@ -49,7 +94,7 @@ for (const lang of LANGS) {
       });
       await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
       await rememberLanguage(page, lang);
-      for (const { path, label } of PAGES) {
+      for (const { path, label } of pagesOf(await accounts(page))) {
         await page.goto(path);
         await settled(page);
         await expect(page.locator('html'), label).toHaveAttribute('lang', lang);
@@ -74,9 +119,10 @@ for (const lang of LANGS) {
   test(`no part of a V2 page scrolls sideways in ${lang}`, async ({ page }) => {
     test.setTimeout(240_000);
     await rememberLanguage(page, lang);
+    const pages = pagesOf(await accounts(page));
     for (const width of [1440, 1024, 768, 430, 375, 320] as const) {
       await page.setViewportSize({ width, height: 900 });
-      for (const { path, label } of PAGES) {
+      for (const { path, label } of pages) {
         await page.goto(path);
         await settled(page);
         const where = `${label} at ${String(width)}px`;
@@ -96,11 +142,15 @@ for (const lang of LANGS) {
  */
 test('the snapshot history keeps each bar and level inside its column', async ({ page }) => {
   test.setTimeout(120_000);
+  const four = [
+    await withFour(page, 'level=not_assessed'),
+    await withFour(page, 'level=attention&renewal_within_days=30'),
+  ];
   for (const lang of LANGS) {
     await rememberLanguage(page, lang);
     for (const width of [375, 640, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const id of ['DEMO-ACC-000005', 'DEMO-ACC-000188']) {
+      for (const id of four) {
         await page.goto(`/v2/account?id=${id}`);
         await settled(page);
         const label = `${lang} ${String(width)}px ${id}`;
@@ -138,11 +188,12 @@ test('the snapshot history keeps each bar and level inside its column', async ({
  */
 test('the snapshot cards keep each label inside its own cell', async ({ page }) => {
   test.setTimeout(120_000);
+  const { due, falling, unassessed } = await accounts(page);
   for (const lang of LANGS) {
     await rememberLanguage(page, lang);
     for (const width of [375, 640]) {
       await page.setViewportSize({ width, height: 812 });
-      for (const id of ['DEMO-ACC-000005', 'DEMO-ACC-000188', 'DEMO-ACC-000404']) {
+      for (const id of [unassessed, due, falling]) {
         await page.goto(`/v2/account?id=${id}`);
         await settled(page);
         const label = `${lang} ${String(width)}px ${id}`;

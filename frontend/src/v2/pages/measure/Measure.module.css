@@ -20,33 +20,34 @@
   border-radius: var(--radius-8);
 }
 /* Above the fields of a design: as high while it is worked out as its longest wording is
-   then (measured in the three languages), so the fields do not move under a hand. */
+   then, so the fields do not move under a hand. Measured in the three languages with the
+   longest counts, those of the generated history, and a line of 3% less room. */
 .plan {
   min-height: 63px;
 }
-@media (max-width: 1279px) {
+@media (max-width: 1299px) {
   .plan {
     min-height: 84px;
   }
 }
 @media (max-width: 1099px) {
   .plan {
-    min-height: 105px;
-  }
-}
-@media (max-width: 767px) {
-  .plan {
     min-height: 126px;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 563px) {
   .plan {
     min-height: 168px;
   }
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .plan {
     min-height: 210px;
+  }
+}
+@media (max-width: 400px) {
+  .plan {
+    min-height: 252px;
   }
 }
 @media (max-width: 340px) {
