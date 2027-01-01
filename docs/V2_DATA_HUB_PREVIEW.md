@@ -393,6 +393,19 @@ history is shown.
 5 MiB and 150,000 data rows for the files together, 1,000 columns in each. Nothing of a file is in a
 message, and the log holds counts alone.
 
+The row limit was chosen by measuring. Five megabytes of ordinary rows are about 95,000, but very
+short ones can be several times as many. Measured on 2027-01-01 in a container with the limits of
+`deploy/compose.yaml` (one processor, 1,536 MB), on an arm64 Mac; the deployed host was not measured.
+Nine sets of files up to the limits, each made to be slow in another way, were sent one by one:
+
+| | Slowest answer | Most memory | Other pages meanwhile: median, longest |
+|---|---:|---:|---:|
+| No check | | 261 MB | 5 ms, 34 ms |
+| One check at a time | 1.0 s | 457 MB | 59 ms, 388 ms |
+| Two at once, the most the service takes | 1.8 s | 532 MB | 104 ms, 717 ms |
+
+No answer was refused, and none was larger than 93 KB.
+
 ## Limits and what is not here
 
 The limits are V1's own: 5 MiB per file, 10,000 data rows, 1,000 columns, one
