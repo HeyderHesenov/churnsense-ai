@@ -76,7 +76,8 @@ levels and the exact arithmetic are those of `risk.py`, which is unchanged; the 
 Three answers and one account's year. The page Cohorts (`/v2/cohorts`) shows the three, a part of the
 page each. The page and its address exist only where the history is shown: a site that serves the 500
 accounts has no such page, and a build that does not open release 2 has nothing that leads to it.
-No page shows an account's year yet.
+An account's own page (`/v2/account?id=…`) shows its year in a block of its own, asked for after the
+page: until it is here the block keeps its room, and when it fails the rest of the page stands.
 
 | Address | What it answers |
 |---|---|
@@ -119,6 +120,16 @@ decimal place, and comes with the numbers it is made of.
   (`is_first`).
 - NRR: the MRR now of the accounts that were customers a year before, over their MRR then. GRR counts
   each of them at most with what it paid then. "Customers kept" counts accounts and not money.
+
+**An account's year.**
+- Each week says what the account was at the week's end (`state`): `customer`, `trial`, `ended` (it left,
+  or its trial ended, in that week) or `none`. It tells two empty weeks apart. Of a customer or a trial,
+  a week without use means that no data arrived, which is unknown and not zero. Of `ended` and `none`,
+  nobody was there.
+- `seasons` are the weeks in which most accounts are used less: those that begin from 19 December to the
+  end of the year, and those that begin in August. A signal right after them may come from the season.
+  The rules do not take it into account.
+- The days as a customer of an account that left are counted to the day it left.
 
 `tests/test_saas_site.py` works all of this out again from the clean tables, with none of the code
 that wrote the file.

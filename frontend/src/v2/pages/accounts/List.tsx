@@ -5,7 +5,6 @@
  * row comes later, from the workspace, and nothing here waits for it or moves when it comes.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { V25_HISTORY } from '../../../app/words';
 import { Link } from '../../../app/router';
 import { Button } from '../../../components/ui/Button';
 import { cx } from '../../../lib/style';
@@ -15,6 +14,7 @@ import { amount, shortDate } from '../../format';
 import { nameOf } from '../../names';
 import { PUBLIC_PARTS } from '../../public/parts';
 import { profileLine } from '../../segments';
+import { paysMonthly } from '../../usage';
 import type { Task } from '../../workflow/api';
 import { STATUS_LABEL as TASK_STATUS } from '../../workflow/copy';
 import { forgetForm, unsavedOf } from '../../workflow/form/unsaved';
@@ -246,7 +246,7 @@ function Facts({ row, level }: { row: AccountRow; level: boolean }) {
       <span role="cell" className={styles.renewal}>
         {row.renewal_date
           ? shortDate(row.renewal_date)
-          : V25_HISTORY && row.billing_interval === 'monthly'
+          : paysMonthly(row)
             ? t('Pays monthly')
             : t('No renewal date')}{' '}
         {days !== null && (

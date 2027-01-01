@@ -8,7 +8,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { longDay } from './demoDay';
+import { HISTORY, longDay } from './demoDay';
 import { expect, settled, test } from './fixtures';
 
 /** V2.5, release 1: the workspace has a menu of its own (``public-v2-menu.spec.ts``). */
@@ -26,6 +26,8 @@ const ALLOWED = [
   /^\/api\/v2\/portfolio\/summary$/,
   /^\/api\/v2\/accounts$/,
   /^\/api\/v2\/accounts\/[^/]+$/,
+  // The weeks of its year, of the generated history alone.
+  ...(HISTORY ? [/^\/api\/v2\/accounts\/[^/]+\/year$/] : []),
   /^\/api\/v2\/workflow\/status$/,
   /^\/api\/v2\/workflow\/accounts\/[^/]+\/playbooks$/,
   // Release 1 names each account's open task in the list too.
@@ -152,7 +154,9 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   const why = OPEN ? 'What the rules see' : 'Why this level';
   await expect(page.getByRole('heading', { name: why })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Snapshot history' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^(Snapshot history|The last \d+ weeks)$/ }),
+  ).toBeVisible();
   const signals = OPEN
     ? page.getByRole('region', { name: why })
     : page.getByRole('list', { name: 'Signals' });

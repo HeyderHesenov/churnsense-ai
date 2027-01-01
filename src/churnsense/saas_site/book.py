@@ -125,6 +125,7 @@ class SiteBook:
             return None
         return self._whole(
             body,
+            seasons=[s.model_dump(mode="json") for s in identity.year_seasons(self.as_of)],
             definitions=identity.YEAR_DEFINITIONS,
             notes=[workbench.NOTE_SYNTHETIC, identity.NOTE_HISTORY],
         )

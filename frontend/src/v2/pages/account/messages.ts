@@ -3,6 +3,7 @@
  * says them. The names, statuses, titles and sentences it shares with the other Workbench
  * pages and with the task list come from their dictionaries.
  */
+import { V25_HISTORY } from '../../../app/words';
 import { SHARED } from '../../../i18n/shared';
 import { translator, type Messages } from '../../../i18n/translate';
 import { V2_SHARED } from '../../messages';
@@ -124,10 +125,21 @@ export const ACCOUNT: Messages = {
   same: ['eynidir', 'без изменений'],
   'was {0}': ['əvvəl: {0}', 'было: {0}'],
   'Rules said': ['Qaydaların dediyi', 'Что говорили правила'],
+  ...(V25_HISTORY && {
+    Billing: ['Ödəniş dövrü', 'Оплата'],
+    Annual: ['İllik', 'Годовая'],
+    Monthly: ['Aylıq', 'Помесячная'],
+    'Show the table': ['Cədvəli göstər', 'Показать таблицу'],
+    'Hide the table': ['Cədvəli gizlət', 'Скрыть таблицу'],
+    'What was known on each date, and what the rules said then.': [
+      'Hər tarixdə nə məlum idi və qaydalar onda nə deyirdi.',
+      'Что было известно на каждую дату и что тогда говорили правила.',
+    ],
+  }),
 };
 
-export const t = /* @__PURE__ */ translator(
-  ACCOUNT,
+/** What the account page shares with the other pages, nearest first. */
+export const DICTIONARIES = [
   PLAN,
   SHORT_WORDS,
   PORTFOLIO,
@@ -135,4 +147,6 @@ export const t = /* @__PURE__ */ translator(
   WORKFLOW,
   V2_SHARED,
   SHARED,
-);
+] as const;
+
+export const t = /* @__PURE__ */ translator(ACCOUNT, ...DICTIONARIES);

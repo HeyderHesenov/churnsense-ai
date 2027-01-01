@@ -5,7 +5,6 @@
  * for it: a figure that has not arrived is not shown.
  */
 import type { ReactNode } from 'react';
-import { V25_HISTORY } from '../../../app/words';
 import { Link } from '../../../app/router';
 import { ErrorState } from '../../../components/ui/States';
 import { Card, CardHeader } from '../../../components/ui/Surface';
@@ -13,6 +12,7 @@ import type { AccountDetail, Indicator } from '../../api';
 import { STATUS_LABEL } from '../../copy';
 import { amount, shortDate } from '../../format';
 import { LevelBadge } from '../../parts';
+import { paysMonthly } from '../../usage';
 import type { Task, WorkflowStatus } from '../../workflow/api';
 import { daysBetween, EvidenceAge } from '../../workflow/parts';
 import { CODES, SIGNAL_SHORT } from '../workbench/short';
@@ -56,7 +56,9 @@ function Facts({ account, today }: { account: AccountDetail; today: string }) {
     renewal_date: date,
     billing_interval: billing,
   } = account.subscription;
-  const none = V25_HISTORY && billing === 'monthly' ? 'Pays monthly' : 'No renewal date';
+  const none = paysMonthly({ status, billing_interval: billing })
+    ? 'Pays monthly'
+    : 'No renewal date';
   return (
     <dl className={styles.three}>
       <div>

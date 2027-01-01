@@ -187,7 +187,7 @@ for (const width of [1440, 375] as const) {
       page.getByRole('heading', { level: 1 }),
       page.getByRole('heading', { name: 'What the rules see' }),
       page.getByRole('heading', { name: 'Contract and use' }),
-      page.getByRole('heading', { name: 'Snapshot history' }),
+      page.getByRole('heading', { name: HISTORY ? /^The last \d+ weeks$/ : 'Snapshot history' }),
       page.getByText(/^All tasks of this account/),
     ];
     const before = await places(parts);

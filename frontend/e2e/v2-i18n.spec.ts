@@ -148,6 +148,7 @@ for (const lang of LANGS) {
  * "Qiymətləndirilməyib", on an account no rule assessed.
  */
 test('the snapshot history keeps each bar and level inside its column', async ({ page }) => {
+  test.skip(HISTORY, 'the generated history shows its weeks instead');
   test.setTimeout(120_000);
   const four = [
     await withFour(page, 'level=not_assessed'),
@@ -203,6 +204,11 @@ test('the snapshot cards keep each label inside its own cell', async ({ page }) 
       for (const id of [unassessed, due, falling]) {
         await page.goto(`/v2/account?id=${id}`);
         await settled(page);
+        // The generated history shows its weeks, and this table on request.
+        if (HISTORY)
+          await page
+            .locator('main [aria-labelledby="changed-title"] button[aria-expanded]')
+            .click();
         const label = `${lang} ${String(width)}px ${id}`;
         const cards = await page
           .locator('main [class*="_historyTable_"] tbody tr')
@@ -223,7 +229,8 @@ test('the snapshot cards keep each label inside its own cell', async ({ page }) 
           );
         expect(cards.length, label).toBeGreaterThan(0);
         for (const cells of cards) {
-          expect(cells.length, label).toBe(6);
+          // With the seats where no other part of the page has them by date.
+          expect(cells.length, label).toBe(HISTORY ? 7 : 6);
           for (const cell of cells) {
             expect(cell.overrun, `${label}: "${cell.name}" past its cell`).toBeLessThanOrEqual(0);
           }

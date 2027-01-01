@@ -14,7 +14,7 @@ import { Segmented } from '../../../components/ui/Toggle';
 import { cx } from '../../../lib/style';
 import type { AccountDetail, HistoryEntry } from '../../api';
 import { LEVEL_LABEL, STATUS_LABEL } from '../../copy';
-import { amount, shortDate } from '../../format';
+import { amount, count, shortDate } from '../../format';
 import { LevelBadge } from '../../parts';
 import { USE_METRICS, used, metricName, type Used, type UseMetric } from '../../usage';
 import styles from '../../V2.module.css';
@@ -129,74 +129,103 @@ export function HistoryChart({
           </div>
         </ChartFrame>
       )}
-      {/* Cards in a narrow frame (Workbench.module.css, `.historyFrame`): the roles keep it
-          a table for screen readers, since a changed `display` drops the native semantics. */}
-      <div className={cx(styles.tableWrap, w.historyFrame)}>
-        <table
-          role="table"
-          aria-label={t('Snapshot history table')}
-          className={cx(styles.table, w.historyTable)}
-        >
-          <thead role="rowgroup">
-            <tr role="row">
-              <th scope="col" role="columnheader">
-                {t('Snapshot')}
-              </th>
-              <th scope="col" role="columnheader">
-                {t('Status')}
-              </th>
-              <th scope="col" role="columnheader" className={styles.num}>
-                MRR
-              </th>
-              <th scope="col" role="columnheader" className={styles.num}>
-                {full('active_users')}
-              </th>
-              <th scope="col" role="columnheader" className={styles.num}>
-                {full('sessions_30d')}
-              </th>
-              <th scope="col" role="columnheader" className={styles.num}>
-                {full('key_actions_30d')}
-              </th>
-              <th scope="col" role="columnheader">
-                {t('Level')}
-              </th>
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {history.map((entry) => {
-              const { snapshot, assessment } = entry;
-              return (
-                <tr role="row" key={snapshot.as_of_date}>
-                  <th scope="row" role="rowheader">
-                    {shortDate(snapshot.as_of_date)}
-                  </th>
-                  <td role="cell" data-label={t('Status')}>
-                    {t(STATUS_LABEL[snapshot.status])}
-                  </td>
-                  <td role="cell" className={styles.num} data-label="MRR">
-                    {amount(snapshot.mrr, snapshot.currency)}
-                  </td>
-                  <td role="cell" className={styles.num} data-label={full('active_users')}>
-                    {used(snapshot, 'active_users')?.text ?? '—'}
-                  </td>
-                  <td role="cell" className={styles.num} data-label={full('sessions_30d')}>
-                    {used(snapshot, 'sessions_30d')?.text ?? '—'}
-                  </td>
-                  <td role="cell" className={styles.num} data-label={full('key_actions_30d')}>
-                    {used(snapshot, 'key_actions_30d')?.text ?? '—'}
-                  </td>
-                  <td role="cell" data-label={t('Level')}>
-                    <LevelBadge level={assessment.level} />
-                    {assessment.indicators.length > 0 && (
-                      <span className={styles.cellNote}>{titles(entry)}</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <HistoryTable history={history} />
     </Card>
+  );
+}
+
+/**
+ * Every snapshot in full: what was known on its date, and what the rules said then. Cards in a
+ * narrow frame (Workbench.module.css, `.historyFrame`): the roles keep it a table for screen
+ * readers, since a changed `display` drops the native semantics.
+ */
+export function HistoryTable({
+  history,
+  seats = false,
+}: {
+  history: AccountDetail['history'];
+  /** With the seats paid for, where no other part of the page shows them by date. */
+  seats?: boolean;
+}) {
+  const full = (m: HistoryMetric) => t(metricName(m, history.at(-1)?.snapshot));
+  return (
+    <div className={cx(styles.tableWrap, w.historyFrame)}>
+      <table
+        role="table"
+        aria-label={t('Snapshot history table')}
+        className={cx(styles.table, w.historyTable)}
+      >
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
+              {t('Snapshot')}
+            </th>
+            <th scope="col" role="columnheader">
+              {t('Status')}
+            </th>
+            <th scope="col" role="columnheader" className={styles.num}>
+              MRR
+            </th>
+            {seats && (
+              <th scope="col" role="columnheader" className={styles.num}>
+                {t('Seats purchased')}
+              </th>
+            )}
+            <th scope="col" role="columnheader" className={styles.num}>
+              {full('active_users')}
+            </th>
+            <th scope="col" role="columnheader" className={styles.num}>
+              {full('sessions_30d')}
+            </th>
+            <th scope="col" role="columnheader" className={styles.num}>
+              {full('key_actions_30d')}
+            </th>
+            <th scope="col" role="columnheader">
+              {t('Level')}
+            </th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          {history.map((entry) => {
+            const { snapshot, assessment } = entry;
+            return (
+              <tr role="row" key={snapshot.as_of_date}>
+                <th scope="row" role="rowheader">
+                  {shortDate(snapshot.as_of_date)}
+                </th>
+                <td role="cell" data-label={t('Status')}>
+                  {t(STATUS_LABEL[snapshot.status])}
+                </td>
+                <td role="cell" className={styles.num} data-label="MRR">
+                  {amount(snapshot.mrr, snapshot.currency)}
+                </td>
+                {seats && (
+                  <td role="cell" className={styles.num} data-label={t('Seats purchased')}>
+                    {typeof snapshot.seats_purchased === 'number'
+                      ? count(snapshot.seats_purchased)
+                      : '—'}
+                  </td>
+                )}
+                <td role="cell" className={styles.num} data-label={full('active_users')}>
+                  {used(snapshot, 'active_users')?.text ?? '—'}
+                </td>
+                <td role="cell" className={styles.num} data-label={full('sessions_30d')}>
+                  {used(snapshot, 'sessions_30d')?.text ?? '—'}
+                </td>
+                <td role="cell" className={styles.num} data-label={full('key_actions_30d')}>
+                  {used(snapshot, 'key_actions_30d')?.text ?? '—'}
+                </td>
+                <td role="cell" data-label={t('Level')}>
+                  <LevelBadge level={assessment.level} />
+                  {assessment.indicators.length > 0 && (
+                    <span className={styles.cellNote}>{titles(entry)}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -10,12 +10,14 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import zlib
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Final
 
 from churnsense.config import PROJECT_ROOT
 from churnsense.saas_history import expected, generate, store
 from churnsense.saas_site import rules
+from churnsense.saas_site import schemas as year_out
 from churnsense.workspace import workbench
 from churnsense.workspace import workbench_schemas as out
 
@@ -103,12 +105,37 @@ DETAIL_NOTES: Final = (workbench.NOTE_SYNTHETIC, NOTE_RULES, NOTE_WEEKLY, NOTE_H
 YEAR_DEFINITIONS: Final = {
     "weeks": "The last 52 weeks of the data, Monday to Sunday. Use is what was counted in that "
     "week; seats are those paid for on its Sunday.",
+    "seasons": "Weeks in which most accounts are used less: those that begin in December on the "
+    "19th or later, and those that begin in August.",
     "slow_tickets": "Support tickets opened in the period that took more than 72 hours to "
     "resolve, or have been open for more than 72 hours.",
     "late_invoices": "Invoices due in the period that were paid after their due date, or are "
     "past it and unpaid.",
     "rules": "What the rules said every four weeks, knowing only what was known on that day.",
 }
+
+
+#: How many weeks the answer for one account goes back.
+YEAR_WEEKS: Final = 52
+
+
+def year_starts(as_of: date) -> date:
+    return as_of - timedelta(weeks=YEAR_WEEKS) + timedelta(days=1)
+
+
+def year_seasons(as_of: date) -> list[year_out.Season]:
+    """The weeks of the year before ``as_of`` that the generator makes quiet (``generate``, usage):
+    those that begin in December on the 19th or later, and those that begin in August."""
+    weeks = [year_starts(as_of) + timedelta(weeks=w) for w in range(YEAR_WEEKS)]
+    quiet = {
+        "holidays": [d for d in weeks if d.month == 12 and d.day >= 19],
+        "august": [d for d in weeks if d.month == 8],
+    }
+    return [
+        year_out.Season(kind=kind, starts=found[0], ends=found[-1] + timedelta(days=6))
+        for kind, found in quiet.items()
+        if found
+    ]
 
 
 class SiteMismatch(RuntimeError):

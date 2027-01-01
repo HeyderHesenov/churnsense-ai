@@ -4,7 +4,7 @@
  * the workspace's. The account is public: it is read whatever becomes of the workspace, and
  * never waits for it.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ApiError } from '../../../api/client';
 import { param, useParams } from '../../../app/params';
 import { V25_HISTORY } from '../../../app/words';
@@ -24,7 +24,12 @@ import { profileLine } from '../../segments';
 import { isWeekly, used } from '../../usage';
 import { useWorkspace } from '../../workflow/plan/offer';
 import { WorkspaceNotices } from '../../workflow/plan/WorkspaceNotices';
-import { HISTORY_METRICS, HistoryChart, type HistoryMetric } from '../workbench/HistoryChart';
+import {
+  HISTORY_METRICS,
+  HistoryChart,
+  HistoryTable,
+  type HistoryMetric,
+} from '../workbench/HistoryChart';
 import { cutPercent } from '../../percent';
 import styles from './Account.module.css';
 import { Changed } from './Changed';
@@ -32,6 +37,7 @@ import { t } from './messages';
 import { Rules } from './Rules';
 import { headline } from './said';
 import { Tasks } from './Tasks';
+import { Year } from './Year';
 
 /** An account ID as the contract allows one: printable, at most 128 characters. */
 const ACCOUNT_PARAMS = {
@@ -97,7 +103,12 @@ export default function AccountRulesPage() {
         ) : account.isPending ? (
           <Skeleton label={t('Loading the account')} rows={3} rowHeight={260} />
         ) : data ? (
-          <Body data={data} metric={metric} onMetric={(next) => set({ metric: next })} />
+          <Body
+            key={data.account_id}
+            data={data}
+            metric={metric}
+            onMetric={(next) => set({ metric: next })}
+          />
         ) : account.error instanceof ApiError && account.error.status === 404 ? (
           <Nothing title={t('This account is not in the demo data')}>
             {t.rich(
@@ -173,14 +184,27 @@ function Body({
   metric: HistoryMetric;
   onMetric: (metric: HistoryMetric) => void;
 }) {
+  const [table, setTable] = useState(false);
+  // Only the generated history has a year of weeks; it alone says how an account is billed.
+  const year = V25_HISTORY && Boolean(data.subscription.billing_interval);
   return (
     <>
       <Rules data={data} />
       <div className={styles.columns}>
         <Contract data={data} />
-        <Changed history={data.history} />
+        <Changed
+          history={data.history}
+          {...(year && { table: { id: TABLE_ID, shown: table, onShow: setTable } })}
+        />
       </div>
-      <HistoryChart data={data} metric={metric} onMetric={onMetric} />
+      {year ? (
+        <>
+          {table && <Snapshots history={data.history} />}
+          <Year data={data} />
+        </>
+      ) : (
+        <HistoryChart data={data} metric={metric} onMetric={onMetric} />
+      )}
       <Notes notes={data.notes} />
       {/* Only here in the local preview, whose About page does not name the generator. */}
       {!V2_PUBLIC && <DatasetBanner dataset={data.dataset} />}
@@ -188,10 +212,29 @@ function Body({
   );
 }
 
+const TABLE_ID = 'snapshots';
+
+function Snapshots({ history }: { history: AccountDetail['history'] }) {
+  return (
+    <section id={TABLE_ID} aria-labelledby="snapshots-title" className={styles.card}>
+      <div>
+        <h2 id="snapshots-title">{t('Snapshot history')}</h2>
+        <p className={styles.p}>
+          {t('What was known on each date, and what the rules said then.')}
+        </p>
+      </div>
+      <HistoryTable history={history} seats />
+    </section>
+  );
+}
+
+const BILLING = { annual: 'Annual', monthly: 'Monthly' } as const;
+
 function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail }) {
   const { seats_purchased: seats } = latest;
   const users = used(latest, 'active_users');
-  const monthly = V25_HISTORY && sub.billing_interval === 'monthly';
+  // An account that never paid has chosen a way to pay, and is not billed.
+  const billing = V25_HISTORY && sub.customer_since ? sub.billing_interval : null;
   const days = sub.days_to_renewal;
   return (
     <section aria-labelledby="contract-title" className={styles.contract}>
@@ -199,13 +242,9 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
       <dl>
         <Fact term={t('Status')}>{t(STATUS_LABEL[sub.status])}</Fact>
         <Fact term="MRR">{amount(sub.mrr, sub.currency)}</Fact>
+        {billing && <Fact term={t('Billing')}>{t(BILLING[billing])}</Fact>}
         <Fact term={t('Renewal')}>
-          {sub.renewal_date
-            ? shortDate(sub.renewal_date)
-            : monthly
-              ? t('Pays monthly')
-              : t('No renewal date')}
-          {monthly && !sub.renewal_date && <small>{t('no renewal date')}</small>}
+          {sub.renewal_date ? shortDate(sub.renewal_date) : t('No renewal date')}
           {days !== null && (
             <small>{days === 0 ? t('today') : t('in {0} {0|day|days}', days)}</small>
           )}

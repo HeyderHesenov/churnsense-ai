@@ -3,6 +3,7 @@
  * apart (28 in the generated history), the last beside the one before it. The numbers are the
  * API's; the page works out only how far one is from the other.
  */
+import { Button } from '../../../components/ui/Button';
 import type { AccountDetail } from '../../api';
 import { LEVEL_LABEL } from '../../copy';
 import { amount, count, shortDate } from '../../format';
@@ -32,7 +33,14 @@ export function change(before: number, now: number, was = count(before)): string
   return `${now > before ? '+' : '−'}${cutPercent(Math.abs(now - before), before)}`;
 }
 
-export function Changed({ history }: { history: AccountDetail['history'] }) {
+export function Changed({
+  history,
+  table,
+}: {
+  history: AccountDetail['history'];
+  /** The button that shows every snapshot in full, where the page keeps the table closed. */
+  table?: { id: string; shown: boolean; onShow: (shown: boolean) => void };
+}) {
   const last = history.at(-1);
   const before = history.at(-2);
   if (!last) return null;
@@ -118,6 +126,16 @@ export function Changed({ history }: { history: AccountDetail['history'] }) {
           </span>
         </div>
       </div>
+      {table && (
+        <Button
+          className={styles.toggle}
+          aria-expanded={table.shown}
+          aria-controls={table.shown ? table.id : undefined}
+          onClick={() => table.onShow(!table.shown)}
+        >
+          {table.shown ? t('Hide the table') : t('Show the table')}
+        </Button>
+      )}
     </section>
   );
 }

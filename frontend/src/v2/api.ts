@@ -32,6 +32,7 @@ export type RetentionByQuarter = Schemas['RetentionByQuarter'];
 export type CustomerLifetime = Schemas['CustomerLifetime'];
 export type LifetimePoint = Schemas['LifetimePoint'];
 export type RevenueMovement = Schemas['RevenueMovement'];
+export type AccountYear = Schemas['AccountYear'];
 export type CurrencyMovement = Schemas['CurrencyMovement'];
 export type RevenueMonth = Schemas['RevenueMonth'];
 
@@ -65,6 +66,7 @@ export const v2Keys = {
   summary: ['v2', 'portfolio-summary'] as const,
   accounts: (query: AccountQuery) => ['v2', 'accounts', query] as const,
   account: (id: string) => ['v2', 'account', id] as const,
+  year: (id: string) => ['v2', 'account', id, 'year'] as const,
   cohorts: (part: keyof typeof COHORTS) => ['v2', 'cohorts', part] as const,
 };
 
@@ -93,6 +95,15 @@ export function useAccount(id: string | null): UseQueryResult<AccountDetail> {
         ? skipToken
         : ({ signal }) =>
             request<AccountDetail>(`${ACCOUNTS_PATH}/${encodeURIComponent(id)}`, { signal }),
+  });
+}
+
+/** The account's last 52 weeks; asked only of the generated history (V2.5, release 2). */
+export function useAccountYear(id: string): UseQueryResult<AccountYear> {
+  return useQuery({
+    queryKey: v2Keys.year(id),
+    queryFn: ({ signal }) =>
+      request<AccountYear>(`${ACCOUNTS_PATH}/${encodeURIComponent(id)}/year`, { signal }),
   });
 }
 

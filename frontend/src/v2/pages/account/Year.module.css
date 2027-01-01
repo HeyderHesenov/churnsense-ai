@@ -1,0 +1,339 @@
+/* The last 52 weeks of an account (V2.5, release 2). */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 22px 24px 24px;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.head h2 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.head h2:focus {
+  outline: none;
+}
+.head p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  overflow: visible;
+}
+.body {
+  position: relative;
+}
+.hidden {
+  visibility: hidden;
+}
+.over {
+  position: absolute;
+  inset: 0;
+}
+.skeleton,
+.skeleton > span:last-child {
+  height: 100%;
+}
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.failed h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* --- the week read ------------------------------------------------------------------------ */
+.reading {
+  display: flex;
+  flex-direction: column;
+  height: 62px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+.reading b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* --- the rows, on one axis ---------------------------------------------------------------- */
+.rows {
+  position: relative;
+}
+.row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+.row svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.row[data-row='use'] > div > svg {
+  height: 100%;
+}
+.name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-right: 14px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-2);
+}
+.name small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.row[data-row='dates'] > svg {
+  height: 40px;
+}
+.row[data-row='use'] > div {
+  position: relative;
+  height: 210px;
+}
+.row[data-row='marks'] {
+  min-height: 51px;
+}
+.row[data-row='marks'] > div > svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.row[data-row='marks'] > div {
+  position: relative;
+  border-top: 1px solid var(--line-row);
+}
+.row[data-row='months'] > svg {
+  height: 24px;
+  border-top: 1px solid var(--line);
+}
+.row text {
+  font-size: 12px;
+  fill: var(--ink-2);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.row [data-strong] {
+  font-weight: 600;
+  fill: var(--ink);
+}
+.row[data-row='months'] text,
+.row[data-row='marks'] text {
+  fill: var(--muted);
+}
+[data-month='never'] {
+  display: none;
+}
+[data-line] {
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+[data-line='renewal'] {
+  stroke-dasharray: 3 2;
+}
+[data-line='left'] {
+  stroke: var(--muted);
+}
+[data-line='read'] {
+  stroke: var(--ink-2);
+  stroke-dasharray: 3 3;
+  stroke-width: 1px;
+}
+.row path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-path='use'] {
+  stroke: var(--ink);
+  stroke-width: 2.2px;
+}
+[data-path='seats'] {
+  stroke: var(--muted);
+  stroke-width: 1.2px;
+  stroke-dasharray: 5 4;
+}
+[data-fill='holidays'] {
+  fill: var(--ink);
+  fill-opacity: 0.07;
+}
+[data-hatch='away'] {
+  fill: var(--muted);
+  fill-opacity: 0.3;
+}
+[data-hatch='ahead'] {
+  fill: var(--ink);
+  fill-opacity: 0.03;
+}
+.row .mark {
+  width: 1px;
+  height: 1px;
+}
+.mark {
+  overflow: visible;
+}
+[data-mark='call'] {
+  fill: var(--ink);
+}
+.card path[data-mark='price'] {
+  fill: var(--muted);
+  stroke: none;
+}
+[data-mark='contact'] {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+[data-mark='tick'] {
+  fill: var(--ink-2);
+}
+.row circle[data-level] {
+  stroke: var(--surface);
+  stroke-width: 2px;
+  fill: var(--level-none);
+}
+.row circle[data-level='attention'] {
+  fill: var(--level-attention);
+}
+.row circle[data-level='watch'] {
+  r: 5px;
+  fill: var(--surface);
+  stroke: var(--level-watch);
+  stroke-width: 3px;
+}
+.row circle[data-level='not_assessed'] {
+  r: 5px;
+  fill: var(--surface);
+  stroke: var(--level-unassessed-dot);
+  stroke-width: 1.5px;
+  stroke-dasharray: 3 2;
+}
+.nothing {
+  position: absolute;
+  inset: 0 10% 0 0;
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink);
+}
+.nothing span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+.reader {
+  position: absolute;
+  inset: 0 0 0 150px;
+  width: calc(100% - 150px);
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  font-size: 16px;
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.reader::-webkit-slider-thumb {
+  width: 1px;
+  appearance: none;
+}
+.rows:has(.reader:focus-visible) {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+@media (max-width: 600px) {
+  .card {
+    padding: 16px 14px 18px;
+  }
+  .reading {
+    height: 116px;
+  }
+  /* The name of a row above it, so that the weeks have the card's whole width. */
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row > span:empty {
+    display: none;
+  }
+  .name {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: 0 8px;
+    padding: 8px 0 4px;
+  }
+  /* Its number has one digit or two, and would take a second line only at times. */
+  .name[data-long] small {
+    flex-basis: 100%;
+  }
+  .row[data-row='marks'] > div {
+    height: 44px;
+  }
+  .reader {
+    inset: 0;
+    width: 100%;
+  }
+  [data-month='wide'] {
+    display: none;
+  }
+}
