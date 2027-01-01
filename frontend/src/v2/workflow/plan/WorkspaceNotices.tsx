@@ -5,7 +5,8 @@
  */
 import { ApiError } from '../../../api/client';
 import { PUBLIC_PARTS } from '../../public/parts';
-import { ExpiredWorkspace } from '../parts';
+import { ExpiredWorkspace, WorkflowRefusal } from '../parts';
+import f from '../Workflow.module.css';
 import type { Planning } from './offer';
 
 export function WorkspaceNotices({
@@ -19,6 +20,11 @@ export function WorkspaceNotices({
     <>
       {PUBLIC_PARTS && refused && <PUBLIC_PARTS.SessionProblem error={refused} onRetry={retry} />}
       {!refused && PUBLIC_PARTS?.OpeningNotice && <PUBLIC_PARTS.OpeningNotice />}
+      {error instanceof ApiError && error.code === 'other_accounts' && (
+        <div role="alert" className={f.expired}>
+          <WorkflowRefusal error={error} />
+        </div>
+      )}
       {status && <ExpiredWorkspace status={status} />}
     </>
   );

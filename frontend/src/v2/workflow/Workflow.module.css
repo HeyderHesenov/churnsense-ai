@@ -308,6 +308,18 @@
     grid-column: 1 / -1;
   }
 }
+/* The narrowest phones: the day below the rest, so that neither it nor a name breaks. */
+@container (max-width: 300px) {
+  .continue li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .continue a strong {
+    max-width: 100%;
+  }
+  .continue li > :last-child {
+    text-align: left;
+  }
+}
 
 /* The last 7 days: four figures over their words, then one line for each call. */
 .figures {

@@ -7,6 +7,7 @@
  */
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { day, longDay } from './demoDay';
 import { expect, settled, test } from './fixtures';
 
 type AccountPage = components['schemas']['AccountPage'];
@@ -57,7 +58,7 @@ test('the synthetic data is labelled with its own date', async ({ page }) => {
     const banner = page.getByRole('note', { name: 'About this data' });
     await expect(banner).toContainText('Synthetic demo data');
     // The pages of V2.5 give the date alone.
-    await expect(banner).toContainText(OPEN ? 'October 31, 2026' : 'Snapshot October 31, 2026');
+    await expect(banner).toContainText(OPEN ? longDay(0) : `Snapshot ${longDay(0)}`);
   }
 });
 
@@ -87,7 +88,7 @@ test('/api reaches the API, and its own checks still stand in front', async ({
   const summary = await request.get('/api/v2/portfolio/summary');
   expect(summary.status()).toBe(200);
   const { dataset } = (await summary.json()) as PortfolioSummary;
-  expect(dataset).toMatchObject({ source: 'synthetic', as_of_date: '2026-10-31' });
+  expect(dataset).toMatchObject({ source: 'synthetic', as_of_date: day(0) });
 
   const upload = (headers: Record<string, string>) =>
     request.post('/api/v2/imports/preview', {

@@ -8,6 +8,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { HISTORY } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import {
   axe,
@@ -47,17 +48,25 @@ async function visit(page: Page, address: string): Promise<void> {
   await settled(page);
 }
 
+/** After which row of the whole list each heading ends. */
+const endsOf = (counts: readonly number[]) =>
+  counts.map((_, i) => counts.slice(0, i + 1).reduce((sum, n) => sum + n, 0));
+
 test('the first page is the order of the calls, its headings counted over every account', async ({
   page,
 }) => {
   await visit(page, ACCOUNTS);
   const { rows: asked, groups } = await ask<Listing>(page, `${API}?sort=call_order&page_size=25`);
   expect(await shownIds(page)).toEqual(asked.map((row) => row.account_id));
-  expect((await shownIds(page)).slice(0, 5)).toEqual(
-    ['000404', '000316', '000306', '000261', '000269'].map((n) => `DEMO-ACC-${n}`),
-  );
   // The headings and their counts are the API's; one without a row on the page is not shown.
-  expect(groups?.map((group) => group.accounts)).toEqual([33, 41, 28, 82, 79, 132, 105]);
+  const counts = groups?.map((group) => group.accounts) ?? [];
+  expect(counts).toHaveLength(7);
+  if (!HISTORY) {
+    expect((await shownIds(page)).slice(0, 5)).toEqual(
+      ['000404', '000316', '000306', '000261', '000269'].map((n) => `DEMO-ACC-${n}`),
+    );
+    expect(counts).toEqual([33, 41, 28, 82, 79, 132, 105]);
+  }
   const headings = async () =>
     (
       await table(page)
@@ -67,13 +76,19 @@ test('the first page is the order of the calls, its headings counted over every 
     ).length;
   expect(await headings()).toBe(1);
   await expect(table(page)).toContainText('Renewal close, and another signal');
-  await expect(table(page)).toContainText('33 accounts');
+  await expect(table(page)).toContainText(`${String(counts[0])} accounts`);
 
-  await visit(page, `${ACCOUNTS}?page_size=100&page=2`);
-  // Rows 101 to 200: the last of "close, nothing else" (102), "Other signals", and Watch.
-  expect(await headings()).toBe(3);
-  for (const heading of ['28 accounts', '82 accounts', '79 accounts']) {
-    await expect(table(page)).toContainText(heading);
+  // A hundred rows from inside the third heading on: each heading with a row among them.
+  const ends = endsOf(counts);
+  const at = Math.floor(((ends[2] ?? 0) - 1) / 100) + 1;
+  await visit(page, `${ACCOUNTS}?page_size=100&page=${String(at)}`);
+  const inside = counts.filter(
+    (n, i) => n > 0 && (ends[i] ?? 0) > (at - 1) * 100 && (ends[i] ?? 0) - n < at * 100,
+  );
+  expect(inside.length).toBeGreaterThan(1);
+  expect(await headings()).toBe(inside.length);
+  for (const n of inside) {
+    await expect(table(page)).toContainText(`${n.toLocaleString('en-US')} accounts`);
   }
 
   // The order of the page before it, for an address that asks for it by name.
@@ -288,7 +303,12 @@ for (const lang of LANGS) {
       };
       // The order of the calls, where one heading ends and the next begins: all seven of them.
       const headings = new Set<string>();
-      for (const at of [4, 11, 27, 40]) {
+      await visit(page, ACCOUNTS); // the API is asked from the page
+      const { groups } = await ask<Listing>(page, `${API}?sort=call_order&page_size=1`);
+      const ends = endsOf(groups?.map((group) => group.accounts) ?? []);
+      // The page of a heading's last row and of the next one's first: one page, or two.
+      const both = [0, 2, 4, 5].flatMap((i) => [(ends[i] ?? 0) - 1, ends[i] ?? 0]);
+      for (const at of new Set(both.map((row) => Math.floor(row / 10) + 1))) {
         await visit(page, `${ACCOUNTS}?page_size=10&page=${String(at)}`);
         for (const heading of await page.getByRole('table').locator('h3').allInnerTexts())
           headings.add(heading);
@@ -320,7 +340,9 @@ test('loading, an error and an empty list are the page’s own, for a screen rea
   guard,
 }) => {
   guard.allowConsole(/status of 503/, /^\/api\/v2\/accounts/);
-  for (const address of [ACCOUNTS, '/v2/account?id=DEMO-ACC-000404']) {
+  await visit(page, ACCOUNTS);
+  const [first = ''] = await shownIds(page);
+  for (const address of [ACCOUNTS, `/v2/account?id=${first}`]) {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     let down = true;

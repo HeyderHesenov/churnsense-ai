@@ -8,6 +8,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { longDay } from './demoDay';
 import { expect, settled, test } from './fixtures';
 
 /** V2.5, release 1: the workspace has a menu of its own (``public-v2-menu.spec.ts``). */
@@ -106,7 +107,7 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
   await settled(page);
   const banner = page.getByRole('note', { name: 'About this data' });
   await expect(banner).toContainText('Synthetic demo data');
-  await expect(banner).toContainText(OPEN ? 'October 31, 2026' : 'Snapshot October 31, 2026');
+  await expect(banner).toContainText(OPEN ? longDay(0) : `Snapshot ${longDay(0)}`);
   await expect(
     page.getByText(OPEN ? /It is not lost revenue/ : /not a forecast of lost revenue/),
   ).toBeVisible();
@@ -121,7 +122,7 @@ test('a file checked in the Data Hub, then the synthetic portfolio and one accou
   await expect(page).toHaveURL(/\/v2\/accounts\?level=attention$/);
   // Release 1 has the level as a view with its count, the page before it as a filter.
   await expect(
-    page.getByRole('button', { name: OPEN ? /^\d+ ?Attention/ : 'Attention' }),
+    page.getByRole('button', { name: OPEN ? /^[\d,]+ ?Attention/ : 'Attention' }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page
     .getByRole('group', { name: 'Currency' })

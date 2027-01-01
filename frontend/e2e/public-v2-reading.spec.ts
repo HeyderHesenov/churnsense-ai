@@ -9,7 +9,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { demoDate, demoTime, skipAhead } from './demoDay';
+import { day, demoDate, demoTime, shortDay, skipAhead } from './demoDay';
 import { expect, follow, press, readEnded, settled, test, type Guard } from './fixtures';
 import { englishInAzerbaijani, latinWords, rememberLanguage, type Lang } from './languages';
 import { wearsTheLook } from './look';
@@ -494,10 +494,10 @@ test('two tabs: what one opens the other shows, keeping what is typed there', as
   await skipAhead(other);
   await expect(bar(other).getByRole('button', { name: NEW })).toBeVisible();
   const today = (await ask<Schemas['WorkflowStatus']>(other, STATUS)).clock.today;
-  expect(today).toBe('2026-11-07');
+  expect(today).toBe(day(7));
 
   // The first tab reads the workspace of the second, and its form is as it was.
-  await expect(page.locator('main p[role="note"]').first()).toContainText('Nov 7, 2026');
+  await expect(page.locator('main p[role="note"]').first()).toContainText(shortDay(7));
   await expect(words(page)).toHaveValue('Asked about the price');
   // A change from it is made there, in the one workspace both have.
   await open(page, at(proposed));
@@ -648,7 +648,7 @@ test('a change whose own reading is refused as busy shows by itself once that is
     },
   );
   await skipAhead(page, 7);
-  await expect(demoDate(page)).toContainText('Nov 7, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(7));
   expect(refused).toBe(2);
 });
 

@@ -48,5 +48,23 @@ Every case stays under 3 MB with its journal. How many calls fit before one is r
   database slots, the memory needed is 56,786,944 bytes of the 128 MiB. A cap of 676 pages would
   stay within 100 MB. Nothing was changed: the cap is still 384.
 
+## With the generated history
+
+A process that shows the [generated history](V2_SITE_DATA.md) keeps the outcomes of its accounts in
+the read-only file, so its starting scenario takes 54 pages and not 127. The same script on
+2027-01-01, with `CHURNSENSE_CONFIG` naming a configuration that has `v2_accounts: saas_history`:
+
+| The workspace holds the starting scenario and … | Pages | Together with the journal, bytes | Fits in 384 pages |
+|---|---:|---:|---|
+| nothing more | 54 | 221,184 | yes |
+| 100 calls | 254 | 1,106,560 | yes |
+| 100 calls, longest notes | 325 | 1,397,376 | yes |
+| a message to 2,150 accounts | 75 | 324,128 | yes |
+| 100 calls and a message to 2,150 | 271 | 1,176,192 | yes |
+| the same, longest notes | 341 | 1,462,912 | yes |
+
+Beside a message to 2,150 accounts, 158 calls fit with notes of 120 characters and 116 with the
+longest ones.
+
 Several messages, long notes and many calls together could reach the cap. The visitor then loses
 nothing that was saved, and is offered a new session.

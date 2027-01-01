@@ -195,6 +195,8 @@ export const REFUSAL: Readonly<Record<string, string>> = {
     : {
         workflow_storage_unavailable: 'The local workflow file cannot be used. See the API’s log.',
         workflow_storage_busy: 'The local workflow file is busy. Try again in a moment.',
+        other_accounts:
+          'This workspace was made with other demo accounts, so its tasks and outcomes do not belong to the accounts shown now. Nothing in it was changed. To start one for these accounts, reset it with the command below: a copy of this one is kept first.',
       }),
   rate_limited: 'Too many requests in a short time. Wait a moment and try again.',
   // A read is refused so as well, and then no change was: V2.5 says what it is.

@@ -561,6 +561,25 @@ def test_the_public_v2_server_states_exactly_the_repository_s_own_deployment(bas
     assert deployed["deployment"]["v2"] == "public_synthetic"
 
 
+def test_the_public_v2_server_can_show_the_generated_history(prepared):
+    root, cfg, _ = prepared
+    shown = e2e_server.publish(root, cfg, public_v2=True, v2_accounts="saas_history")
+    assert shown.deployment.v2_accounts == "saas_history"
+    stated = yaml.safe_load((root / e2e_server.PUBLIC_CONFIG).read_text(encoding="utf-8"))
+    assert stated["deployment"] == {
+        **e2e_server.PUBLIC_V2_DEPLOYMENT,
+        "v2_accounts": "saas_history",
+    }
+
+
+def test_the_generated_history_is_refused_where_v2_is_shut(monkeypatch, capsys):
+    monkeypatch.setattr(e2e_server, "prepare", lambda *_, **__: pytest.fail("it began to build"))
+    with pytest.raises(SystemExit) as stopped:
+        e2e_server.main(["--public", "--v2-accounts", "saas_history"])
+    assert stopped.value.code == 2
+    assert "--v2-accounts" in capsys.readouterr().err
+
+
 def test_the_public_v2_workspaces_are_an_owner_only_folder_of_the_server_s_own(tmp_path):
     from churnsense.workspace.public_storage import ROOT as DEPLOYED_ROOT
 

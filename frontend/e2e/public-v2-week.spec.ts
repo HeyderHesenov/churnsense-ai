@@ -6,7 +6,7 @@
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { nameOf } from '../src/v2/names';
-import { taskRows } from './demoDay';
+import { day, shortDay, taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import {
   chooseLanguage,
@@ -122,11 +122,11 @@ test('two weeks of work are read apart, and each agrees with the tasks’ own hi
     { due_date: plus(start, 9), assignee_id: two.assignee_id },
   );
   await visit(page);
-  await expect(title(page)).toContainText('Nov 1, 2026 to Nov 7, 2026');
+  await expect(title(page)).toContainText(`${shortDay(1)} to ${shortDay(7)}`);
   const now = await agreesWithTheTasks(page, plus(start, 7));
   expect(now).toHaveLength(2);
   await page.getByRole('button', { name: 'Earlier 7 days' }).click();
-  await expect(title(page)).toContainText('Oct 25, 2026 to Oct 31, 2026');
+  await expect(title(page)).toContainText(`${shortDay(-6)} to ${shortDay(0)}`);
   expect(await agreesWithTheTasks(page, start)).toEqual(before);
   await expect(page.locator('dl dt')).toHaveCount(2); // what is agreed today is not said of then
 
@@ -145,10 +145,10 @@ test('two weeks of work are read apart, and each agrees with the tasks’ own hi
   const listed = taskRows(page.getByRole('table', { name: 'Retention tasks' }));
   await expect(listed).toHaveCount(counts.agreed);
   const late = listed.filter({ hasText: two.account_id });
-  await expect(late).toContainText('Nov 3, 2026');
+  await expect(late).toContainText(shortDay(3));
   await expect(late).toContainText('4 days overdue');
   const planned = listed.filter({ hasText: agreed.task.account_id });
-  await expect(planned).toContainText('Nov 9, 2026');
+  await expect(planned).toContainText(shortDay(9));
   const { assignees } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
   const who = assignees.find((p) => p.member_id === two.assignee_id)?.display_name ?? 'nobody';
   await expect(planned).toContainText(who);
@@ -170,7 +170,7 @@ test('the part and the week stay in the address: a reload, Back, and a task and 
   await expect(lines(page)).toHaveCount(5);
   await page.reload();
   await settled(page);
-  await expect(title(page)).toContainText('Oct 25, 2026 to Oct 31, 2026');
+  await expect(title(page)).toContainText(`${shortDay(-6)} to ${shortDay(0)}`);
   await expect(lines(page)).toHaveCount(5);
 
   // To a task and back: the same week, where it was left.
@@ -188,7 +188,7 @@ test('the part and the week stay in the address: a reload, Back, and a task and 
 
   await page.goBack();
   await expect(page).toHaveURL(WEEK);
-  await expect(title(page)).toContainText('Nov 1, 2026 to Nov 7, 2026');
+  await expect(title(page)).toContainText(`${shortDay(1)} to ${shortDay(7)}`);
   await page.goBack();
   await expect(page).toHaveURL('/v2/actions');
   await expect(page.getByRole('table', { name: 'Retention tasks' })).toBeVisible();
@@ -207,11 +207,11 @@ test('by the keyboard: from the tabs through the weeks to the list', async ({ pa
   const earlier = page.getByRole('button', { name: 'Earlier 7 days' });
   await expect(earlier).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(title(page)).toContainText('Oct 18, 2026 to Oct 24, 2026');
+  await expect(title(page)).toContainText(`${shortDay(-13)} to ${shortDay(-7)}`);
   await expect(earlier).toBeFocused();
   await tabKey(page);
   await page.keyboard.press('Enter'); // later: the button goes, its week takes the focus
-  await expect(title(page)).toContainText('Oct 25, 2026 to Oct 31, 2026');
+  await expect(title(page)).toContainText(`${shortDay(-6)} to ${shortDay(0)}`);
   await expect(title(page)).toBeFocused();
   await tabKey(page);
   await tabKey(page);
@@ -314,7 +314,12 @@ test('changing the language keeps the part and the week', async ({ page }) => {
     'aria-selected',
     'true',
   );
-  await expect(title(page)).toContainText('18 okt 2026 – 24 okt 2026');
+  const said = (iso: string) => {
+    const [year = '', month = '', on = ''] = iso.split('-');
+    const name = ({ '10': 'okt', '11': 'noy' } as Record<string, string>)[month] ?? month;
+    return `${String(Number(on))} ${name} ${year}`;
+  };
+  await expect(title(page)).toContainText(`${said(day(-13))} – ${said(day(-7))}`);
 });
 
 for (const lang of LANGS) {

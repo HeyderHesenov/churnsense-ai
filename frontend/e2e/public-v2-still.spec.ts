@@ -6,11 +6,11 @@
  */
 import type { Locator } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { demoDate, demoTime, skipAhead } from './demoDay';
+import { day, demoDate, demoTime, shortDay, skipAhead } from './demoDay';
 import { expect, PLACEHOLDER, press, settled, tabsEnded, test } from './fixtures';
 import { rememberLanguage } from './languages';
 import { late } from './late';
-import { ask, plus, W, type Schemas } from './publicV2';
+import { ask, W, type Schemas } from './publicV2';
 
 const OPEN = parseReleases(process.env[RELEASES_SWITCH]).has(1);
 test.skip(!OPEN, 'release 1 is closed in this build');
@@ -96,11 +96,7 @@ for (const [part, address] of Object.entries(PARTS)) {
     test.setTimeout(90_000);
     await page.goto(address);
     await settled(page);
-    let day = '2026-10-31';
-    const tell = (iso: string) =>
-      new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(
-        new Date(iso),
-      );
+    let days = 0;
     await late(page, reads);
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
@@ -108,8 +104,8 @@ for (const [part, address] of Object.entries(PARTS)) {
       await step.scrollIntoViewIfNeeded();
       const stop = await watch(step);
       await skipAhead(page, 1);
-      day = plus(day, 1);
-      await expect(demoDate(page)).toContainText(tell(day));
+      days += 1;
+      await expect(demoDate(page)).toContainText(shortDay(days));
       await settled(page);
       const frames = await stop();
       expect(frames.length, 'frames while the answers were on their way').toBeGreaterThan(20);
@@ -125,7 +121,7 @@ for (const lang of ['az', 'ru'] as const) {
     await page.goto(PARTS.Retention);
     await settled(page);
     await late(page, reads);
-    // The month and the number of its digits change: 31 October, 7, 14, 21 and 28 November.
+    // The month and the number of its digits change, from October over the weeks of November.
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const step = page.locator('main footer button[aria-disabled]').nth(1);
@@ -141,7 +137,12 @@ for (const lang of ['az', 'ru'] as const) {
 }
 
 test('a figure always stands beside the day it is of', async ({ page }) => {
+  const answer = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === `${W}/retention-metrics`,
+  );
   await page.goto(PARTS.Retention);
+  const { logo_retention: kept } = (await (await answer).json()) as Schemas['RetentionMetrics'];
+  const first = kept.percent;
   await settled(page);
   // The new day's answer is another one here, and late.
   await page.route(
@@ -149,7 +150,7 @@ test('a figure always stands beside the day it is of', async ({ page }) => {
     async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as Schemas['RetentionMetrics'];
-      if (body.coverage.as_of !== '2026-10-31') body.logo_retention.percent = '12.3';
+      if (body.coverage.as_of !== day(0)) body.logo_retention.percent = '12.3';
       // eslint-disable-next-line no-restricted-syntax -- the answer's own lateness, never a test's wait
       await new Promise((resolve) => setTimeout(resolve, 700));
       await route.fulfill({ response, json: body });
@@ -158,17 +159,20 @@ test('a figure always stands beside the day it is of', async ({ page }) => {
   const step = demoTime(page).getByRole('button', { name: '7 days', exact: true });
   const stop = await watch(step);
   await skipAhead(page, 7);
-  await expect(demoDate(page)).toContainText('Nov 7, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(7));
   // The day has moved on, the figure has not: it says of which day it is, and that more comes.
   const panel = page.getByRole('tabpanel');
-  await expect(panel).toContainText('As of Oct 31, 2026');
+  await expect(panel).toContainText(`As of ${shortDay(0)}`);
   await expect(panel.getByRole('status').filter({ hasText: 'Loading…' })).toBeVisible();
-  await expect(panel).toContainText('As of Nov 7, 2026');
+  await expect(panel).toContainText(`As of ${shortDay(7)}`);
   await expect(panel.getByText('Loading…')).toHaveCount(0);
   const pairs = (await stop()).map(({ text }) =>
     [/As of (\w+ \d+)/.exec(text)?.[1], /, ([\d.]+%) of the/.exec(text)?.[1]].join(': '),
   );
-  expect([...new Set(pairs)]).toEqual(['Oct 31: 90.1%', 'Nov 7: 12.3%']);
+  expect([...new Set(pairs)]).toEqual([
+    `${shortDay(0).slice(0, -6)}: ${String(first)}%`,
+    `${shortDay(7).slice(0, -6)}: 12.3%`,
+  ]);
 });
 
 test('another part, window or version leaves the place that is read where it is', async ({
@@ -179,7 +183,7 @@ test('another part, window or version leaves the place that is read where it is'
   await settled(page);
   // A second window and a second version, so that there is something to choose.
   await skipAhead(page, 1);
-  await expect(demoDate(page)).toContainText('Nov 1, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(1));
   const { rows } = await ask<Schemas['OutcomePage']>(page, `${W}/outcomes`);
   const known = rows[0];
   const [trial] = (await ask<Schemas['ExperimentOverview']>(page, `${W}/experiments`)).experiments;
@@ -188,9 +192,9 @@ test('another part, window or version leaves the place that is read where it is'
     outcomes: [
       {
         account_id: known.account_id,
-        window_start: '2026-08-01',
-        window_end: '2026-08-31',
-        observed_on: '2026-08-31',
+        window_start: day(-91),
+        window_end: day(-61),
+        observed_on: day(-61),
         status: 'retained',
         currency: known.currency,
         starting_mrr: '100.00',
@@ -205,8 +209,8 @@ test('another part, window or version leaves the place that is read where it is'
     objective,
     hypothesis,
     arms,
-    enrollment_start: '2026-11-01',
-    enrollment_end: '2026-11-07',
+    enrollment_start: day(1),
+    enrollment_end: day(7),
     outcome_window_days: 30,
     primary_metric: 'logo_retention_rate',
     randomization_unit: 'account',
@@ -252,7 +256,7 @@ test('another part, window or version leaves the place that is read where it is'
         )
         .toBe(false);
     };
-    await choose(PARTS.Retention, 'Outcome window', '2026-08-01_2026-08-31');
+    await choose(PARTS.Retention, 'Outcome window', `${day(-91)}_${day(-61)}`);
     await choose(`${PARTS.Experiments}&version=2`, 'Version', '1');
     await undo();
   }

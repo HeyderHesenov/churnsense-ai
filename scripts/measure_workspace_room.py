@@ -5,6 +5,7 @@
 Everything is written by the application's own code, into workspaces of a temporary folder with
 the public demo's settings (``workflow_store.public_profile``), and every size is read from the
 files. Nothing of the application is changed, and nothing outside that folder is written.
+The accounts are those the configuration names (``deployment.v2_accounts``).
 
 * **A call** is what a manager does about one account: a task proposed and given to somebody,
   approved, tried once without an answer, and talked about the next time: seven events, a note
@@ -34,6 +35,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Final
 
+from churnsense.workspace import accounts as accounts_of
 from churnsense.workspace import action_schemas as m3
 from churnsense.workspace import experiment_schemas as ex
 from churnsense.workspace import synthetic
@@ -197,7 +199,11 @@ class Workspace:
         )
 
 
-ACCOUNTS: Final = tuple(account.account_id for account in synthetic.iter_accounts())
+ACCOUNTS: Final = (
+    tuple(accounts_of.chosen().paying())
+    if accounts_of.history_shown()
+    else tuple(account.account_id for account in synthetic.iter_accounts())
+)
 TYPICAL_NOTE: Final = ("Asked about the seats they do not use; wants an offer in writing. " * 9)[
     :NOTE
 ]

@@ -41,6 +41,10 @@ is so small that hiding one more group cannot protect the small ones, so the gua
 every count of the table, as it is meant to (``tests/test_suppression_guard.py``). The two
 public servers do not log it; from one of them it would be a fault.
 
+With ``--v2-accounts saas_history``, V2 shows the generated history
+instead of the 500 accounts, from the file ``make saas-site`` makes (its place is fixed, and the
+server does not start on another one). It is read only.
+
 With ``--tls`` it answers over HTTPS, as the deployed demo does, with a certificate it makes
 for 127.0.0.1 in its temporary folder and no one trusts. The session cookie of the public V2
 demo is ``Secure``: Chromium and Firefox keep it from http://127.0.0.1 as well, WebKit does
@@ -83,6 +87,7 @@ sys.path.insert(0, str(ROOT))
 from churnsense.config import (  # noqa: E402
     DEFAULT_CONFIG_PATH,
     DEFAULT_RATE_LIMITS,
+    V2_ACCOUNTS,
     Config,
     load_config,
 )
@@ -287,7 +292,7 @@ def confine(cfg: Config, root: Path) -> None:
             raise ValueError(f"{name} = {path} is outside {root}")
 
 
-def prepare(root: Path, *, rows: int, seed: int) -> Config:
+def prepare(root: Path, *, rows: int, seed: int, v2_accounts: str = "generated") -> Config:
     """Write the synthetic dataset and configuration under ``root``, then train and cache."""
     from churnsense import analysis
     from churnsense.data import schema
@@ -305,8 +310,11 @@ def prepare(root: Path, *, rows: int, seed: int) -> Config:
     synthetic_customers(rows, seed).to_csv(dataset, index=False)
 
     config_file = root / "config.yaml"
+    stated = e2e_config(base, root, sha256=sha256_of(dataset), rows=rows)
+    if v2_accounts != "generated":
+        stated["deployment"] = {**stated["deployment"], "v2_accounts": v2_accounts}
     config_file.write_text(
-        yaml.safe_dump(e2e_config(base, root, sha256=sha256_of(dataset), rows=rows)),
+        yaml.safe_dump(stated),
         encoding="utf-8",
     )
     os.environ["CHURNSENSE_CONFIG"] = str(config_file)
@@ -379,7 +387,9 @@ def public_v2_root(root: Path):
     return WorkspaceRoot(folder, mountinfo=lambda: table)
 
 
-def publish(root: Path, cfg: Config, *, public_v2: bool = False) -> Config:
+def publish(
+    root: Path, cfg: Config, *, public_v2: bool = False, v2_accounts: str = "generated"
+) -> Config:
     """Turn the prepared folder into a public demo's: aggregates in, the dataset out.
 
     The evidence is built from the folder's dataset exactly as ``make demo-data``
@@ -401,6 +411,8 @@ def publish(root: Path, cfg: Config, *, public_v2: bool = False) -> Config:
         path.unlink()
     stated = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
     stated["deployment"] = dict(PUBLIC_V2_DEPLOYMENT if public_v2 else PUBLIC_DEPLOYMENT)
+    if v2_accounts != "generated":
+        stated["deployment"]["v2_accounts"] = v2_accounts
     config_file = root / PUBLIC_CONFIG
     config_file.write_text(yaml.safe_dump(stated), encoding="utf-8")
     os.environ["CHURNSENSE_CONFIG"] = str(config_file)
@@ -523,12 +535,20 @@ def main(argv: list[str] | None = None) -> None:
         help="as --public, with the public synthetic V2 gate open and build/public-v2 served",
     )
     parser.add_argument(
+        "--v2-accounts",
+        choices=V2_ACCOUNTS,
+        default="generated",
+        help="the accounts V2 shows, but for --public (deployment.v2_accounts)",
+    )
+    parser.add_argument(
         "--tls",
         action="store_true",
         help="answer over HTTPS, with a certificate made for this run",
     )
     args = parser.parse_args(argv)
     public = args.public or args.public_v2
+    if args.v2_accounts != "generated" and args.public:
+        parser.error("--public has its V2 gate shut, so it shows none of V2's accounts")
 
     if args.public_v2:
         if not (PUBLIC_V2_BUILD / "index.html").is_file():
@@ -541,9 +561,14 @@ def main(argv: list[str] | None = None) -> None:
     signal.signal(signal.SIGTERM, _stop)
     with tempfile.TemporaryDirectory(prefix="churnsense-e2e-") as folder:
         root = Path(folder)
-        cfg = prepare(root, rows=rows_for(args.rows, public=public), seed=args.seed)
+        cfg = prepare(
+            root,
+            rows=rows_for(args.rows, public=public),
+            seed=args.seed,
+            v2_accounts=args.v2_accounts,
+        )
         if public:
-            publish(root, cfg, public_v2=args.public_v2)
+            publish(root, cfg, public_v2=args.public_v2, v2_accounts=args.v2_accounts)
         serve(root, args.port, public=public, public_v2=args.public_v2, tls=args.tls)
 
 

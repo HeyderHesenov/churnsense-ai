@@ -11,7 +11,7 @@
  *     npx playwright test -c playwright.engines.config.ts --project=public-v2-webkit
  */
 import { defineConfig, devices } from '@playwright/test';
-import base, { PUBLIC_V2_SPEC } from './playwright.config';
+import base, { PUBLIC_V2_SPEC, V2_ACCOUNTS } from './playwright.config';
 
 const port = Number(process.env['E2E_ENGINES_PORT'] ?? 8795);
 const baseURL = `https://127.0.0.1:${String(port)}`;
@@ -37,7 +37,7 @@ export default defineConfig({
     stderr: 'pipe',
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     ignoreHTTPSErrors: true,
-    command: `../.venv/bin/python ../scripts/e2e_server.py --public-v2 --tls --port ${String(port)}`,
+    command: `../.venv/bin/python ../scripts/e2e_server.py --public-v2 --tls --port ${String(port)} --v2-accounts ${V2_ACCOUNTS}`,
     url: `${baseURL}/api/overview`,
   },
 });

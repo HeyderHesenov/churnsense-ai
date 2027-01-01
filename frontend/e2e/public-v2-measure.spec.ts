@@ -6,7 +6,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { demoDate, demoTime, skipAhead } from './demoDay';
+import { day, demoDate, demoTime, shortDay, skipAhead } from './demoDay';
 import { expect, follow, press, settled, test } from './fixtures';
 import {
   axe,
@@ -50,17 +50,20 @@ async function correct(page: Page, account: string, mrr: string | null, reason: 
   await press(form.getByRole('button', { name: 'Save the correction' }));
 }
 
-/** What October says as of a day: customers kept, and the counts of both arms together. */
-async function october(page: Page, day: string) {
+/** What the last window says as of a day: customers kept, and the counts of both arms together. */
+async function lately(page: Page, asOf: string) {
   const { experiments } = await ask<Schemas['ExperimentOverview']>(page, `${W}/experiments`);
   const { experiment_id: id = '', version = 0 } = experiments[0]?.definition ?? {};
+  const { rows } = await ask<Schemas['OutcomePage']>(page, `${W}/outcomes?page_size=1`);
+  const { window_start: from = '', window_end: to = '' } = rows[0] ?? {};
+  expect(to).toBe(day(0));
   const kept = await ask<Schemas['RetentionMetrics']>(
     page,
-    `${W}/retention-metrics?window_start=2026-10-01&window_end=2026-10-31&as_of=${day}`,
+    `${W}/retention-metrics?window_start=${from}&window_end=${to}&as_of=${asOf}`,
   );
   const { control, treatment } = await ask<Schemas['ExperimentAnalysis']>(
     page,
-    `${W}/experiments/${id}/versions/${String(version)}/analysis?as_of=${day}`,
+    `${W}/experiments/${id}/versions/${String(version)}/analysis?as_of=${asOf}`,
   );
   return {
     kept: [kept.logo_retention.numerator, kept.logo_retention.denominator],
@@ -97,7 +100,7 @@ test('an outcome is corrected and put back, and every part of Measure follows', 
   for (const tab of PARTS) await visit(page, at(tab));
   const { account_id: account, ending_mrr: mrr } = await one(page);
   if (mrr === null) throw new Error('an account that stayed has its MRR');
-  const first = await october(page, '2026-10-31');
+  const first = await lately(page, day(0));
   expect(count(sent, 'POST', SESSION)).toBe(0); // reading opened no workspace
 
   await correct(page, account, null, 'The last invoice was refunded.');
@@ -107,27 +110,30 @@ test('an outcome is corrected and put back, and every part of Measure follows', 
   await expect(history(page, account)).toHaveCount(2);
   await expect(history(page, account).nth(1)).toContainText('The last invoice was refunded.');
   await settled(page);
-  const second = await october(page, '2026-10-31');
+  const second = await lately(page, day(0));
   expect(second.kept).toEqual([(first.kept[0] ?? 0) - 1, first.kept[1]]);
   expect(second.churned).toBe(first.churned + 1);
   expect(second.revenue).not.toEqual(first.revenue);
   await page.getByRole('tab', { name: 'Retention' }).click();
   await expect(
-    page.getByText(`${String(second.percent)}% of the ${String(second.kept[1])} customers`),
+    page.getByText(
+      `${String(second.percent)}% of the ${(second.kept[1] ?? 0).toLocaleString('en-US')} customers`,
+    ),
   ).toBeVisible();
 
   // The next day it is put back: that day says so, and the day before stays as it was measured.
   await skipAhead(page, 1);
-  await expect(demoDate(page)).toContainText('Nov 1, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(1));
   await visit(page, at('outcomes'));
   await correct(page, account, mrr, 'The refund was another customer’s.');
   await expect(page.getByText(SAVED)).toBeFocused();
   await expect(history(page, account)).toHaveCount(3);
   await expect(history(page, account).nth(0)).toContainText('First record: Retained');
-  await expect(history(page, account).nth(2)).toContainText(/^Nov 1, 2026.*Churned.* → Retained/);
+  await expect(history(page, account).nth(2)).toContainText(shortDay(1));
+  await expect(history(page, account).nth(2)).toContainText(/Churned.* → Retained/);
   await settled(page);
-  expect(await october(page, '2026-11-01')).toEqual(first);
-  expect(await october(page, '2026-10-31')).toEqual(second);
+  expect(await lately(page, day(1))).toEqual(first);
+  expect(await lately(page, day(0))).toEqual(second);
   expect(count(sent, 'POST', /\/corrections$/)).toBe(2);
   // Nor does an answer say in which arm the account is.
   expect(bodies).toHaveLength(2);
@@ -144,7 +150,7 @@ test('two tabs: the second correction is written only once its writer has seen t
   await visit(page, at('outcomes'));
   const { account_id: account } = await one(page);
   await skipAhead(page, 1); // the workspace both tabs have
-  await expect(demoDate(page)).toContainText('Nov 1, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(1));
   await settled(page);
   const other = await context.newPage();
   follow(other);

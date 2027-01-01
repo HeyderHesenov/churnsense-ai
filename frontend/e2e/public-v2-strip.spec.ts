@@ -4,7 +4,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { demoDate, demoTime, FIRST_DAY, skipAhead } from './demoDay';
+import { day, demoDate, demoTime, FIRST_DAY, longDay, shortDay, skipAhead } from './demoDay';
 import { expect, follow, press, settled, test, timePasses } from './fixtures';
 import { LANGS, overflow, rememberLanguage, sidewaysInside } from './languages';
 import { wearsTheLook } from './look';
@@ -35,11 +35,11 @@ for (const address of PAGES) {
     await press(step, 'Enter');
     // The line is a status: a screen reader hears the new day without going to it.
     await expect(demoTime(page).getByRole('status').first()).toHaveText(
-      'Today in this demo: Nov 7, 2026',
+      `Today in this demo: ${shortDay(7)}`,
     );
     await expect(step).toBeFocused();
     await expect(demoTime(page)).toContainText(
-      'The data stays as of October 31, 2026, 7 days ago. The date does not move back; a new session starts there again.',
+      `The data stays as of ${longDay(0)}, 7 days ago. The date does not move back; a new session starts there again.`,
     );
     await expect(demoTime(page).getByText(/^The first plan opens/)).toBeHidden();
     expect(count(sent, 'POST', SESSION)).toBe(1);
@@ -71,22 +71,23 @@ test('two tabs: every step taken in one is shown by the other, which nobody touc
 
   // The step that opens the workspace, and the ones after it.
   await skipAhead(page, 7);
-  await expect(demoDate(page)).toContainText('Nov 7, 2026');
-  await expect(demoDate(other)).toContainText('Nov 7, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(7));
+  await expect(demoDate(other)).toContainText(shortDay(7));
   await skipAhead(page, 1);
-  await expect(demoDate(page)).toContainText('Nov 8, 2026');
-  await expect(demoDate(other)).toContainText('Nov 8, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(8));
+  await expect(demoDate(other)).toContainText(shortDay(8));
   expect(sent.filter(({ method }) => method !== 'GET')).toEqual([]);
 
   // And back, once it has read all of it: until then a page changes nothing in a workspace that
   // another tab opened. Its step starts from the day it shows, not from its first one.
   // (What was asked as of an earlier day is not on the page any more: nobody asks for it again.)
-  const left = () => [...waits].filter((read) => !/as_of=(?!2026-11-08)/.test(read));
+  const left = () =>
+    [...waits].filter((read) => !read.includes('as_of=') || read.includes(`as_of=${day(8)}`));
   await expect.poll(left).toEqual([]);
   await skipAhead(other, 1);
-  await expect(demoDate(other)).toContainText('Nov 9, 2026');
-  await expect(demoDate(page)).toContainText('Nov 9, 2026');
-  expect(await today(page)).toBe('2026-11-09');
+  await expect(demoDate(other)).toContainText(shortDay(9));
+  await expect(demoDate(page)).toContainText(shortDay(9));
+  expect(await today(page)).toBe(day(9));
   for (const tab of [page, other]) await expect(tab.locator('[data-refusal]')).toHaveCount(0);
   await other.close();
 });
@@ -115,11 +116,11 @@ for (const address of PAGES) {
     await time.getByRole('button', { name: '30 days', exact: true }).click({ force: true });
     await time.getByRole('button', { name: '7 days', exact: true }).press('Enter');
     release();
-    await expect(demoDate(page)).toContainText('Nov 7, 2026');
+    await expect(demoDate(page)).toContainText(shortDay(7));
     await settled(page);
     expect(asked).toBe(1);
     expect(count(sent, 'POST', CLOCK)).toBe(1);
-    expect(await today(page)).toBe('2026-11-07');
+    expect(await today(page)).toBe(day(7));
   });
 }
 
@@ -132,7 +133,7 @@ test('a step refused as busy is not sent again by itself, and the next press mov
   await page.goto('/v2/actions');
   await settled(page);
   await skipAhead(page, 1); // the workspace is there: what is refused below is the step alone
-  await expect(demoDate(page)).toContainText('Nov 1, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(1));
   let asked = 0;
   await page.route(
     (url) => url.pathname === CLOCK,
@@ -150,11 +151,11 @@ test('a step refused as busy is not sent again by itself, and the next press mov
   await expect(demoTime(page).getByRole('alert')).toContainText('Your workspace is busy.');
   await timePasses(page, 60_000); // long past every wait: a read would have been asked again
   expect(asked).toBe(1);
-  await expect(demoDate(page)).toContainText('Nov 1, 2026');
-  expect(await today(page)).toBe('2026-11-01');
+  await expect(demoDate(page)).toContainText(shortDay(1));
+  expect(await today(page)).toBe(day(1));
 
   await skipAhead(page, 7);
-  await expect(demoDate(page)).toContainText('Nov 8, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(8));
   await expect(demoTime(page).getByRole('alert')).toHaveCount(0);
   expect(asked).toBe(2);
 });
@@ -184,9 +185,9 @@ for (const address of ['/v2/actions?currency=EUR&sort=mrr&finished=shown', '/v2/
       });
     });
     await skipAhead(page, 7);
-    await expect(demoDate(page)).toContainText('Nov 7, 2026');
+    await expect(demoDate(page)).toContainText(shortDay(7));
     // The result as of the day before is no longer on the page, so nobody asks for it again.
-    const shown = () => [...refused].filter((read) => !read.endsWith('as_of=2026-10-31')).sort();
+    const shown = () => [...refused].filter((read) => !read.endsWith(`as_of=${day(0)}`)).sort();
     const left = () => shown().filter((read) => !answered.has(read));
     await expect.poll(left, { timeout: 20_000 }).toEqual([]);
     expect(refused.size).toBeGreaterThan(3);
@@ -211,10 +212,10 @@ test('two presses in a row, and two tabs, move the date by one step', async ({
   await page.goto('/v2/actions');
   await settled(page);
   await demoTime(page).getByRole('button', { name: '1 day', exact: true }).dblclick();
-  await expect(demoDate(page)).toContainText('Nov 1, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(1));
   await settled(page);
   expect(count(sent, 'POST', CLOCK)).toBe(1);
-  expect(await today(page)).toBe('2026-11-01');
+  expect(await today(page)).toBe(day(1));
 
   // Another tab takes the same step from the same day at the same moment: it is one step.
   const other = await context.newPage();
@@ -222,16 +223,16 @@ test('two presses in a row, and two tabs, move the date by one step', async ({
   await page.route(
     (url) => url.pathname === CLOCK,
     async (route) => {
-      await ask(other, CLOCK, { days: 1, from_day: '2026-11-01' });
+      await ask(other, CLOCK, { days: 1, from_day: day(1) });
       await route.continue();
     },
     { times: 1 },
   );
   await skipAhead(page, 1);
-  await expect(demoDate(page)).toContainText('Nov 2, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(2));
   await settled(page);
   await expect(demoTime(page).getByRole('alert')).toHaveCount(0);
-  expect(await today(page)).toBe('2026-11-02');
+  expect(await today(page)).toBe(day(2));
   await other.close();
 });
 
@@ -253,13 +254,13 @@ test('a lost answer: the date moved once, and the next step starts from the day 
   );
   await skipAhead(page, 7);
   // Read again, the date says that it has moved; nothing asks to press once more.
-  await expect(demoDate(page)).toContainText('Nov 7, 2026');
+  await expect(demoDate(page)).toContainText(shortDay(7));
   // The new day stands a moment before the step ends, and a refusal would be told after that.
   await expect(demoTime(page).getByRole('button', { name: '7 days', exact: true })).toBeEnabled();
   await expect(demoTime(page).getByRole('alert')).toHaveCount(0);
   await skipAhead(page, 1);
-  await expect(demoDate(page)).toContainText('Nov 8, 2026');
-  expect(await today(page)).toBe('2026-11-08');
+  await expect(demoDate(page)).toContainText(shortDay(8));
+  expect(await today(page)).toBe(day(8));
 });
 
 test('another number of days: up to what the API moves at once', async ({ page }) => {
@@ -278,7 +279,7 @@ test('another number of days: up to what the API moves at once', async ({ page }
   expect(count(sent, 'POST', CLOCK)).toBe(0);
   await days.fill('120');
   await days.press('Enter');
-  await expect(demoDate(page)).toContainText('Feb 28, 2027');
+  await expect(demoDate(page)).toContainText(shortDay(120));
   await expect(days).toBeFocused();
 });
 
