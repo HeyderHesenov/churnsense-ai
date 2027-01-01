@@ -447,6 +447,7 @@ function correcting(data: Data, lose = 0) {
 
 describe('a recorded outcome', () => {
   const NAME = 'Maple Analytics #1';
+  const other = 'Cedar Systems #2';
   const start = async (change?: (data: Data) => void, lose = 0) => {
     const { data } = await open('?tab=outcomes', change);
     const api = correcting(data, lose);
@@ -630,6 +631,91 @@ describe('a recorded outcome', () => {
     await save();
     await waitFor(() => expect(got).toHaveLength(3));
     expect(got[2]?.request_id).not.toBe(got[0]?.request_id);
+  });
+
+  /** Leave the part of the page the outcomes are on, and come back to it. */
+  const awayAndBack = async () => {
+    await userEvent.click(await tab('Retention'));
+    expect(screen.queryByRole('table', { name: 'Recorded outcomes' })).toBeNull();
+    await userEvent.click(await tab('Outcomes'));
+    await screen.findByRole('table', { name: 'Recorded outcomes' });
+  };
+  const reason = () => form().getByLabelText('Reason (required)');
+
+  it('a correction left unsaved waits in its own form, and goes once saved or given up', async () => {
+    const { got } = await start();
+    const others = () => within(screen.getByRole('form', { name: `Correct: ${other}` }));
+    await correct();
+    await userEvent.click(form().getByRole('button', { name: 'Retained' }));
+    await userEvent.type(form().getByLabelText(/^MRR on/), '500.25');
+    await say('About the first.');
+    // Another record's form never has these words, nor does its own take them away.
+    await userEvent.click(button(`Correct: ${other}`));
+    expect(others().getByLabelText('Reason (required)')).toHaveValue('');
+    await awayAndBack();
+    expect(reason()).toHaveValue('About the first.');
+    expect(form().getByLabelText(/^MRR on/)).toHaveValue('500.25');
+    expect(screen.queryByRole('form', { name: `Correct: ${other}` })).toBeNull();
+    // Nobody pressed anything here: the focus is not taken into the form.
+    expect(await tab('Outcomes')).toHaveFocus();
+    await save();
+    await screen.findByText('The correction is saved. The first record stays below.');
+    expect(got).toMatchObject([{ reason: 'About the first.', ending_mrr: '500.25' }]);
+    await correct();
+    expect(reason()).toHaveValue('');
+    await say('Given up.');
+    await userEvent.click(form().getByRole('button', { name: 'Cancel' }));
+    await awayAndBack();
+    expect(screen.queryByRole('form', { name: /^Correct/ })).toBeNull();
+    await correct();
+    expect(reason()).toHaveValue('');
+  });
+
+  it('left while another tab corrected it, it says what it said and is told of that one', async () => {
+    const { data, got, write } = await start();
+    await correct(); // it offers Churned
+    await say('Mine.');
+    write(data.facts.rows[0]?.outcome_id ?? '', {
+      request_id: 'other',
+      corrections_seen: 0,
+      status: 'churned',
+      ending_mrr: '0',
+      reason: 'Theirs.',
+    });
+    // Another correction is saved, so the page reads the records again.
+    await userEvent.click(button(`Correct: ${other}`));
+    const others = within(screen.getByRole('form', { name: `Correct: ${other}` }));
+    await userEvent.type(others.getByLabelText('Reason (required)'), 'Another.');
+    await userEvent.click(others.getByRole('button', { name: 'Save the correction' }));
+    await screen.findByText('The correction is saved. The first record stays below.');
+    await waitFor(() =>
+      expect(screen.getAllByRole('list', { name: 'First record and corrections' })).toHaveLength(2),
+    );
+    got.length = 0;
+    await awayAndBack();
+    expect(form().getByRole('button', { name: 'Churned' })).toHaveAttribute('aria-pressed', 'true');
+    await save();
+    await waitFor(() =>
+      expect(form().getByRole('alert')).toHaveTextContent(/was corrected in the meantime/),
+    );
+    expect(got.map((body) => body.corrections_seen)).toEqual([0]);
+    expect(reason()).toHaveValue('Mine.');
+  });
+
+  it('saved again on return after a lost answer, it has the same ID', async () => {
+    const { got } = await start(undefined, 1);
+    await correct();
+    await say('Lost.');
+    // Nothing is read again before the page is left, so it cannot tell that it was written.
+    server.use(http.get(`${W}/outcomes`, () => HttpResponse.error()));
+    await save();
+    await waitFor(() =>
+      expect(form().getByRole('alert')).toHaveTextContent(/^No answer came back/),
+    );
+    await awayAndBack();
+    await save();
+    await waitFor(() => expect(got).toHaveLength(2));
+    expect(got[1]).toEqual(got[0]);
   });
 
   it('an earlier correction without a reason says so', async () => {

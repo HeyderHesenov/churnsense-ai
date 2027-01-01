@@ -21,10 +21,11 @@ import {
   type FactCorrection,
   type FactPage,
   type FactRow,
+  type KnownStatus,
 } from '../../workflow/api';
 import { FACT_STATUS_LABEL, SOURCE_LABEL, TEMPORAL_LINK } from '../../workflow/copy';
 import { useOnce } from '../../workflow/once';
-import { forgetForm, isUnsaved } from '../../workflow/form/unsaved';
+import { forgetForm, heldFor, isUnsaved } from '../../workflow/form/unsaved';
 import { ServerSentence, unanswered, WorkflowRefusal } from '../../workflow/parts';
 import { taskAddress } from '../../workflow/taskAddress';
 import { Correct } from './Correct';
@@ -127,11 +128,29 @@ export function Outcomes({
   );
 }
 
+/** The name the correction of one record is kept under until it is saved. */
+const correctionOf = (id: string) => `correct:${id}`;
+
+/**
+ * What stood there when a correction was begun, kept with its words: what the form offered
+ * first, and how many corrections its writer had seen. One made meanwhile, in another tab,
+ * neither turns the answer round nor passes for seen.
+ */
+const begunOf = (row: FactRow, corrections: number) =>
+  heldFor<{ offered: KnownStatus; seen: number }>(correctionOf(row.outcome_id), 'begun', () => ({
+    // What it does not say yet; the same status with another MRR is one press away.
+    offered: row.status === 'retained' ? 'churned' : 'retained',
+    seen: corrections,
+  }));
+
 /** What was sent, and how many corrections its writer had seen. */
 interface Asked {
   row: FactRow;
+  offered: KnownStatus;
   seen: number;
   sent?: CorrectionAsked;
+  /** Its words were waiting when the page was opened again. */
+  back?: boolean;
 }
 
 /** Refused for what the record says by now: the page shows that before another press. */
@@ -148,15 +167,20 @@ function Records({
   waiting: boolean;
   people: ReadonlyMap<string, string>;
 }) {
-  const [asked, setAsked] = useState<Asked | null>(null);
+  const correctionsOf = (row: FactRow): readonly FactCorrection[] =>
+    facts.corrections.filter((c) => c.outcome_id === row.outcome_id);
+  const begin = (row: FactRow): Asked => ({ row, ...begunOf(row, correctionsOf(row).length) });
+  // A correction left unsaved stands open again on the page its outcome is on.
+  const [asked, setAsked] = useState<Asked | null>(() => {
+    const left = facts.rows.find((row) => isUnsaved(correctionOf(row.outcome_id)));
+    return left ? { ...begin(left), back: true } : null;
+  });
   const [said, setSaid] = useState<string | null>(null);
   const correct = useCorrectFact();
   const once = useOnce();
   /** One ID for one content: sent again after a lost answer, it is never a second correction. */
-  const ids = useRef(new Map<string, string>());
+  const ids = heldFor('corrections', 'ids', () => new Map<string, string>());
   const message = useRef<HTMLParagraphElement>(null);
-  const correctionsOf = (row: FactRow): readonly FactCorrection[] =>
-    facts.corrections.filter((c) => c.outcome_id === row.outcome_id);
 
   // The answer was lost, and the record as read again has the correction as its last one.
   const latest = asked && correctionsOf(asked.row).at(-1);
@@ -175,40 +199,47 @@ function Records({
     correct.reset();
   }
   useEffect(() => {
-    if (said) message.current?.focus();
+    if (!said) return;
+    forgetForm(correctionOf(said));
+    message.current?.focus();
   }, [said]);
 
   const toggle = (row: FactRow) => {
     if (correct.isPending) return; // what is being sent is not changed under it
     correct.reset();
     setSaid(null);
-    setAsked(
-      asked?.row.outcome_id === row.outcome_id ? null : { row, seen: correctionsOf(row).length },
-    );
+    if (asked?.row.outcome_id === row.outcome_id) {
+      forgetForm(correctionOf(row.outcome_id));
+      setAsked(null);
+    } else setAsked(begin(row)); // the words of the one left for it wait in its own form
   };
   const save = (
     row: FactRow,
     content: Omit<CorrectionAsked, 'request_id' | 'corrections_seen'>,
+    saved: (saving: Promise<unknown>) => void,
   ) => {
     if (!asked) return;
     // Refused because of a later correction: that one is on the page now, so it is seen. Any
     // other refusal (busy, too many requests) said nothing of the record.
     const seen = isOutdated(correct.error) ? correctionsOf(row).length : asked.seen;
+    begunOf(row, seen).seen = seen;
     const key = JSON.stringify([row.outcome_id, seen, content]);
-    const id = ids.current.get(key) ?? crypto.randomUUID();
-    ids.current.set(key, id);
+    const id = ids.get(key) ?? crypto.randomUUID();
+    ids.set(key, id);
     const body = { ...content, request_id: id, corrections_seen: seen };
     once((done) => {
-      setAsked({ row, seen, sent: body });
-      correct.mutate(
-        { factId: row.outcome_id, body },
-        {
-          onSettled: done,
-          onSuccess: () => {
-            setAsked(null);
-            setSaid(row.outcome_id);
+      setAsked({ ...asked, seen, sent: body });
+      saved(
+        correct.mutateAsync(
+          { factId: row.outcome_id, body },
+          {
+            onSettled: done,
+            onSuccess: () => {
+              setAsked(null);
+              setSaid(row.outcome_id);
+            },
           },
-        },
+        ),
       );
     });
   };
@@ -286,9 +317,12 @@ function Records({
                   <Correct
                     row={row}
                     name={name}
+                    kept={correctionOf(row.outcome_id)}
+                    offered={asked.offered}
+                    back={asked.back === true}
                     pending={correct.isPending}
                     error={correct.error}
-                    onSave={(content) => save(row, content)}
+                    onSave={(content, saved) => save(row, content, saved)}
                     onCancel={() => toggle(row)}
                   />
                 )}

@@ -189,6 +189,32 @@ What the numbers do not say by themselves:
   against 11.2 times for yearly ones).
 - Finding an account is not keeping it. Nothing here measures what a call changes.
 
+### An extra check, on twenty other seeds
+
+Afterwards the same frozen model was run on seeds 3001 to 3020. **They are not the seeds of the
+protocol, and they do not change its result:** nothing was chosen by them, and no condition is read
+on them. They say how far the number above can be trusted. Of 100 calls the forecast reaches 20.15
+leavers, the simple way 13.9 and the rules 6.15: +6.25 on the simple way (95% interval +3.8 to +8.7)
+and +14.0 on the rules (+11.0 to +17.0). So the +8.9 of the ten seeds was a somewhat lucky result. The
+condition would hold here too, by less. In three of the twenty (3002, 3006 and 3019) the forecast found
+fewer than the simple way, so nobody may say, on the site or elsewhere, that it is ahead in every
+history.
+
+Accounts about to leave among 100 calls:
+
+| Seed | Forecast | Simple way | Rules | | Seed | Forecast | Simple way | Rules |
+|---:|---:|---:|---:|---|---:|---:|---:|---:|
+| 3001 | 24 | 14 | 6 | | 3011 | 18 | 15 | 5 |
+| 3002 | 11 | 13 | 6 | | 3012 | 20 | 11 | 5 |
+| 3003 | 18 | 14 | 6 | | 3013 | 15 | 11 | 5 |
+| 3004 | 23 | 13 | 9 | | 3014 | 13 | 5 | 5 |
+| 3005 | 18 | 16 | 5 | | 3015 | 23 | 11 | 5 |
+| 3006 | 9 | 13 | 3 | | 3016 | 16 | 12 | 4 |
+| 3007 | 27 | 15 | 7 | | 3017 | 13 | 10 | 6 |
+| 3008 | 41 | 25 | 7 | | 3018 | 27 | 18 | 8 |
+| 3009 | 21 | 13 | 5 | | 3019 | 29 | 30 | 13 |
+| 3010 | 24 | 12 | 8 | | 3020 | 13 | 7 | 5 |
+
 `make saas-forecast-check SEED=2001` generates a seed again and compares it with its stored result;
 `make saas-forecast-report` writes the report again from the stored results. A test holds the files
 the result depends on to their frozen hash. Whoever changes one of them, the rules engine included,
