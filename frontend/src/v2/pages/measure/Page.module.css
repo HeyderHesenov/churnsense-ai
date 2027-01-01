@@ -139,6 +139,18 @@
   padding-block: 12px 14px;
   border-top: 1px solid var(--line-row);
 }
+.cohorts {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--link);
+}
+.cohorts:hover {
+  color: var(--link-hover);
+}
 /* The pager has the card's inset already. */
 .pages {
   border-top: 1px solid var(--line-row);

@@ -20,8 +20,9 @@ import { cx } from '../../../lib/style';
 import { usePortfolioSummary, type PortfolioSummary } from '../../api';
 import { LEVEL_LABEL, SECTION } from '../../copy';
 import { byAccounts } from '../../currencies';
-import { count, longDate } from '../../format';
+import { count, longDate, shortDate } from '../../format';
 import { ApiText, LevelBadge, Notes } from '../../parts';
+import { FIRST_WEEK } from '../../weekly';
 import { SIGNAL_TITLE } from '../workbench/signals';
 import { Dots } from './Dots';
 import { barWidth, LEVELS, perDot, rankedRules, type LevelKey } from './figures';
@@ -347,6 +348,26 @@ function Rules({ data }: { data: PortfolioSummary }) {
   );
 }
 
+/** Why so many renew at once: most of them joined where the generated history begins. */
+function FirstWeek({ of: week }: { of: NonNullable<PortfolioSummary['first_week_renewals']> }) {
+  return (
+    <div>
+      <dt>{t('Renewals of the first week')}</dt>
+      <dd>
+        {t(
+          'Of the {0} {0|account|accounts} that {0|renews|renew} within {1} days, {2} joined in one week, {3} to {4}.',
+          week.of,
+          week.to_days,
+          week.accounts,
+          shortDate(week.joined_from),
+          shortDate(week.joined_to),
+        )}{' '}
+        {t(FIRST_WEEK)}
+      </dd>
+    </div>
+  );
+}
+
 /** What the API says about its figures and its method, in its words. */
 function Definitions({ data }: { data: PortfolioSummary }) {
   const { method_version, statement } = data.methodology;
@@ -361,6 +382,7 @@ function Definitions({ data }: { data: PortfolioSummary }) {
             </dd>
           </div>
         ))}
+        {V25_HISTORY && data.first_week_renewals && <FirstWeek of={data.first_week_renewals} />}
         <div>
           <dt>
             {t.rich(

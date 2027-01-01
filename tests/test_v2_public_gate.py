@@ -55,7 +55,14 @@ DEFAULT_ASSET, PUBLIC_ASSET = "index-default1.js", "index-public1.js"
 #: the dashboard's overview (``/`` opens the demo there).
 GATED_PAGES = (*spa.V2_PAGES, *spa.PUBLIC_V2_DASHBOARD_PAGES)
 #: Addresses no configuration routes: a 404 whether the gate is open or shut.
-UNKNOWN = ("/v2/nope", "/v2/data-hub/x", "/v2/account/DEMO-ACC-000001", "/v3", "/V2")
+UNKNOWN = (
+    *spa.V2_HISTORY_PAGES,
+    "/v2/nope",
+    "/v2/data-hub/x",
+    "/v2/account/DEMO-ACC-000001",
+    "/v3",
+    "/V2",
+)
 #: Each V2 page with a trailing slash: redirected (307) to the page where the gate is open,
 #: as every V1 page's is, and a 404 where it is shut.
 REDIRECTS = {f"{path}/": path for path in GATED_PAGES}
@@ -87,15 +94,15 @@ def built(tmp_path: Path, monkeypatch) -> Path:
 # --- the gate itself ---------------------------------------------------------------------
 
 
-def _script_v2_pages() -> tuple[str, ...]:
-    """``V2_PAGES`` as ``scripts/v2_preview.py`` states it, read without running the script."""
+def _script_pages(name: str) -> tuple[str, ...]:
+    """A list of addresses in ``scripts/v2_preview.py``, read without running the script."""
     tree = ast.parse((PROJECT_ROOT / "scripts" / "v2_preview.py").read_text(encoding="utf-8"))
     (value,) = (
         node.value
         for node in tree.body
         if isinstance(node, ast.AnnAssign)
         and isinstance(node.target, ast.Name)
-        and node.target.id == "V2_PAGES"
+        and node.target.id == name
     )
     return ast.literal_eval(value)
 
@@ -112,6 +119,8 @@ EXPECTED_V2_PAGES = (
     "/v2/actions/task",
     "/v2/measure",
 )
+#: The pages of the generated history alone: routed only where it is shown.
+EXPECTED_HISTORY_PAGES = ("/v2/cohorts",)
 #: A ``path`` key with its quoted value: single or double quotes, any spacing, a comma or not.
 _ROUTE_PATH = re.compile(r"""\bpath\s*:\s*(['"])([^'"\n]*)\1\s*,?""")
 
@@ -148,12 +157,14 @@ def test_the_route_reader_takes_either_quote_any_spacing_and_an_optional_comma(t
     assert [m.group(2) for m in _ROUTE_PATH.finditer(text)] == ["/v2"]
 
 
-def test_the_nine_v2_pages_are_the_front_ends_and_the_local_previews():
+def test_the_v2_pages_are_the_front_ends_and_the_local_previews():
     declared = _front_end_v2_pages()
-    assert len(declared) == len(set(declared)) == 9
-    assert declared == EXPECTED_V2_PAGES
-    assert spa.V2_PAGES == EXPECTED_V2_PAGES == _script_v2_pages()
-    assert not set(spa.V2_PAGES) & set(spa.PAGES)
+    assert len(declared) == len(set(declared)) == 10
+    assert tuple(p for p in declared if p not in EXPECTED_HISTORY_PAGES) == EXPECTED_V2_PAGES
+    assert set(declared) == {*EXPECTED_V2_PAGES, *EXPECTED_HISTORY_PAGES}
+    assert spa.V2_PAGES == EXPECTED_V2_PAGES == _script_pages("V2_PAGES")
+    assert spa.V2_HISTORY_PAGES == EXPECTED_HISTORY_PAGES == _script_pages("V2_HISTORY_PAGES")
+    assert not {*spa.V2_PAGES, *spa.V2_HISTORY_PAGES} & set(spa.PAGES)
     assert not set(spa.PUBLIC_V2_DASHBOARD_PAGES) & {*spa.PAGES, *spa.V2_PAGES}
 
 
@@ -264,9 +275,9 @@ def test_installing_the_pages_logs_nothing(caplog, v2: bool):
 # --- the page routes, on an application of their own ----------------------------------------
 
 
-def _pages(v2: bool) -> FastAPI:
+def _pages(v2: bool, history: bool = False) -> FastAPI:
     application = FastAPI()
-    spa.install(application, v2=v2)
+    spa.install(application, v2=v2, history=history)
     return application
 
 
@@ -325,6 +336,22 @@ def test_the_gated_pages_add_exactly_their_routes_and_change_no_v1_route():
     assert {path for path, _ in shut} >= set(spa.PAGES)
 
 
+@pytest.mark.parametrize("path", spa.V2_HISTORY_PAGES)
+def test_a_page_of_the_history_has_an_address_only_where_the_history_is_shown(
+    cfg, built, monkeypatch, path
+):
+    _gate(monkeypatch, cfg, open_=True)
+    shown = TestClient(_pages(v2=True, history=True)).get(path, headers=NAVIGATION)
+    assert (shown.status_code, shown.content) == (200, PUBLIC_SHELL)
+    for without in ({"v2": True}, {"v2": False, "history": True}):
+        application = _pages(**without)
+        assert TestClient(application).get(path, headers=NAVIGATION).status_code == 404
+        assert path not in {getattr(route, "path", None) for route in application.routes}
+    _gate(monkeypatch, cfg, open_=False)
+    shut = TestClient(_pages(v2=True, history=True)).get(path, headers=NAVIGATION)
+    assert shut.status_code == 404
+
+
 @pytest.mark.parametrize("path", UNKNOWN)
 def test_an_unknown_address_stays_404_with_the_gate_open(cfg, built, monkeypatch, path):
     _gate(monkeypatch, cfg, open_=True)
@@ -345,7 +372,9 @@ def test_a_v2_page_with_a_trailing_slash_redirects_only_where_it_is_routed(
 
 
 def test_the_v2_pages_reserve_no_first_segment():
-    assert spa.reserved_segments(_pages(v2=True)) == spa.reserved_segments(_pages(v2=False))
+    plain = spa.reserved_segments(_pages(v2=False))
+    assert spa.reserved_segments(_pages(v2=True)) == plain
+    assert spa.reserved_segments(_pages(v2=True, history=True)) == plain
 
 
 # --- the served build: one per application, chosen with the V2 pages, never a fallback ---------

@@ -90,6 +90,8 @@ V2_PAGES: Final = (
     "/v2/actions/task",
     "/v2/measure",
 )
+#: The pages of the generated history alone (``deployment.v2_accounts``).
+V2_HISTORY_PAGES: Final = ("/v2/cohorts",)
 #: Text only a build with the preview on holds. The client adds "/api" to these paths.
 V2_MARKERS: Final = (
     "/v2/portfolio/summary",
@@ -433,8 +435,11 @@ def _shell(port: int, path: str) -> bytes:
     return answer.body
 
 
-def check_pages(port: int) -> None:
-    for path in V2_PAGES:
+def check_pages(port: int, dataset: DatasetInfo) -> None:
+    from churnsense.workspace import workbench
+
+    history = dataset.generator_version != workbench.dataset_info().generator_version
+    for path in (*V2_PAGES, *(V2_HISTORY_PAGES if history else ())):
         _shell(port, path)
 
 
@@ -593,11 +598,11 @@ def _start_api(supervisor: Supervisor, port: int, config: Path) -> DatasetInfo:
     return dataset
 
 
-def _start_web(supervisor: Supervisor, command: Command, port: int) -> None:
+def _start_web(supervisor: Supervisor, command: Command, port: int, dataset: DatasetInfo) -> None:
     print("Starting the front end...", flush=True)
     supervisor.start(command)
     supervisor.until(lambda: get(port, "/", accept="text/html"), command.name, WEB_TIMEOUT)
-    check_pages(port)
+    check_pages(port, dataset)
 
 
 def run_dev(supervisor: Supervisor, api_port: int, web_port: int) -> None:
@@ -605,7 +610,7 @@ def run_dev(supervisor: Supervisor, api_port: int, web_port: int) -> None:
     require_free(api_port, "V2_API_PORT", "API")
     require_free(web_port, "V2_WEB_PORT", "front end")
     dataset = _start_api(supervisor, api_port, config)
-    _start_web(supervisor, dev_command(node, web_port, api_port, os.environ), web_port)
+    _start_web(supervisor, dev_command(node, web_port, api_port, os.environ), web_port, dataset)
     check_dev_switch(web_port)
     check_proxy(web_port)
     supervisor.pause(0)
@@ -647,7 +652,7 @@ def run_serve(supervisor: Supervisor, api_port: int, web_port: int) -> None:
             "make v2-preview-api"
         )
     check_workflow(api_port, f"the server on port {api_port}")
-    _start_web(supervisor, serve_command(node, web_port, api_port, os.environ), web_port)
+    _start_web(supervisor, serve_command(node, web_port, api_port, os.environ), web_port, dataset)
     check_served_build(web_port)
     check_proxy(web_port)
     supervisor.pause(0)

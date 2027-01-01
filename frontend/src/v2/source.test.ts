@@ -3,7 +3,7 @@
  * not hold, whichever page it is on.
  */
 import { CAUSAL } from '../test/wording';
-import { V2_API_PATHS } from './api';
+import { V2_API_PATHS, V2_HISTORY_API_PATHS } from './api';
 import * as copy from './copy';
 import { CANONICAL_FIELDS, REQUIRED, STATUSES } from './fields';
 import { SESSION_PATH } from './public/session';
@@ -170,9 +170,15 @@ describe('the V2 source', () => {
   });
 
   it('names only its own pages, the M1/M2 routes, the workflow root and the session under /v2', () => {
-    const pages = new Set(V2_ROUTES.map((route) => route.path));
+    // Cohorts comes with release 2, which these tests do not open.
+    const pages = new Set([...V2_ROUTES.map((route) => route.path), '/v2/cohorts']);
     // The public demo's session is a V2 path too: requested by public/session alone.
-    const api = new Set<string>([...V2_API_PATHS, WORKFLOW_ROOT, SESSION_PATH]);
+    const api = new Set<string>([
+      ...V2_API_PATHS,
+      ...V2_HISTORY_API_PATHS,
+      WORKFLOW_ROOT,
+      SESSION_PATH,
+    ]);
     for (const [path, source] of sources) {
       for (const [literal] of source.matchAll(/['"`]\/v2[^'"`$?]*/g)) {
         const target = literal.slice(1);

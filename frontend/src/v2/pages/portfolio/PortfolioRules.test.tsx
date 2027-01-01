@@ -120,9 +120,9 @@ async function open(address = '/v2/portfolio', releases = '1') {
   };
 }
 
-async function shown(data: PortfolioSummary, address?: string) {
+async function shown(data: PortfolioSummary, address?: string, releases?: string) {
   server.use(v2Answer('get', SUMMARY, data));
-  const page = await open(address);
+  const page = await open(address, releases);
   await screen.findByRole('heading', { name: 'How accounts are assessed' });
   return page;
 }
@@ -455,6 +455,25 @@ describe('what is explained', () => {
     ]) {
       expect(part).toHaveTextContent(said);
     }
+  });
+
+  it('says how many of the nearest renewals are of the history’s first week, where it is shown', async () => {
+    const data: PortfolioSummary = {
+      ...demo(),
+      first_week_renewals: {
+        ...{ joined_from: '2030-07-01', joined_to: '2030-07-07', to_days: 21 },
+        ...{ accounts: 1234, of: 4321 },
+      },
+    };
+    const first = await shown(data, undefined, '1,2');
+    const part = screen.getByText('Definitions and notes').closest('details') as HTMLElement;
+    expect(part).toHaveTextContent(/Of the 4,321 accounts that renew within 21 days, 1,234 joined/);
+    expect(part).toHaveTextContent('where the generated history begins');
+    for (const lang of ['az', 'ru', 'en'] as const) first.speak(lang);
+    expect(first.missing()).toEqual([]);
+    first.unmount();
+    await shown(data);
+    expect(screen.getByRole('main')).not.toHaveTextContent('1,234 joined');
   });
 });
 

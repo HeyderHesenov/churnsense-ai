@@ -30,6 +30,7 @@ import pytest
 import yaml
 
 from churnsense.config import DEFAULT_CONFIG_PATH, PROJECT_ROOT
+from churnsense.workspace import workbench
 
 SCRIPT = PROJECT_ROOT / "scripts" / "v2_preview.py"
 _SPEC = importlib.util.spec_from_file_location("v2_preview", SCRIPT)
@@ -391,7 +392,6 @@ def test_an_occupied_port_stops_the_start_and_not_its_holder(
 
 @pytest.fixture(scope="module")
 def summary() -> dict:
-    from churnsense.workspace import workbench
 
     return json.loads(workbench.portfolio_summary(workbench.load_book()).model_dump_json())
 
@@ -469,14 +469,29 @@ def test_another_portfolio_is_not_ready(site, summary):
 SHELL = (200, b'<html><div id="root"></div></html>')
 
 
-def test_the_front_end_must_serve_every_v2_address(site):
-    pages = dict.fromkeys(runtime.V2_PAGES, SHELL)
-    runtime.check_pages(site(pages))
-    for path in runtime.V2_PAGES:
+def _history():
+    from churnsense.saas_history import expected
+    from churnsense.saas_site import identity
+
+    return identity.dataset_info(1, *expected.SITE)
+
+
+@pytest.mark.parametrize(
+    ("dataset", "addresses"),
+    [
+        (workbench.dataset_info, runtime.V2_PAGES),
+        (_history, (*runtime.V2_PAGES, *runtime.V2_HISTORY_PAGES)),
+    ],
+)
+def test_the_front_end_must_serve_every_address_of_the_data_shown(site, dataset, addresses):
+    shown = dataset()
+    pages = dict.fromkeys(addresses, SHELL)
+    runtime.check_pages(site(pages), shown)
+    for path in addresses:
         with pytest.raises(runtime.StartupError, match=path):
-            runtime.check_pages(site({p: a for p, a in pages.items() if p != path}))
+            runtime.check_pages(site({p: a for p, a in pages.items() if p != path}), shown)
     with pytest.raises(runtime.StartupError):
-        runtime.check_pages(site(dict.fromkeys(runtime.V2_PAGES, (200, b"another page"))))
+        runtime.check_pages(site(dict.fromkeys(addresses, (200, b"another page"))), shown)
 
 
 def test_the_dev_server_must_have_its_switch_on(site):
@@ -737,7 +752,7 @@ def test_one_command_starts_and_stops_the_whole_preview(run, local_config):
         "31 October 2026",
     ):
         assert text in said
-    runtime.check_pages(web)
+    runtime.check_pages(web, workbench.dataset_info())
     runtime.check_proxy(web)
     status, answer = _post_csv(web)
     assert status == 200 and answer["status"] == "valid" and answer["committed"] is False
@@ -757,7 +772,8 @@ def test_the_built_preview_is_served_beside_an_api_it_never_stops(run, local_con
     one = run(local_config, "serve", "--api-port", str(api), "--web-port", str(web))
     said = one.ready()
     assert f"http://127.0.0.1:{web}/v2" in said and "build/v2-preview" in said
-    runtime.check_pages(web)  # a direct visit and a reload are the same request
+    # A direct visit and a reload are the same request.
+    runtime.check_pages(web, workbench.dataset_info())
     runtime.check_served_build(web)
     runtime.check_proxy(web)
     status, answer = _post_csv(web)

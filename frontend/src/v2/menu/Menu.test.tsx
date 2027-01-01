@@ -125,6 +125,31 @@ describe('the workspace’s menu', () => {
   });
 });
 
+describe('the page of the generated history', () => {
+  it('stands after Accounts where release 2 is open, and is no page where it is not', async () => {
+    const open = await build('PUBLIC', '1,2');
+    renderAt(<open.App />, '/v2/about');
+    expect(hrefs(await pages()).slice(1, 4)).toEqual([
+      ['Accounts', '/v2/accounts'],
+      ['Cohorts', '/v2/cohorts'],
+      ['Actions', '/v2/actions'],
+    ]);
+    expect(open.v2RouteFor('/v2/cohorts')).toBeDefined();
+    const closed = await build('PUBLIC', '1');
+    expect(closed.v2RouteFor('/v2/cohorts')).toBeUndefined();
+  });
+
+  it('is counted in the data line with the accounts that pay', async () => {
+    const { App } = await build('PUBLIC', '1,2');
+    renderAt(<App />, '/v2/about');
+    const line = await screen.findByRole('note', { name: 'About this data' });
+    const { eligible_accounts } = summary();
+    expect(await within(line).findByText(/paying accounts?$/)).toHaveTextContent(
+      `${String(eligible_accounts)} paying account`,
+    );
+  });
+});
+
 describe('the page about the demo', () => {
   it('names the data it was given, and nothing of it before', async () => {
     const seen = recordRequests();
@@ -140,6 +165,7 @@ describe('the page about the demo', () => {
     const { dataset } = summary();
     expect(await within(line).findByText('October 31, 2026')).toBeInTheDocument();
     expect(line).toHaveTextContent(`${String(dataset.accounts)} generated accounts`);
+    expect(line).not.toHaveTextContent('paying');
     expect(line).toHaveTextContent(`${dataset.generator_version} · seed ${String(dataset.seed)}`);
     expect(document.title).toBe('ChurnSense AI — About this demo');
     // Its data line alone is asked for: no session starts.

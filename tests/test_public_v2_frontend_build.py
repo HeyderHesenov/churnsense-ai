@@ -76,6 +76,9 @@ V2_PAGES = {
     "MeasurePage",
     "TaskPage",
 }
+#: The page of the generated history. The bundler writes its chunk into every build, as it does
+#: with each page of a release; only a build that opens release 2 has something that loads it.
+HISTORY_PAGE = "CohortsPage-"
 
 
 def _chunks(folder: Path) -> list[Path]:
@@ -123,6 +126,10 @@ def test_the_local_preview_build_is_the_local_preview_only():
 def test_the_public_build_is_the_public_demo_only():
     names = {chunk.name.split("-")[0] for chunk in _chunks(PUBLIC)}
     assert names >= V2_PAGES
+    # The page of a closed release is loaded by nothing, and has no address (CI's build opens none).
+    opens = 'name="churnsense:releases"' in (PUBLIC / "index.html").read_text()
+    assert opens or _holding(PUBLIC, (HISTORY_PAGE, "`/v2/cohorts`")) == set()
+    assert not (REQUIRED and opens)
     assert _holding(PUBLIC, V2_REQUESTS) == set(V2_REQUESTS)
     assert _holding(PUBLIC, PUBLIC_ONLY) == set(PUBLIC_ONLY)
     assert _holding(PUBLIC, LOCAL_ONLY) == set()

@@ -9,6 +9,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { icons } from '../components/icons';
 import { releaseOpen, type Release } from '../app/releases';
+import { V25_HISTORY } from '../app/words';
 import { COPY } from './profile';
 
 export const V2_GROUPS = ['Start', 'Your file', 'Synthetic demo', COPY.workflowGroup] as const;
@@ -86,6 +87,20 @@ export const V2_ROUTES: readonly V2Route[] = [
     ),
     under: '/v2/accounts',
   },
+  // Dropped from a build of another release, with its page (``app/words``).
+  ...(V25_HISTORY
+    ? [
+        {
+          path: '/v2/cohorts',
+          label: 'Cohorts',
+          description: 'How long customers stay',
+          group: 'Synthetic demo',
+          icon: 'performance',
+          page: lazy(() => import('./pages/cohorts/CohortsPage')),
+          release: 2,
+        } as const,
+      ]
+    : []),
   {
     path: '/v2/actions',
     label: 'Actions',

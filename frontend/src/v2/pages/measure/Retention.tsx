@@ -4,6 +4,8 @@
  * accounts whose outcome is known, and the page says so beside it.
  */
 import { useMemo, type ReactNode } from 'react';
+import { Link } from '../../../app/router';
+import { V25_HISTORY } from '../../../app/words';
 import { Select } from '../../../components/ui/Field';
 import { Disclosure } from '../../../components/ui/Disclosure';
 import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/States';
@@ -202,6 +204,11 @@ function Figures({
           <p className={styles.small}>
             {t('This is what happened, not why accounts stayed or left.')}
           </p>
+          {V25_HISTORY && (
+            <Link to="/v2/cohorts" className={styles.cohorts}>
+              {t('See the history in Cohorts')} <span aria-hidden="true">→</span>
+            </Link>
+          )}
         </div>
       </Card>
     </div>

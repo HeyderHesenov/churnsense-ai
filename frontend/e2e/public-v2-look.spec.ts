@@ -10,7 +10,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { skipAhead } from './demoDay';
+import { HISTORY, skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import { LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
@@ -29,6 +29,7 @@ async function addresses(request: APIRequestContext): Promise<string[]> {
     '/v2/portfolio',
     '/v2/accounts',
     `/v2/account?id=${id}`,
+    ...(HISTORY ? ['retention', 'lifetime', 'revenue'] : []).map((tab) => `/v2/cohorts?tab=${tab}`),
     '/v2/actions',
     ...['retention', 'experiments', 'outcomes'].map((tab) => `/v2/measure?tab=${tab}`),
   ];

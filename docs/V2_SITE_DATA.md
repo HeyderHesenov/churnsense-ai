@@ -73,7 +73,10 @@ levels and the exact arithmetic are those of `risk.py`, which is unchanged; the 
 
 ## Cohorts, lifetime and revenue
 
-Three answers and one account's year. No page shows them yet.
+Three answers and one account's year. The page Cohorts (`/v2/cohorts`) shows the three, a part of the
+page each. The page and its address exist only where the history is shown: a site that serves the 500
+accounts has no such page, and a build that does not open release 2 has nothing that leads to it.
+No page shows an account's year yet.
 
 | Address | What it answers |
 |---|---|
@@ -102,6 +105,8 @@ decimal place, and comes with the numbers it is made of.
   1,127 days, about a month after each annual renewal.
 - The range is Greenwood's, on the log-log scale.
 - A difference between groups is what was observed, not its cause.
+- `before_data.largest_week_is_first` says whether the week so many joined in is the first week of the
+  generated history. The generator starts many accounts at once in that week.
 
 **Revenue.**
 - MRR includes add-ons. Start + new + returned + expansion + price rises + contraction + departures =
@@ -109,11 +114,19 @@ decimal place, and comes with the numbers it is made of.
 - All changes of an account on one day are one step: a seat more and an add-on less on the same day
   count as expansion or contraction by their sum. An add-on bought later is expansion.
 - "Departures" is what an account paid on the day before it left.
+- A month's `largest_departure_week` is the week of joining that the most departed MRR came from: its
+  amount, its share, how many accounts left (`accounts`), and whether it is the history's first week
+  (`is_first`).
 - NRR: the MRR now of the accounts that were customers a year before, over their MRR then. GRR counts
   each of them at most with what it paid then. "Customers kept" counts accounts and not money.
 
 `tests/test_saas_site.py` works all of this out again from the clean tables, with none of the code
 that wrote the file.
+
+The portfolio's summary has one field more on this data, `first_week_renewals`: of the accounts that
+renew within the nearest rule window, how many joined in the history's first week. Annual contracts
+renew on the day they began, so that crowd is where the generated data begins. The answer for the 500
+accounts has no such field.
 
 ## The workspace
 

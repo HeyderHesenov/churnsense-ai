@@ -27,6 +27,7 @@ export const menuIcons = {
     </>,
   ),
   accounts: drawn(<path d="M5 20V6l7-3v17M12 9h7v11M3 20h18M8 9h1M8 13h1M15 13h1" />),
+  cohorts: drawn(<path d="M4 4h5v5H4zM4 11.5h5v5H4zM11.5 4h5v5h-5z" />),
   actions: drawn(
     <path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17" />,
   ),

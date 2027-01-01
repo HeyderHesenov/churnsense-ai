@@ -7,7 +7,7 @@
  */
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { demoDate, skipAhead } from './demoDay';
+import { HISTORY, demoDate, skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import {
   ask,
@@ -34,6 +34,7 @@ const PAGES = [
   { path: '/v2/data-hub', heading: 'Data Hub' },
   { path: '/v2/portfolio', heading: 'Portfolio' },
   { path: '/v2/accounts', heading: 'Accounts' },
+  ...(HISTORY ? [{ path: '/v2/cohorts', heading: 'How long do customers stay?' }] : []),
   { path: '/v2/actions', heading: 'Retention tasks' },
   { path: '/v2/measure', heading: 'Measure' },
 ] as const;
@@ -301,7 +302,11 @@ const ADDRESSES = [
   ...['/v2', '/v2/about', '/v2/data-hub', '/v2/portfolio', '/v2/accounts', '/v2/account'],
   ...['/v2/actions', '/v2/measure'],
 ];
-const NEW_ADDRESS = '/v2/actions/task';
+/** What each release adds: a page where it is open, and no page where it is not. */
+const NEW_ADDRESSES = [
+  { address: '/v2/actions/task', open: OPEN },
+  { address: '/v2/cohorts', open: HISTORY },
+];
 const COLUMNS = [
   ...['account_external_id', 'as_of_date', 'status', 'mrr', 'currency', 'account_name'],
   ...['customer_since', 'renewal_date', 'canceled_at', 'cancellation_reason', 'segment'],
@@ -314,7 +319,7 @@ test('the addresses are the same in either build, but for the release’s own', 
   guard,
 }) => {
   test.setTimeout(90_000);
-  guard.allowConsole(/status of 404/, new RegExp(`^${NEW_ADDRESS}$`));
+  guard.allowConsole(/status of 404/, /^\/v2\/(actions\/task|cohorts)$/);
   const led = new Set<string>();
   await page.goto('/v2/accounts');
   await settled(page);
@@ -333,11 +338,14 @@ test('the addresses are the same in either build, but for the release’s own', 
   }
   // Nor does any of these pages lead to an address the lists do not name.
   // The one link that is a file: the customers as CSV, whose columns are the API's.
-  const known = [...ADDRESSES, ...(OPEN ? [NEW_ADDRESS] : []), '/api/customers/export'];
+  const added = NEW_ADDRESSES.filter(({ open }) => open).map(({ address }) => address);
+  const known = [...ADDRESSES, ...added, '/api/customers/export'];
   expect([...led].filter((path) => !known.includes(path))).toEqual([]);
-  await page.goto(NEW_ADDRESS);
-  await settled(page);
-  await expect(nowhere).toHaveCount(OPEN ? 0 : 1);
+  for (const { address, open } of NEW_ADDRESSES) {
+    await page.goto(address);
+    await settled(page);
+    await expect(nowhere, address).toHaveCount(open ? 0 : 1);
+  }
 });
 
 test('the codes sent to the API are the same in either build', async ({ page }) => {

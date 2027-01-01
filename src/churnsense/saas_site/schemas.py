@@ -21,6 +21,12 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
 
+_FIRST_WEEK = (
+    "Whether it is the first week of the generated history. The generator starts many accounts "
+    "at once there, so a crowd from that week is how the demo data begins, not what customers did."
+)
+
+
 class Span(_Model):
     """Days from ``starts`` to ``ends``, both included."""
 
@@ -109,6 +115,7 @@ class BeforeData(_Model):
     customers: int
     largest_week: Span = Field(description="The week in which most of them joined.")
     largest_week_customers: int
+    largest_week_is_first: bool = Field(description=_FIRST_WEEK)
 
 
 class CustomerLifetime(_Model):
@@ -139,8 +146,10 @@ class JoinedWeek(_Model):
     """The week whose joiners make up most of a month's departures."""
 
     joined: Span
+    accounts: int = Field(description="How many of those who joined then left in the month.")
     mrr: Decimal = Field(description="What they paid, below zero like the departures.")
     percent: Decimal = Field(description="Their share of the month's departures.")
+    is_first: bool = Field(description=_FIRST_WEEK)
 
 
 class RevenueMonth(_Model):

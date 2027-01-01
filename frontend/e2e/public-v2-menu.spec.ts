@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { HISTORY } from './demoDay';
 import { expect, hold, settled, test } from './fixtures';
 import { chooseLanguage, LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
@@ -24,7 +25,16 @@ const TELECOM = [
   '/simulator',
   '/batch',
 ];
-const SAAS = ['/v2/portfolio', '/v2/accounts', '/v2/actions', '/v2/measure', '/v2/data-hub'];
+const SAAS = [
+  ...['/v2/portfolio', '/v2/accounts', ...(HISTORY ? ['/v2/cohorts'] : [])],
+  ...['/v2/actions', '/v2/measure', '/v2/data-hub'],
+];
+
+/** What the menu calls them. */
+const ENTRIES = [
+  ...['Portfolio', 'Accounts', ...(HISTORY ? ['Cohorts'] : [])],
+  ...['Actions', 'Measure', 'Data Hub'],
+];
 
 const menu = (page: Page) => page.locator('#navigation');
 const lit = (page: Page) => menu(page).locator('a[aria-current="page"]');
@@ -93,7 +103,7 @@ test('the menu lists the workspace’s pages in the order of the work', async ({
   test.skip(!OPEN, CLOSED);
   await visit(page, '/v2/portfolio');
   const names = (of: string) => menu(page).locator(of).allTextContents();
-  expect(await names('nav a')).toEqual(['Portfolio', 'Accounts', 'Actions', 'Measure', 'Data Hub']);
+  expect(await names('nav a')).toEqual(ENTRIES);
   await expect(menu(page).locator('nav a').first()).toHaveAttribute('href', '/v2/portfolio');
   expect(await names('nav ~ div a')).toEqual(['Telecom sample', 'About this demo']);
   for (const path of [...SAAS, '/v2/about']) {
@@ -145,6 +155,7 @@ test('what a page gave its header stands on the page itself', async ({ page }) =
   const names: Record<string, string> = {
     '/v2/portfolio': 'Portfolio',
     '/v2/accounts': 'Accounts',
+    ...(HISTORY ? { '/v2/cohorts': 'Cohorts' } : {}),
     '/v2/actions': 'Actions',
     '/v2/measure': 'Measure',
     '/v2/data-hub': 'Data Hub',
@@ -239,7 +250,8 @@ test('without a mouse: pages, language and width, kept between pages and visits'
   const seen: (string | null)[] = [];
   await tabKey(page);
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
-  for (let n = 0; n < 11; n += 1) {
+  // The pages, three languages, the width, and the two ways out.
+  for (let n = 0; n < ENTRIES.length + 6; n += 1) {
     await tabKey(page);
     const focused = page.locator('#navigation :focus');
     seen.push(await focused.getAttribute('aria-label'));
@@ -247,7 +259,7 @@ test('without a mouse: pages, language and width, kept between pages and visits'
     expect(await focused.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
   }
   expect(seen).toEqual([
-    ...['Portfolio', 'Accounts', 'Actions', 'Measure', 'Data Hub'],
+    ...ENTRIES,
     ...['EN, English', 'AZ, Azərbaycan', 'RU, Русский', 'Collapse the menu'],
     ...['Go to Telecom sample', 'About this demo'],
   ]);

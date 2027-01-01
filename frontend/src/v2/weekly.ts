@@ -7,8 +7,25 @@
  */
 import type { Messages } from '../i18n/translate';
 
+/** Said wherever a crowd from that week is: it is not something customers did. */
+export const FIRST_WEEK =
+  'That week is where the generated history begins: the generator starts many accounts in it at once. The crowd is how this demo data begins, not something customers did.';
+
 /** What a page says itself. */
 export const WEEKLY: Messages = {
+  Cohorts: ['Kohortlar', 'Когорты'],
+  'How long customers stay': ['Müştərilər nə qədər qalır', 'Как долго остаются клиенты'],
+  [FIRST_WEEK]: [
+    'Həmin həftə yaradılmış tarixçənin başladığı həftədir: generator orada birdən çoxlu hesab başladır. Bu kütlə müştərilərin davranışı deyil, demo məlumatlarının başlanğıcıdır.',
+    'С этой недели начинается сгенерированная история: генератор запускает в ней сразу много аккаунтов. Это скопление — начало демо-данных, а не поведение клиентов.',
+  ],
+  'Renewals of the first week': ['İlk həftənin yenilənmələri', 'Продления первой недели'],
+  'Of the {0} {0|account|accounts} that {0|renews|renew} within {1} days, {2} joined in one week, {3} to {4}.':
+    [
+      '{1} gün ərzində yenilənən {0} hesabdan {2} hesab bir həftədə, {3} – {4} arasında qoşulub.',
+      'Из {0} {0|аккаунта|аккаунтов|аккаунтов} с продлением в ближайшие {1} дней {2} {2|пришёл|пришли|пришли} за одну неделю ({3} – {4}).',
+    ],
+  'See the history in Cohorts': ['Tarixçəyə Kohortlarda bax', 'Посмотреть историю в «Когортах»'],
   'Trial ended': ['Sınaq dövrü bitib', 'Пробный период закончился'],
   'The trial ended without a subscription, so the rules do not assess the account.': [
     'Sınaq dövrü abunəsiz bitib, ona görə qaydalar hesabı qiymətləndirmir.',

@@ -28,6 +28,12 @@ export type AccountDetail = Schemas['AccountDetail'];
 export type Assessment = Schemas['Assessment'];
 export type Indicator = Schemas['Indicator'];
 export type HistoryEntry = Schemas['HistoryEntry'];
+export type RetentionByQuarter = Schemas['RetentionByQuarter'];
+export type CustomerLifetime = Schemas['CustomerLifetime'];
+export type LifetimePoint = Schemas['LifetimePoint'];
+export type RevenueMovement = Schemas['RevenueMovement'];
+export type CurrencyMovement = Schemas['CurrencyMovement'];
+export type RevenueMonth = Schemas['RevenueMonth'];
 
 export type AccountStatus = AccountRow['status'];
 export type Level = NonNullable<Assessment['level']>;
@@ -47,10 +53,19 @@ export const ACCOUNTS_PATH = '/v2/accounts';
 /** Every V2 path this front end requests: the M1 and M2 routes, and no other. */
 export const V2_API_PATHS = [PREVIEW_PATH, SUMMARY_PATH, ACCOUNTS_PATH] as const;
 
+/** What only the generated history answers (V2.5, release 2): its API has no other address. */
+const COHORTS = {
+  retention: '/v2/cohorts/retention',
+  lifetime: '/v2/cohorts/lifetime',
+  revenue: '/v2/cohorts/revenue',
+} as const;
+export const V2_HISTORY_API_PATHS = Object.values(COHORTS);
+
 export const v2Keys = {
   summary: ['v2', 'portfolio-summary'] as const,
   accounts: (query: AccountQuery) => ['v2', 'accounts', query] as const,
   account: (id: string) => ['v2', 'account', id] as const,
+  cohorts: (part: keyof typeof COHORTS) => ['v2', 'cohorts', part] as const,
 };
 
 export function usePortfolioSummary(): UseQueryResult<PortfolioSummary> {
@@ -80,6 +95,16 @@ export function useAccount(id: string | null): UseQueryResult<AccountDetail> {
             request<AccountDetail>(`${ACCOUNTS_PATH}/${encodeURIComponent(id)}`, { signal }),
   });
 }
+
+/** One part of the cohorts, in one answer: nothing is chosen on the server. */
+const cohorts = <T>(part: keyof typeof COHORTS) => ({
+  queryKey: v2Keys.cohorts(part),
+  queryFn: ({ signal }: { signal: AbortSignal }) => request<T>(COHORTS[part], { signal }),
+});
+
+export const useRetentionByQuarter = () => useQuery(cohorts<RetentionByQuarter>('retention'));
+export const useCustomerLifetime = () => useQuery(cohorts<CustomerLifetime>('lifetime'));
+export const useRevenueMovement = () => useQuery(cohorts<RevenueMovement>('revenue'));
 
 /** A mapping as the reader made it: ``[source, target]`` pairs, in order. */
 export type Pairs = readonly (readonly [string, string])[];

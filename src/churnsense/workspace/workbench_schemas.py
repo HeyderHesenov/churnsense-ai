@@ -317,6 +317,20 @@ class Methodology(_Model):
     statement: str
 
 
+class FirstWeekRenewals(_Model):
+    """How many of the nearest renewals belong to the first week of the generated history.
+
+    The generator starts many accounts at once in that week, and annual contracts renew on the
+    day they began: a crowd of renewals then is how the demo data begins.
+    """
+
+    joined_from: date
+    joined_to: date
+    to_days: int = Field(description="The end of the rule window nearest to today.")
+    accounts: int = Field(description="Assessed accounts of that week renewing in the window.")
+    of: int = Field(description="Every assessed account renewing in the window.")
+
+
 class PortfolioSummary(_Model):
     """Every portfolio number, computed by the service: a front end only shows them."""
 
@@ -337,4 +351,9 @@ class PortfolioSummary(_Model):
         default=None,
         description="Assessed accounts each rule marks, one entry per rule, zero included. An "
         "account under several rules is counted once in each, so the counts are never added.",
+    )
+    first_week_renewals: FirstWeekRenewals | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="Only of the generated history.",
     )
