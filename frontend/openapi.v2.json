@@ -11760,7 +11760,7 @@
       },
       "Trials": {
         "additionalProperties": false,
-        "description": "Trials that began inside the data.",
+        "description": "Every trial of the data, also one that was already running when it starts.",
         "properties": {
           "converted": {
             "title": "Converted",

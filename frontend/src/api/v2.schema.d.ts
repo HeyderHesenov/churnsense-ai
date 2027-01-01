@@ -6193,7 +6193,7 @@ export interface components {
     };
     /**
      * Trials
-     * @description Trials that began inside the data.
+     * @description Every trial of the data, also one that was already running when it starts.
      */
     Trials: {
       /** Converted */
