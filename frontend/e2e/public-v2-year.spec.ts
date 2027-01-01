@@ -62,9 +62,30 @@ function words(weeks: readonly Week[], i: number): string {
     : `${who} · ${count(users)} active ${users === 1 ? 'user' : 'users'} · `;
 }
 
+/** How the account pays, and no more than it does; and how long it was a customer. */
+async function contractReads(page: Page, id: string): Promise<void> {
+  const contract = page.getByRole('region', { name: 'Contract and use' });
+  const fact = (term: string) => contract.locator(`dt:text-is("${term}") + dd`);
+  const { subscription: sub } = await ask<Schemas['AccountDetail']>(page, `/api/v2/accounts/${id}`);
+  // Who never paid has chosen a way to pay, and is not billed.
+  await expect(fact('Billing')).toHaveCount(sub.customer_since ? 1 : 0);
+  if (sub.customer_since)
+    await expect(fact('Billing')).toHaveText(
+      sub.billing_interval === 'annual' ? 'Annual' : 'Monthly',
+    );
+  if (!sub.renewal_date) await expect(fact('Renewal')).toHaveText('No renewal date');
+  if (sub.customer_since && sub.canceled_at) {
+    const stayed = (Date.parse(sub.canceled_at) - Date.parse(sub.customer_since)) / 86_400_000;
+    await expect(fact('Customer since')).toContainText(`${count(stayed)} days`);
+  }
+}
+
 for (const [id, shape] of Object.entries(SHAPES)) {
-  test(`every week reads as the API has it: ${id}, ${shape}`, async ({ page }) => {
+  test(`the contract and every week read as the API has them: ${id}, ${shape}`, async ({
+    page,
+  }) => {
     const year = await visit(page, id);
+    await contractReads(page, id);
     const { weeks } = year;
     await expect(
       page.getByRole('heading', { name: `The last ${String(weeks.length)} weeks` }),
@@ -101,29 +122,6 @@ for (const [id, shape] of Object.entries(SHAPES)) {
     }
   });
 }
-
-test('the contract says how the account pays, and no more than it does', async ({ page }) => {
-  const contract = page.getByRole('region', { name: 'Contract and use' });
-  const fact = (term: string) => contract.locator(`dt:text-is("${term}") + dd`);
-  for (const id of Object.keys(SHAPES)) {
-    await visit(page, id);
-    const { subscription: sub } = await ask<Schemas['AccountDetail']>(
-      page,
-      `/api/v2/accounts/${id}`,
-    );
-    // Who never paid has chosen a way to pay, and is not billed.
-    await expect(fact('Billing'), id).toHaveCount(sub.customer_since ? 1 : 0);
-    if (sub.customer_since)
-      await expect(fact('Billing'), id).toHaveText(
-        sub.billing_interval === 'annual' ? 'Annual' : 'Monthly',
-      );
-    if (!sub.renewal_date) await expect(fact('Renewal'), id).toHaveText('No renewal date');
-    if (sub.customer_since && sub.canceled_at) {
-      const stayed = (Date.parse(sub.canceled_at) - Date.parse(sub.customer_since)) / 86_400_000;
-      await expect(fact('Customer since'), id).toContainText(`${count(stayed)} days`);
-    }
-  }
-});
 
 test('the table of the snapshots opens where it is asked for, with sessions and key actions', async ({
   page,
