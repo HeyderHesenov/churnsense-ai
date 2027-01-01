@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { HISTORY, taskRows } from './demoDay';
+import { HISTORY, ONE_FILE, taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import { rememberLanguage } from './languages';
 import { lateAnswers } from './late';
@@ -59,6 +59,7 @@ const PAGES: Record<string, Part> = {
     },
     'Account, no usage data': { address: '/v2/account?id=SYN-10070' },
     'Account, on a trial': { address: '/v2/account?id=SYN-10225' },
+    'Data Hub, one file': { address: ONE_FILE },
     Cohorts: { address: '/v2/cohorts' },
     'Cohorts, the lifetime': { address: '/v2/cohorts?tab=lifetime' },
     'Cohorts, the revenue': { address: '/v2/cohorts?tab=revenue' },

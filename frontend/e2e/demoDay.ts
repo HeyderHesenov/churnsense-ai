@@ -12,6 +12,8 @@ const RELEASES = parseReleases(process.env[RELEASES_SWITCH]);
 const OPEN = RELEASES.has(1);
 /** Release 2 shows the generated history, whose last day is a Sunday; the 500 accounts end later. */
 export const HISTORY = RELEASES.has(2);
+/** Release 2 opens the Data Hub on seven files; the check of one is a part of its own there. */
+export const ONE_FILE = HISTORY ? '/v2/data-hub?check=snapshot' : '/v2/data-hub';
 const START = HISTORY ? '2026-10-25' : '2026-10-31';
 
 /** The day this many days after the scenario's first one, or before it: "2026-10-31". */

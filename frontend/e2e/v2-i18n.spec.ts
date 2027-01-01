@@ -9,7 +9,7 @@
 import type { Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { HISTORY } from './demoDay';
+import { HISTORY, ONE_FILE } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import {
   axe,
@@ -73,6 +73,7 @@ async function withFour(page: Page, query: string): Promise<string> {
 const pagesOf = ({ due, falling, unassessed }: Accounts) => [
   { path: '/v2', label: 'Preview home' },
   { path: '/v2/data-hub', label: 'Data Hub' },
+  ...(HISTORY ? [{ path: ONE_FILE, label: 'Data Hub, one file' }] : []),
   { path: '/v2/portfolio', label: 'Portfolio' },
   { path: '/v2/accounts', label: 'Accounts' },
   { path: `/v2/account?id=${due}`, label: 'Account (renewal due)' },

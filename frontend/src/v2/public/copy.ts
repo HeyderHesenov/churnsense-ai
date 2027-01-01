@@ -5,6 +5,7 @@
  */
 
 import { releaseOpen } from '../../app/releases';
+import { V25_HISTORY } from '../../app/words';
 
 /** The refusals of the public demo's session layer, by status and stable ``error`` code. */
 export const PUBLIC_REFUSALS = {
@@ -128,23 +129,49 @@ export const ABOUT = {
   title: 'A working demo with made-up customers',
   lede: 'ChurnSense shows a SaaS team which accounts need a call, and why. No company here is real: every account is synthetic data.',
   call: 'See whom to call',
-  file: 'If you upload a file, it is checked and then deleted.',
-  fileOnly: 'Use a synthetic or test file only.',
+  file: V25_HISTORY
+    ? 'If you upload files, they are checked and then deleted.'
+    : 'If you upload a file, it is checked and then deleted.',
+  fileOnly: V25_HISTORY
+    ? 'Use synthetic or test files only.'
+    : 'Use a synthetic or test file only.',
   fileNote: '{0} The demo cannot tell whether a file holds real customers.',
   openDataHub: 'Open Data Hub',
-  steps: [
-    {
-      drawn: 'chosen',
-      title: 'You choose a CSV file',
-      body: 'Its rows are read in memory, not saved.',
-    },
-    { drawn: 'checked', title: 'Data Hub checks it', body: 'You see what is missing or wrong.' },
-    {
-      drawn: 'deleted',
-      title: 'The file is deleted',
-      body: 'It never becomes part of Portfolio or any other page.',
-    },
-  ],
+  steps: V25_HISTORY
+    ? ([
+        {
+          drawn: 'chosen',
+          title: 'You choose CSV files',
+          body: 'One, or up to seven that link by account ID. They are read in memory, not saved.',
+        },
+        {
+          drawn: 'checked',
+          title: 'Data Hub checks them',
+          body: 'You see what is missing or wrong, and what the files can support.',
+        },
+        {
+          drawn: 'deleted',
+          title: 'The files are deleted',
+          body: 'They never become part of Portfolio or any other page.',
+        },
+      ] as const)
+    : ([
+        {
+          drawn: 'chosen',
+          title: 'You choose a CSV file',
+          body: 'Its rows are read in memory, not saved.',
+        },
+        {
+          drawn: 'checked',
+          title: 'Data Hub checks it',
+          body: 'You see what is missing or wrong.',
+        },
+        {
+          drawn: 'deleted',
+          title: 'The file is deleted',
+          body: 'It never becomes part of Portfolio or any other page.',
+        },
+      ] as const),
   signIn: { title: 'No sign-in', body: 'There is no account to create.' },
   space: {
     title: 'A temporary space of your own',

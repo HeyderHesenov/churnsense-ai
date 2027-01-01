@@ -61,11 +61,11 @@ describe('the dictionaries', () => {
       // Codes, units and names the design keeps as they are (its catalog keeps
       // Predictor, seed and Lift in Russian too). An identifier is one word with
       // its underscores, so business_assumptions is kept as a whole, never as two
-      // English words.
+      // English words. So are a file's name (accounts.csv) and a value of it in quotes ('core').
       const kept =
         /^(ChurnSense|AI|ID|IDs|CSV|MRR|API|ECE|SHAP|PR|AUC|ROC|DSL|URL|JSON|DEMO|ACC|IBM|Telco|README|V1|V2|UTF|KB|MB|EUR|USD|GBP|AZN|RUB|ISO|SaaS|Fiber|optic|F1|pp|max|min|Geist|en|az|ru|Predictor|seed|Lift|[A-Z][a-zA-Z]+[A-Z][a-zA-Z]*|[a-z]+_[a-z_]+)$/;
       const stray = Object.entries(dict).flatMap(([source, [, ru]]) => {
-        const text = ru.replace(/\{[^}]*\}/g, '');
+        const text = ru.replace(/\{[^}]*\}|\b[a-z_]+\.csv\b|'[a-z_]+'/g, '');
         const words = (text.match(/[A-Za-z][A-Za-z_'’]{2,}/g) ?? []).filter((w) => !kept.test(w));
         return words.length ? [`${source} -> ${words.join(' ')}`] : [];
       });

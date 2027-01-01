@@ -7,7 +7,7 @@
  */
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { HISTORY, demoDate, skipAhead } from './demoDay';
+import { HISTORY, ONE_FILE, demoDate, skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import {
   ask,
@@ -87,8 +87,16 @@ test(
       for (const said of [
         'every account is synthetic data',
         'checked and then deleted',
-        'Use a synthetic or test file only.',
-        'never becomes part of Portfolio or any other page',
+        ...(HISTORY
+          ? [
+              'Use synthetic or test files only.',
+              'up to seven that link by account ID',
+              'never become part of Portfolio or any other page',
+            ]
+          : [
+              'Use a synthetic or test file only.',
+              'never becomes part of Portfolio or any other page',
+            ]),
         'kept apart from other visitors',
         'erased after 30 minutes without use, after four hours at most, or if the service restarts',
         'There is no account to create.',
@@ -202,7 +210,7 @@ test('B: the stateless pages work without a session, and start none', async ({
   const before = await (await request.get('/api/v2/portfolio/summary')).text();
   const missing = 'DEMO-ACC-999999';
   expect((await request.get(`/api/v2/accounts/${missing}`)).status()).toBe(404);
-  await page.goto('/v2/data-hub');
+  await page.goto(ONE_FILE);
   await settled(page);
   await expect(page.getByText('Use synthetic or test files only')).toBeVisible();
   const csv = `account_external_id,as_of_date,status,mrr,currency\n${missing},2026-10-31,active,10.50,USD\n`;
@@ -337,9 +345,11 @@ test('the addresses are the same in either build, but for the release’s own', 
     for (const path of links) led.add(path);
   }
   // Nor does any of these pages lead to an address the lists do not name.
-  // The one link that is a file: the customers as CSV, whose columns are the API's.
+  // The links that are a file: the customers as CSV, whose columns are the API's, and with
+  // release 2 the small example of the seven files.
   const added = NEW_ADDRESSES.filter(({ open }) => open).map(({ address }) => address);
-  const known = [...ADDRESSES, ...added, '/api/customers/export'];
+  const files = ['/api/customers/export', ...(HISTORY ? ['/api/v2/imports/example/files'] : [])];
+  const known = [...ADDRESSES, ...added, ...files];
   expect([...led].filter((path) => !known.includes(path))).toEqual([]);
   for (const { address, open } of NEW_ADDRESSES) {
     await page.goto(address);
@@ -409,7 +419,7 @@ test('the columns of a file are the same in either build', async ({ page }) => {
     buffer: Buffer.from(`${header.join()}\n${row.join()}\n`),
   });
   const file = page.getByLabel('Choose a CSV file to check', { exact: true });
-  await page.goto('/v2/data-hub');
+  await page.goto(ONE_FILE);
   await settled(page);
   // Read by its own names, whole: nothing is left to map.
   const row = [
@@ -421,7 +431,7 @@ test('the columns of a file are the same in either build', async ({ page }) => {
   await file.setInputFiles(csv(COLUMNS, row));
   await expect(page.getByText('Every row passed')).toBeVisible();
   // And each of them can be chosen for a column of another name, in the same order.
-  await page.goto('/v2/data-hub');
+  await page.goto(ONE_FILE);
   await settled(page);
   await file.setInputFiles(csv(['a', 'b'], ['1', '2']));
   await expect(page.getByText('Map the required fields')).toBeVisible();

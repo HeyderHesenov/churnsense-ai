@@ -457,6 +457,29 @@ export const PUBLIC_MESSAGES: Messages = {
     'Fayl yükləsəniz, o yoxlanılır, sonra silinir.',
     'Если вы загрузите файл, он будет проверен и затем удалён.',
   ],
+  'If you upload files, they are checked and then deleted.': [
+    'Fayl yükləsəniz, onlar yoxlanılır, sonra silinir.',
+    'Если вы загрузите файлы, они будут проверены и затем удалены.',
+  ],
+  'Use synthetic or test files only.': [
+    'Yalnız sintetik və ya sınaq fayllarından istifadə edin.',
+    'Используйте только синтетические или тестовые файлы.',
+  ],
+  'You choose CSV files': ['CSV fayllarını seçirsiniz', 'Вы выбираете CSV-файлы'],
+  'One, or up to seven that link by account ID. They are read in memory, not saved.': [
+    'Birini və ya hesab ID-si ilə bağlanan yeddiyə qədər faylı. Onlar yaddaşda oxunur, saxlanmır.',
+    'Один или до семи, связанных по ID аккаунта. Они читаются в памяти и не сохраняются.',
+  ],
+  'Data Hub checks them': ['Məlumat mərkəzi onları yoxlayır', '«Центр данных» проверяет их'],
+  'You see what is missing or wrong, and what the files can support.': [
+    'Nəyin çatmadığını, nəyin səhv olduğunu və faylların hansı təhlilə yetdiyini görürsünüz.',
+    'Вы видите, чего не хватает, где ошибки и для какого анализа этих файлов достаточно.',
+  ],
+  'The files are deleted': ['Fayllar silinir', 'Файлы удаляются'],
+  'They never become part of Portfolio or any other page.': [
+    'Onlar nə Portfelə, nə də başqa səhifəyə düşür.',
+    'Они не попадают ни в «Портфель», ни на другие страницы.',
+  ],
   'Use a synthetic or test file only.': [
     'Yalnız sintetik və ya sınaq faylından istifadə edin.',
     'Используйте только синтетический или тестовый файл.',

@@ -388,6 +388,29 @@ compares it, row by row, with what the checks found by themselves.
 enough to send back. Every check finds something in it. Both addresses exist only where the generated
 history is shown.
 
+### The page
+
+`/v2/data-hub` opens on the seven files only in a front end built with release 2 of V2.5 open; any
+other build keeps the page of one file as it was. The code is in `frontend/src/v2/pages/dataFiles/`.
+
+- **Four parts**, the one shown in the address (`?tab=checks`, `supports`, `tables`): the files, the
+  check result, what the files support, and how the tables link. The files are not in the address and
+  not in the browser's storage: they go with the page, or with "Discard the files".
+- **A file finds its place by its name**, whatever its case. A name that is none of the seven, two
+  files of one name, a file that is no CSV and files over 5 MB together are told before anything is
+  sent. In a file's own row any name will do.
+- **The example and the reader's own files are never mixed.** Adding a file closes the example, and the
+  page says so. The button for the example stands only where the server shows the generated history.
+- **A figure that waits for a choice says so beside it**, and a check whose file is not here says what
+  it needs instead of a zero. Without both required files there is no result, and the page names what is
+  missing.
+- **Each file by itself** has what the one-file check shows: its counts, its columns and the form to map
+  them, what was set aside by field, the listed problems and warnings, its sums by currency, its first
+  accepted rows and the server's notes.
+- **Every change sends the files again.** A check still on its way is abandoned first, also when the page
+  is left, and an answer that comes late is never shown.
+- The check of one file of account snapshots is the page's own part, at `?check=snapshot`.
+
 ### Its limits
 
 5 MiB and 150,000 data rows for the files together, 1,000 columns in each. Nothing of a file is in a

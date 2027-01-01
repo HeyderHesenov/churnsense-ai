@@ -8,7 +8,7 @@
  * choosing another file lets it go. Nothing is stored anywhere, and nothing
  * connects a checked file to the portfolio demo.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { icons } from '../../components/icons';
 import { Header } from '../../components/shell/Header';
 import { Button } from '../../components/ui/Button';
@@ -19,7 +19,14 @@ import { previewImport, type ImportPreview, type Pairs } from '../api';
 import { SECTION } from '../copy';
 import styles from '../V2.module.css';
 import { FirstFailure } from './dataHub/Failure';
-import { draftOf, Mapping, withheld, type Draft, type StatusRow } from './dataHub/Mapping';
+import {
+  draftOf,
+  Mapping,
+  mappingPairs,
+  statusPairs,
+  type Draft,
+  type StatusRow,
+} from './dataHub/Mapping';
 import { t } from './dataHub/messages';
 import { Counts, Issues, MrrTotals, PreviewNotes, PreviewRows, Verdict } from './dataHub/Results';
 import { Upload } from './dataHub/Upload';
@@ -27,23 +34,8 @@ import own from './dataHub/DataHub.module.css';
 
 const RESULT_ID = 'data-hub-result';
 
-/** The reader's mapping as the pairs the server reads: one per column given a field. */
-function mappingPairs(preview: ImportPreview, draft: Draft): Pairs {
-  const columns = [...preview.mapping.applied.map((m) => m.column), ...preview.columns.ignored];
-  return columns
-    .filter((column) => !withheld(column) && (draft[column.position] ?? '') !== '')
-    .sort((a, b) => a.position - b.position)
-    .map((column) => [column.name, draft[column.position] ?? ''] as const);
-}
-
-/** The translations the reader filled in; a row left blank (or only spaces) is not one. */
-function statusPairs(rows: readonly StatusRow[]): Pairs {
-  return rows
-    .filter((row) => row.source.trim() !== '')
-    .map((row) => [row.source, row.target] as const);
-}
-
-export default function DataHubPage() {
+/** ``before`` stands over the title: the way back, where the page is a part of another. */
+export default function DataHubPage({ before }: { before?: ReactNode }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [draft, setDraft] = useState<Draft>({});
@@ -119,6 +111,7 @@ export default function DataHubPage() {
         </span>
       </Header>
       <Page>
+        {before}
         <PageHeader eyebrow={t('Your file · checked, never saved')} title={t('Data Hub')}>
           {t(
             'Check a CSV of account snapshots against the ChurnSense account contract before anything is imported. The server maps the columns, checks every row and reports what it would accept. This preview stores nothing and does not feed the portfolio demo.',

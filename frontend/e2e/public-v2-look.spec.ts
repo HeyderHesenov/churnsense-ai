@@ -10,7 +10,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { HISTORY, skipAhead } from './demoDay';
+import { HISTORY, ONE_FILE, skipAhead } from './demoDay';
 import { expect, press, settled, test } from './fixtures';
 import { LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
@@ -26,6 +26,7 @@ async function addresses(request: APIRequestContext): Promise<string[]> {
   return [
     '/v2/about',
     '/v2/data-hub',
+    ...(HISTORY ? [ONE_FILE] : []),
     '/v2/portfolio',
     '/v2/accounts',
     `/v2/account?id=${id}`,
@@ -103,14 +104,14 @@ for (const width of [1440, 375] as const) {
       page
         .getByLabel('Choose a CSV file to check', { exact: true })
         .setInputFiles({ name: 'accounts.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
-    await page.goto('/v2/data-hub');
+    await page.goto(ONE_FILE);
     await settled(page);
     await page.getByText('The account contract').click();
     await wearsTheLook(page, 'Data Hub, the contract open');
     await give(CSV);
     await expect(page.getByRole('group', { name: 'Row counts' })).toBeVisible();
     await wearsTheLook(page, 'Data Hub, a file with a refused row');
-    await page.goto('/v2/data-hub');
+    await page.goto(ONE_FILE);
     await settled(page);
     await give(UNMAPPED);
     await expect(page.getByText('Map the required fields')).toBeVisible();

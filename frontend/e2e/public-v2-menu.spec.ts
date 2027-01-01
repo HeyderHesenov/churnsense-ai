@@ -6,7 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { HISTORY } from './demoDay';
+import { HISTORY, ONE_FILE } from './demoDay';
 import { expect, hold, settled, test } from './fixtures';
 import { chooseLanguage, LANGS, overflow, rememberLanguage } from './languages';
 import { wearsTheLook } from './look';
@@ -189,7 +189,7 @@ test('what a page gave its header stands on the page itself', async ({ page }) =
   await expect(page).toHaveURL(/\/v2\/accounts$/);
 
   // "Checked, never saved", before a file is chosen and beside its result.
-  await visit(page, '/v2/data-hub');
+  await visit(page, ONE_FILE);
   const said = main.getByText('This preview stores nothing');
   await expect(said).toBeVisible();
   await page.getByLabel('Choose a CSV file to check', { exact: true }).setInputFiles({

@@ -42,6 +42,15 @@ export type LevelFilter = Schemas['AppliedFilters']['level'][number];
 export type SortKey = AccountPage['sort'];
 export type PreviewStatus = ImportPreview['status'];
 
+/** The seven files checked together (V2.5, release 2). */
+export type FilesCheck = Schemas['FilesCheckResponse'];
+export type FileReport = Schemas['FileReport'];
+export type FilesResult = Schemas['Result'];
+export type FileName = FileReport['file'];
+export type CheckId = Schemas['Check']['id'];
+export type ChoiceName = FilesCheck['choices']['waiting'][number];
+export type Choices = Pick<FilesCheck['choices'], ChoiceName>;
+
 /** The list's query string, exactly as the API declares it. */
 export type AccountQuery = NonNullable<
   operations['accounts_api_v2_accounts_get']['parameters']['query']
@@ -60,7 +69,15 @@ const COHORTS = {
   lifetime: '/v2/cohorts/lifetime',
   revenue: '/v2/cohorts/revenue',
 } as const;
-export const V2_HISTORY_API_PATHS = Object.values(COHORTS);
+const FILES = {
+  /** Checks up to seven files together. */
+  check: '/v2/imports/files',
+  /** The same answer for the seven example files. */
+  example: '/v2/imports/example',
+  /** A small part of them, to download and send back. */
+  sample: '/v2/imports/example/files',
+} as const;
+export const V2_HISTORY_API_PATHS = [...Object.values(COHORTS), ...Object.values(FILES)];
 
 export const v2Keys = {
   summary: ['v2', 'portfolio-summary'] as const,
@@ -152,4 +169,47 @@ export function previewImport(
     form.append('status_mapping', pairsJson(statusMapping));
   }
   return request<ImportPreview>(PREVIEW_PATH, { method: 'POST', form, signal });
+}
+
+/** The address of the small example to download: a plain same-origin link. */
+export const SAMPLE_FILES_URL = `/api${FILES.sample}`;
+
+export interface FilesRequest {
+  files: Readonly<Partial<Record<FileName, File>>>;
+  /** As ``PreviewRequest.mapping``, for each file the reader mapped. */
+  mappings: Readonly<Partial<Record<FileName, Pairs>>>;
+  /** Source status value -> status, of the invoices. */
+  statuses: Pairs;
+  choices: Choices;
+}
+
+const chosen = (choices: Choices): [string, string][] =>
+  Object.entries(choices).flatMap(([name, value]) => (value === null ? [] : [[name, value]]));
+
+/**
+ * Ask the server what the files hold together. As ``previewImport``: they are sent, checked in
+ * memory and discarded with the response, so a changed mapping or choice sends them again.
+ */
+export function checkFiles(
+  { files, mappings, statuses, choices }: FilesRequest,
+  signal: AbortSignal,
+): Promise<FilesCheck> {
+  const form = new FormData();
+  for (const [name, file] of Object.entries(files)) form.append(name, file, file.name);
+  for (const [name, pairs] of Object.entries(mappings)) {
+    if (name in files) form.append(`mapping.${name}`, pairsJson(pairs));
+  }
+  if (statuses.length > 0 && files.invoices) {
+    form.append('status_mapping.invoices', pairsJson(statuses));
+  }
+  for (const [name, value] of chosen(choices)) form.append(name, value);
+  return request<FilesCheck>(FILES.check, { method: 'POST', form, signal });
+}
+
+/** The same for the seven example files, which the server already has. */
+export function checkExample(choices: Choices, signal: AbortSignal): Promise<FilesCheck> {
+  return request<FilesCheck>(FILES.example, {
+    query: Object.fromEntries(chosen(choices)),
+    signal,
+  });
 }
