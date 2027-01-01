@@ -185,3 +185,15 @@
     gap: 22px;
   }
 }
+/* There every name is whole: a longer one takes two lines, and the strip never scrolls. */
+@media (max-width: 600px) {
+  :global([data-look='v25']) .strip[data-hinted] .list {
+    gap: 18px;
+  }
+  :global([data-look='v25']) .strip[data-hinted] .tab {
+    flex: 0 1 auto;
+  }
+  :global([data-look='v25']) .strip[data-hinted] .text {
+    white-space: normal;
+  }
+}
