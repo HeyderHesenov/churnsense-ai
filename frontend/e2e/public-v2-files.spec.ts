@@ -8,7 +8,13 @@
 import type { Locator, Page } from '@playwright/test';
 import { HISTORY } from './demoDay';
 import { expect, hold, press, settled, test } from './fixtures';
-import { englishInAzerbaijani, LANGS, latinWords, rememberLanguage } from './languages';
+import {
+  englishInAzerbaijani,
+  LANGS,
+  latinWords,
+  rememberLanguage,
+  sidewaysInside,
+} from './languages';
 import { wearsItNow, wearsTheLook } from './look';
 import { count as sentCount, recordApi, type Schemas } from './publicV2';
 import { unzip } from './zip';
@@ -32,6 +38,26 @@ const PARTS = [/^Check result/, /^What it supports/, /^Tables and links/] as con
 const count = (n: number) => n.toLocaleString('en-US');
 /** "99.6" and "100", as the page writes the server's "99.6" and "100.0". */
 const share = (percent: string) => `${percent.replace(/^(0|100)\.0$/, '$1')}%`;
+
+/** What a reader sees standing past the edge of the part it is in: a label that does not wrap
+ *  leaves its card without making the window any wider. */
+const pastTheEdge = (page: Page) =>
+  page.getByRole('tabpanel').evaluate((panel) => {
+    const edge = panel.getBoundingClientRect().right;
+    const hidden = new Set<Element>();
+    return Array.from(panel.querySelectorAll<HTMLElement>('*')).flatMap((el) => {
+      const clipped = getComputedStyle(el).clipPath.includes('inset(50%');
+      if (clipped || (el.parentElement && hidden.has(el.parentElement))) hidden.add(el);
+      if (hidden.has(el) || !el.checkVisibility({ visibilityProperty: true })) return [];
+      const box = el.getBoundingClientRect();
+      if (box.width <= 2 || box.right <= edge + 1) return [];
+      return `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 40)}"`;
+    });
+  });
+async function fits(page: Page, at: string): Promise<void> {
+  expect.soft(await sidewaysInside(page), `${at}: scrolls inside`).toEqual([]);
+  expect.soft(await pastTheEdge(page), `${at}: past the edge`).toEqual([]);
+}
 
 type Upload = { name: string; mimeType: string; buffer: Buffer };
 const upload = (name: string, body: Buffer | string): Upload => ({
@@ -462,6 +488,7 @@ for (const lang of LANGS) {
           const at = `part ${String(i + 1)}, ${state}`;
           if (state === 'loading') await wearsItNow(page, at);
           else await wearsTheLook(page, at);
+          await fits(page, at);
           // The reader's own column names, in closed rows too, stand all over the second part:
           // its words are the unit tests'.
           if (i !== 1 || state === 'empty') await words(at);
@@ -498,6 +525,7 @@ for (const lang of LANGS) {
       for (const row of await page.locator('main [role="table"] button[aria-expanded]').all())
         await press(row);
       await wearsTheLook(page, 'every detail open');
+      await fits(page, 'every detail open');
       // No word of a drawing leaves the card it stands in.
       await press(tabs.nth(2));
       const out = await page.getByRole('tabpanel').evaluate((panel) =>
@@ -512,4 +540,15 @@ for (const lang of LANGS) {
       expect.soft(out, 'words past their card').toEqual([]);
     });
   }
+}
+
+for (const lang of LANGS) {
+  test(`the tabs and the notes fit between the widths above too, in ${lang}`, async ({ page }) => {
+    await rememberLanguage(page, lang);
+    await open(page);
+    for (let width = 320; width <= 860; width += 12) {
+      await page.setViewportSize({ width, height: 812 });
+      await fits(page, `${String(width)} px`);
+    }
+  });
 }

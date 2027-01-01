@@ -166,8 +166,8 @@
 :global(html):has(:global([data-look='v25']) .strip) {
   scroll-padding-top: 0;
 }
-/* On a phone the hints would push the last tab out of the window. */
-@media (min-width: 601px) {
+/* Narrower than this the hints would push the last tab out: four Russian names need 700px. */
+@media (min-width: 761px) {
   :global([data-look='v25']) .strip[data-hinted] .text {
     text-align: start;
   }
@@ -186,7 +186,7 @@
   }
 }
 /* There every name is whole: a longer one takes two lines, and the strip never scrolls. */
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   :global([data-look='v25']) .strip[data-hinted] .list {
     gap: 18px;
   }
@@ -195,5 +195,10 @@
   }
   :global([data-look='v25']) .strip[data-hinted] .text {
     white-space: normal;
+  }
+}
+@media (max-width: 360px) {
+  :global([data-look='v25']) .strip[data-hinted] .list {
+    gap: 10px;
   }
 }
