@@ -9,6 +9,7 @@
 import type { Page } from '@playwright/test';
 import type { components } from '../src/api/v2.schema';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
+import { HISTORY } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import {
   axe,
@@ -77,6 +78,12 @@ const pagesOf = ({ due, falling, unassessed }: Accounts) => [
   { path: `/v2/account?id=${due}`, label: 'Account (renewal due)' },
   { path: `/v2/account?id=${falling}`, label: 'Account (declines)' },
   { path: `/v2/account?id=${unassessed}`, label: 'Account (not assessed)' },
+  ...(HISTORY
+    ? ['retention', 'lifetime', 'revenue'].map((tab) => ({
+        path: `/v2/cohorts?tab=${tab}`,
+        label: `Cohorts, ${tab}`,
+      }))
+    : []),
   { path: '/v2/actions', label: 'Actions' },
   { path: '/v2/measure', label: 'Measure' },
   // Parts of their own with release 1 open; closed, the address opens the whole page.

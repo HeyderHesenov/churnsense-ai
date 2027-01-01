@@ -1,0 +1,908 @@
+/* The page Cohorts (V2.5, release 2): its three parts. */
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  /* As high as the window whatever the part holds: a shorter one does not move the tabs. */
+  min-height: 100svh;
+  /* What came in is filled light, a whole is grey, what left is an outline: never a colour alone. */
+  --came-in: #d9e0e7;
+  --whole: #56667b;
+  --shade-low: rgb(20 27 36);
+  --shade-high: rgb(86 100 117);
+}
+.part,
+.lifetime {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.part > *,
+.lifetime > * {
+  min-width: 0;
+}
+.part p,
+.lifetime p,
+.part dl,
+.lifetime dl {
+  margin: 0;
+}
+.text {
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--ink-2);
+}
+.small {
+  font-size: 12px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--muted);
+}
+.find {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+  color: var(--ink);
+}
+.part [data-fill='in'],
+.lifetime [data-fill='in'] {
+  fill: var(--came-in);
+}
+.part [data-fill='whole'] {
+  fill: var(--whole);
+}
+.part [data-fill='ground'] {
+  fill: var(--ground);
+}
+.part [data-fill='out'] {
+  fill: var(--surface);
+  stroke: var(--came-in);
+  stroke-width: 1.5;
+}
+.lifetime [data-fill='track'] {
+  fill: var(--track);
+}
+.part svg,
+.lifetime svg {
+  overflow: visible;
+}
+.part text,
+.lifetime text {
+  font-size: 12px;
+  fill: var(--muted);
+}
+.part text[data-strong],
+.lifetime text[data-strong] {
+  font-weight: 600;
+  fill: var(--ink);
+}
+[data-line='grid'] {
+  stroke: var(--line-row);
+}
+[data-line='zero'],
+[data-line='renewal'] {
+  stroke: var(--whole);
+}
+[data-line='whole'] {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.label {
+  display: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* --- retention --- */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.finding,
+.beside,
+.readings {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  padding: 22px 24px;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+}
+.finding {
+  flex-direction: column;
+  justify-content: center;
+}
+.finding .find {
+  max-width: 460px;
+}
+.beside {
+  gap: 18px;
+}
+.beside > :first-child {
+  flex: 0 0 134px;
+}
+.big {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.trials {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 18px;
+  border-left: 1px solid var(--line-row);
+}
+.trials > :first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.trials b {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.part .stack {
+  display: block;
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.stack line {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.scale {
+  width: 90px;
+  height: 10px;
+}
+.scale [data-stop='low'] {
+  stop-color: var(--shade-low);
+}
+.scale [data-stop='high'] {
+  stop-color: var(--shade-high);
+}
+.notYet {
+  box-sizing: border-box;
+  border: 1px dashed var(--line-input);
+  border-radius: 8px;
+}
+.legend .notYet {
+  width: 16px;
+  height: 10px;
+  border-radius: 3px;
+}
+.heat {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+.heatRow {
+  display: grid;
+  grid-template-columns: minmax(184px, 1.2fr);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.heatRow > * {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.heatRow > [role='columnheader'] {
+  min-height: 30px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.heatRow > :first-child {
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: flex-start;
+  gap: 0 12px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+.heatRow > :first-child b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.heatRow small {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.heatCell {
+  overflow: hidden;
+  border-radius: 8px;
+  background: #141c25;
+}
+.heatCell b {
+  position: relative;
+  font-weight: 500;
+}
+.heatCell svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.heatCell rect {
+  fill: var(--shade-high);
+}
+/* The scale of the colours stands beside the title, on a wide window. */
+@media (min-width: 1000px) {
+  .quarters > :first-child {
+    flex-wrap: nowrap;
+  }
+  .quarters > :first-child > :last-child {
+    flex: none;
+  }
+}
+.quarters > :first-child p > span:only-child {
+  display: block;
+}
+/* A row under the pointer is easier to read across. */
+.heatRow:hover > [role='rowheader'] {
+  background: var(--raised);
+}
+.heatRow:hover > .heatCell {
+  box-shadow: 0 0 0 1px var(--ink-2);
+}
+
+/* --- customer lifetime --- */
+.lifetime {
+  grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr);
+}
+/* The week read: one line for its name, one for each group. */
+.reading {
+  display: flex;
+  flex-direction: column;
+  height: 54px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+.reading[data-lines='3'] {
+  height: 72px;
+}
+.reading b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.plot,
+.under {
+  position: relative;
+  margin: 0 100px 0 48px;
+}
+.plot {
+  margin-top: 32px;
+}
+.lines {
+  display: block;
+  width: 100%;
+  height: 330px;
+}
+.lines > svg {
+  width: 100%;
+  height: 100%;
+}
+.lines path {
+  fill: none;
+  stroke-width: 2.2;
+}
+.lines [data-group='0'] {
+  stroke: var(--ink);
+}
+.lines [data-group='1'] {
+  stroke: var(--ink-2);
+  stroke-dasharray: 7 4;
+}
+.lines [data-group='2'] {
+  stroke: var(--muted);
+  stroke-dasharray: 2 3;
+}
+.lines [data-band] {
+  stroke: none;
+  fill: var(--ink-2);
+  fill-opacity: 0.16;
+}
+.lines [data-line='read'] {
+  stroke: var(--ink-2);
+  stroke-dasharray: 3 3;
+}
+.lifetime text tspan {
+  fill: var(--ink-2);
+}
+.lifetime [data-name] {
+  font-weight: 600;
+  fill: var(--ink-2);
+}
+.lifetime [data-name='0'] {
+  fill: var(--ink);
+}
+.lines [data-dot] {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.reader {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: crosshair;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.reader::-webkit-slider-thumb {
+  width: 1px;
+  appearance: none;
+}
+.plot:has(.reader:focus-visible) {
+  border-radius: 4px;
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.under {
+  margin-top: -6px;
+}
+.ticks {
+  display: block;
+  width: 100%;
+  height: 18px;
+}
+.observed {
+  padding: 4px 0;
+  border-top: 1px solid var(--line-row);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.readings {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 22px;
+}
+.readings h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.bars {
+  display: grid;
+  gap: 24px;
+}
+.bars > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.bars dt {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.bars dd {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.bars dd:last-child {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+.track {
+  display: block;
+  width: 100%;
+  height: 8px;
+}
+.track [data-bar] {
+  fill: var(--ink-2);
+}
+.track [data-bar='0'] {
+  fill: var(--ink);
+}
+.track [data-bar='2'] {
+  fill: var(--muted);
+}
+.later {
+  width: 100%;
+  border-top: 1px solid var(--line-row);
+  border-collapse: collapse;
+  font-size: 14px;
+  color: var(--ink);
+}
+.later th,
+.later td {
+  padding: 6px 0 6px 8px;
+  font-weight: 400;
+  text-align: end;
+}
+.later th:first-child {
+  padding-left: 0;
+  text-align: start;
+  color: var(--ink-2);
+}
+.later thead th,
+.later thead th:first-child {
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.caution {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--ink-2);
+}
+
+/* --- revenue: all months together --- */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+.head > div:first-child {
+  flex: 1 1 420px;
+  max-width: 760px;
+}
+.head h2 {
+  margin: 0;
+}
+.head > div[role='group'] {
+  background: var(--surface);
+}
+.step {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) minmax(136px, auto);
+  align-items: center;
+  gap: 14px;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.step > :last-child {
+  grid-column: 3;
+  text-align: end;
+  white-space: nowrap;
+}
+.step svg {
+  width: 100%;
+  height: 16px;
+}
+.step line {
+  stroke: var(--line-input);
+  stroke-dasharray: 3 3;
+}
+.step[data-kind='total'],
+.step[data-kind='side'] {
+  min-height: 46px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.step[data-kind='side'],
+.step[data-kind='total']:last-child {
+  border-top: 1px solid var(--line-row);
+}
+.step[data-kind='part'] > :first-child {
+  padding-left: 16px;
+}
+
+/* --- revenue: each month --- */
+.byMonth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px 36px;
+}
+.chart {
+  position: relative;
+  min-width: 0;
+  height: 440px;
+  padding-left: 64px;
+  isolation: isolate;
+}
+/* The drawing, and under it 34 px for the months' names. */
+.scaleLines {
+  position: absolute;
+  z-index: -1;
+  left: 64px;
+  top: 0;
+  width: calc(100% - 64px);
+  height: calc(100% - 34px);
+}
+.months {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  height: 100%;
+}
+.months label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 10px;
+  text-align: center;
+  cursor: pointer;
+}
+.months input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.months svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.months span {
+  height: 34px;
+  font-size: 12px;
+  line-height: 34px;
+  color: var(--muted);
+}
+/* The ground of the month chosen lies under the lines of the scale, and those under the bars. */
+.months label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: 10px;
+}
+.months label:hover::before {
+  background: var(--raised);
+}
+.months label:has(:checked)::before {
+  background: var(--track);
+}
+.months :checked ~ span {
+  font-weight: 600;
+  color: var(--ink);
+}
+.months label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.month h3 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+/* A month is written small inside a sentence, and large where it stands alone. */
+.month h3::first-letter {
+  text-transform: uppercase;
+}
+.month dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.month dd {
+  margin: 0;
+  white-space: nowrap;
+}
+.month [data-kind='side'] {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.month [data-kind='side'] dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.month [data-kind='part'] {
+  padding-left: 21px;
+}
+.month [data-kind='total']:last-child {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-row);
+}
+.oneWeek {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 8px;
+  max-width: 860px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--ink-2);
+}
+
+/* --- revenue: a year of the same accounts --- */
+.cardHead {
+  padding: 4px 24px 0;
+}
+.year > [role='row'] {
+  display: grid;
+  grid-template-columns: minmax(230px, 1.1fr) repeat(3, minmax(0, 1.2fr));
+  align-items: center;
+  column-gap: 22px;
+  min-height: 104px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--line-row);
+}
+.year > [role='row']:first-child {
+  min-height: 44px;
+  border-top: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.year > [data-chosen] {
+  background: var(--selected);
+}
+.year [role='rowheader'],
+.year [role='cell'] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.year [role='rowheader'] {
+  gap: 2px;
+}
+.year b {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.year [role='rowheader'] b {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.year small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.year [role='cell'] svg {
+  display: block;
+  width: 100%;
+  height: 22px;
+}
+.cardFoot {
+  margin-top: -12px;
+  padding: 14px 24px 12px;
+  border-top: 1px solid var(--line-row);
+}
+
+/* --- before the answer, without one, and with an empty one --- */
+/* A place for each block of the part, about as high as the block will be. */
+.loading > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.loading > div > [aria-hidden] {
+  grid-column: 1 / -1;
+  border-radius: var(--radius-16);
+}
+.loading[data-part='retention'] [aria-hidden] {
+  height: 560px;
+}
+.loading[data-part='retention'] [aria-hidden]:nth-child(-n + 3) {
+  grid-column: auto;
+  height: 142px;
+}
+.loading[data-part='lifetime'] > div {
+  grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr);
+}
+.loading[data-part='lifetime'] [aria-hidden] {
+  grid-column: auto;
+  height: 634px;
+}
+.loading[data-part='revenue'] [aria-hidden] {
+  height: 510px;
+}
+.loading[data-part='revenue'] [aria-hidden]:nth-child(2) {
+  height: 46px;
+}
+.failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 720px;
+  padding: 26px 24px;
+  border-radius: var(--radius-16);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.failed h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.failed p {
+  margin: 0;
+}
+
+@media (max-width: 1180px) {
+  .pair,
+  .lifetime,
+  .loading > div,
+  .loading[data-part='lifetime'] > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .byMonth {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .chart {
+    height: 340px;
+  }
+}
+@media (max-width: 760px) {
+  .wide {
+    display: none;
+  }
+  .finding,
+  .beside,
+  .readings {
+    padding: 18px;
+  }
+  .beside > :first-child {
+    flex-basis: 108px;
+  }
+  .big {
+    font-size: 20px;
+  }
+  .heat,
+  .heatRow {
+    gap: 3px;
+  }
+  .heatRow {
+    grid-template-columns: 70px;
+  }
+  .heatRow:lang(az),
+  .heatRow:lang(ru) {
+    grid-template-columns: 80px;
+  }
+  .heatRow > * {
+    min-height: 42px;
+    font-size: 12px;
+  }
+  .heatRow > :first-child {
+    flex-flow: column nowrap;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 0 2px;
+  }
+  .plot,
+  .under {
+    margin-right: 78px;
+    margin-left: 40px;
+  }
+  .plot:lang(ru),
+  .under:lang(ru) {
+    margin-right: 96px;
+  }
+  .ticks [data-second] {
+    display: none;
+  }
+  .step {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding: 8px 0;
+  }
+  .step > svg {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .step > :last-child {
+    grid-column: 2;
+  }
+  .step line {
+    display: none;
+  }
+  /* Out to the card's edges: eleven months are wide enough to touch. */
+  .chart {
+    margin: 0 -12px 0 -4px;
+    padding-left: 48px;
+  }
+  .scaleLines {
+    left: 48px;
+    width: calc(100% - 48px);
+  }
+  .months label:nth-child(even) span {
+    visibility: hidden;
+  }
+  .cardHead,
+  .cardFoot {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+  .year > [role='row'] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 18px;
+  }
+  /* The names of the measures go beside the figures; their explanations stay on top. */
+  .year > [role='row']:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+  }
+  .year > [role='row']:first-child > :first-child {
+    display: none;
+  }
+  .year [role='cell'] {
+    flex-flow: row wrap;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .year [role='cell'] svg {
+    flex: 0 0 100%;
+  }
+  .label {
+    display: block;
+  }
+}

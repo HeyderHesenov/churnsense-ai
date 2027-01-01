@@ -409,12 +409,12 @@ def test_the_summary_counts_the_accounts_each_rule_marks(client):
     )
 
 
-def test_the_rule_counts_are_one_optional_field_beside_the_old_ones(app):
+def test_the_later_fields_are_optional_beside_the_old_ones(app):
     schemas = app.openapi()["components"]["schemas"]
     summary = schemas["PortfolioSummary"]
-    assert "rule_counts" in summary["properties"]
-    assert "rule_counts" not in summary["required"]
-    assert set(summary["required"]) == set(summary["properties"]) - {"rule_counts"}
+    later = {"rule_counts", "first_week_renewals"}
+    assert later <= set(summary["properties"])
+    assert set(summary["required"]) == set(summary["properties"]) - later
 
 
 def test_the_summary_matches_a_hand_worked_book(client, monkeypatch):

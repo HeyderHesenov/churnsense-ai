@@ -4,6 +4,7 @@
  * data the workspace shows; it is the only thing asked of the API, and needs no session.
  */
 import { OVERVIEW_PATH } from '../../app/routes';
+import { V25_HISTORY } from '../../app/words';
 import { Link } from '../../app/router';
 import { ButtonLink } from '../../components/ui/Button';
 import { Page } from '../../components/ui/Page';
@@ -112,13 +113,17 @@ export function About() {
 
 /** Which data every SaaS page shows, as the API states it: nothing of it before it has. */
 function DataLine() {
-  const dataset = usePortfolioSummary().data?.dataset;
+  const summary = usePortfolioSummary().data;
+  const dataset = summary?.dataset;
   return (
     <p role="note" aria-label={t('About this data')} className={styles.data}>
       <span>{t('Synthetic demo data')}</span>
       {dataset && (
         <>
           <span>{t('{0} generated accounts', count(dataset.accounts))}</span>
+          {V25_HISTORY && (
+            <span>{t('{0} {0|paying account|paying accounts}', summary.eligible_accounts)}</span>
+          )}
           <span>{longDate(dataset.as_of_date)}</span>
           <span>
             {/* The generator and its seed are identifiers: never translated (LOCALIZATION §5). */}

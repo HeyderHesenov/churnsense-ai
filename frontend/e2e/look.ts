@@ -89,6 +89,11 @@ function strays(page: Page, sizes: string[], colours: string[]): Promise<string[
 /** The page, once it is finished, wears the look's values only, fits its window and passes axe. */
 export async function wearsTheLook(page: Page, where: string): Promise<void> {
   await finished(page);
+  await wearsItNow(page, where);
+}
+
+/** The same of a page as it stands, while an answer it waits for is held back. */
+export async function wearsItNow(page: Page, where: string): Promise<void> {
   expect.soft(await strays(page, SIZES, COLOURS), where).toEqual([]);
   expect.soft(await overflow(page), `${where}: wider than the window`).toBeLessThanOrEqual(0);
   const { violations } = await new AxeBuilder({ page })

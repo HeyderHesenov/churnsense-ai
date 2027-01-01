@@ -8,6 +8,7 @@
 import { useRef } from 'react';
 import { OVERVIEW_PATH } from '../../app/routes';
 import { Link, useLocation } from '../../app/router';
+import { V25_HISTORY } from '../../app/words';
 import { useModalDrawer, type SidebarProps } from '../../components/shell/Sidebar';
 import { useShell } from '../../components/shell/Shell';
 import { LANGUAGES, setLanguage, useLanguage } from '../../i18n/lang';
@@ -24,6 +25,7 @@ export const MENU = [
   [
     { path: '/v2/portfolio', label: 'Portfolio', icon: 'portfolio' },
     { path: '/v2/accounts', label: 'Accounts', icon: 'accounts' },
+    ...(V25_HISTORY ? [{ path: '/v2/cohorts', label: 'Cohorts', icon: 'cohorts' } as const] : []),
   ],
   [
     { path: '/v2/actions', label: 'Actions', icon: 'actions' },

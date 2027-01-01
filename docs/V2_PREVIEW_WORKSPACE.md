@@ -12,6 +12,7 @@ that keeps state.
 | Portfolio | `/v2/portfolio` | `GET /api/v2/portfolio/summary` (M2, [V2_RETENTION_WORKBENCH.md](V2_RETENTION_WORKBENCH.md)) |
 | Accounts | `/v2/accounts` | `GET /api/v2/accounts` (M2) |
 | Account | `/v2/account?id=…` | `GET /api/v2/accounts/{account_id}` (M2), and its task card's workflow reads (M3) |
+| Cohorts | `/v2/cohorts` | With release 2 of V2.5 open and the generated history shown: `GET /api/v2/cohorts/retention`, `/lifetime` and `/revenue`, each when its part is opened ([V2_SITE_DATA.md](V2_SITE_DATA.md)) |
 | Actions | `/v2/actions` | The local workflow's task routes (M3, [V2_RETENTION_ACTION_CENTER.md](V2_RETENTION_ACTION_CENTER.md)) |
 | Task | `/v2/actions/task?id=…` | With release 1 of V2.5 open: one task's workflow reads (M3) and its account (M2). Without it the task opens above the list on Actions. |
 | Measure | `/v2/measure` | The local workflow's outcome, retention and experiment routes (M4, [V2_RETENTION_IMPACT_EXPERIMENTS.md](V2_RETENTION_IMPACT_EXPERIMENTS.md)) |

@@ -5,7 +5,7 @@
  */
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
-import { taskRows } from './demoDay';
+import { HISTORY, taskRows } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import { rememberLanguage } from './languages';
 import { lateAnswers } from './late';
@@ -52,6 +52,11 @@ const PAGES: Record<string, Part> = {
   },
   'Account, no rule fired': { address: (page) => account(page, 'level=no_signals') },
   'Account, canceled': { address: (page) => account(page, 'status=canceled') },
+  ...(HISTORY && {
+    Cohorts: { address: '/v2/cohorts' },
+    'Cohorts, the lifetime': { address: '/v2/cohorts?tab=lifetime' },
+    'Cohorts, the revenue': { address: '/v2/cohorts?tab=revenue' },
+  }),
   Actions: { address: '/v2/actions' },
   'Actions, in az': { address: '/v2/actions', lang: 'az' },
   'Actions, in ru': { address: '/v2/actions', lang: 'ru' },
