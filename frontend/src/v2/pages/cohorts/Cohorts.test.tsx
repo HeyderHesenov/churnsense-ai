@@ -134,11 +134,22 @@ afterEach(() => {
 const main = () => screen.getByRole('main');
 
 describe('retention', () => {
+  it('names the year and the quarters as each language does', async () => {
+    const page = await open('retention');
+    await screen.findByRole('table');
+    const said = { az: '2031-ci ilin ikinci rübündə', ru: 'во втором квартале 2031 года' };
+    for (const lang of ['az', 'ru'] as const) {
+      page.speak(lang);
+      expect(main()).toHaveTextContent(said[lang]);
+      expect(main()).toHaveTextContent(lang === 'az' ? 'iki rübdən sonra' : 'через два квартала');
+    }
+  });
+
   it('says the longest followed group, and no zero for a quarter still to come', async () => {
     await open('retention');
     const table = await screen.findByRole('table');
     expect(main()).toHaveTextContent(
-      'Of customers who joined in the second quarter of 2031, 61.7% are still here 2 quarters later.',
+      'Of customers who joined in the second quarter of 2031, 61.7% are still here two quarters later.',
     );
     const last = within(table).getAllByRole('row').at(-1) as HTMLElement;
     expect(within(last).getByRole('rowheader')).toHaveTextContent('1 customer');

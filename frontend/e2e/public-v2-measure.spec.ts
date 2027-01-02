@@ -297,14 +297,14 @@ for (const tab of PARTS) {
 }
 
 for (const lang of LANGS) {
-  test(`every part, its forms open, fits and reads in ${lang}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    const untranslated: string[] = [];
-    page.on('console', (message) => {
-      if (message.text().startsWith('[i18n]')) untranslated.push(message.text());
-    });
-    await rememberLanguage(page, lang);
-    for (const tab of PARTS) {
+  for (const tab of PARTS)
+    test(`${tab}, its forms open, fits and reads in ${lang}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const untranslated: string[] = [];
+      page.on('console', (message) => {
+        if (message.text().startsWith('[i18n]')) untranslated.push(message.text());
+      });
+      await rememberLanguage(page, lang);
       await visit(page, at(tab));
       const panel = page.getByRole('tabpanel');
       for (const summary of await panel.locator('summary').all()) await summary.click();
@@ -342,9 +342,8 @@ for (const lang of LANGS) {
       expect(await axe(page), `${tab}, ${lang}`).toEqual([]);
       if (lang === 'ru') expect(await latinWords(page)).toEqual([]);
       if (lang === 'az') expect(await englishInAzerbaijani(page)).toEqual([]);
-    }
-    expect(untranslated).toEqual([]);
-  });
+      expect(untranslated).toEqual([]);
+    });
 }
 
 test('long names wrap wherever they stand, and nothing scrolls sideways', async ({ page }) => {

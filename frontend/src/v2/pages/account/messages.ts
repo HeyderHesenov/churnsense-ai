@@ -129,6 +129,15 @@ export const ACCOUNT: Messages = {
     Billing: ['Ödəniş dövrü', 'Оплата'],
     Annual: ['İllik', 'Годовая'],
     Monthly: ['Aylıq', 'Помесячная'],
+    'came back {0}': ['qayıdıb: {0}', 'вернулся {0}'],
+    '{0} {0|day|days} as a customer, without the time away': [
+      'müştəri olduğu günlər: {0}; olmadığı vaxt sayılmır',
+      '{0} {0|день|дня|дней} в клиентах, без времени отсутствия',
+    ],
+    '{0} {0|day|days} as a customer; its time before the first return is not in the data': [
+      'müştəri olduğu günlər: {0}; ilk qayıdışdan əvvəlki dövr məlumatlarda yoxdur',
+      '{0} {0|день|дня|дней} в клиентах; срока до первого возвращения в данных нет',
+    ],
     'Show the table': ['Cədvəli göstər', 'Показать таблицу'],
     'Hide the table': ['Cədvəli gizlət', 'Скрыть таблицу'],
     'What was known on each date, and what the rules said then.': [

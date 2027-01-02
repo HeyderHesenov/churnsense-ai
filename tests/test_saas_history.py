@@ -246,6 +246,11 @@ def _sources() -> dict[str, ast.Module]:
     }
 
 
+#: The one call from outside: the Data Hub's example files are the damaged copy. Its list of what
+#: was broken goes into a folder removed at once (``test_the_list_of_faults_is_not_kept``).
+NAMED_OUTSIDE = {"saas_site/example.py": {"write_raw"}}
+
+
 def test_only_the_generator_names_what_makes_the_hidden_layers():
     for name, tree in _sources().items():
         if name == "saas_history/generate.py":
@@ -260,7 +265,8 @@ def test_only_the_generator_names_what_makes_the_hidden_layers():
             for word in HIDDEN_WORDS - {"simulate", "export"}
             if word in n.value
         }
-        assert not used & (HIDDEN_WORDS | HIDDEN_COLUMNS - {"engagement", "satisfaction"}), name
+        hidden = used & (HIDDEN_WORDS | HIDDEN_COLUMNS - {"engagement", "satisfaction"})
+        assert hidden == NAMED_OUTSIDE.get(name, set()), name
 
 
 def test_the_service_loads_nothing_of_the_history():

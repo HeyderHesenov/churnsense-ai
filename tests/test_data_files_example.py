@@ -240,6 +240,20 @@ def test_other_files_than_the_expected_stop_the_build(history_tables, monkeypatc
         example.raw_files(history_tables, seed, scale)
 
 
+def test_the_list_of_faults_is_not_kept(monkeypatch, tmp_path):
+    """The generator writes the list beside the files; the folder of both is gone afterwards."""
+
+    def write_raw(_tables, _r, raw, hidden):
+        for name in contracts.FILES:
+            (raw / f"{name}.csv").write_text(name)
+        (hidden / "raw_defects.csv").write_text("the list")
+
+    monkeypatch.setattr(example.tempfile, "tempdir", str(tmp_path))
+    monkeypatch.setattr(generate, "write_raw", write_raw)
+    assert example.raw_files({}, 1, 1) == {n: n.encode() for n in contracts.FILES}
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_what_was_broken_is_written_nowhere(made, history_file, shown):
     """Neither the list nor an original value it holds: looked for in every text of the site's
     file that the example put there, and in the files to download."""

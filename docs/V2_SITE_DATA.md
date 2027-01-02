@@ -131,7 +131,11 @@ decimal place, and comes with the numbers it is made of.
 - `seasons` are the weeks in which most accounts are used less: those that begin from 19 December to the
   end of the year, and those that begin in August. A signal right after them may come from the season.
   The rules do not take it into account.
-- The days as a customer of an account that left are counted to the day it left.
+- `tenure_days` are only the days on which the account was a customer: not those after it left, and not
+  those before it came back. `returned_on` is the day it last came back. Where the data begins with a
+  return, when the account had left is not in the data: `earlier_days_known` is false, and the days are
+  counted from that return. A first row that is an expansion or another change continues a subscription
+  from before the data, and the days from `customer_since` count.
 
 `tests/test_saas_site.py` works all of this out again from the clean tables, with none of the code
 that wrote the file.
