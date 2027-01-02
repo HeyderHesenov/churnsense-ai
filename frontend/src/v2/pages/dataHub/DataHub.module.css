@@ -25,6 +25,13 @@
   gap: 14px;
 }
 
+/* In the V2.5 look the address of the check stands whole beside the open menu. */
+@media (min-width: 861px) and (max-width: 920px) {
+  :global([data-look='v25']) .uploadGrid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
 .panel {
   display: flex;
   flex-direction: column;

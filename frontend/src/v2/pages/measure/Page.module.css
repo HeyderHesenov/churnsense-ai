@@ -215,9 +215,6 @@
   font-size: 16px;
 }
 /* The explanation's button keeps its size: elsewhere on the page a long one wraps. */
-.explained {
-  white-space: nowrap;
-}
 .explained :global(button:not([aria-pressed])) {
   max-width: none;
 }
@@ -408,7 +405,7 @@
   container: arms / inline-size;
 }
 @media (min-width: 1101px) {
-  @container records (max-width: 983.98px) {
+  @container records (max-width: 1003.98px) {
     .records > .columns,
     .records > .row {
       grid-template-columns:
@@ -419,7 +416,7 @@
   }
 }
 @media (min-width: 861px) {
-  @container arms (max-width: 631.98px) {
+  @container arms (max-width: 647.98px) {
     .arms > div {
       grid-template-columns:
         minmax(72px, 1.3fr) repeat(5, minmax(56px, 1fr))
