@@ -123,6 +123,9 @@ LOCK = "requirements.txt"
 SITE_FOLDER = "site_data"
 SITE_DATA = f"{SITE_FOLDER}/accounts.sqlite3"
 REPORTS = ("reports/association_ranking.csv", "reports/model_comparison.csv")
+#: The stored proof of the forecast: read by the stage that works the forecast out, never in the
+#: image.
+FORECAST_PROOF = "reports/saas_forecast/"
 
 #: Every file the image holds for the service, besides its source and front end.
 #: No dataset and no row of one: a public demo lists generated customers.
@@ -180,6 +183,7 @@ DOCKER_CONTEXT = frozenset(
         DEPLOY_CONFIG,
         LEDGER,
         *REPORTS,
+        FORECAST_PROOF,
         MODEL,
         META,
         EVIDENCE,
@@ -262,6 +266,8 @@ PUBLIC_DEPLOYMENT = {"mode": "public_demo", "customer_records": "synthetic"}
 PUBLIC_V2_DEPLOYMENT = {**PUBLIC_DEPLOYMENT, "v2": "public_synthetic"}
 #: The same, V2 showing the generated history of release 2 (``churnsense.saas_history``).
 HISTORY_DEPLOYMENT = {**PUBLIC_V2_DEPLOYMENT, "v2_accounts": "saas_history"}
+#: The same with the forecast of release 4 (``churnsense.workspace.forecast_api``).
+FORECAST_DEPLOYMENT = {**HISTORY_DEPLOYMENT, "v2_forecast": "shown"}
 #: Every deployment section a public bundle may state, exactly (``v2`` absent is ``off``).
 SUPPORTED_DEPLOYMENTS = (
     PUBLIC_DEPLOYMENT,
@@ -269,6 +275,8 @@ SUPPORTED_DEPLOYMENTS = (
     PUBLIC_V2_DEPLOYMENT,
     {**PUBLIC_V2_DEPLOYMENT, "v2_accounts": "generated"},
     HISTORY_DEPLOYMENT,
+    {**HISTORY_DEPLOYMENT, "v2_forecast": "off"},
+    FORECAST_DEPLOYMENT,
 )
 
 #: The image's user (the Dockerfile's ``useradd --uid``): the one that owns the workspaces.
@@ -672,7 +680,8 @@ def check_config(root: Path, problems: Problems, notes: list[str]) -> dict[str, 
             f"{DEPLOY_CONFIG} must set deployment to mode public_demo with customer_records "
             "synthetic: a public demo lists generated customers only - with v2 absent, "
             '"off" or public_synthetic, v2_accounts (beside public_synthetic) absent, '
-            "generated or saas_history, and nothing else"
+            "generated or saas_history, v2_forecast (beside saas_history) absent, "
+            '"off" or shown, and nothing else'
         )
     elif stated.get("v2") == PUBLIC_V2_DEPLOYMENT["v2"]:
         notes.append("deployment profile: the public V2 demo, its gate open")
@@ -1109,6 +1118,8 @@ def check_bundles(root: Path, problems: Problems, notes: list[str]) -> None:
 _RELEASES = re.compile(r'<meta name="churnsense:releases" content="([^"]*)"')
 #: The release whose pages speak of the generated history.
 HISTORY_RELEASE = "2"
+#: The release whose pages show the forecast.
+FORECAST_RELEASE = "4"
 
 
 def check_accounts(
@@ -1118,19 +1129,31 @@ def check_accounts(
 
     The server names them (``deployment.v2_accounts``) and the front end was built for them
     (release 2), in two places: a deployment that changed one alone would show weekly averages
-    under the words of 30 days, or the other way round.
+    under the words of 30 days, or the other way round. So it is with the forecast
+    (``deployment.v2_forecast``, release 4).
     """
-    shown = _same(deploy.get("deployment"), HISTORY_DEPLOYMENT)
+    stated = deploy.get("deployment")
+    named_accounts = stated.get("v2_accounts") if isinstance(stated, dict) else None
+    shown = named_accounts == HISTORY_DEPLOYMENT["v2_accounts"]
+    forecast = _same(stated, FORECAST_DEPLOYMENT)
     page = root / "frontend" / PUBLIC_V2_BUNDLE / "index.html"
     if page.is_file():
         named = _RELEASES.search(page.read_text(encoding="utf-8", errors="replace"))
-        built = named is not None and HISTORY_RELEASE in named[1].split(",")
+        opened = named[1].split(",") if named is not None else []
+        built = HISTORY_RELEASE in opened
         if built is not shown:
             problems.add(
                 f"frontend/{PUBLIC_V2_BUNDLE} was built {'with' if built else 'without'} release "
                 f"{HISTORY_RELEASE}, but {DEPLOY_CONFIG} "
                 f"{'names' if shown else 'does not name'} its accounts (deployment.v2_accounts: "
                 "saas_history): open both, or neither"
+            )
+        if (FORECAST_RELEASE in opened) is not forecast:
+            problems.add(
+                f"frontend/{PUBLIC_V2_BUNDLE} was built {'without' if forecast else 'with'} "
+                f"release {FORECAST_RELEASE}, but {DEPLOY_CONFIG} "
+                f"{'shows' if forecast else 'does not show'} the forecast "
+                "(deployment.v2_forecast: shown): open both, or neither"
             )
     path = root / SITE_DATA
     if not shown:

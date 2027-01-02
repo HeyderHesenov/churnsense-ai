@@ -708,7 +708,11 @@ def history_tables() -> dict[str, pd.DataFrame]:
 
 @pytest.fixture(scope="session")
 def history_file(history_tables) -> Path:
-    """The file the site reads, as this source makes it: ``make saas-site``'s, or made now."""
+    """The file the site reads, as this source makes it: ``make saas-site``'s, or made now.
+
+    It can be made only with the lock's numpy, pandas and scikit-learn (``forecast.compare``).
+    With others, as in CI's jobs on the newest versions, it has to be there already.
+    """
     from churnsense.saas_site import build, identity
 
     try:

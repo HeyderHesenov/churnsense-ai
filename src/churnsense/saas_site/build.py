@@ -5,8 +5,9 @@
 The clean tables are generated in memory (never ``truth/`` or ``raw/``), or read from a file of
 ``saas_history.store``; either way they are refused unless they hash to what is expected of the
 site's seed and scale. Then every account's state, level, signals and place in the lists, its
-four snapshots and its 52 weeks, the cohorts, the lifetime and the movement of revenue are
-worked out, and the file appears only when it has been written and read back whole.
+four snapshots and its 52 weeks, the cohorts, the lifetime, the movement of revenue and the
+forecast (``forecast``) are worked out, and the file appears only when it has been written and
+read back whole.
 
 The server only reads it (``book``). Nothing here is imported by the server.
 """
@@ -33,7 +34,7 @@ import pandas as pd
 from churnsense.config import load_config
 from churnsense.saas_forecast.features import DAY, Facts, _d, _mean, facts, next_renewal, paying
 from churnsense.saas_history import expected, generate, store
-from churnsense.saas_site import cohorts, example, identity, rules
+from churnsense.saas_site import cohorts, example, forecast, identity, rules
 from churnsense.saas_site import schemas as year_out
 from churnsense.workspace import action_playbooks as playbooks
 from churnsense.workspace import risk, synthetic, synthetic_outcomes, workbench
@@ -575,8 +576,21 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
         con.execute("CREATE INDEX of_account ON outcomes (account_id, window_start, window_end)")
         for name, order in identity.ORDERS.items():
             con.execute(f"CREATE INDEX by_{name} ON accounts ({order}, number, {_COLUMNS})")
+
+        def levels_on(day: date) -> dict[int, str]:
+            now, then = h.at(day), h.at(day - timedelta(days=rules.SNAPSHOT_DAYS))
+            found = {}
+            for i, s in now.items():
+                earlier = [(then[i].snapshot, then[i].week)] if i in then else []
+                found[i] = rules.assess(s.snapshot, s.week, earlier).level or "not_assessed"
+            return found
+
+        said = forecast.write(con, h.known, h.numbers, h.names, entries, dataset, levels_on)
+        for name, order in identity.FORECAST_ORDERS.items():
+            con.execute(f"CREATE INDEX forecast_{name} ON forecasts ({order}, number)")
         facts_ = {
             **identity.made_by(seed, scale),
+            **said,
             "accounts": str(len(h.numbers)),
             "contents_sha256": identity.contents_sha256(con),
         }
@@ -626,7 +640,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         build(args.file, args.history)
-    except (store.StoreMismatch, identity.SiteMismatch, example.ExampleMismatch) as error:
+    except (
+        store.StoreMismatch,
+        identity.SiteMismatch,
+        example.ExampleMismatch,
+        forecast.ForecastMismatch,
+    ) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 1
     print(f"{args.file.name}: {args.file.stat().st_size:,} bytes, {identity.check(args.file)}")

@@ -44,6 +44,9 @@ for itself and discards it with the response, so there is no visitor state to ke
 and no session or lease is asked for, made or held. Each spends the caller's ``query``
 budget, the account path included (``middleware.add_local_paths``, ``query_prefixes``).
 
+**The forecast.** The four reads under ``/api/v2/forecast`` (``forecast_api.routes``) are added
+on the same terms only where ``deployment.v2_forecast`` shows them.
+
 **The Data Hub check.** ``POST /api/v2/imports/preview``
 (``churnsense.workspace.api.routes``), behind the gate on every request: a CSV is read
 in memory, checked and answered, and then gone - not stored, not imported, not written
@@ -79,7 +82,13 @@ from pydantic import BaseModel, ConfigDict
 from churnsense.api import middleware
 from churnsense.api.schemas import ErrorResponse
 from churnsense.config import Config
-from churnsense.workspace import accounts, public_gate, workbench_api, workflow_api
+from churnsense.workspace import (
+    accounts,
+    forecast_api,
+    public_gate,
+    workbench_api,
+    workflow_api,
+)
 from churnsense.workspace import api as data_hub_api
 from churnsense.workspace.data_files import api as data_files_api
 from churnsense.workspace.public_sessions import (
@@ -233,6 +242,8 @@ workbench_router.include_router(workbench_api.routes)
 #: Those that only the generated history has: installed where it is the data shown.
 history_router = APIRouter(tags=workbench_router.tags, dependencies=workbench_router.dependencies)
 history_router.include_router(workbench_api.history_routes)
+forecast_router = APIRouter(tags=["v2 forecast"], dependencies=workbench_router.dependencies)
+forecast_router.include_router(forecast_api.routes)
 
 #: The Data Hub's validation-only checks: of one CSV, and of up to seven together.
 data_hub_router = APIRouter(
@@ -293,6 +304,11 @@ def install(
         queries |= {PREFIX + path for path in workbench_api.HISTORY_QUERY_PATHS}
         app.include_router(example_router, prefix=PREFIX)
         queries |= data_files_api.QUERY_PATHS
+    prefixes = QUERY_PREFIXES
+    if accounts.forecast_shown():
+        app.include_router(forecast_router, prefix=PREFIX)
+        queries |= {PREFIX + path for path in forecast_api.QUERY_PATHS}
+        prefixes |= {f"{PREFIX}{forecast_api.ACCOUNTS_PATH}/"}
     app.include_router(data_hub_router, prefix=PREFIX)
     # The workflow's whole-table reads and the Workbench's reads spend the per-client
     # ``query`` budget; the Data Hub check takes the upload limit and the ``batch`` budget.
@@ -300,7 +316,7 @@ def install(
         app,
         uploads={data_hub_api.PREVIEW_PATH, data_files_api.FILES_PATH},
         queries=queries,
-        query_prefixes=QUERY_PREFIXES,
+        query_prefixes=prefixes,
     )
     # The workflow's own refusals, answered as the local preview answers them.
     app.add_exception_handler(WorkflowError, workflow_api._workflow_error)

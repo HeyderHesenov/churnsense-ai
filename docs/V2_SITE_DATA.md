@@ -21,15 +21,15 @@ real business.
 ## One file, worked out once
 
 ```sh
-make saas-site     # site_data/accounts.sqlite3, about a minute
+make saas-site     # site_data/accounts.sqlite3, under two minutes
 ```
 
 `src/churnsense/saas_site/build.py` generates the clean tables, refuses them unless they have the
 expected hashes, and works out everything the pages show: each account's state, level and signals,
 its four snapshots and 52 weeks, its place in each order, the cohorts and the outcomes of the last
-four weeks. It also holds what the Data Hub shows of its seven example files: the answer for every
+four weeks, and the forecast ([below](#the-forecast)). It also holds what the Data Hub shows of its seven example files: the answer for every
 choice and a small part of them to download ([Data Hub](V2_DATA_HUB_PREVIEW.md), "Seven files
-together"). The file is 63.7 MB, is only ever opened for reading, and holds nothing of the
+together"). The file is 72.1 MB, is only ever opened for reading, and holds nothing of the
 generator's hidden layers, nor of its list of the faults it put into the example files.
 
 It names its generator and its builder by their hashes, the seed, the scale and the hash of its own
@@ -41,23 +41,28 @@ these accounts. Otherwise the image holds no such file ([Deployment](DEPLOYMENT.
 
 ### What it costs
 
-Measured on 2027-01-01 in a `linux/amd64` container with the limits of `deploy/compose.yaml` (one
-processor, 1,536 MB), on a Mac that emulates that processor, with `scripts/measure_capacity.py`.
-The deployed host was not measured.
+Measured on 2027-01-02, with the forecast shown and the telecom model loaded, in a `linux/amd64`
+container with the limits of `deploy/compose.yaml` (one processor, 1,536 MB), on a Mac that emulates
+that processor, with `scripts/measure_capacity.py` (phases `readers`, `forecast`, `typical` and
+`one-client-max`, one after another). The deployed host was not measured.
 
 | | Measured | Allowed |
 |---|---:|---:|
-| Most memory, start, readers and the two load phases together | 667 MB | 1,000 MB |
-| `/ready` after the first start; after a restart | 23.7 s; 10.9 s | 60 s |
-| Added to the image: the file | 62.6 MB | 150 MB |
-| 95% of answers within, eight readers at once: accounts page | 125 ms | 300 ms |
-| one account | 62 ms | 300 ms |
-| its 52 weeks | 58 ms | 300 ms |
-| summary | 14 ms | 300 ms |
-| cohorts | 11 ms | 300 ms |
+| Most memory, start, readers and the two load phases together | 705 MB | 1,000 MB |
+| `/ready` after the first start; after a restart | 7 s; 7 s | 60 s |
+| Added to the image, against that of `e3a2c5d`, before the history; the file is 72.1 MB of it | 88.1 MB | 150 MB |
+| 95% of answers within, eight readers at once: accounts page | 105 ms | 300 ms |
+| one account; its 52 weeks | 43 ms; 35 ms | 300 ms |
+| summary; cohorts | 28 ms; 13 ms | 300 ms |
+| the forecast; its evidence | 55 ms; 15 ms | 300 ms |
+| accounts by forecast; by expected loss | 205 ms; 123 ms | 300 ms |
+| one account's forecast | 76 ms | 300 ms |
 
 The eight readers begin each round at the same moment and ask as often as the service lets one
-visitor ask: 640 answers in 38 seconds, none refused.
+visitor ask: 640 answers in 38 seconds of the accounts, then as many of the forecast, none refused.
+
+Making the file took 186 seconds in the image's build. The file made there, for `linux/amd64`, and the
+one made on the Mac itself (`arm64`) are the same byte for byte.
 
 ## The rules, by weeks
 
@@ -144,6 +149,67 @@ The portfolio's summary has one field more on this data, `first_week_renewals`: 
 renew within the nearest rule window, how many joined in the history's first week. Annual contracts
 renew on the day they began, so that crowd is where the generated data begins. The answer for the 500
 accounts has no such field.
+
+## The forecast
+
+Release 4 of V2.5. It is shown only with `deployment.v2_forecast: shown`, which needs
+`v2_accounts: saas_history`, and a front end built with release 4; `scripts/verify_deploy_bundle.py`
+refuses one without the other. Until then its four addresses answer as an address that does not exist,
+and every other answer of V2 is the same whether it is shown or not.
+
+**Where it is made.** `saas_site/forecast.py` trains the frozen model of the
+[proof](V2_FORECAST_PROOF.md) once, while the site's file is built, on the proof's ten training days of
+seed 777, and asks it about 25 October 2026. Only the answers go into the file. No model, pickle or
+training row is in it or in the image, and the server loads none of the model's code: starting and
+answering learn nothing.
+
+**One model, one version.** The version is a hash of the proof's frozen sources, of the data and of the
+libraries it is made with (numpy, pandas, scikit-learn). Every forecast and the evidence carry it. Before
+anything is written, the model that was just trained is measured on the four test days and compared with
+`reports/saas_forecast/seed-777.json`: every count must be equal (30, 21 and 8 leavers in 100 calls), and
+every mean to the fifth decimal. Otherwise the build stops. `tests/test_saas_site_forecast.py` breaks
+each of these on purpose.
+
+So the file is made only with the libraries of `requirements.txt`. With other versions it can be read,
+not made: CI's two test jobs on the newest versions take it from the job `site-data`.
+
+**The addresses.** All read what was worked out, and spend the same budget as the other lists.
+
+| Address | What it answers |
+|---|---|
+| `GET /api/v2/forecast` | The portfolio: expected leavers within 30, 60 and 90 days, expected loss per currency, the four tiers, the rules beside the forecast, the four views' counts, the first 25 calls, and all four past days with what then happened |
+| `GET /api/v2/forecast/evidence` | The proof's stored results: ten new seeds, and the site's own seed apart |
+| `GET /api/v2/forecast/accounts` | Accounts by forecast, or by expected loss within one currency; `view`, `tier` and the filters of the accounts list |
+| `GET /api/v2/forecast/accounts/{account_id}` | One account: its chances, tier, expected loss and up to three reasons, or why it has no forecast |
+
+**What the figures are.**
+
+- The *average* is 4.2868%: 1,510 of the 35,224 accounts of the four test days left within 90 days. The
+  tiers are measured against it: below it, one to two times, two to four times, four times and more.
+- The *expected loss* is the 90-day chance times the MRR of the **core subscription**, which is what the
+  proof ordered by. The MRR shown elsewhere includes add-ons, so the answer names its own amount
+  (`mrr_is`). Currencies are never added, and accounts of two currencies are never in one order of loss.
+- An account with 60 days or less has no forecast (`too_new`), nor has one that does not pay. In the list
+  both come after the others, under headings of their own.
+- *Reasons* say what the model leaned on, not why a customer leaves. An empty list is an answer: nothing
+  raised the chance noticeably. No share or points are given for a reason: none was measured.
+- A chance below 0.1% is not zero, and `smallest_percent` says from where a page writes "less than".
+- The forecast and the rules are never added up into one score or level.
+
+| View | Accounts in it |
+|---|---|
+| `only_rules` | Attention by the rules, and a forecast below the average |
+| `only_forecast` | No signal, and a forecast of twice the average or more |
+| `early_warning` | Any signal other than the renewal |
+| `too_new` | Customers for 60 days or less |
+
+**Read today's mean with care.** It is 5.51% within 90 days, above the 4.29% of the test days. The main
+cause is where the generated data begins: 1,361 accounts joined in its first week, and their yearly
+renewals fall together in early November. Their mean is 10.8%; the others' is 4.6%. The answer says so.
+
+**Past days.** The file also keeps the lists of calls of the four test days, by the forecast and by the
+simple way, up to 100 a day, with what then became of each account and the model's version. They know
+the future of their day, so no address gives them; a later step reads them.
 
 ## The workspace
 

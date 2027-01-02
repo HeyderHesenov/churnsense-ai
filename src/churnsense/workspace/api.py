@@ -244,7 +244,7 @@ def install(
     if not preview_enabled(environ, cfg):
         return False
     # Imported here: workbench_api imports this module's gate, so it cannot be imported above.
-    from churnsense.workspace import accounts, workbench_api
+    from churnsense.workspace import accounts, forecast_api, workbench_api
     from churnsense.workspace.data_files import api as data_files_api
 
     accounts.chosen()  # a missing or a foreign file of the history: the preview does not start
@@ -257,6 +257,9 @@ def install(
         queries |= {PREFIX + path for path in workbench_api.HISTORY_QUERY_PATHS}
         queries |= data_files_api.QUERY_PATHS
         app.include_router(data_files_api.example_router, prefix=PREFIX)
+    if accounts.forecast_shown():
+        app.include_router(forecast_api.router, prefix=PREFIX)
+        queries |= {PREFIX + path for path in forecast_api.QUERY_PATHS}
     middleware.add_local_paths(
         app,
         uploads={PREVIEW_PATH, data_files_api.FILES_PATH},

@@ -333,6 +333,17 @@ def check_page(filters: Filters, sort: out.SortKey, page_size: int) -> None:
         raise SchemaValidationError(f"page_size must be from 1 to {MAX_PAGE_SIZE}")
 
 
+def applied(filters: Filters) -> out.AppliedFilters:
+    return out.AppliedFilters(
+        level=list(filters.level),
+        status=list(filters.status),
+        currency=filters.currency,
+        segment=filters.segment,
+        renewal_within_days=filters.renewal_within_days,
+        q=filters.q,
+    )
+
+
 def page_answer(
     dataset: out.DatasetInfo,
     filters: Filters,
@@ -350,14 +361,7 @@ def page_answer(
         page_size=page_size,
         pages=max(1, -(-total // page_size)),
         sort=sort,
-        filters=out.AppliedFilters(
-            level=list(filters.level),
-            status=list(filters.status),
-            currency=filters.currency,
-            segment=filters.segment,
-            renewal_within_days=filters.renewal_within_days,
-            q=filters.q,
-        ),
+        filters=applied(filters),
         rows=rows,
         notes=notes,
     )

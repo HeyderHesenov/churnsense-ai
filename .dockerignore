@@ -16,6 +16,8 @@
 !governance/held_out_release.json
 !reports/association_ranking.csv
 !reports/model_comparison.csv
+# Only the stage that works out the forecast reads these; the image has none of them.
+!reports/saas_forecast/
 
 # The approved model artifact (hash-checked in the build), the dataset's
 # published aggregates and the attributions of generated customers

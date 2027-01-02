@@ -247,8 +247,16 @@ CUSTOMER_RECORDS: tuple[str, ...] = ("dataset", "synthetic")
 V2_MODES: tuple[str, ...] = ("off", "public_synthetic")
 #: The accounts the V2 workspace shows (``churnsense.workspace.accounts``).
 V2_ACCOUNTS: tuple[str, ...] = ("generated", "saas_history")
+#: Whether the V2 workspace answers about the forecast (``churnsense.workspace.forecast_api``).
+V2_FORECAST: tuple[str, ...] = ("off", "shown")
 #: The keys a ``deployment`` section may set.
-DEPLOYMENT_KEYS: tuple[str, ...] = ("mode", "customer_records", "v2", "v2_accounts")
+DEPLOYMENT_KEYS: tuple[str, ...] = (
+    "mode",
+    "customer_records",
+    "v2",
+    "v2_accounts",
+    "v2_forecast",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,12 +277,16 @@ class Deployment:
     ``v2_accounts`` is which synthetic accounts V2 shows, there or in the local preview: the
     500 ``generated`` ones unless stated, or the ``saas_history``. A public deployment that
     does not serve V2 may not name the second, because nothing would show it.
+
+    ``v2_forecast`` is off unless stated. ``shown`` adds the forecast's addresses, and only of
+    the ``saas_history``: the generated accounts have no history to learn from.
     """
 
     mode: str = "local"
     customer_records: str = "dataset"
     v2: str = "off"
     v2_accounts: str = "generated"
+    v2_forecast: str = "off"
 
     def __post_init__(self) -> None:
         # Compared as text only: YAML reads a bare ``yes`` as a boolean.
@@ -309,6 +321,15 @@ class Deployment:
             raise ConfigError(
                 "deployment.v2_accounts names accounts only V2 shows: set deployment.v2 to "
                 "public_synthetic, or leave it out"
+            )
+        if not isinstance(self.v2_forecast, str) or self.v2_forecast not in V2_FORECAST:
+            raise ConfigError(
+                f'deployment.v2_forecast must be one of {list(V2_FORECAST)}, as text (quote "off")'
+            )
+        if self.v2_forecast == "shown" and self.v2_accounts != "saas_history":
+            raise ConfigError(
+                "deployment.v2_forecast shown is a forecast of the generated history: set "
+                "deployment.v2_accounts to saas_history, or leave it out"
             )
 
     @property

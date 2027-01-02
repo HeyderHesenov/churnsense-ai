@@ -278,7 +278,8 @@ def test_the_service_loads_nothing_of_the_history():
     ran = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=PROJECT_ROOT
     )
-    assert ran.stdout.strip() == "['churnsense.saas_site', 'churnsense.saas_site.schemas']"
+    shapes = ["saas_site", "saas_site.forecast_schemas", "saas_site.schemas"]
+    assert ran.stdout.strip() == str([f"churnsense.{name}" for name in shapes])
 
 
 def test_no_data_file_lies_among_the_sources_the_image_takes():
