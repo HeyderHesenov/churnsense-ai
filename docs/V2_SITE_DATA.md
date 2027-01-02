@@ -41,23 +41,28 @@ these accounts. Otherwise the image holds no such file ([Deployment](DEPLOYMENT.
 
 ### What it costs
 
-Measured on 2027-01-01 in a `linux/amd64` container with the limits of `deploy/compose.yaml` (one
-processor, 1,536 MB), on a Mac that emulates that processor, with `scripts/measure_capacity.py`.
-The deployed host was not measured.
+Measured on 2027-01-02, with the forecast shown and the telecom model loaded, in a `linux/amd64`
+container with the limits of `deploy/compose.yaml` (one processor, 1,536 MB), on a Mac that emulates
+that processor, with `scripts/measure_capacity.py` (phases `readers`, `forecast`, `typical` and
+`one-client-max`, one after another). The deployed host was not measured.
 
 | | Measured | Allowed |
 |---|---:|---:|
-| Most memory, start, readers and the two load phases together | 667 MB | 1,000 MB |
-| `/ready` after the first start; after a restart | 23.7 s; 10.9 s | 60 s |
-| Added to the image: the file | 62.6 MB | 150 MB |
-| 95% of answers within, eight readers at once: accounts page | 125 ms | 300 ms |
-| one account | 62 ms | 300 ms |
-| its 52 weeks | 58 ms | 300 ms |
-| summary | 14 ms | 300 ms |
-| cohorts | 11 ms | 300 ms |
+| Most memory, start, readers and the two load phases together | 705 MB | 1,000 MB |
+| `/ready` after the first start; after a restart | 7 s; 7 s | 60 s |
+| Added to the image, against that of `e3a2c5d`, before the history; the file is 72.1 MB of it | 88.1 MB | 150 MB |
+| 95% of answers within, eight readers at once: accounts page | 105 ms | 300 ms |
+| one account; its 52 weeks | 43 ms; 35 ms | 300 ms |
+| summary; cohorts | 28 ms; 13 ms | 300 ms |
+| the forecast; its evidence | 55 ms; 15 ms | 300 ms |
+| accounts by forecast; by expected loss | 205 ms; 123 ms | 300 ms |
+| one account's forecast | 76 ms | 300 ms |
 
 The eight readers begin each round at the same moment and ask as often as the service lets one
-visitor ask: 640 answers in 38 seconds, none refused.
+visitor ask: 640 answers in 38 seconds of the accounts, then as many of the forecast, none refused.
+
+Making the file took 186 seconds in the image's build. The file made there, for `linux/amd64`, and the
+one made on the Mac itself (`arm64`) are the same byte for byte.
 
 ## The rules, by weeks
 
