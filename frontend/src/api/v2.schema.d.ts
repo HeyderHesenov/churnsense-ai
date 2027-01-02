@@ -507,6 +507,97 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v2/forecast': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Forecast
+     * @description How many accounts may leave within 30, 60 and 90 days and what they pay, per currency;
+     *     the four tiers, what the rules say of the same accounts, and who to call first.
+     */
+    get: operations['forecast_api_v2_forecast_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/forecast/accounts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Forecast Accounts
+     * @description The accounts with the highest chance of leaving first.
+     *
+     *     ``order=expected_loss`` puts the highest expected loss first, and only within one
+     *     ``currency``. Accounts too new for a forecast come after those with one, and accounts that
+     *     do not pay after them; ``headings`` counts each. ``view`` keeps the accounts where only the
+     *     rules point (``only_rules``: Attention with a forecast below the average), where only the
+     *     forecast does (``only_forecast``: no signal and twice the average or more), those with a
+     *     signal other than the renewal (``early_warning``), or the too new (``too_new``); ``views``
+     *     counts all four under the same filters. A page past the end is the last page.
+     */
+    get: operations['forecast_accounts_api_v2_forecast_accounts_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/forecast/accounts/{account_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Account Forecast
+     * @description One account's chance of leaving within 30, 60 and 90 days and what raises it most, or why
+     *     it has no forecast.
+     */
+    get: operations['account_forecast_api_v2_forecast_accounts__account_id__get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v2/forecast/evidence': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Forecast Evidence
+     * @description What the forecast, a simple way and the rules each found on data the model had never
+     *     seen, where the forecast is weak, and whether its chances were right on average.
+     */
+    get: operations['forecast_evidence_api_v2_forecast_evidence_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v2/imports/example': {
     parameters: {
       query?: never;
@@ -1424,6 +1515,67 @@ export interface components {
       subscription: components['schemas']['Subscription'];
     };
     /**
+     * AccountForecast
+     * @description The forecast of one account, or why it has none.
+     */
+    AccountForecast: {
+      /** Account Id */
+      account_id: string;
+      /**
+       * Chances
+       * @description Within 30, 60 and 90 days, never falling. null without a forecast.
+       */
+      chances: components['schemas']['Chance'][] | null;
+      /**
+       * Customer Days
+       * @description Only with `too_new`.
+       */
+      customer_days: number | null;
+      expected_loss: components['schemas']['ExpectedLoss'] | null;
+      /**
+       * Made For
+       * Format: date
+       * @description The forecast knows what had happened by the end of it.
+       */
+      made_for: string;
+      /**
+       * Model Version
+       * @description The same as the proof's (`ForecastEvidence`).
+       */
+      model_version: string;
+      /**
+       * Reasons
+       * @description Up to three, the strongest first. Empty: nothing raises the chance noticeably (`definitions.no_reasons`). null: there is no forecast.
+       */
+      reasons: components['schemas']['Reason'][] | null;
+      /**
+       * Standing
+       * @enum {string}
+       */
+      standing: 'forecast' | 'too_new' | 'not_paying';
+      /** Tier */
+      tier: ('below_average' | 'one_to_two' | 'two_to_four' | 'four_or_more') | null;
+      /**
+       * Times Average
+       * @description The 90-day chance over the average, cut to one decimal place.
+       */
+      times_average: string | null;
+    };
+    /** AccountForecastAnswer */
+    AccountForecastAnswer: {
+      average: components['schemas']['Average'];
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      forecast: components['schemas']['AccountForecast'];
+      /** Notes */
+      notes: string[];
+      /** Smallest Percent */
+      smallest_percent: string;
+    };
+    /**
      * AccountOutcome
      * @description One recorded outcome, as the server keeps it.
      */
@@ -1927,6 +2079,24 @@ export interface components {
       /** Recall */
       recall: number;
     };
+    /**
+     * Average
+     * @description What the tiers are measured against: a share counted on past days, not a forecast.
+     */
+    Average: {
+      /**
+       * Accounts
+       * @description An account counts once on each of the past days.
+       */
+      accounts: number;
+      /** Left */
+      left: number;
+      /**
+       * Percent
+       * @description Rounded to four decimal places.
+       */
+      percent: string;
+    };
     /** BandCount */
     BandCount: {
       /** Customers */
@@ -2144,6 +2314,28 @@ export interface components {
        */
       total: number;
     };
+    /**
+     * CallList
+     * @description Who to call first by expected loss: the calls divided by the accounts of each currency.
+     */
+    CallList: {
+      /**
+       * Also Rules
+       * @description And how many by the rules: Attention, highest MRR first.
+       */
+      also_rules: number;
+      /**
+       * Also Simple Way
+       * @description How many of them the simple way would call too: billed yearly and renewing within 90 days, the highest MRR first.
+       */
+      also_simple_way: number;
+      /** Calls */
+      calls: number;
+      /** Currencies */
+      currencies: components['schemas']['CallsByCurrency'][];
+      /** Rows */
+      rows: components['schemas']['CallRow'][];
+    };
     /** CallResultCounts */
     CallResultCounts: {
       /** Call Back */
@@ -2152,6 +2344,65 @@ export interface components {
       no_answer: number;
       /** Talked */
       talked: number;
+    };
+    /** CallRow */
+    CallRow: {
+      /** Account Id */
+      account_id: string;
+      /** Account Name */
+      account_name: string;
+      forecast: components['schemas']['AccountForecast'];
+      /**
+       * Level
+       * @description What the rules say, beside the forecast and not in it.
+       * @enum {string}
+       */
+      level: 'attention' | 'watch' | 'no_signals';
+      /**
+       * Place
+       * @description In its own currency: places of two currencies do not compare.
+       */
+      place: number;
+    };
+    /** CallsByCurrency */
+    CallsByCurrency: {
+      /** Accounts */
+      accounts: number;
+      /** Calls */
+      calls: number;
+      /** Currency */
+      currency: string;
+    };
+    /** CallsFound */
+    CallsFound: {
+      /**
+       * Calls
+       * @description On the four days together.
+       */
+      calls: number;
+      /** Calls A Day */
+      calls_a_day: number;
+      forecast: components['schemas']['Found'];
+      rules: components['schemas']['Found'];
+      simple: components['schemas']['Found'];
+    };
+    /** CallsFoundMean */
+    CallsFoundMean: {
+      /**
+       * Calls
+       * @description On the four days together.
+       */
+      calls: number;
+      /** Calls A Day */
+      calls_a_day: number;
+      forecast: components['schemas']['Found'];
+      rules: components['schemas']['Found'];
+      /**
+       * Seeds Ahead
+       * @description Seeds where the forecast found more than simple.
+       */
+      seeds_ahead: number;
+      simple: components['schemas']['Found'];
     };
     /**
      * Campaign
@@ -2216,6 +2467,19 @@ export interface components {
       kind: 'categorical';
       /** Levels */
       levels: components['schemas']['DependenceLevel'][];
+    };
+    /** Chance */
+    Chance: {
+      /**
+       * Days
+       * @enum {integer}
+       */
+      days: 30 | 60 | 90;
+      /**
+       * Percent
+       * @description Rounded to two decimal places. Under `smallest_percent` it is shown as less than that, never as zero.
+       */
+      percent: string;
     };
     /** Check */
     Check: {
@@ -2531,6 +2795,22 @@ export interface components {
         | 'customer_reengagement'
         | 'product_usage_investigation'
         | 'adoption_coverage_improvement';
+    };
+    /** CurrencyForecast */
+    CurrencyForecast: {
+      /** Accounts */
+      accounts: number;
+      /** Currency */
+      currency: string;
+      /** Expected Leavers */
+      expected_leavers: string;
+      /** Expected Loss */
+      expected_loss: string;
+      /**
+       * Mrr
+       * @description Core subscriptions of the accounts with a forecast.
+       */
+      mrr: string;
     };
     /** CurrencyMovement */
     CurrencyMovement: {
@@ -3177,6 +3457,24 @@ export interface components {
        */
       window_start: string;
     };
+    /** ExpectedLoss */
+    ExpectedLoss: {
+      /**
+       * Amount
+       * @description The unrounded 90-day chance times `mrr`, to the cent.
+       */
+      amount: string;
+      /** Currency */
+      currency: string;
+      /** Mrr */
+      mrr: string;
+      /**
+       * Mrr Is
+       * @description Which MRR it is: of the core subscription alone. The MRR of the account's row includes its add-ons.
+       * @constant
+       */
+      mrr_is: 'core_subscription';
+    };
     /**
      * ExperimentAnalysis
      * @description A descriptive summary of one experiment version. Not a causal or statistical result.
@@ -3647,6 +3945,28 @@ export interface components {
       result: components['schemas']['Result'] | null;
     };
     /**
+     * FirstWeekEffect
+     * @description How much of today's mean is how the demo data begins, and not what customers did.
+     */
+    FirstWeekEffect: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Joined From
+       * Format: date
+       */
+      joined_from: string;
+      /**
+       * Joined To
+       * Format: date
+       */
+      joined_to: string;
+      /** Mean Percent */
+      mean_percent: string;
+      /** Others Mean Percent */
+      others_mean_percent: string;
+    };
+    /**
      * FirstWeekRenewals
      * @description How many of the nearest renewals belong to the first week of the generated history.
      *
@@ -3679,6 +3999,212 @@ export interface components {
        * @description The end of the rule window nearest to today.
        */
       to_days: number;
+    };
+    /**
+     * Fit
+     * @description Whether the chances were right on average, and how well they sorted the accounts.
+     */
+    Fit: {
+      /**
+       * Days
+       * @enum {integer}
+       */
+      days: 30 | 60 | 90;
+      /** Left Percent */
+      left_percent: string;
+      /**
+       * Pr Auc
+       * @description How well the accounts that left stand above the others. A forecast that knows nothing has the share that left.
+       */
+      pr_auc: string;
+      /**
+       * Ratio
+       * @description The mean forecast over the share that left: 1 is right.
+       */
+      ratio: string;
+    };
+    /** ForecastCounts */
+    ForecastCounts: {
+      /** Not Paying */
+      not_paying: number;
+      /** Paying */
+      paying: number;
+      /** Too New */
+      too_new: number;
+      /** With Forecast */
+      with_forecast: number;
+    };
+    /**
+     * ForecastEvidence
+     * @description How the forecast did on data it had not seen, from the stored results of its proof.
+     */
+    ForecastEvidence: {
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      /** @description 100 calls, the mean of the ten seeds the model had never seen. */
+      headline: components['schemas']['CallsFoundMean'];
+      /** Model Version */
+      model_version: string;
+      /**
+       * Mrr
+       * @description The ten seeds, then the site's.
+       */
+      mrr: components['schemas']['MrrFound'][];
+      /**
+       * Not Seen
+       * @description What the model is not given.
+       */
+      not_seen: (
+        'after_the_day' | 'cancellation_reasons' | 'generators_hidden_facts' | 'pilot_groups'
+      )[];
+      /** Notes */
+      notes: string[];
+      simple_finds_more: components['schemas']['SimpleFindsMore'];
+      /** @description The data this site shows. It was used while the model was built and did better than the mean, so it is not the evidence. */
+      site: components['schemas']['Measured'];
+      /**
+       * Stayed Percent
+       * @description Of the headline's calls by the forecast, the share that went to accounts that did not leave within 90 days.
+       */
+      stayed_percent: string;
+      /** Test Days */
+      test_days: string[];
+      tested: components['schemas']['TestSeeds'];
+      /** Training Days */
+      training_days: string[];
+    };
+    /** ForecastOverview */
+    ForecastOverview: {
+      accounts: components['schemas']['ForecastCounts'];
+      average: components['schemas']['Average'];
+      call_list: components['schemas']['CallList'];
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      first_week: components['schemas']['FirstWeekEffect'];
+      /** Horizons */
+      horizons: components['schemas']['Horizon'][];
+      /**
+       * Levels By Tier
+       * @description Accounts with a forecast, by what the rules say and by tier.
+       */
+      levels_by_tier: components['schemas']['LevelTier'][];
+      /**
+       * Made For
+       * Format: date
+       */
+      made_for: string;
+      /** Model Version */
+      model_version: string;
+      /** Notes */
+      notes: string[];
+      /**
+       * Past Days
+       * @description All four days of the test. One alone misleads: the forecast was too low on some and too high on another.
+       */
+      past_days: components['schemas']['PastDay'][];
+      /** Smallest Percent */
+      smallest_percent: string;
+      /** Tiers */
+      tiers: components['schemas']['TierSummary'][];
+      /** Too New Levels */
+      too_new_levels: components['schemas']['LevelCount'][];
+      /** Views */
+      views: components['schemas']['ViewCount'][];
+    };
+    /**
+     * ForecastPage
+     * @description The accounts by their forecast: those with one first, then the too new, then the rest.
+     */
+    ForecastPage: {
+      average: components['schemas']['Average'];
+      dataset: components['schemas']['DatasetInfo'];
+      /** Definitions */
+      definitions: {
+        [key: string]: string;
+      };
+      filters: components['schemas']['AppliedFilters'];
+      /**
+       * Headings
+       * @description In the order of the list, zero included. They add up to total.
+       */
+      headings: components['schemas']['StandingCount'][];
+      /** Notes */
+      notes: string[];
+      /**
+       * Order
+       * @enum {string}
+       */
+      order: 'forecast' | 'expected_loss';
+      /** Page */
+      page: number;
+      /** Page Size */
+      page_size: number;
+      /** Pages */
+      pages: number;
+      /** Rows */
+      rows: components['schemas']['ForecastRow'][];
+      /** Smallest Percent */
+      smallest_percent: string;
+      /** Tier */
+      tier: ('below_average' | 'one_to_two' | 'two_to_four' | 'four_or_more')[];
+      /**
+       * Total
+       * @description Accounts matching the filters and the view.
+       */
+      total: number;
+      /** View */
+      view: ('only_rules' | 'only_forecast' | 'early_warning' | 'too_new') | null;
+      /**
+       * Views
+       * @description Each view under the same filters. An account can be in two of them.
+       */
+      views: components['schemas']['ViewCount'][];
+    };
+    /** ForecastRow */
+    ForecastRow: {
+      account: components['schemas']['AccountRow'];
+      /**
+       * Early Warning
+       * @description The rules see a signal other than the renewal.
+       */
+      early_warning: boolean;
+      forecast: components['schemas']['AccountForecast'];
+    };
+    /**
+     * Found
+     * @description What one way of choosing whom to call found: accounts that left within 90 days.
+     */
+    Found: {
+      /**
+       * Accounts
+       * @description Different accounts: one can be called on two days.
+       */
+      accounts: string;
+      /** Leavers */
+      leavers: string;
+    };
+    /**
+     * Gain
+     * @description Leavers more in 100 calls: the mean of the ten seeds and its 95% interval.
+     */
+    Gain: {
+      /**
+       * Against
+       * @enum {string}
+       */
+      against: 'simple' | 'rules';
+      /** High */
+      high: string;
+      /** Low */
+      low: string;
+      /** Mean */
+      mean: string;
     };
     /**
      * GlobalExplanation
@@ -3732,6 +4258,34 @@ export interface components {
       x: {
         [key: string]: string | number;
       }[];
+    };
+    /**
+     * GroupFit
+     * @description The 90-day forecast among some of the accounts.
+     */
+    GroupFit: {
+      /**
+       * About
+       * @enum {string}
+       */
+      about: 'segment' | 'currency' | 'billing' | 'customer_age' | 'usage_data';
+      /** Accounts */
+      accounts: string;
+      /** Forecast Percent */
+      forecast_percent: string;
+      /** Group */
+      group: string;
+      /** Leavers */
+      leavers: string;
+      /** Left Percent */
+      left_percent: string;
+      /** Pr Auc */
+      pr_auc: string | null;
+      /**
+       * Times Share
+       * @description PR-AUC over the share that left: how many times better than knowing nothing.
+       */
+      times_share: string | null;
     };
     /** HealthResponse */
     HealthResponse: {
@@ -3825,6 +4379,29 @@ export interface components {
       precision: number;
       /** Recall */
       recall: number;
+    };
+    /**
+     * Horizon
+     * @description What is expected within some days, for the accounts with a forecast.
+     */
+    Horizon: {
+      /**
+       * Currencies
+       * @description Never added to one another.
+       */
+      currencies: components['schemas']['CurrencyForecast'][];
+      /**
+       * Days
+       * @enum {integer}
+       */
+      days: 30 | 60 | 90;
+      /**
+       * Expected Leavers
+       * @description The sum of the chances, to one decimal place.
+       */
+      expected_leavers: string;
+      /** Mean Percent */
+      mean_percent: string;
     };
     /**
      * ImportPreviewResponse
@@ -4075,6 +4652,16 @@ export interface components {
        */
       paid_on: string | null;
     };
+    /** LevelCount */
+    LevelCount: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: 'attention' | 'watch' | 'no_signals';
+    };
     /** LevelCounts */
     LevelCounts: {
       /** Attention */
@@ -4083,6 +4670,21 @@ export interface components {
       no_signals: number;
       /** Watch */
       watch: number;
+    };
+    /** LevelTier */
+    LevelTier: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: 'attention' | 'watch' | 'no_signals';
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: 'below_average' | 'one_to_two' | 'two_to_four' | 'four_or_more';
     };
     /** Lifecycle */
     Lifecycle: {
@@ -4335,6 +4937,22 @@ export interface components {
       unresolved: components['schemas']['UnresolvedField'][];
     };
     /**
+     * Measured
+     * @description One set of data, or the mean of several, measured in the same way.
+     */
+    Measured: {
+      /** Calls */
+      calls: components['schemas']['CallsFound'][];
+      /** Fit */
+      fit: components['schemas']['Fit'][];
+      /** Groups */
+      groups: components['schemas']['GroupFit'][];
+      /** Seeds */
+      seeds: number[];
+      /** Tenths */
+      tenths: components['schemas']['Tenths'][];
+    };
+    /**
      * MeasurementCoverage
      * @description Every record given, and why each did or did not count.
      */
@@ -4469,6 +5087,22 @@ export interface components {
       validation_metrics: {
         [key: string]: unknown;
       };
+    };
+    /**
+     * MrrFound
+     * @description MRR of the accounts found in 100 calls, for one seed and one currency.
+     */
+    MrrFound: {
+      /** Currency */
+      currency: string;
+      /** Forecast */
+      forecast: string;
+      /** Rules */
+      rules: string;
+      /** Seed */
+      seed: number;
+      /** Simple */
+      simple: string;
     };
     /**
      * MrrTotal
@@ -4999,6 +5633,26 @@ export interface components {
       /** Returned */
       returned: string;
     };
+    /**
+     * PastDay
+     * @description An earlier forecast and what then happened, within 90 days.
+     */
+    PastDay: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Day
+       * Format: date
+       */
+      day: string;
+      /**
+       * Expected
+       * @description To one decimal place.
+       */
+      expected: string;
+      /** Left */
+      left: number;
+    };
     /** PerformanceResponse */
     PerformanceResponse: {
       /** Bands */
@@ -5356,6 +6010,41 @@ export interface components {
        * @enum {string}
        */
       status: 'ready' | 'not_ready';
+    };
+    /** Reason */
+    Reason: {
+      /**
+       * About
+       * @enum {string}
+       */
+      about:
+        | 'renewal'
+        | 'usage'
+        | 'support'
+        | 'contract'
+        | 'survey'
+        | 'customer_age'
+        | 'payment'
+        | 'price'
+        | 'calls'
+        | 'contact';
+      /**
+       * Code
+       * @enum {string}
+       */
+      code:
+        | 'renewal'
+        | 'usage_falling'
+        | 'usage_low'
+        | 'usage_missing'
+        | 'support'
+        | 'contract'
+        | 'survey'
+        | 'customer_age'
+        | 'payment'
+        | 'price'
+        | 'calls'
+        | 'contact_changed';
     };
     /**
      * RecordCallRequest
@@ -5916,6 +6605,17 @@ export interface components {
        */
       starts: string;
     };
+    /** SeedFound */
+    SeedFound: {
+      /** Forecast */
+      forecast: number;
+      /** Rules */
+      rules: number;
+      /** Seed */
+      seed: number;
+      /** Simple */
+      simple: number;
+    };
     /** Segment */
     Segment: {
       /** Customers */
@@ -6056,6 +6756,21 @@ export interface components {
       /** Percent */
       percent: string;
     };
+    /**
+     * SimpleFindsMore
+     * @description Where the simple way finds leavers with more MRR than the forecast does.
+     */
+    SimpleFindsMore: {
+      /** Of */
+      of: number;
+      /**
+       * Pairs
+       * @description Pairs of a seed and a currency.
+       */
+      pairs: number;
+      /** Which */
+      which: components['schemas']['MrrFound'][];
+    };
     /** SlowTicket */
     SlowTicket: {
       /**
@@ -6184,6 +6899,16 @@ export interface components {
        * Format: uuid
        */
       by: string;
+    };
+    /** StandingCount */
+    StandingCount: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Standing
+       * @enum {string}
+       */
+      standing: 'forecast' | 'too_new' | 'not_paying';
     };
     /**
      * StatusCounts
@@ -6805,6 +7530,81 @@ export interface components {
       /** Total */
       total: number;
     };
+    /** Tenth */
+    Tenth: {
+      /** Forecast Percent */
+      forecast_percent: string;
+      /** Left Percent */
+      left_percent: string;
+      /**
+       * Tenth
+       * @description 1 is the tenth of the accounts with the lowest forecast.
+       */
+      tenth: number;
+    };
+    /** Tenths */
+    Tenths: {
+      /**
+       * Days
+       * @enum {integer}
+       */
+      days: 30 | 60 | 90;
+      /** Tenths */
+      tenths: components['schemas']['Tenth'][];
+    };
+    /**
+     * TestSeeds
+     * @description Ten sets of data the model had never seen: the evidence. Every figure is their mean.
+     */
+    TestSeeds: {
+      /** Calls */
+      calls: components['schemas']['CallsFoundMean'][];
+      /** Fit */
+      fit: components['schemas']['Fit'][];
+      /**
+       * Found
+       * @description Leavers in 100 calls, seed by seed.
+       */
+      found: components['schemas']['SeedFound'][];
+      /** Gains */
+      gains: components['schemas']['Gain'][];
+      /** Groups */
+      groups: components['schemas']['GroupFit'][];
+      /** Seeds */
+      seeds: number[];
+      /** Tenths */
+      tenths: components['schemas']['Tenths'][];
+    };
+    /** TierSummary */
+    TierSummary: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * Expected Leavers
+       * @description Within 90 days.
+       */
+      expected_leavers: string;
+      /**
+       * Tested
+       * @description Accounts of this tier on the four past days.
+       */
+      tested: number;
+      /**
+       * Tested Left
+       * @description How many of those left within 90 days.
+       */
+      tested_left: number;
+      /**
+       * Tested Left Percent
+       * @description Rounded to one decimal place.
+       */
+      tested_left_percent: string;
+      /**
+       * Tier
+       * @enum {string}
+       */
+      tier: 'below_average' | 'one_to_two' | 'two_to_four' | 'four_or_more';
+    };
     /**
      * TransitionTaskRequest
      * @description Move a task to another status. Whoever asks is the authenticated principal.
@@ -7016,6 +7816,16 @@ export interface components {
       segment: string;
       /** Unscanned */
       unscanned: boolean | null;
+    };
+    /** ViewCount */
+    ViewCount: {
+      /** Accounts */
+      accounts: number;
+      /**
+       * View
+       * @enum {string}
+       */
+      view: 'only_rules' | 'only_forecast' | 'early_warning' | 'too_new';
     };
     /**
      * WeeklyUsage
@@ -8616,6 +9426,317 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['RevenueMovement'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  forecast_api_v2_forecast_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ForecastOverview'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  forecast_accounts_api_v2_forecast_accounts_get: {
+    parameters: {
+      query?: {
+        level?: ('attention' | 'watch' | 'no_signals' | 'not_assessed')[] | null;
+        status?:
+          ('trialing' | 'active' | 'past_due' | 'paused' | 'canceled' | 'trial_ended')[] | null;
+        tier?: ('below_average' | 'one_to_two' | 'two_to_four' | 'four_or_more')[] | null;
+        currency?: string | null;
+        segment?: string | null;
+        renewal_within_days?: number | null;
+        q?: string | null;
+        view?: ('only_rules' | 'only_forecast' | 'early_warning' | 'too_new') | null;
+        order?: 'forecast' | 'expected_loss';
+        page?: number;
+        page_size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ForecastPage'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  account_forecast_api_v2_forecast_accounts__account_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        account_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AccountForecastAnswer'];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorResponse'];
+        };
+      };
+    };
+  };
+  forecast_evidence_api_v2_forecast_evidence_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ForecastEvidence'];
         };
       };
       /** @description Bad Request */

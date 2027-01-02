@@ -419,22 +419,21 @@ def test_the_service_loads_nothing_of_the_forecast():
     assert ran.returncode == 0, ran.stderr
 
 
-def test_no_page_route_or_model_file_came_with_it():
+def test_only_the_builder_of_the_sites_file_uses_the_model():
+    """What learns and forecasts is used where the image is built, and nowhere a request goes."""
     outside = {
-        str(path.relative_to(SOURCE)): path.read_text(encoding="utf-8")
+        str(path.relative_to(SOURCE)): re.findall(
+            r"^[ \t]*(?:from|import) churnsense\.saas_forecast.*", path.read_text("utf-8"), re.M
+        )
         for path in SOURCE.rglob("*.py")
         if path.parent.name != "saas_forecast"
-        and "saas_forecast" in path.read_text(encoding="utf-8")
     }
-    # The site's file counts an account's weeks as the proof does, so it takes that one module:
-    # no model, no score and no reason. The two others name it in words and in a list of files.
-    assert set(outside) == {"saas_site/build.py", "saas_site/identity.py", "saas_site/rules.py"}
-    taken = re.findall(
-        r"^\s*(?:from|import) churnsense\.saas_forecast.*", "\n".join(outside.values()), re.M
-    )
-    assert [line.split(" import ")[0] for line in taken] == [
-        "from churnsense.saas_forecast.features"
-    ]
+    taken = {name: [line.split(" import ")[0] for line in lines] for name, lines in outside.items()}
+    assert {name: lines for name, lines in taken.items() if lines} == {
+        # It counts an account's weeks as the proof does, so it takes that one module.
+        "saas_site/build.py": ["from churnsense.saas_forecast.features"],
+        "saas_site/forecast.py": ["from churnsense.saas_forecast"],
+    }
     kept = {path.suffix for path in (SOURCE / "saas_forecast").iterdir() if path.is_file()}
     assert kept == {".py"}
     assert {path.suffix for path in proof.RESULTS.iterdir()} == {".json", ".md"}

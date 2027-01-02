@@ -2201,6 +2201,19 @@ def test_the_front_end_and_the_server_must_show_the_same_accounts(image, monkeyp
     assert [p for p in _problems(image) if "built without release 2" in p]
 
 
+def test_the_front_end_and_the_server_must_both_show_the_forecast(image, monkeypatch):
+    _shows_history(image)
+    _with_site_file(monkeypatch, image)
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE.replace("1,2", "1,2,3,4"))
+    assert [p for p in _problems(image) if "built with release 4" in p]
+    text = (image / bundle.DEPLOY_CONFIG).read_text()
+    shown = text.replace(HISTORY_SECTION, HISTORY_SECTION + "  v2_forecast: shown\n")
+    _write(image, bundle.DEPLOY_CONFIG, shown)
+    assert _problems(image) == []
+    _write(image, "frontend/public-v2/index.html", OPEN_PAGE)
+    assert [p for p in _problems(image) if "built without release 4" in p]
+
+
 def test_the_history_needs_its_own_file_and_other_accounts_need_none(image, monkeypatch):
     _with_site_file(monkeypatch, image)
     assert [p for p in _problems(image) if "shows other accounts" in p]
@@ -2228,7 +2241,10 @@ def test_the_file_is_made_in_a_stage_of_its_own_and_only_it_is_copied():
     assert [line for line in made if line.startswith("RUN ")] == [
         f"RUN python -m churnsense.saas_site.build --if-shown /out/{bundle.SITE_DATA}"
     ]
+    # It learns the forecast, so it reads the stored proof; the image that runs gets neither.
+    assert "COPY reports/saas_forecast/ reports/saas_forecast/" in made
     runtime = _stage(dockerfile, "runtime")
+    assert not [line for line in runtime if "saas_forecast" in line]
     assert [line for line in runtime if "--from=accounts" in line] == [
         "COPY --from=accounts /out/ ./"
     ]
@@ -2242,3 +2258,4 @@ def test_the_file_is_made_in_a_stage_of_its_own_and_only_it_is_copied():
 def test_the_deployed_site_shows_the_500_accounts_until_a_change_opens_the_others():
     deploy = yaml.safe_load((REPO / bundle.DEPLOY_CONFIG).read_text())
     assert "v2_accounts" not in deploy["deployment"]
+    assert "v2_forecast" not in deploy["deployment"]

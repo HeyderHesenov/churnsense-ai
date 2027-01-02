@@ -87,6 +87,10 @@ WORKDIR /out
 WORKDIR /app
 COPY src/ src/
 COPY configs/config.yaml configs/deploy.yaml configs/
+# The stored results of the forecast's proof. The forecast is worked out here too, once: the
+# build stops unless the model trained in this stage finds what its proof found. Neither the
+# model nor these files leave the stage.
+COPY reports/saas_forecast/ reports/saas_forecast/
 RUN python -m churnsense.saas_site.build --if-shown /out/site_data/accounts.sqlite3
 
 # --- 4. the runtime: the source and the approved assets ------------------------------------

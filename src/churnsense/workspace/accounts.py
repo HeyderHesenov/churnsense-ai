@@ -172,3 +172,8 @@ def chosen() -> AccountSet:
 
 def history_shown() -> bool:
     return load_config().deployment.v2_accounts == SAAS_HISTORY
+
+
+def forecast_shown() -> bool:
+    """Whether this process answers about the forecast: only ever of the generated history."""
+    return load_config().deployment.v2_forecast == "shown"

@@ -16,6 +16,7 @@ from typing import Any, Final, Literal
 
 from fastapi import Response
 
+from churnsense.saas_site import forecast_schemas as forecast_out
 from churnsense.saas_site import identity
 from churnsense.saas_site.example import state
 from churnsense.workspace import risk, workbench
@@ -24,7 +25,7 @@ from churnsense.workspace.accounts import OWN_OUTCOMES, SAAS_HISTORY, Account, N
 from churnsense.workspace.outcome_schemas import AccountOutcome
 from churnsense.workspace.snapshot import Snapshot
 
-Answer = Literal["summary", "retention", "lifetime", "revenue"]
+Answer = Literal["summary", "retention", "lifetime", "revenue", "forecast", "evidence"]
 _PREFIX: Final = "SYN-"
 
 
@@ -83,6 +84,7 @@ class SiteBook:
         self._dataset = identity.dataset_info(
             int(said["accounts"]), int(said["seed"]), int(said["scale"])
         )
+        self._average = forecast_out.Average.model_validate_json(said["forecast_average"])
         self.as_of: date = self._dataset.as_of_date
         self.mark = f"{self._dataset.generator_version}/{said['seed']}/{said['scale']}"
         # Kept, because every page of Measure counts them all: about 10,000 small records.
@@ -286,4 +288,109 @@ class SiteBook:
                 (level, group): held.get((rank[level], group or 0), 0)
                 for level, group in workbench.CALL_HEADINGS
             },
+        )
+
+    # --- the forecast --------------------------------------------------------------------------
+
+    def account_forecast(self, account_id: str) -> forecast_out.AccountForecastAnswer | None:
+        number = _number(account_id)
+        rows = (
+            []
+            if number is None
+            else self._rows("SELECT body FROM forecasts WHERE number = ?", (number,))
+        )
+        if not rows:
+            return None
+        return forecast_out.AccountForecastAnswer(
+            dataset=self._dataset,
+            forecast=forecast_out.AccountForecast.model_validate_json(rows[0][0]),
+            **self._said_once(),
+        )
+
+    def _said_once(self) -> dict[str, Any]:
+        return {
+            "average": self._average,
+            "smallest_percent": forecast_out.SMALLEST_PERCENT,
+            "definitions": forecast_out.DEFINITIONS,
+            "notes": [forecast_out.NOTE_SYNTHETIC, forecast_out.NOTE_TWO_OPINIONS],
+        }
+
+    def forecast_page(
+        self,
+        filters: workbench.Filters,
+        order: forecast_out.ForecastOrder,
+        view: forecast_out.View | None,
+        tiers: tuple[forecast_out.Tier, ...],
+        page: int,
+        page_size: int,
+    ) -> forecast_out.ForecastPage:
+        # The same refusals as the list's own orders.
+        workbench.check_page(
+            filters, "mrr_desc" if order == "expected_loss" else "priority", page_size
+        )
+        where, values = self._where(filters)
+        parts = [where.removeprefix(" WHERE ")] if where else []
+        if tiers:
+            parts.append(f"tier IN ({', '.join('?' * len(tiers))})")
+            values += [forecast_out.TIERS.index(tier) for tier in tiers]
+        under = f" WHERE {' AND '.join(parts)}" if parts else ""
+        counted = self._rows(
+            "SELECT "
+            + ", ".join(f"COALESCE(SUM({name}), 0)" for name in forecast_out.VIEWS)
+            + f" FROM forecasts{under}",
+            tuple(values),
+        )[0]
+        if view is not None:
+            # One of the fixed names of the views, which are columns.
+            parts.append(f"{forecast_out.VIEWS[forecast_out.VIEWS.index(view)]} = 1")
+        where = f" WHERE {' AND '.join(parts)}" if parts else ""
+        held = dict(
+            self._rows(f"SELECT standing, COUNT(*) FROM forecasts{where} GROUP BY 1", tuple(values))
+        )
+        total = sum(held.values())
+        pages = max(1, -(-total // page_size))
+        page = min(max(1, page), pages)
+        found = [
+            n
+            for (n,) in self._rows(
+                f"SELECT number FROM forecasts{where} "
+                f"ORDER BY {identity.FORECAST_ORDERS[order]}, number LIMIT ? OFFSET ?",
+                (*values, page_size, (page - 1) * page_size),
+            )
+        ]
+        bodies = {
+            n: (account, forecast, early)
+            for n, account, forecast, early in self._rows(
+                "SELECT number, r.body, f.body, early_warning FROM forecasts AS f "
+                f"JOIN rows AS r USING (number) WHERE number IN ({', '.join('?' * len(found))})",
+                tuple(found),
+            )
+        }
+        return forecast_out.ForecastPage(
+            dataset=self._dataset,
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=pages,
+            order=order,
+            view=view,
+            tier=list(tiers),
+            filters=workbench.applied(filters),
+            headings=[
+                forecast_out.StandingCount(standing=standing, accounts=held.get(n, 0))
+                for n, standing in enumerate(forecast_out.STANDINGS)
+            ],
+            views=[
+                forecast_out.ViewCount(view=name, accounts=n)
+                for name, n in zip(forecast_out.VIEWS, counted, strict=True)
+            ],
+            rows=[
+                forecast_out.ForecastRow(
+                    account=out.AccountRow.model_validate_json(account),
+                    forecast=forecast_out.AccountForecast.model_validate_json(forecast),
+                    early_warning=bool(early),
+                )
+                for account, forecast, early in (bodies[n] for n in found)
+            ],
+            **self._said_once(),
         )

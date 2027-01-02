@@ -418,6 +418,26 @@ def test_a_v2_value_that_is_not_text_does_not_load(value: object):
 @pytest.mark.parametrize("key", ["v2_pages", "V2", "v2_api", "public_v2"])
 def test_another_v2_key_does_not_load(tmp_path: Path, key: str):
     with pytest.raises(
-        ConfigError, match="deployment may only set mode, customer_records, v2, v2_accounts, not"
+        ConfigError,
+        match="deployment may only set mode, customer_records, v2, v2_accounts, v2_forecast, not",
     ):
         load_config(_config_with(tmp_path, PUBLIC_SYNTHETIC + f"  {key}: public_synthetic\n"))
+
+
+HISTORY = PUBLIC_SYNTHETIC + "  v2: public_synthetic\n  v2_accounts: saas_history\n"
+
+
+def test_the_forecast_is_off_unless_shown_and_only_of_the_history(tmp_path: Path):
+    assert load_config(_fresh(tmp_path, "a", HISTORY)).deployment.v2_forecast == "off"
+    shown = load_config(_fresh(tmp_path, "b", HISTORY + "  v2_forecast: shown\n"))
+    assert shown.deployment.v2_forecast == "shown"
+    other = PUBLIC_SYNTHETIC + "  v2: public_synthetic\n  v2_forecast: shown\n"
+    with pytest.raises(ConfigError, match="a forecast of the generated history"):
+        load_config(_fresh(tmp_path, "c", other))
+
+
+@pytest.mark.parametrize("value", ["off", "yes", "true", "Shown", "[shown]"])
+def test_an_unknown_forecast_value_does_not_load(tmp_path: Path, value: str):
+    # A bare ``off`` is YAML's False, and is refused like any other word.
+    with pytest.raises(ConfigError, match=r"deployment\.v2_forecast must be one of"):
+        load_config(_config_with(tmp_path, HISTORY + f"  v2_forecast: {value}\n"))

@@ -28,12 +28,22 @@ SITE_FILE: Final = PROJECT_ROOT / "site_data" / "accounts.sqlite3"
 #: The modules whose text decides what the file holds. A file made by another version of any of
 #: them is another file.
 BUILDERS: Final = (
+    "saas_forecast/choose.py",
     "saas_forecast/features.py",
+    "saas_forecast/measure.py",
+    "saas_forecast/model.py",
+    "saas_forecast/proof.py",
+    "saas_forecast/protocol.py",
+    "saas_forecast/reasons.py",
+    "saas_forecast/rules.py",
+    "saas_history/expected.py",
     "saas_history/generate.py",
     "saas_history/store.py",
     "saas_site/build.py",
     "saas_site/cohorts.py",
     "saas_site/example.py",
+    "saas_site/forecast.py",
+    "saas_site/forecast_schemas.py",
     "saas_site/identity.py",
     "saas_site/rules.py",
     "saas_site/schemas.py",
@@ -70,6 +80,8 @@ _CONTENT: Final = {
     "answers": "name",
     "example_answers": "state",
     "example_files": "name",
+    "forecasts": "number",
+    "past_calls": "day, way, currency, place",
 }
 _PACKED: Final = frozenset({"details", "years", "example_answers", "example_files"})
 
@@ -82,6 +94,11 @@ ORDERS: Final = {
     "priority": f"level_rank, {_RENEWAL}",
     "renewal_asc": _RENEWAL,
     "mrr_desc": "currency, mrr DESC",
+}
+#: The orders by the forecast. Who has none comes last, each kind under its own heading.
+FORECAST_ORDERS: Final = {
+    "forecast": "standing, chance DESC",
+    "expected_loss": "currency, standing, loss DESC",
 }
 
 NOTE_HISTORY: Final = (

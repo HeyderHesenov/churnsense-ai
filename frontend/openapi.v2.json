@@ -97,6 +97,173 @@
         "title": "AccountDetail",
         "type": "object"
       },
+      "AccountForecast": {
+        "additionalProperties": false,
+        "description": "The forecast of one account, or why it has none.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "chances": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Chance"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Within 30, 60 and 90 days, never falling. null without a forecast.",
+            "title": "Chances"
+          },
+          "customer_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only with `too_new`.",
+            "title": "Customer Days"
+          },
+          "expected_loss": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpectedLoss"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "made_for": {
+            "description": "The forecast knows what had happened by the end of it.",
+            "format": "date",
+            "title": "Made For",
+            "type": "string"
+          },
+          "model_version": {
+            "description": "The same as the proof's (`ForecastEvidence`).",
+            "title": "Model Version",
+            "type": "string"
+          },
+          "reasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Reason"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to three, the strongest first. Empty: nothing raises the chance noticeably (`definitions.no_reasons`). null: there is no forecast.",
+            "title": "Reasons"
+          },
+          "standing": {
+            "enum": [
+              "forecast",
+              "too_new",
+              "not_paying"
+            ],
+            "title": "Standing",
+            "type": "string"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "below_average",
+                  "one_to_two",
+                  "two_to_four",
+                  "four_or_more"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "times_average": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The 90-day chance over the average, cut to one decimal place.",
+            "title": "Times Average"
+          }
+        },
+        "required": [
+          "account_id",
+          "standing",
+          "made_for",
+          "model_version",
+          "chances",
+          "tier",
+          "times_average",
+          "expected_loss",
+          "reasons",
+          "customer_days"
+        ],
+        "title": "AccountForecast",
+        "type": "object"
+      },
+      "AccountForecastAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "average": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/AccountForecast"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "smallest_percent": {
+            "title": "Smallest Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "average",
+          "smallest_percent",
+          "definitions",
+          "notes",
+          "dataset",
+          "forecast"
+        ],
+        "title": "AccountForecastAnswer",
+        "type": "object"
+      },
       "AccountOutcome": {
         "additionalProperties": false,
         "description": "One recorded outcome, as the server keeps it.",
@@ -1450,6 +1617,33 @@
         "title": "AtHalf",
         "type": "object"
       },
+      "Average": {
+        "additionalProperties": false,
+        "description": "What the tiers are measured against: a share counted on past days, not a forecast.",
+        "properties": {
+          "accounts": {
+            "description": "An account counts once on each of the past days.",
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "Rounded to four decimal places.",
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "percent",
+          "left",
+          "accounts"
+        ],
+        "title": "Average",
+        "type": "object"
+      },
       "BandCount": {
         "additionalProperties": false,
         "properties": {
@@ -2069,6 +2263,49 @@
         "title": "CallCounts",
         "type": "object"
       },
+      "CallList": {
+        "additionalProperties": false,
+        "description": "Who to call first by expected loss: the calls divided by the accounts of each currency.",
+        "properties": {
+          "also_rules": {
+            "description": "And how many by the rules: Attention, highest MRR first.",
+            "title": "Also Rules",
+            "type": "integer"
+          },
+          "also_simple_way": {
+            "description": "How many of them the simple way would call too: billed yearly and renewing within 90 days, the highest MRR first.",
+            "title": "Also Simple Way",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/CallsByCurrency"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CallRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "calls",
+          "currencies",
+          "rows",
+          "also_simple_way",
+          "also_rules"
+        ],
+        "title": "CallList",
+        "type": "object"
+      },
       "CallResultCounts": {
         "additionalProperties": false,
         "properties": {
@@ -2094,6 +2331,140 @@
           "no_answer"
         ],
         "title": "CallResultCounts",
+        "type": "object"
+      },
+      "CallRow": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/AccountForecast"
+          },
+          "level": {
+            "description": "What the rules say, beside the forecast and not in it.",
+            "enum": [
+              "attention",
+              "watch",
+              "no_signals"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "place": {
+            "description": "In its own currency: places of two currencies do not compare.",
+            "title": "Place",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "place",
+          "account_id",
+          "account_name",
+          "level",
+          "forecast"
+        ],
+        "title": "CallRow",
+        "type": "object"
+      },
+      "CallsByCurrency": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "accounts",
+          "calls"
+        ],
+        "title": "CallsByCurrency",
+        "type": "object"
+      },
+      "CallsFound": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "description": "On the four days together.",
+            "title": "Calls",
+            "type": "integer"
+          },
+          "calls_a_day": {
+            "title": "Calls A Day",
+            "type": "integer"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Found"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Found"
+          },
+          "simple": {
+            "$ref": "#/components/schemas/Found"
+          }
+        },
+        "required": [
+          "calls_a_day",
+          "calls",
+          "forecast",
+          "simple",
+          "rules"
+        ],
+        "title": "CallsFound",
+        "type": "object"
+      },
+      "CallsFoundMean": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "description": "On the four days together.",
+            "title": "Calls",
+            "type": "integer"
+          },
+          "calls_a_day": {
+            "title": "Calls A Day",
+            "type": "integer"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Found"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Found"
+          },
+          "seeds_ahead": {
+            "description": "Seeds where the forecast found more than simple.",
+            "title": "Seeds Ahead",
+            "type": "integer"
+          },
+          "simple": {
+            "$ref": "#/components/schemas/Found"
+          }
+        },
+        "required": [
+          "calls_a_day",
+          "calls",
+          "forecast",
+          "simple",
+          "rules",
+          "seeds_ahead"
+        ],
+        "title": "CallsFoundMean",
         "type": "object"
       },
       "Campaign": {
@@ -2253,6 +2624,31 @@
           "levels"
         ],
         "title": "CategoricalDependence",
+        "type": "object"
+      },
+      "Chance": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "enum": [
+              30,
+              60,
+              90
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "Rounded to two decimal places. Under `smallest_percent` it is shown as less than that, never as zero.",
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "percent"
+        ],
+        "title": "Chance",
         "type": "object"
       },
       "Check": {
@@ -2936,6 +3332,41 @@
           "playbook_id"
         ],
         "title": "CreateTaskRequest",
+        "type": "object"
+      },
+      "CurrencyForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "expected_leavers": {
+            "title": "Expected Leavers",
+            "type": "string"
+          },
+          "expected_loss": {
+            "title": "Expected Loss",
+            "type": "string"
+          },
+          "mrr": {
+            "description": "Core subscriptions of the accounts with a forecast.",
+            "title": "Mrr",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "accounts",
+          "expected_leavers",
+          "expected_loss",
+          "mrr"
+        ],
+        "title": "CurrencyForecast",
         "type": "object"
       },
       "CurrencyMovement": {
@@ -4338,6 +4769,38 @@
         "title": "ExpectedLeavers",
         "type": "object"
       },
+      "ExpectedLoss": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "The unrounded 90-day chance times `mrr`, to the cent.",
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "mrr": {
+            "title": "Mrr",
+            "type": "string"
+          },
+          "mrr_is": {
+            "const": "core_subscription",
+            "description": "Which MRR it is: of the core subscription alone. The MRR of the account's row includes its add-ons.",
+            "title": "Mrr Is",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "mrr",
+          "currency",
+          "mrr_is"
+        ],
+        "title": "ExpectedLoss",
+        "type": "object"
+      },
       "ExperimentAnalysis": {
         "additionalProperties": false,
         "description": "A descriptive summary of one experiment version. Not a causal or statistical result.",
@@ -5297,6 +5760,43 @@
         "title": "FilesCheckResponse",
         "type": "object"
       },
+      "FirstWeekEffect": {
+        "additionalProperties": false,
+        "description": "How much of today's mean is how the demo data begins, and not what customers did.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "joined_from": {
+            "format": "date",
+            "title": "Joined From",
+            "type": "string"
+          },
+          "joined_to": {
+            "format": "date",
+            "title": "Joined To",
+            "type": "string"
+          },
+          "mean_percent": {
+            "title": "Mean Percent",
+            "type": "string"
+          },
+          "others_mean_percent": {
+            "title": "Others Mean Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "joined_from",
+          "joined_to",
+          "accounts",
+          "mean_percent",
+          "others_mean_percent"
+        ],
+        "title": "FirstWeekEffect",
+        "type": "object"
+      },
       "FirstWeekRenewals": {
         "additionalProperties": false,
         "description": "How many of the nearest renewals belong to the first week of the generated history.\n\nThe generator starts many accounts at once in that week, and annual contracts renew on the\nday they began: a crowd of renewals then is how the demo data begins.",
@@ -5335,6 +5835,493 @@
           "of"
         ],
         "title": "FirstWeekRenewals",
+        "type": "object"
+      },
+      "Fit": {
+        "additionalProperties": false,
+        "description": "Whether the chances were right on average, and how well they sorted the accounts.",
+        "properties": {
+          "days": {
+            "enum": [
+              30,
+              60,
+              90
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "left_percent": {
+            "title": "Left Percent",
+            "type": "string"
+          },
+          "pr_auc": {
+            "description": "How well the accounts that left stand above the others. A forecast that knows nothing has the share that left.",
+            "title": "Pr Auc",
+            "type": "string"
+          },
+          "ratio": {
+            "description": "The mean forecast over the share that left: 1 is right.",
+            "title": "Ratio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "ratio",
+          "left_percent",
+          "pr_auc"
+        ],
+        "title": "Fit",
+        "type": "object"
+      },
+      "ForecastCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "not_paying": {
+            "title": "Not Paying",
+            "type": "integer"
+          },
+          "paying": {
+            "title": "Paying",
+            "type": "integer"
+          },
+          "too_new": {
+            "title": "Too New",
+            "type": "integer"
+          },
+          "with_forecast": {
+            "title": "With Forecast",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "paying",
+          "with_forecast",
+          "too_new",
+          "not_paying"
+        ],
+        "title": "ForecastCounts",
+        "type": "object"
+      },
+      "ForecastEvidence": {
+        "additionalProperties": false,
+        "description": "How the forecast did on data it had not seen, from the stored results of its proof.",
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/CallsFoundMean",
+            "description": "100 calls, the mean of the ten seeds the model had never seen."
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "mrr": {
+            "description": "The ten seeds, then the site's.",
+            "items": {
+              "$ref": "#/components/schemas/MrrFound"
+            },
+            "title": "Mrr",
+            "type": "array"
+          },
+          "not_seen": {
+            "description": "What the model is not given.",
+            "items": {
+              "enum": [
+                "after_the_day",
+                "cancellation_reasons",
+                "generators_hidden_facts",
+                "pilot_groups"
+              ],
+              "type": "string"
+            },
+            "title": "Not Seen",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "simple_finds_more": {
+            "$ref": "#/components/schemas/SimpleFindsMore"
+          },
+          "site": {
+            "$ref": "#/components/schemas/Measured",
+            "description": "The data this site shows. It was used while the model was built and did better than the mean, so it is not the evidence."
+          },
+          "stayed_percent": {
+            "description": "Of the headline's calls by the forecast, the share that went to accounts that did not leave within 90 days.",
+            "title": "Stayed Percent",
+            "type": "string"
+          },
+          "test_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Test Days",
+            "type": "array"
+          },
+          "tested": {
+            "$ref": "#/components/schemas/TestSeeds"
+          },
+          "training_days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Training Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataset",
+          "model_version",
+          "test_days",
+          "training_days",
+          "headline",
+          "stayed_percent",
+          "tested",
+          "site",
+          "mrr",
+          "simple_finds_more",
+          "not_seen",
+          "definitions",
+          "notes"
+        ],
+        "title": "ForecastEvidence",
+        "type": "object"
+      },
+      "ForecastOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "$ref": "#/components/schemas/ForecastCounts"
+          },
+          "average": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "call_list": {
+            "$ref": "#/components/schemas/CallList"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "first_week": {
+            "$ref": "#/components/schemas/FirstWeekEffect"
+          },
+          "horizons": {
+            "items": {
+              "$ref": "#/components/schemas/Horizon"
+            },
+            "title": "Horizons",
+            "type": "array"
+          },
+          "levels_by_tier": {
+            "description": "Accounts with a forecast, by what the rules say and by tier.",
+            "items": {
+              "$ref": "#/components/schemas/LevelTier"
+            },
+            "title": "Levels By Tier",
+            "type": "array"
+          },
+          "made_for": {
+            "format": "date",
+            "title": "Made For",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "past_days": {
+            "description": "All four days of the test. One alone misleads: the forecast was too low on some and too high on another.",
+            "items": {
+              "$ref": "#/components/schemas/PastDay"
+            },
+            "title": "Past Days",
+            "type": "array"
+          },
+          "smallest_percent": {
+            "title": "Smallest Percent",
+            "type": "string"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierSummary"
+            },
+            "title": "Tiers",
+            "type": "array"
+          },
+          "too_new_levels": {
+            "items": {
+              "$ref": "#/components/schemas/LevelCount"
+            },
+            "title": "Too New Levels",
+            "type": "array"
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/ViewCount"
+            },
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "average",
+          "smallest_percent",
+          "definitions",
+          "notes",
+          "dataset",
+          "made_for",
+          "model_version",
+          "accounts",
+          "horizons",
+          "tiers",
+          "levels_by_tier",
+          "too_new_levels",
+          "views",
+          "call_list",
+          "past_days",
+          "first_week"
+        ],
+        "title": "ForecastOverview",
+        "type": "object"
+      },
+      "ForecastPage": {
+        "additionalProperties": false,
+        "description": "The accounts by their forecast: those with one first, then the too new, then the rest.",
+        "properties": {
+          "average": {
+            "$ref": "#/components/schemas/Average"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/DatasetInfo"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AppliedFilters"
+          },
+          "headings": {
+            "description": "In the order of the list, zero included. They add up to total.",
+            "items": {
+              "$ref": "#/components/schemas/StandingCount"
+            },
+            "title": "Headings",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "order": {
+            "enum": [
+              "forecast",
+              "expected_loss"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "pages": {
+            "title": "Pages",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "smallest_percent": {
+            "title": "Smallest Percent",
+            "type": "string"
+          },
+          "tier": {
+            "items": {
+              "enum": [
+                "below_average",
+                "one_to_two",
+                "two_to_four",
+                "four_or_more"
+              ],
+              "type": "string"
+            },
+            "title": "Tier",
+            "type": "array"
+          },
+          "total": {
+            "description": "Accounts matching the filters and the view.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "enum": [
+                  "only_rules",
+                  "only_forecast",
+                  "early_warning",
+                  "too_new"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
+          },
+          "views": {
+            "description": "Each view under the same filters. An account can be in two of them.",
+            "items": {
+              "$ref": "#/components/schemas/ViewCount"
+            },
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "average",
+          "smallest_percent",
+          "definitions",
+          "notes",
+          "dataset",
+          "total",
+          "page",
+          "page_size",
+          "pages",
+          "order",
+          "view",
+          "tier",
+          "filters",
+          "headings",
+          "views",
+          "rows"
+        ],
+        "title": "ForecastPage",
+        "type": "object"
+      },
+      "ForecastRow": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountRow"
+          },
+          "early_warning": {
+            "description": "The rules see a signal other than the renewal.",
+            "title": "Early Warning",
+            "type": "boolean"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/AccountForecast"
+          }
+        },
+        "required": [
+          "account",
+          "forecast",
+          "early_warning"
+        ],
+        "title": "ForecastRow",
+        "type": "object"
+      },
+      "Found": {
+        "additionalProperties": false,
+        "description": "What one way of choosing whom to call found: accounts that left within 90 days.",
+        "properties": {
+          "accounts": {
+            "description": "Different accounts: one can be called on two days.",
+            "title": "Accounts",
+            "type": "string"
+          },
+          "leavers": {
+            "title": "Leavers",
+            "type": "string"
+          }
+        },
+        "required": [
+          "leavers",
+          "accounts"
+        ],
+        "title": "Found",
+        "type": "object"
+      },
+      "Gain": {
+        "additionalProperties": false,
+        "description": "Leavers more in 100 calls: the mean of the ten seeds and its 95% interval.",
+        "properties": {
+          "against": {
+            "enum": [
+              "simple",
+              "rules"
+            ],
+            "title": "Against",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "string"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "string"
+          }
+        },
+        "required": [
+          "against",
+          "mean",
+          "low",
+          "high"
+        ],
+        "title": "Gain",
         "type": "object"
       },
       "GlobalExplanation": {
@@ -5506,6 +6493,78 @@
           "caveat"
         ],
         "title": "GlobalExplanation",
+        "type": "object"
+      },
+      "GroupFit": {
+        "additionalProperties": false,
+        "description": "The 90-day forecast among some of the accounts.",
+        "properties": {
+          "about": {
+            "enum": [
+              "segment",
+              "currency",
+              "billing",
+              "customer_age",
+              "usage_data"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "accounts": {
+            "title": "Accounts",
+            "type": "string"
+          },
+          "forecast_percent": {
+            "title": "Forecast Percent",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "leavers": {
+            "title": "Leavers",
+            "type": "string"
+          },
+          "left_percent": {
+            "title": "Left Percent",
+            "type": "string"
+          },
+          "pr_auc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Auc"
+          },
+          "times_share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PR-AUC over the share that left: how many times better than knowing nothing.",
+            "title": "Times Share"
+          }
+        },
+        "required": [
+          "about",
+          "group",
+          "accounts",
+          "leavers",
+          "left_percent",
+          "forecast_percent",
+          "pr_auc",
+          "times_share"
+        ],
+        "title": "GroupFit",
         "type": "object"
       },
       "HealthResponse": {
@@ -5738,6 +6797,46 @@
           "recall"
         ],
         "title": "HoldoutSummary",
+        "type": "object"
+      },
+      "Horizon": {
+        "additionalProperties": false,
+        "description": "What is expected within some days, for the accounts with a forecast.",
+        "properties": {
+          "currencies": {
+            "description": "Never added to one another.",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyForecast"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "days": {
+            "enum": [
+              30,
+              60,
+              90
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "expected_leavers": {
+            "description": "The sum of the chances, to one decimal place.",
+            "title": "Expected Leavers",
+            "type": "string"
+          },
+          "mean_percent": {
+            "title": "Mean Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "mean_percent",
+          "expected_leavers",
+          "currencies"
+        ],
+        "title": "Horizon",
         "type": "object"
       },
       "ImportPreviewResponse": {
@@ -6289,6 +7388,30 @@
         "title": "LateInvoice",
         "type": "object"
       },
+      "LevelCount": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "attention",
+              "watch",
+              "no_signals"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "accounts"
+        ],
+        "title": "LevelCount",
+        "type": "object"
+      },
       "LevelCounts": {
         "additionalProperties": false,
         "properties": {
@@ -6311,6 +7434,41 @@
           "no_signals"
         ],
         "title": "LevelCounts",
+        "type": "object"
+      },
+      "LevelTier": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "attention",
+              "watch",
+              "no_signals"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "below_average",
+              "one_to_two",
+              "two_to_four",
+              "four_or_more"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "tier",
+          "accounts"
+        ],
+        "title": "LevelTier",
         "type": "object"
       },
       "Lifecycle": {
@@ -6874,6 +8032,56 @@
         "title": "MappingReport",
         "type": "object"
       },
+      "Measured": {
+        "additionalProperties": false,
+        "description": "One set of data, or the mean of several, measured in the same way.",
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/CallsFound"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "fit": {
+            "items": {
+              "$ref": "#/components/schemas/Fit"
+            },
+            "title": "Fit",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupFit"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "seeds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seeds",
+            "type": "array"
+          },
+          "tenths": {
+            "items": {
+              "$ref": "#/components/schemas/Tenths"
+            },
+            "title": "Tenths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "seeds",
+          "calls",
+          "fit",
+          "tenths",
+          "groups"
+        ],
+        "title": "Measured",
+        "type": "object"
+      },
       "MeasurementCoverage": {
         "additionalProperties": false,
         "description": "Every record given, and why each did or did not count.",
@@ -7307,6 +8515,41 @@
           "limitations"
         ],
         "title": "ModelInfoResponse",
+        "type": "object"
+      },
+      "MrrFound": {
+        "additionalProperties": false,
+        "description": "MRR of the accounts found in 100 calls, for one seed and one currency.",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "forecast": {
+            "title": "Forecast",
+            "type": "string"
+          },
+          "rules": {
+            "title": "Rules",
+            "type": "string"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "simple": {
+            "title": "Simple",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seed",
+          "currency",
+          "forecast",
+          "simple",
+          "rules"
+        ],
+        "title": "MrrFound",
         "type": "object"
       },
       "MrrTotal": {
@@ -8522,6 +9765,38 @@
         "title": "Parts",
         "type": "object"
       },
+      "PastDay": {
+        "additionalProperties": false,
+        "description": "An earlier forecast and what then happened, within 90 days.",
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "expected": {
+            "description": "To one decimal place.",
+            "title": "Expected",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "accounts",
+          "expected",
+          "left"
+        ],
+        "title": "PastDay",
+        "type": "object"
+      },
       "PerformanceResponse": {
         "additionalProperties": false,
         "properties": {
@@ -9370,6 +10645,51 @@
           "frontend"
         ],
         "title": "ReadinessResponse",
+        "type": "object"
+      },
+      "Reason": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "enum": [
+              "renewal",
+              "usage",
+              "support",
+              "contract",
+              "survey",
+              "customer_age",
+              "payment",
+              "price",
+              "calls",
+              "contact"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "code": {
+            "enum": [
+              "renewal",
+              "usage_falling",
+              "usage_low",
+              "usage_missing",
+              "support",
+              "contract",
+              "survey",
+              "customer_age",
+              "payment",
+              "price",
+              "calls",
+              "contact_changed"
+            ],
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "about"
+        ],
+        "title": "Reason",
         "type": "object"
       },
       "RecordCallRequest": {
@@ -10648,6 +11968,35 @@
         "title": "Season",
         "type": "object"
       },
+      "SeedFound": {
+        "additionalProperties": false,
+        "properties": {
+          "forecast": {
+            "title": "Forecast",
+            "type": "integer"
+          },
+          "rules": {
+            "title": "Rules",
+            "type": "integer"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "simple": {
+            "title": "Simple",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seed",
+          "forecast",
+          "simple",
+          "rules"
+        ],
+        "title": "SeedFound",
+        "type": "object"
+      },
       "Segment": {
         "additionalProperties": false,
         "properties": {
@@ -11145,6 +12494,35 @@
         "title": "Share",
         "type": "object"
       },
+      "SimpleFindsMore": {
+        "additionalProperties": false,
+        "description": "Where the simple way finds leavers with more MRR than the forecast does.",
+        "properties": {
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "pairs": {
+            "description": "Pairs of a seed and a currency.",
+            "title": "Pairs",
+            "type": "integer"
+          },
+          "which": {
+            "items": {
+              "$ref": "#/components/schemas/MrrFound"
+            },
+            "title": "Which",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pairs",
+          "of",
+          "which"
+        ],
+        "title": "SimpleFindsMore",
+        "type": "object"
+      },
       "SlowTicket": {
         "additionalProperties": false,
         "properties": {
@@ -11509,6 +12887,30 @@
           "at"
         ],
         "title": "Stamp",
+        "type": "object"
+      },
+      "StandingCount": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "standing": {
+            "enum": [
+              "forecast",
+              "too_new",
+              "not_paying"
+            ],
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "standing",
+          "accounts"
+        ],
+        "title": "StandingCount",
         "type": "object"
       },
       "StatusCounts": {
@@ -13051,6 +14453,174 @@
         "title": "TaskStatusCounts",
         "type": "object"
       },
+      "Tenth": {
+        "additionalProperties": false,
+        "properties": {
+          "forecast_percent": {
+            "title": "Forecast Percent",
+            "type": "string"
+          },
+          "left_percent": {
+            "title": "Left Percent",
+            "type": "string"
+          },
+          "tenth": {
+            "description": "1 is the tenth of the accounts with the lowest forecast.",
+            "title": "Tenth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tenth",
+          "forecast_percent",
+          "left_percent"
+        ],
+        "title": "Tenth",
+        "type": "object"
+      },
+      "Tenths": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "enum": [
+              30,
+              60,
+              90
+            ],
+            "title": "Days",
+            "type": "integer"
+          },
+          "tenths": {
+            "items": {
+              "$ref": "#/components/schemas/Tenth"
+            },
+            "title": "Tenths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "tenths"
+        ],
+        "title": "Tenths",
+        "type": "object"
+      },
+      "TestSeeds": {
+        "additionalProperties": false,
+        "description": "Ten sets of data the model had never seen: the evidence. Every figure is their mean.",
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/CallsFoundMean"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
+          "fit": {
+            "items": {
+              "$ref": "#/components/schemas/Fit"
+            },
+            "title": "Fit",
+            "type": "array"
+          },
+          "found": {
+            "description": "Leavers in 100 calls, seed by seed.",
+            "items": {
+              "$ref": "#/components/schemas/SeedFound"
+            },
+            "title": "Found",
+            "type": "array"
+          },
+          "gains": {
+            "items": {
+              "$ref": "#/components/schemas/Gain"
+            },
+            "title": "Gains",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupFit"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "seeds": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Seeds",
+            "type": "array"
+          },
+          "tenths": {
+            "items": {
+              "$ref": "#/components/schemas/Tenths"
+            },
+            "title": "Tenths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "seeds",
+          "calls",
+          "fit",
+          "tenths",
+          "groups",
+          "found",
+          "gains"
+        ],
+        "title": "TestSeeds",
+        "type": "object"
+      },
+      "TierSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "expected_leavers": {
+            "description": "Within 90 days.",
+            "title": "Expected Leavers",
+            "type": "string"
+          },
+          "tested": {
+            "description": "Accounts of this tier on the four past days.",
+            "title": "Tested",
+            "type": "integer"
+          },
+          "tested_left": {
+            "description": "How many of those left within 90 days.",
+            "title": "Tested Left",
+            "type": "integer"
+          },
+          "tested_left_percent": {
+            "description": "Rounded to one decimal place.",
+            "title": "Tested Left Percent",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "below_average",
+              "one_to_two",
+              "two_to_four",
+              "four_or_more"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier",
+          "accounts",
+          "expected_leavers",
+          "tested",
+          "tested_left",
+          "tested_left_percent"
+        ],
+        "title": "TierSummary",
+        "type": "object"
+      },
       "TransitionTaskRequest": {
         "additionalProperties": false,
         "description": "Move a task to another status. Whoever asks is the authenticated principal.",
@@ -13652,6 +15222,31 @@
           "unscanned"
         ],
         "title": "ValidationSegment",
+        "type": "object"
+      },
+      "ViewCount": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "view": {
+            "enum": [
+              "only_rules",
+              "only_forecast",
+              "early_warning",
+              "too_new"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view",
+          "accounts"
+        ],
+        "title": "ViewCount",
         "type": "object"
       },
       "WeeklyUsage": {
@@ -16378,6 +17973,559 @@
         "summary": "Revenue Movement",
         "tags": [
           "v2 retention workbench"
+        ]
+      }
+    },
+    "/api/v2/forecast": {
+      "get": {
+        "description": "How many accounts may leave within 30, 60 and 90 days and what they pay, per currency;\nthe four tiers, what the rules say of the same accounts, and who to call first.",
+        "operationId": "forecast_api_v2_forecast_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Forecast",
+        "tags": [
+          "v2 forecast"
+        ]
+      }
+    },
+    "/api/v2/forecast/accounts": {
+      "get": {
+        "description": "The accounts with the highest chance of leaving first.\n\n``order=expected_loss`` puts the highest expected loss first, and only within one\n``currency``. Accounts too new for a forecast come after those with one, and accounts that\ndo not pay after them; ``headings`` counts each. ``view`` keeps the accounts where only the\nrules point (``only_rules``: Attention with a forecast below the average), where only the\nforecast does (``only_forecast``: no signal and twice the average or more), those with a\nsignal other than the renewal (``early_warning``), or the too new (``too_new``); ``views``\ncounts all four under the same filters. A page past the end is the last page.",
+        "operationId": "forecast_accounts_api_v2_forecast_accounts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "attention",
+                      "watch",
+                      "no_signals",
+                      "not_assessed"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "trialing",
+                      "active",
+                      "past_due",
+                      "paused",
+                      "canceled",
+                      "trial_ended"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "below_average",
+                      "one_to_two",
+                      "two_to_four",
+                      "four_or_more"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tier"
+            }
+          },
+          {
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z]{3}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Currency"
+            }
+          },
+          {
+            "in": "query",
+            "name": "segment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Segment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "renewal_within_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 366,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Renewal Within Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "only_rules",
+                    "only_forecast",
+                    "early_warning",
+                    "too_new"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "View"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "forecast",
+              "enum": [
+                "forecast",
+                "expected_loss"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Forecast Accounts",
+        "tags": [
+          "v2 forecast"
+        ]
+      }
+    },
+    "/api/v2/forecast/accounts/{account_id}": {
+      "get": {
+        "description": "One account's chance of leaving within 30, 60 and 90 days and what raises it most, or why\nit has no forecast.",
+        "operationId": "account_forecast_api_v2_forecast_accounts__account_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountForecastAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Account Forecast",
+        "tags": [
+          "v2 forecast"
+        ]
+      }
+    },
+    "/api/v2/forecast/evidence": {
+      "get": {
+        "description": "What the forecast, a simple way and the rules each found on data the model had never\nseen, where the forecast is weak, and whether its chances were right on average.",
+        "operationId": "forecast_evidence_api_v2_forecast_evidence_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastEvidence"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Forecast Evidence",
+        "tags": [
+          "v2 forecast"
         ]
       }
     },
