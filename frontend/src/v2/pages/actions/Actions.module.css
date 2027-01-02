@@ -186,6 +186,28 @@
   color: var(--muted);
 }
 
+/* Beside the open menu the columns as above do not fit yet: the same six, closer together. */
+.table {
+  container: tasks / inline-size;
+}
+@media (min-width: 1181px) {
+  @container tasks (max-width: 933.98px) {
+    .row:not(:lang(ru)) {
+      grid-template-columns:
+        minmax(160px, 1.6fr) minmax(130px, 1.1fr) 112px minmax(120px, 1.1fr)
+        112px 104px;
+      column-gap: 12px;
+    }
+  }
+  @container tasks (max-width: 915.98px) {
+    .row:lang(ru) {
+      grid-template-columns:
+        minmax(160px, 1.6fr) minmax(130px, 1.1fr) 116px minmax(120px, 1.1fr)
+        112px 104px;
+      column-gap: 12px;
+    }
+  }
+}
 @media (max-width: 1180px) {
   .row,
   .row:lang(ru) {

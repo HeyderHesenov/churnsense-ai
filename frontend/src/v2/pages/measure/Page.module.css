@@ -400,6 +400,41 @@
   }
 }
 
+/* Beside the open menu the columns as above do not fit yet: the same ones, closer together. */
+.records {
+  container: records / inline-size;
+}
+.arms {
+  container: arms / inline-size;
+}
+@media (min-width: 1101px) {
+  @container records (max-width: 983.98px) {
+    .records > .columns,
+    .records > .row {
+      grid-template-columns:
+        minmax(126px, 1.5fr) minmax(80px, 0.7fr) minmax(88px, 0.8fr) minmax(88px, 0.8fr)
+        minmax(116px, 1.4fr) minmax(102px, 0.9fr) auto;
+      column-gap: 10px;
+    }
+  }
+}
+@media (min-width: 861px) {
+  @container arms (max-width: 631.98px) {
+    .arms > div {
+      grid-template-columns:
+        minmax(72px, 1.3fr) repeat(5, minmax(56px, 1fr))
+        minmax(114px, 1.5fr);
+      column-gap: 8px;
+    }
+    .arms:lang(ru) > div {
+      grid-template-columns:
+        minmax(92px, 1.3fr) minmax(64px, 1fr) minmax(66px, 1fr) minmax(54px, 1fr)
+        minmax(44px, 1fr) minmax(70px, 1fr) minmax(98px, 1.5fr);
+      column-gap: 6px;
+    }
+  }
+}
+
 /* Out of sight and still the names of the columns: a row says each beside its value. */
 @media (max-width: 1100px) {
   .records > .columns {

@@ -892,6 +892,28 @@
   border-top: 1px solid var(--line-row);
 }
 
+/* Beside the open menu these do not fit yet: the same parts, closer together, and what the
+   files support with its words under its name. */
+.read {
+  container: read / inline-size;
+}
+.supports {
+  container: supports / inline-size;
+}
+.files {
+  container: files / inline-size;
+}
+.map {
+  container: map / inline-size;
+}
+@media (min-width: 1181px) {
+  @container read (max-width: 575.98px) {
+    .read > * {
+      grid-template-columns: minmax(96px, 1fr) 72px 62px 74px 76px;
+      column-gap: 12px;
+    }
+  }
+}
 @media (max-width: 1180px) {
   .pair[data-wide] {
     grid-template-columns: minmax(0, 1fr);
@@ -907,6 +929,30 @@
   .check > div {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 62px minmax(200px, 1.2fr) 40px;
     column-gap: 12px;
+  }
+}
+@media (min-width: 861px) {
+  @container supports (max-width: 699.98px) {
+    .supports > li {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .supports > li > :nth-child(n + 3) {
+      grid-column: 1 / -1;
+    }
+  }
+  @container files (max-width: 671.98px) {
+    .files > * {
+      grid-template-columns: minmax(108px, 0.8fr) 104px minmax(0, 1fr) minmax(0, 1fr) 100px;
+      column-gap: 8px;
+    }
+  }
+  @container map (max-width: 639.98px) {
+    .map > li {
+      grid-template-columns: minmax(0, 1fr) 62px;
+    }
+    .map > li[data-side='1'] {
+      grid-template-columns: 62px minmax(0, 1fr);
+    }
   }
 }
 @media (max-width: 860px) {
