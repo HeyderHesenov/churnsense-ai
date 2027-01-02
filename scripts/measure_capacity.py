@@ -24,8 +24,8 @@ For each phase it prints one JSON line:
 * ``requests`` - every request by its id ("one-client-max-batch-07"), with its
   own outcome: status, error code and Retry-After, or stage, exception class,
   errno and reason.
-  The phase ``readers`` names only those that were not answered with 200.
-* ``answer_times`` (``readers`` only) - of each kind of answer the median, the 95th
+  The phases ``readers`` and ``forecast`` name only those that were not answered with 200.
+* ``answer_times`` (those two only) - of each kind of answer the median, the 95th
   percentile and the longest, in milliseconds, with eight readers at once.
 * the cgroup's memory.current, .peak and .max and the oom / oom_kill counters.
 
@@ -55,7 +55,7 @@ from urllib.parse import urlsplit
 CGROUP = Path("/sys/fs/cgroup")
 BOUNDARY = "churnsense-measure-boundary"
 TIMEOUT_SECONDS = 120
-#: The phase ``readers``: so many people at once, for so long, and so often. One visitor may ask
+#: The phases ``readers`` and ``forecast``: so many people at once, for so long, and so often. One visitor may ask
 #: for two such answers a second (``api.rate_limits``, "query"), and a round asks for five.
 READERS = 8
 READING_SECONDS = 40.0
@@ -336,6 +336,20 @@ def reader_paths(base: str) -> dict[str, list[str]]:
     }
 
 
+def forecast_paths(base: str) -> dict[str, list[str]]:
+    """What a reader of the forecast asks for, by kind; also as many as a round may hold."""
+    ids = [path.rsplit("/", 1)[-1] for path in reader_paths(base)["account"]]
+    accounts = "/api/v2/forecast/accounts"
+    loss = f"{accounts}?page_size=25&order=expected_loss&currency="
+    return {
+        "forecast": ["/api/v2/forecast"],
+        "evidence": ["/api/v2/forecast/evidence"],
+        "accounts by forecast": [f"{accounts}?page_size=25&page={n}" for n in range(1, 26)],
+        "accounts by expected loss": [f"{loss}{currency}" for currency in ("USD", "EUR", "GBP")],
+        "one account's forecast": [f"{accounts}/{account}" for account in ids],
+    }
+
+
 def own_address(number: int) -> str | None:
     """A loopback address for each reader, so that the service counts them as visitors apart.
     Only Linux, where the container runs, answers on every address of 127.0.0.0/8."""
@@ -343,7 +357,10 @@ def own_address(number: int) -> str | None:
 
 
 def phase_readers(
-    base: str, readers: int = READERS, seconds: float = READING_SECONDS
+    base: str,
+    readers: int = READERS,
+    seconds: float = READING_SECONDS,
+    paths_of: Callable[[str], dict[str, list[str]]] | None = None,
 ) -> list[dict[str, object]]:
     """``readers`` people at once, each as fast as the service lets one visitor ask.
 
@@ -351,7 +368,7 @@ def phase_readers(
     reads between two pages and this does not, so it is more than as many visitors would ask
     for. The readers run on the container's own processor, beside the service.
     """
-    paths = reader_paths(base)
+    paths = (paths_of or reader_paths)(base)
     began = time.monotonic()
 
     def reader(number: int) -> list[dict[str, object]]:
@@ -394,7 +411,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument(
-        "--phases", default="all", help="idle,typical,one-client-max, all (those three), or readers"
+        "--phases",
+        default="all",
+        help="idle,typical,one-client-max, all (those three), readers, or forecast",
     )
     args = parser.parse_args(argv)
     from churnsense.config import load_config
@@ -405,9 +424,11 @@ def main(argv: list[str] | None = None) -> int:
         "typical": lambda: phase_typical(args.base_url),
         "one-client-max": lambda: phase_one_client_max(args.base_url, upload_limit),
         "readers": lambda: phase_readers(args.base_url),
+        "forecast": lambda: phase_readers(args.base_url, paths_of=forecast_paths),
     }
-    # The readers need the accounts of the generated history, which not every image shows.
-    usual = [name for name in phases if name != "readers"]
+    # These need the accounts of the generated history, which not every image shows.
+    reading = ("readers", "forecast")
+    usual = [name for name in phases if name not in reading]
     chosen = usual if args.phases == "all" else args.phases.split(",")
     for name in chosen:
         peak_before = cgroup_memory()["memory_peak"]
@@ -422,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
             **cgroup_memory(),
             "requests": results,
         }
-        if name == "readers":
+        if name in reading:
             record["answer_times"] = answer_times(results)
             # Thousands of them: only those that were not answered as they should be.
             record["requests"] = [r for r in results if r.get("status") != 200]

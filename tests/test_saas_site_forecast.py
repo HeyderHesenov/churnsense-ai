@@ -673,6 +673,17 @@ def test_the_four_views_and_their_counts(both, con, rows, monkeypatch, tmp_path)
     assert answers[5].status_code == 422
 
 
+def test_the_capacity_measurement_asks_for_addresses_that_answer(both, monkeypatch, tmp_path):
+    from scripts import measure_capacity as measure
+
+    accounts_path = {"account": ["/api/v2/accounts/SYN-23854"]}
+    monkeypatch.setattr(measure, "reader_paths", lambda _: accounts_path)
+    asked = measure.forecast_paths("")
+    assert len(asked) == 5  # a round's budget
+    firsts = [paths[0] for paths in asked.values()]
+    assert {a.status_code for a in _get(monkeypatch, tmp_path, *firsts)} == {200}
+
+
 def test_no_address_gives_what_came_after_a_past_day(both, monkeypatch, tmp_path):
     answers = _get(monkeypatch, tmp_path, FORECAST, EVIDENCE, ACCOUNTS, f"{ACCOUNTS}/SYN-23854")
     for answer in answers:
