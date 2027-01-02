@@ -15,7 +15,7 @@ import { FIELD_LABELS } from '../../fields';
 import { amount, count, shortDate } from '../../format';
 import styles from '../../V2.module.css';
 import own from './DataHub.module.css';
-import { issueWords } from './issues';
+import { issueWords, type IssueWords } from './issues';
 import { DATAHUB_SERVER, t } from './messages';
 
 const VERDICT_MARK = { valid: '✓', partially_valid: '!', invalid: '×', mapping_required: '⇄' };
@@ -154,7 +154,7 @@ export function MrrTotals({ preview }: { preview: ImportPreview }) {
 }
 
 /** A field's plain name in the reader's language; its code is shown beside it. */
-function fieldLabel(field: string): string | null {
+export function fieldLabel(field: string): string | null {
   const label = (FIELD_LABELS as Record<string, string>)[field];
   return label ? t(label) : null;
 }
@@ -175,11 +175,14 @@ export function Issues({
   kind,
   issues,
   omitted,
+  wordsOf = issueWords,
 }: {
   id: string;
   kind: 'problem' | 'warning';
   issues: readonly RowIssue[];
   omitted: number;
+  /** How an issue is said, where the file is not an account snapshot. */
+  wordsOf?: typeof issueWords;
 }) {
   const [only, setOnly] = useState<string | null | undefined>(undefined);
   const fields = fieldsOf(issues);
@@ -249,7 +252,7 @@ export function Issues({
                   <IssueRow
                     key={`${String(issue.row)}-${issue.code}-${String(i)}`}
                     issue={issue}
-                    kind={kind}
+                    words={wordsOf(issue, kind)}
                   />
                 ))}
               </tbody>
@@ -266,8 +269,7 @@ export function Issues({
   );
 }
 
-function IssueRow({ issue, kind }: { issue: RowIssue; kind: 'problem' | 'warning' }) {
-  const words = issueWords(issue, kind);
+function IssueRow({ issue, words }: { issue: RowIssue; words: IssueWords }) {
   const label = issue.field === null ? null : fieldLabel(issue.field);
   return (
     <tr>

@@ -50,7 +50,9 @@ export const V2_ROUTES: readonly V2Route[] = [
     description: 'Check an account file',
     group: 'Your file',
     icon: 'upload',
-    page: lazy(() => import('./pages/DataHubPage')),
+    page: lazy<ComponentType>(() =>
+      V25_HISTORY ? import('./pages/dataFiles/DataFilesPage') : import('./pages/DataHubPage'),
+    ),
   },
   {
     path: '/v2/portfolio',

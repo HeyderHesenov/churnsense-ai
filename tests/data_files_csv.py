@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 from datetime import date, timedelta
 from typing import Any
 
@@ -144,3 +145,44 @@ def without(rows: Rows, file: str, column: str) -> Rows:
 
 def renamed(rows: Rows, file: str, names: dict[str, str]) -> Rows:
     return {**rows, file: [{names.get(k, k): v for k, v in r.items()} for r in rows[file]]}
+
+
+def answers() -> dict[str, Any]:
+    """The server's answers the page's own tests are given, for a few faults put in.
+
+    Kept as ``frontend/src/v2/test/dataFiles.fixtures.json``; ``tests/test_data_files_words.py``
+    holds that file to this. To write it again:
+    ``.venv/bin/python -m tests.data_files_csv > frontend/src/v2/test/dataFiles.fixtures.json``
+    """
+    rows = whole()
+    few = {name(i) for i in range(4)}
+    rows = {file: [r for r in of if r["account_id"] in few] for file, of in rows.items()}
+    rows["usage_weekly"] = rows["usage_weekly"][: 14 * len(few)]
+    rows["subscriptions"][0]["started_at"] = "03/04/2024"
+    rows["invoices"][0]["amount"] = "-12.00"
+    rows["support_tickets"][0]["account_id"] = "Z-999"
+    chosen = {"date_order": "day_first", "negative_amounts": "refund"}
+    others = [
+        {**r, "account_id": f"X-{r['account_id']}", "customer": r["account_id"]}
+        for r in rows["nps_surveys"]
+    ]
+    required = {file: rows[file] for file in ("accounts", "subscriptions")}
+    unmapped = renamed(required, "subscriptions", {"started_at": "begin day"})
+    return {
+        "waiting": _answer(rows),
+        "chosen": _answer(rows, **chosen),
+        "required": _answer(required),
+        "unmapped": _answer(unmapped),
+        "not_linked": _answer({**required, "nps_surveys": others}),
+    }
+
+
+def _answer(rows: Rows, **choices: str) -> Any:
+    from churnsense.workspace.data_files.api import check_files
+
+    sent = {file: body(of) for file, of in rows.items()}
+    return check_files(sent, choices, max_columns=1000).model_dump(mode="json")
+
+
+if __name__ == "__main__":
+    print(json.dumps(answers(), ensure_ascii=False, indent=1))

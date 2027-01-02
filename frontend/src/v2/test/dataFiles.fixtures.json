@@ -1,0 +1,7189 @@
+{
+  "waiting": {
+    "committed": false,
+    "example": false,
+    "contract_version": "data_files.v0",
+    "files": [
+      {
+        "file": "accounts",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "account_name",
+            "required": false
+          },
+          {
+            "name": "signup_at",
+            "required": false
+          },
+          {
+            "name": "customer_since",
+            "required": false
+          },
+          {
+            "name": "segment",
+            "required": false
+          },
+          {
+            "name": "industry",
+            "required": false
+          },
+          {
+            "name": "country",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "acquisition_channel",
+            "required": false
+          },
+          {
+            "name": "billing_interval",
+            "required": false
+          },
+          {
+            "name": "payment_method",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 11,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "account_id",
+          "account_name",
+          "signup_at",
+          "customer_since",
+          "segment",
+          "industry",
+          "country",
+          "currency",
+          "acquisition_channel",
+          "billing_interval",
+          "payment_method"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": [
+              "A-000",
+              "Company 0",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 3,
+            "values": [
+              "A-001",
+              "Company 1",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "A-002",
+              "Company 2",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "A-003",
+              "Company 3",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "subscriptions",
+        "status": "partially_valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "subscription_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "product",
+            "required": false
+          },
+          {
+            "name": "plan",
+            "required": false
+          },
+          {
+            "name": "seats",
+            "required": false
+          },
+          {
+            "name": "mrr",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "required": true
+          },
+          {
+            "name": "started_at",
+            "required": true
+          },
+          {
+            "name": "ended_at",
+            "required": true
+          },
+          {
+            "name": "change_type",
+            "required": false
+          },
+          {
+            "name": "end_reason",
+            "required": false
+          },
+          {
+            "name": "cancellation_reason",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 12,
+        "rows": 4,
+        "accepted": 3,
+        "set_aside": 0,
+        "waiting": 1,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "subscription_id",
+          "account_id",
+          "product",
+          "plan",
+          "seats",
+          "mrr",
+          "currency",
+          "started_at",
+          "ended_at",
+          "change_type",
+          "end_reason",
+          "cancellation_reason"
+        ],
+        "preview": [
+          {
+            "row": 3,
+            "values": [
+              "S-001",
+              "A-001",
+              "core",
+              "basic",
+              "20",
+              "101.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "S-002",
+              "A-002",
+              "core",
+              "basic",
+              "20",
+              "102.50",
+              "EUR",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "S-003",
+              "A-003",
+              "core",
+              "basic",
+              "20",
+              "103.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          }
+        ],
+        "rejected_by_field": [
+          {
+            "field": "started_at",
+            "code": "date_order_needed",
+            "rows": 1
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "started_at",
+            "code": "date_order_needed",
+            "message": "started_at is not written YYYY-MM-DD: choose whether the day or the month is first"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [
+          {
+            "currency": "EUR",
+            "count": 1,
+            "amount": "102.50"
+          },
+          {
+            "currency": "USD",
+            "count": 2,
+            "amount": "205.00"
+          }
+        ],
+        "totals_waits_for": ["date_order"],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "usage_weekly",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "week_start",
+            "required": true
+          },
+          {
+            "name": "active_users",
+            "required": false
+          },
+          {
+            "name": "sessions",
+            "required": false
+          },
+          {
+            "name": "key_actions",
+            "required": false
+          },
+          {
+            "name": "api_calls",
+            "required": false
+          },
+          {
+            "name": "features_used",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "week_start"
+              },
+              "field": "week_start",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "active_users"
+              },
+              "field": "active_users",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "sessions"
+              },
+              "field": "sessions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "key_actions"
+              },
+              "field": "key_actions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "api_calls"
+              },
+              "field": "api_calls",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "features_used"
+              },
+              "field": "features_used",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "week_start"
+              },
+              "field": "week_start",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "active_users"
+              },
+              "field": "active_users",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "sessions"
+              },
+              "field": "sessions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "key_actions"
+              },
+              "field": "key_actions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "api_calls"
+              },
+              "field": "api_calls",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "features_used"
+              },
+              "field": "features_used",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 7,
+        "rows": 56,
+        "accepted": 56,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "account_id",
+          "week_start",
+          "active_users",
+          "sessions",
+          "key_actions",
+          "api_calls",
+          "features_used"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": ["A-000", "2025-01-06", "1", "10", "5", "0", "3"]
+          },
+          {
+            "row": 3,
+            "values": ["A-001", "2025-01-06", "2", "10", "5", "0", "3"]
+          },
+          {
+            "row": 4,
+            "values": ["A-002", "2025-01-06", "3", "10", "5", "0", "3"]
+          },
+          {
+            "row": 5,
+            "values": ["A-003", "2025-01-06", "4", "10", "5", "0", "3"]
+          },
+          {
+            "row": 6,
+            "values": ["A-000", "2025-01-13", "2", "11", "5", "0", "3"]
+          },
+          {
+            "row": 7,
+            "values": ["A-001", "2025-01-13", "3", "11", "5", "0", "3"]
+          },
+          {
+            "row": 8,
+            "values": ["A-002", "2025-01-13", "4", "11", "5", "0", "3"]
+          },
+          {
+            "row": 9,
+            "values": ["A-003", "2025-01-13", "5", "11", "5", "0", "3"]
+          },
+          {
+            "row": 10,
+            "values": ["A-000", "2025-01-20", "3", "12", "5", "0", "3"]
+          },
+          {
+            "row": 11,
+            "values": ["A-001", "2025-01-20", "4", "12", "5", "0", "3"]
+          },
+          {
+            "row": 12,
+            "values": ["A-002", "2025-01-20", "5", "12", "5", "0", "3"]
+          },
+          {
+            "row": 13,
+            "values": ["A-003", "2025-01-20", "6", "12", "5", "0", "3"]
+          },
+          {
+            "row": 14,
+            "values": ["A-000", "2025-01-27", "4", "13", "5", "0", "3"]
+          },
+          {
+            "row": 15,
+            "values": ["A-001", "2025-01-27", "5", "13", "5", "0", "3"]
+          },
+          {
+            "row": 16,
+            "values": ["A-002", "2025-01-27", "6", "13", "5", "0", "3"]
+          },
+          {
+            "row": 17,
+            "values": ["A-003", "2025-01-27", "7", "13", "5", "0", "3"]
+          },
+          {
+            "row": 18,
+            "values": ["A-000", "2025-02-03", "5", "14", "5", "0", "3"]
+          },
+          {
+            "row": 19,
+            "values": ["A-001", "2025-02-03", "6", "14", "5", "0", "3"]
+          },
+          {
+            "row": 20,
+            "values": ["A-002", "2025-02-03", "7", "14", "5", "0", "3"]
+          },
+          {
+            "row": 21,
+            "values": ["A-003", "2025-02-03", "8", "14", "5", "0", "3"]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      },
+      {
+        "file": "invoices",
+        "status": "partially_valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "invoice_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "issued_at",
+            "required": true
+          },
+          {
+            "name": "due_at",
+            "required": false
+          },
+          {
+            "name": "paid_at",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "amount",
+            "required": true
+          },
+          {
+            "name": "status",
+            "required": false
+          },
+          {
+            "name": "payment_attempts",
+            "required": false
+          }
+        ],
+        "statuses": ["paid", "open", "failed", "void", "refunded"],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "invoice_id"
+              },
+              "field": "invoice_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "issued_at"
+              },
+              "field": "issued_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "due_at"
+              },
+              "field": "due_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "paid_at"
+              },
+              "field": "paid_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "amount"
+              },
+              "field": "amount",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "status"
+              },
+              "field": "status",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "payment_attempts"
+              },
+              "field": "payment_attempts",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "invoice_id"
+              },
+              "field": "invoice_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "issued_at"
+              },
+              "field": "issued_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "due_at"
+              },
+              "field": "due_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "paid_at"
+              },
+              "field": "paid_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "amount"
+              },
+              "field": "amount",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "status"
+              },
+              "field": "status",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "payment_attempts"
+              },
+              "field": "payment_attempts",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 9,
+        "rows": 4,
+        "accepted": 3,
+        "set_aside": 0,
+        "waiting": 1,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "invoice_id",
+          "account_id",
+          "issued_at",
+          "due_at",
+          "paid_at",
+          "currency",
+          "amount",
+          "status",
+          "payment_attempts"
+        ],
+        "preview": [
+          {
+            "row": 3,
+            "values": [
+              "I-001",
+              "A-001",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "USD",
+              "101.50",
+              "paid",
+              "1"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "I-002",
+              "A-002",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "EUR",
+              "102.50",
+              "paid",
+              "1"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "I-003",
+              "A-003",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "USD",
+              "103.50",
+              "paid",
+              "1"
+            ]
+          }
+        ],
+        "rejected_by_field": [
+          {
+            "field": "amount",
+            "code": "negative_amount",
+            "rows": 1
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "amount",
+            "code": "negative_amount",
+            "message": "amount is negative: choose whether it is a refund"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [
+          {
+            "currency": "EUR",
+            "count": 1,
+            "amount": "102.50"
+          },
+          {
+            "currency": "USD",
+            "count": 2,
+            "amount": "205.00"
+          }
+        ],
+        "totals_waits_for": ["negative_amounts"],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "support_tickets",
+        "status": "partially_valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "ticket_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "opened_at",
+            "required": true
+          },
+          {
+            "name": "first_response_at",
+            "required": false
+          },
+          {
+            "name": "resolved_at",
+            "required": false
+          },
+          {
+            "name": "category",
+            "required": false
+          },
+          {
+            "name": "priority",
+            "required": false
+          },
+          {
+            "name": "csat_score",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "ticket_id"
+              },
+              "field": "ticket_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "opened_at"
+              },
+              "field": "opened_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "first_response_at"
+              },
+              "field": "first_response_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "resolved_at"
+              },
+              "field": "resolved_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "category"
+              },
+              "field": "category",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "priority"
+              },
+              "field": "priority",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "csat_score"
+              },
+              "field": "csat_score",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "ticket_id"
+              },
+              "field": "ticket_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "opened_at"
+              },
+              "field": "opened_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "first_response_at"
+              },
+              "field": "first_response_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "resolved_at"
+              },
+              "field": "resolved_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "category"
+              },
+              "field": "category",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "priority"
+              },
+              "field": "priority",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "csat_score"
+              },
+              "field": "csat_score",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 8,
+        "rows": 4,
+        "accepted": 3,
+        "set_aside": 1,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "ticket_id",
+          "account_id",
+          "opened_at",
+          "first_response_at",
+          "resolved_at",
+          "category",
+          "priority",
+          "csat_score"
+        ],
+        "preview": [
+          {
+            "row": 3,
+            "values": [
+              "T-001",
+              "A-001",
+              "2025-01-06 09:00",
+              "2025-01-06 10:00",
+              "2025-01-06 17:30",
+              "billing",
+              "normal",
+              "4"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "T-002",
+              "A-002",
+              "2025-01-06 09:00",
+              "2025-01-06 10:00",
+              "2025-01-06 17:30",
+              "billing",
+              "normal",
+              "4"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "T-003",
+              "A-003",
+              "2025-01-06 09:00",
+              "2025-01-06 10:00",
+              "2025-01-06 17:30",
+              "billing",
+              "normal",
+              "4"
+            ]
+          }
+        ],
+        "rejected_by_field": [
+          {
+            "field": "account_id",
+            "code": "orphan_account",
+            "rows": 1
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "account_id",
+            "code": "orphan_account",
+            "message": "account_id is not in accounts.csv"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      },
+      {
+        "file": "account_events",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "event_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "event_date",
+            "required": true
+          },
+          {
+            "name": "event_type",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "event_id"
+              },
+              "field": "event_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "event_date"
+              },
+              "field": "event_date",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "event_type"
+              },
+              "field": "event_type",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "event_id"
+              },
+              "field": "event_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "event_date"
+              },
+              "field": "event_date",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "event_type"
+              },
+              "field": "event_type",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 4,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": ["event_id", "account_id", "event_date", "event_type"],
+        "preview": [
+          {
+            "row": 2,
+            "values": ["E-000", "A-000", "2025-03-17", "pilot_assigned_calls"]
+          },
+          {
+            "row": 3,
+            "values": ["E-001", "A-001", "2025-03-17", "pilot_assigned_no_calls"]
+          },
+          {
+            "row": 4,
+            "values": ["E-002", "A-002", "2025-03-17", "pilot_assigned_calls"]
+          },
+          {
+            "row": 5,
+            "values": ["E-003", "A-003", "2025-03-17", "pilot_assigned_no_calls"]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      },
+      {
+        "file": "nps_surveys",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "survey_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "sent_at",
+            "required": true
+          },
+          {
+            "name": "responded_at",
+            "required": false
+          },
+          {
+            "name": "nps_score",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "survey_id"
+              },
+              "field": "survey_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "sent_at"
+              },
+              "field": "sent_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "responded_at"
+              },
+              "field": "responded_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "nps_score"
+              },
+              "field": "nps_score",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "survey_id"
+              },
+              "field": "survey_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "sent_at"
+              },
+              "field": "sent_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "responded_at"
+              },
+              "field": "responded_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "nps_score"
+              },
+              "field": "nps_score",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 5,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": ["survey_id", "account_id", "sent_at", "responded_at", "nps_score"],
+        "preview": [
+          {
+            "row": 2,
+            "values": ["N-000", "A-000", "2025-01-06", "2025-01-08", "0"]
+          },
+          {
+            "row": 3,
+            "values": ["N-001", "A-001", "2025-01-06", "2025-01-08", "1"]
+          },
+          {
+            "row": 4,
+            "values": ["N-002", "A-002", "2025-01-06", "2025-01-08", "2"]
+          },
+          {
+            "row": 5,
+            "values": ["N-003", "A-003", "2025-01-06", "2025-01-08", "3"]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      }
+    ],
+    "missing_files": [],
+    "blocked_by": [],
+    "choices": {
+      "date_order": null,
+      "negative_amounts": null,
+      "waiting": ["date_order", "negative_amounts"],
+      "date_evidence": {
+        "dates": 1,
+        "day_first_only": 0,
+        "month_first_only": 0,
+        "either": 1,
+        "same": 0,
+        "neither": 0
+      },
+      "negative_amount_count": 1
+    },
+    "result": {
+      "rows": 80,
+      "linked_files": 7,
+      "first_day": "2025-01-06",
+      "last_day": "2025-04-13",
+      "weeks": 14,
+      "problems": 3,
+      "checks": [
+        {
+          "id": "date_format",
+          "handling": "choice",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "subscriptions",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_amount",
+          "handling": "choice",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "invoices",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "duplicate_row",
+          "handling": "removed",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "orphan_account",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "support_tickets",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "resolved_before_opened",
+          "handling": "time_ignored",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "impossible_value",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "currency_mismatch",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "country_spelling",
+          "handling": "translated",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_count",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "missing_segment",
+          "handling": "kept_unknown",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "score_out_of_range",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "ended_before_started",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": ["date_order"]
+        }
+      ],
+      "links": [
+        {
+          "file": "subscriptions",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "usage_weekly",
+          "rows": 56,
+          "known": 56,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 1,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "invoices",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "support_tickets",
+          "rows": 4,
+          "known": 3,
+          "percent": "75.0",
+          "state": "partly",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "account_events",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "nps_surveys",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        }
+      ],
+      "supports": [
+        {
+          "analysis": "cohorts",
+          "verdict": "with_care",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": ["date_order"],
+          "weeks": 14,
+          "unusable_percent": "0.0",
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "reasons",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": 0,
+          "without_reason": 0,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "calls",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions", "account_events"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": 2,
+          "pilot_no_calls": 2
+        }
+      ],
+      "coverage": {
+        "weeks": [
+          {
+            "week": "2025-01-06",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-01-13",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-01-20",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-01-27",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-03",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-10",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-17",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-24",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-03",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-10",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-17",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-24",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-31",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-04-07",
+            "paying": 3,
+            "with_usage": 3,
+            "percent": null,
+            "gap": false
+          }
+        ],
+        "weeks_omitted": 0,
+        "waits_for": ["date_order"]
+      },
+      "missing": {
+        "paying_never_used": 0,
+        "paying": 3,
+        "paying_waits_for": ["date_order"],
+        "surveys": 4,
+        "surveys_unanswered": 0,
+        "surveys_unanswered_percent": "0.0",
+        "cancellations": 0,
+        "cancellations_without_reason": 0,
+        "cancellations_without_reason_percent": null
+      }
+    },
+    "definitions": {
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
+      "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
+      "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
+      "cohorts": "Ready from 52 weeks of history with at most 5% of subscription rows unusable; with care from 13 weeks.",
+      "reasons": "With care from 30 cancellations of which at most 50% have no reason. Never more than that: a stated reason can be wrong.",
+      "calls": "Calls go to accounts that staff choose, so only a pilot that drew accounts at random can compare them: 30 accounts in each half, by the events pilot_assigned_calls and pilot_assigned_no_calls."
+    },
+    "notes": [
+      "Checked, never saved: the files are read in memory and discarded once this response is sent. The other pages keep showing the demo data.",
+      "Exact repeats of a row are removed first; no other check counts them. Columns that hold personal identifiers are never read, so they are not compared."
+    ]
+  },
+  "chosen": {
+    "committed": false,
+    "example": false,
+    "contract_version": "data_files.v0",
+    "files": [
+      {
+        "file": "accounts",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "account_name",
+            "required": false
+          },
+          {
+            "name": "signup_at",
+            "required": false
+          },
+          {
+            "name": "customer_since",
+            "required": false
+          },
+          {
+            "name": "segment",
+            "required": false
+          },
+          {
+            "name": "industry",
+            "required": false
+          },
+          {
+            "name": "country",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "acquisition_channel",
+            "required": false
+          },
+          {
+            "name": "billing_interval",
+            "required": false
+          },
+          {
+            "name": "payment_method",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 11,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "account_id",
+          "account_name",
+          "signup_at",
+          "customer_since",
+          "segment",
+          "industry",
+          "country",
+          "currency",
+          "acquisition_channel",
+          "billing_interval",
+          "payment_method"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": [
+              "A-000",
+              "Company 0",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 3,
+            "values": [
+              "A-001",
+              "Company 1",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "A-002",
+              "Company 2",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "A-003",
+              "Company 3",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "subscriptions",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "subscription_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "product",
+            "required": false
+          },
+          {
+            "name": "plan",
+            "required": false
+          },
+          {
+            "name": "seats",
+            "required": false
+          },
+          {
+            "name": "mrr",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "required": true
+          },
+          {
+            "name": "started_at",
+            "required": true
+          },
+          {
+            "name": "ended_at",
+            "required": true
+          },
+          {
+            "name": "change_type",
+            "required": false
+          },
+          {
+            "name": "end_reason",
+            "required": false
+          },
+          {
+            "name": "cancellation_reason",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 12,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "subscription_id",
+          "account_id",
+          "product",
+          "plan",
+          "seats",
+          "mrr",
+          "currency",
+          "started_at",
+          "ended_at",
+          "change_type",
+          "end_reason",
+          "cancellation_reason"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": [
+              "S-000",
+              "A-000",
+              "core",
+              "basic",
+              "20",
+              "100.50",
+              "EUR",
+              "2024-04-03",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 3,
+            "values": [
+              "S-001",
+              "A-001",
+              "core",
+              "basic",
+              "20",
+              "101.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "S-002",
+              "A-002",
+              "core",
+              "basic",
+              "20",
+              "102.50",
+              "EUR",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "S-003",
+              "A-003",
+              "core",
+              "basic",
+              "20",
+              "103.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [
+          {
+            "currency": "EUR",
+            "count": 2,
+            "amount": "203.00"
+          },
+          {
+            "currency": "USD",
+            "count": 2,
+            "amount": "205.00"
+          }
+        ],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "usage_weekly",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "week_start",
+            "required": true
+          },
+          {
+            "name": "active_users",
+            "required": false
+          },
+          {
+            "name": "sessions",
+            "required": false
+          },
+          {
+            "name": "key_actions",
+            "required": false
+          },
+          {
+            "name": "api_calls",
+            "required": false
+          },
+          {
+            "name": "features_used",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "week_start"
+              },
+              "field": "week_start",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "active_users"
+              },
+              "field": "active_users",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "sessions"
+              },
+              "field": "sessions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "key_actions"
+              },
+              "field": "key_actions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "api_calls"
+              },
+              "field": "api_calls",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "features_used"
+              },
+              "field": "features_used",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "week_start"
+              },
+              "field": "week_start",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "active_users"
+              },
+              "field": "active_users",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "sessions"
+              },
+              "field": "sessions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "key_actions"
+              },
+              "field": "key_actions",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "api_calls"
+              },
+              "field": "api_calls",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "features_used"
+              },
+              "field": "features_used",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 7,
+        "rows": 56,
+        "accepted": 56,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "account_id",
+          "week_start",
+          "active_users",
+          "sessions",
+          "key_actions",
+          "api_calls",
+          "features_used"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": ["A-000", "2025-01-06", "1", "10", "5", "0", "3"]
+          },
+          {
+            "row": 3,
+            "values": ["A-001", "2025-01-06", "2", "10", "5", "0", "3"]
+          },
+          {
+            "row": 4,
+            "values": ["A-002", "2025-01-06", "3", "10", "5", "0", "3"]
+          },
+          {
+            "row": 5,
+            "values": ["A-003", "2025-01-06", "4", "10", "5", "0", "3"]
+          },
+          {
+            "row": 6,
+            "values": ["A-000", "2025-01-13", "2", "11", "5", "0", "3"]
+          },
+          {
+            "row": 7,
+            "values": ["A-001", "2025-01-13", "3", "11", "5", "0", "3"]
+          },
+          {
+            "row": 8,
+            "values": ["A-002", "2025-01-13", "4", "11", "5", "0", "3"]
+          },
+          {
+            "row": 9,
+            "values": ["A-003", "2025-01-13", "5", "11", "5", "0", "3"]
+          },
+          {
+            "row": 10,
+            "values": ["A-000", "2025-01-20", "3", "12", "5", "0", "3"]
+          },
+          {
+            "row": 11,
+            "values": ["A-001", "2025-01-20", "4", "12", "5", "0", "3"]
+          },
+          {
+            "row": 12,
+            "values": ["A-002", "2025-01-20", "5", "12", "5", "0", "3"]
+          },
+          {
+            "row": 13,
+            "values": ["A-003", "2025-01-20", "6", "12", "5", "0", "3"]
+          },
+          {
+            "row": 14,
+            "values": ["A-000", "2025-01-27", "4", "13", "5", "0", "3"]
+          },
+          {
+            "row": 15,
+            "values": ["A-001", "2025-01-27", "5", "13", "5", "0", "3"]
+          },
+          {
+            "row": 16,
+            "values": ["A-002", "2025-01-27", "6", "13", "5", "0", "3"]
+          },
+          {
+            "row": 17,
+            "values": ["A-003", "2025-01-27", "7", "13", "5", "0", "3"]
+          },
+          {
+            "row": 18,
+            "values": ["A-000", "2025-02-03", "5", "14", "5", "0", "3"]
+          },
+          {
+            "row": 19,
+            "values": ["A-001", "2025-02-03", "6", "14", "5", "0", "3"]
+          },
+          {
+            "row": 20,
+            "values": ["A-002", "2025-02-03", "7", "14", "5", "0", "3"]
+          },
+          {
+            "row": 21,
+            "values": ["A-003", "2025-02-03", "8", "14", "5", "0", "3"]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      },
+      {
+        "file": "invoices",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "invoice_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "issued_at",
+            "required": true
+          },
+          {
+            "name": "due_at",
+            "required": false
+          },
+          {
+            "name": "paid_at",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "amount",
+            "required": true
+          },
+          {
+            "name": "status",
+            "required": false
+          },
+          {
+            "name": "payment_attempts",
+            "required": false
+          }
+        ],
+        "statuses": ["paid", "open", "failed", "void", "refunded"],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "invoice_id"
+              },
+              "field": "invoice_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "issued_at"
+              },
+              "field": "issued_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "due_at"
+              },
+              "field": "due_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "paid_at"
+              },
+              "field": "paid_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "amount"
+              },
+              "field": "amount",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "status"
+              },
+              "field": "status",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "payment_attempts"
+              },
+              "field": "payment_attempts",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "invoice_id"
+              },
+              "field": "invoice_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "issued_at"
+              },
+              "field": "issued_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "due_at"
+              },
+              "field": "due_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "paid_at"
+              },
+              "field": "paid_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "amount"
+              },
+              "field": "amount",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "status"
+              },
+              "field": "status",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "payment_attempts"
+              },
+              "field": "payment_attempts",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 9,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "invoice_id",
+          "account_id",
+          "issued_at",
+          "due_at",
+          "paid_at",
+          "currency",
+          "amount",
+          "status",
+          "payment_attempts"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": [
+              "I-000",
+              "A-000",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "EUR",
+              "-12.00",
+              "paid",
+              "1"
+            ]
+          },
+          {
+            "row": 3,
+            "values": [
+              "I-001",
+              "A-001",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "USD",
+              "101.50",
+              "paid",
+              "1"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "I-002",
+              "A-002",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "EUR",
+              "102.50",
+              "paid",
+              "1"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "I-003",
+              "A-003",
+              "2025-01-06",
+              "2025-02-05",
+              "2025-01-09",
+              "USD",
+              "103.50",
+              "paid",
+              "1"
+            ]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [
+          {
+            "row": 2,
+            "field": "amount",
+            "code": "negative_amount",
+            "message": "amount is negative; read as a refund"
+          }
+        ],
+        "warnings_omitted": 0,
+        "totals": [
+          {
+            "currency": "EUR",
+            "count": 2,
+            "amount": "90.50"
+          },
+          {
+            "currency": "USD",
+            "count": 2,
+            "amount": "205.00"
+          }
+        ],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "support_tickets",
+        "status": "partially_valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "ticket_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "opened_at",
+            "required": true
+          },
+          {
+            "name": "first_response_at",
+            "required": false
+          },
+          {
+            "name": "resolved_at",
+            "required": false
+          },
+          {
+            "name": "category",
+            "required": false
+          },
+          {
+            "name": "priority",
+            "required": false
+          },
+          {
+            "name": "csat_score",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "ticket_id"
+              },
+              "field": "ticket_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "opened_at"
+              },
+              "field": "opened_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "first_response_at"
+              },
+              "field": "first_response_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "resolved_at"
+              },
+              "field": "resolved_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "category"
+              },
+              "field": "category",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "priority"
+              },
+              "field": "priority",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "csat_score"
+              },
+              "field": "csat_score",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "ticket_id"
+              },
+              "field": "ticket_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "opened_at"
+              },
+              "field": "opened_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "first_response_at"
+              },
+              "field": "first_response_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "resolved_at"
+              },
+              "field": "resolved_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "category"
+              },
+              "field": "category",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "priority"
+              },
+              "field": "priority",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "csat_score"
+              },
+              "field": "csat_score",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 8,
+        "rows": 4,
+        "accepted": 3,
+        "set_aside": 1,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "ticket_id",
+          "account_id",
+          "opened_at",
+          "first_response_at",
+          "resolved_at",
+          "category",
+          "priority",
+          "csat_score"
+        ],
+        "preview": [
+          {
+            "row": 3,
+            "values": [
+              "T-001",
+              "A-001",
+              "2025-01-06 09:00",
+              "2025-01-06 10:00",
+              "2025-01-06 17:30",
+              "billing",
+              "normal",
+              "4"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "T-002",
+              "A-002",
+              "2025-01-06 09:00",
+              "2025-01-06 10:00",
+              "2025-01-06 17:30",
+              "billing",
+              "normal",
+              "4"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "T-003",
+              "A-003",
+              "2025-01-06 09:00",
+              "2025-01-06 10:00",
+              "2025-01-06 17:30",
+              "billing",
+              "normal",
+              "4"
+            ]
+          }
+        ],
+        "rejected_by_field": [
+          {
+            "field": "account_id",
+            "code": "orphan_account",
+            "rows": 1
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "account_id",
+            "code": "orphan_account",
+            "message": "account_id is not in accounts.csv"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      },
+      {
+        "file": "account_events",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "event_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "event_date",
+            "required": true
+          },
+          {
+            "name": "event_type",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "event_id"
+              },
+              "field": "event_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "event_date"
+              },
+              "field": "event_date",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "event_type"
+              },
+              "field": "event_type",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "event_id"
+              },
+              "field": "event_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "event_date"
+              },
+              "field": "event_date",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "event_type"
+              },
+              "field": "event_type",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 4,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": ["event_id", "account_id", "event_date", "event_type"],
+        "preview": [
+          {
+            "row": 2,
+            "values": ["E-000", "A-000", "2025-03-17", "pilot_assigned_calls"]
+          },
+          {
+            "row": 3,
+            "values": ["E-001", "A-001", "2025-03-17", "pilot_assigned_no_calls"]
+          },
+          {
+            "row": 4,
+            "values": ["E-002", "A-002", "2025-03-17", "pilot_assigned_calls"]
+          },
+          {
+            "row": 5,
+            "values": ["E-003", "A-003", "2025-03-17", "pilot_assigned_no_calls"]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      },
+      {
+        "file": "nps_surveys",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "survey_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "sent_at",
+            "required": true
+          },
+          {
+            "name": "responded_at",
+            "required": false
+          },
+          {
+            "name": "nps_score",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "survey_id"
+              },
+              "field": "survey_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "sent_at"
+              },
+              "field": "sent_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "responded_at"
+              },
+              "field": "responded_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "nps_score"
+              },
+              "field": "nps_score",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "survey_id"
+              },
+              "field": "survey_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "sent_at"
+              },
+              "field": "sent_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "responded_at"
+              },
+              "field": "responded_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "nps_score"
+              },
+              "field": "nps_score",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 5,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": ["survey_id", "account_id", "sent_at", "responded_at", "nps_score"],
+        "preview": [
+          {
+            "row": 2,
+            "values": ["N-000", "A-000", "2025-01-06", "2025-01-08", "0"]
+          },
+          {
+            "row": 3,
+            "values": ["N-001", "A-001", "2025-01-06", "2025-01-08", "1"]
+          },
+          {
+            "row": 4,
+            "values": ["N-002", "A-002", "2025-01-06", "2025-01-08", "2"]
+          },
+          {
+            "row": 5,
+            "values": ["N-003", "A-003", "2025-01-06", "2025-01-08", "3"]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      }
+    ],
+    "missing_files": [],
+    "blocked_by": [],
+    "choices": {
+      "date_order": "day_first",
+      "negative_amounts": "refund",
+      "waiting": [],
+      "date_evidence": {
+        "dates": 1,
+        "day_first_only": 0,
+        "month_first_only": 0,
+        "either": 1,
+        "same": 0,
+        "neither": 0
+      },
+      "negative_amount_count": 1
+    },
+    "result": {
+      "rows": 80,
+      "linked_files": 7,
+      "first_day": "2025-01-06",
+      "last_day": "2025-04-13",
+      "weeks": 14,
+      "problems": 3,
+      "checks": [
+        {
+          "id": "date_format",
+          "handling": "choice",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "subscriptions",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_amount",
+          "handling": "choice",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "invoices",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "duplicate_row",
+          "handling": "removed",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "orphan_account",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "support_tickets",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "resolved_before_opened",
+          "handling": "time_ignored",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "impossible_value",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "currency_mismatch",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "country_spelling",
+          "handling": "translated",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_count",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "missing_segment",
+          "handling": "kept_unknown",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "score_out_of_range",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "ended_before_started",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        }
+      ],
+      "links": [
+        {
+          "file": "subscriptions",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "usage_weekly",
+          "rows": 56,
+          "known": 56,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 1,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "invoices",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "support_tickets",
+          "rows": 4,
+          "known": 3,
+          "percent": "75.0",
+          "state": "partly",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "account_events",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "nps_surveys",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        }
+      ],
+      "supports": [
+        {
+          "analysis": "cohorts",
+          "verdict": "with_care",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": 14,
+          "unusable_percent": "0.0",
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "reasons",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": 0,
+          "without_reason": 0,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "calls",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions", "account_events"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": 2,
+          "pilot_no_calls": 2
+        }
+      ],
+      "coverage": {
+        "weeks": [
+          {
+            "week": "2025-01-06",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-01-13",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-01-20",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-01-27",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-03",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-10",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-17",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-02-24",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-03",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-10",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-17",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-24",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-03-31",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          },
+          {
+            "week": "2025-04-07",
+            "paying": 4,
+            "with_usage": 4,
+            "percent": null,
+            "gap": false
+          }
+        ],
+        "weeks_omitted": 0,
+        "waits_for": []
+      },
+      "missing": {
+        "paying_never_used": 0,
+        "paying": 4,
+        "paying_waits_for": [],
+        "surveys": 4,
+        "surveys_unanswered": 0,
+        "surveys_unanswered_percent": "0.0",
+        "cancellations": 0,
+        "cancellations_without_reason": 0,
+        "cancellations_without_reason_percent": null
+      }
+    },
+    "definitions": {
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
+      "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
+      "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
+      "cohorts": "Ready from 52 weeks of history with at most 5% of subscription rows unusable; with care from 13 weeks.",
+      "reasons": "With care from 30 cancellations of which at most 50% have no reason. Never more than that: a stated reason can be wrong.",
+      "calls": "Calls go to accounts that staff choose, so only a pilot that drew accounts at random can compare them: 30 accounts in each half, by the events pilot_assigned_calls and pilot_assigned_no_calls."
+    },
+    "notes": [
+      "Checked, never saved: the files are read in memory and discarded once this response is sent. The other pages keep showing the demo data.",
+      "Exact repeats of a row are removed first; no other check counts them. Columns that hold personal identifiers are never read, so they are not compared."
+    ]
+  },
+  "required": {
+    "committed": false,
+    "example": false,
+    "contract_version": "data_files.v0",
+    "files": [
+      {
+        "file": "accounts",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "account_name",
+            "required": false
+          },
+          {
+            "name": "signup_at",
+            "required": false
+          },
+          {
+            "name": "customer_since",
+            "required": false
+          },
+          {
+            "name": "segment",
+            "required": false
+          },
+          {
+            "name": "industry",
+            "required": false
+          },
+          {
+            "name": "country",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "acquisition_channel",
+            "required": false
+          },
+          {
+            "name": "billing_interval",
+            "required": false
+          },
+          {
+            "name": "payment_method",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 11,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "account_id",
+          "account_name",
+          "signup_at",
+          "customer_since",
+          "segment",
+          "industry",
+          "country",
+          "currency",
+          "acquisition_channel",
+          "billing_interval",
+          "payment_method"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": [
+              "A-000",
+              "Company 0",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 3,
+            "values": [
+              "A-001",
+              "Company 1",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "A-002",
+              "Company 2",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "A-003",
+              "Company 3",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "subscriptions",
+        "status": "partially_valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "subscription_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "product",
+            "required": false
+          },
+          {
+            "name": "plan",
+            "required": false
+          },
+          {
+            "name": "seats",
+            "required": false
+          },
+          {
+            "name": "mrr",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "required": true
+          },
+          {
+            "name": "started_at",
+            "required": true
+          },
+          {
+            "name": "ended_at",
+            "required": true
+          },
+          {
+            "name": "change_type",
+            "required": false
+          },
+          {
+            "name": "end_reason",
+            "required": false
+          },
+          {
+            "name": "cancellation_reason",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 12,
+        "rows": 4,
+        "accepted": 3,
+        "set_aside": 0,
+        "waiting": 1,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "subscription_id",
+          "account_id",
+          "product",
+          "plan",
+          "seats",
+          "mrr",
+          "currency",
+          "started_at",
+          "ended_at",
+          "change_type",
+          "end_reason",
+          "cancellation_reason"
+        ],
+        "preview": [
+          {
+            "row": 3,
+            "values": [
+              "S-001",
+              "A-001",
+              "core",
+              "basic",
+              "20",
+              "101.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "S-002",
+              "A-002",
+              "core",
+              "basic",
+              "20",
+              "102.50",
+              "EUR",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "S-003",
+              "A-003",
+              "core",
+              "basic",
+              "20",
+              "103.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          }
+        ],
+        "rejected_by_field": [
+          {
+            "field": "started_at",
+            "code": "date_order_needed",
+            "rows": 1
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "started_at",
+            "code": "date_order_needed",
+            "message": "started_at is not written YYYY-MM-DD: choose whether the day or the month is first"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [
+          {
+            "currency": "EUR",
+            "count": 1,
+            "amount": "102.50"
+          },
+          {
+            "currency": "USD",
+            "count": 2,
+            "amount": "205.00"
+          }
+        ],
+        "totals_waits_for": ["date_order"],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      }
+    ],
+    "missing_files": [
+      "usage_weekly",
+      "invoices",
+      "support_tickets",
+      "account_events",
+      "nps_surveys"
+    ],
+    "blocked_by": [],
+    "choices": {
+      "date_order": null,
+      "negative_amounts": null,
+      "waiting": ["date_order"],
+      "date_evidence": {
+        "dates": 1,
+        "day_first_only": 0,
+        "month_first_only": 0,
+        "either": 1,
+        "same": 0,
+        "neither": 0
+      },
+      "negative_amount_count": null
+    },
+    "result": {
+      "rows": 8,
+      "linked_files": 2,
+      "first_day": null,
+      "last_day": "2024-12-07",
+      "weeks": 0,
+      "problems": 1,
+      "checks": [
+        {
+          "id": "date_format",
+          "handling": "choice",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "subscriptions",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_amount",
+          "handling": "choice",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["invoices"],
+          "waits_for": []
+        },
+        {
+          "id": "duplicate_row",
+          "handling": "removed",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "orphan_account",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "resolved_before_opened",
+          "handling": "time_ignored",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["support_tickets"],
+          "waits_for": []
+        },
+        {
+          "id": "impossible_value",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["usage_weekly"],
+          "waits_for": []
+        },
+        {
+          "id": "currency_mismatch",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["invoices"],
+          "waits_for": []
+        },
+        {
+          "id": "country_spelling",
+          "handling": "translated",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_count",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["usage_weekly"],
+          "waits_for": []
+        },
+        {
+          "id": "missing_segment",
+          "handling": "kept_unknown",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "score_out_of_range",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["nps_surveys"],
+          "waits_for": []
+        },
+        {
+          "id": "ended_before_started",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": ["date_order"]
+        }
+      ],
+      "links": [
+        {
+          "file": "subscriptions",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        }
+      ],
+      "supports": [
+        {
+          "analysis": "cohorts",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": ["date_order"],
+          "weeks": 0,
+          "unusable_percent": "0.0",
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "reasons",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": 0,
+          "without_reason": 0,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "calls",
+          "verdict": "waiting",
+          "needs": ["accounts", "subscriptions", "account_events"],
+          "missing": ["account_events"],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        }
+      ],
+      "coverage": null,
+      "missing": {
+        "paying_never_used": null,
+        "paying": 3,
+        "paying_waits_for": ["date_order"],
+        "surveys": null,
+        "surveys_unanswered": null,
+        "surveys_unanswered_percent": null,
+        "cancellations": 0,
+        "cancellations_without_reason": 0,
+        "cancellations_without_reason_percent": null
+      }
+    },
+    "definitions": {
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
+      "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
+      "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
+      "cohorts": "Ready from 52 weeks of history with at most 5% of subscription rows unusable; with care from 13 weeks.",
+      "reasons": "With care from 30 cancellations of which at most 50% have no reason. Never more than that: a stated reason can be wrong.",
+      "calls": "Calls go to accounts that staff choose, so only a pilot that drew accounts at random can compare them: 30 accounts in each half, by the events pilot_assigned_calls and pilot_assigned_no_calls."
+    },
+    "notes": [
+      "Checked, never saved: the files are read in memory and discarded once this response is sent. The other pages keep showing the demo data.",
+      "Exact repeats of a row are removed first; no other check counts them. Columns that hold personal identifiers are never read, so they are not compared."
+    ]
+  },
+  "unmapped": {
+    "committed": false,
+    "example": false,
+    "contract_version": "data_files.v0",
+    "files": [
+      {
+        "file": "accounts",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "account_name",
+            "required": false
+          },
+          {
+            "name": "signup_at",
+            "required": false
+          },
+          {
+            "name": "customer_since",
+            "required": false
+          },
+          {
+            "name": "segment",
+            "required": false
+          },
+          {
+            "name": "industry",
+            "required": false
+          },
+          {
+            "name": "country",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "acquisition_channel",
+            "required": false
+          },
+          {
+            "name": "billing_interval",
+            "required": false
+          },
+          {
+            "name": "payment_method",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 11,
+        "rows": 4,
+        "accepted": 0,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [],
+        "preview": [],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it."
+        ]
+      },
+      {
+        "file": "subscriptions",
+        "status": "mapping_required",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "subscription_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "product",
+            "required": false
+          },
+          {
+            "name": "plan",
+            "required": false
+          },
+          {
+            "name": "seats",
+            "required": false
+          },
+          {
+            "name": "mrr",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "required": true
+          },
+          {
+            "name": "started_at",
+            "required": true
+          },
+          {
+            "name": "ended_at",
+            "required": true
+          },
+          {
+            "name": "change_type",
+            "required": false
+          },
+          {
+            "name": "end_reason",
+            "required": false
+          },
+          {
+            "name": "cancellation_reason",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [
+            {
+              "field": "started_at",
+              "required": true,
+              "reason": "missing",
+              "candidates": []
+            }
+          ],
+          "missing_required": ["started_at"]
+        },
+        "columns": {
+          "ignored": [
+            {
+              "position": 8,
+              "name": "begin day"
+            }
+          ],
+          "dropped_personal": []
+        },
+        "column_count": 12,
+        "rows": 4,
+        "accepted": 0,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [],
+        "preview": [],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Rows were not checked: map the required field(s) started_at."
+        ]
+      }
+    ],
+    "missing_files": [
+      "usage_weekly",
+      "invoices",
+      "support_tickets",
+      "account_events",
+      "nps_surveys"
+    ],
+    "blocked_by": ["subscriptions"],
+    "choices": {
+      "date_order": null,
+      "negative_amounts": null,
+      "waiting": [],
+      "date_evidence": null,
+      "negative_amount_count": null
+    },
+    "result": null,
+    "definitions": {
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
+      "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
+      "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
+      "cohorts": "Ready from 52 weeks of history with at most 5% of subscription rows unusable; with care from 13 weeks.",
+      "reasons": "With care from 30 cancellations of which at most 50% have no reason. Never more than that: a stated reason can be wrong.",
+      "calls": "Calls go to accounts that staff choose, so only a pilot that drew accounts at random can compare them: 30 accounts in each half, by the events pilot_assigned_calls and pilot_assigned_no_calls."
+    },
+    "notes": [
+      "Checked, never saved: the files are read in memory and discarded once this response is sent. The other pages keep showing the demo data.",
+      "Exact repeats of a row are removed first; no other check counts them. Columns that hold personal identifiers are never read, so they are not compared."
+    ]
+  },
+  "not_linked": {
+    "committed": false,
+    "example": false,
+    "contract_version": "data_files.v0",
+    "files": [
+      {
+        "file": "accounts",
+        "status": "valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "account_name",
+            "required": false
+          },
+          {
+            "name": "signup_at",
+            "required": false
+          },
+          {
+            "name": "customer_since",
+            "required": false
+          },
+          {
+            "name": "segment",
+            "required": false
+          },
+          {
+            "name": "industry",
+            "required": false
+          },
+          {
+            "name": "country",
+            "required": false
+          },
+          {
+            "name": "currency",
+            "required": false
+          },
+          {
+            "name": "acquisition_channel",
+            "required": false
+          },
+          {
+            "name": "billing_interval",
+            "required": false
+          },
+          {
+            "name": "payment_method",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_name"
+              },
+              "field": "account_name",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "signup_at"
+              },
+              "field": "signup_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "customer_since"
+              },
+              "field": "customer_since",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "segment"
+              },
+              "field": "segment",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "industry"
+              },
+              "field": "industry",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "country"
+              },
+              "field": "country",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "acquisition_channel"
+              },
+              "field": "acquisition_channel",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "billing_interval"
+              },
+              "field": "billing_interval",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "payment_method"
+              },
+              "field": "payment_method",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 11,
+        "rows": 4,
+        "accepted": 4,
+        "set_aside": 0,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "account_id",
+          "account_name",
+          "signup_at",
+          "customer_since",
+          "segment",
+          "industry",
+          "country",
+          "currency",
+          "acquisition_channel",
+          "billing_interval",
+          "payment_method"
+        ],
+        "preview": [
+          {
+            "row": 2,
+            "values": [
+              "A-000",
+              "Company 0",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 3,
+            "values": [
+              "A-001",
+              "Company 1",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "A-002",
+              "Company 2",
+              "2024-12-07",
+              "2024-12-07",
+              "small",
+              "retail",
+              "Germany",
+              "EUR",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "A-003",
+              "Company 3",
+              "2024-12-07",
+              "2024-12-07",
+              "large",
+              "retail",
+              "France",
+              "USD",
+              "referral",
+              "monthly",
+              "card"
+            ]
+          }
+        ],
+        "rejected_by_field": [],
+        "problems": [],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "subscriptions",
+        "status": "partially_valid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "subscription_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "product",
+            "required": false
+          },
+          {
+            "name": "plan",
+            "required": false
+          },
+          {
+            "name": "seats",
+            "required": false
+          },
+          {
+            "name": "mrr",
+            "required": true
+          },
+          {
+            "name": "currency",
+            "required": true
+          },
+          {
+            "name": "started_at",
+            "required": true
+          },
+          {
+            "name": "ended_at",
+            "required": true
+          },
+          {
+            "name": "change_type",
+            "required": false
+          },
+          {
+            "name": "end_reason",
+            "required": false
+          },
+          {
+            "name": "cancellation_reason",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "subscription_id"
+              },
+              "field": "subscription_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "product"
+              },
+              "field": "product",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "plan"
+              },
+              "field": "plan",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "seats"
+              },
+              "field": "seats",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 6,
+                "name": "mrr"
+              },
+              "field": "mrr",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 7,
+                "name": "currency"
+              },
+              "field": "currency",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 8,
+                "name": "started_at"
+              },
+              "field": "started_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 9,
+                "name": "ended_at"
+              },
+              "field": "ended_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 10,
+                "name": "change_type"
+              },
+              "field": "change_type",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 11,
+                "name": "end_reason"
+              },
+              "field": "end_reason",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 12,
+                "name": "cancellation_reason"
+              },
+              "field": "cancellation_reason",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [],
+          "dropped_personal": []
+        },
+        "column_count": 12,
+        "rows": 4,
+        "accepted": 3,
+        "set_aside": 0,
+        "waiting": 1,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": [
+          "subscription_id",
+          "account_id",
+          "product",
+          "plan",
+          "seats",
+          "mrr",
+          "currency",
+          "started_at",
+          "ended_at",
+          "change_type",
+          "end_reason",
+          "cancellation_reason"
+        ],
+        "preview": [
+          {
+            "row": 3,
+            "values": [
+              "S-001",
+              "A-001",
+              "core",
+              "basic",
+              "20",
+              "101.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 4,
+            "values": [
+              "S-002",
+              "A-002",
+              "core",
+              "basic",
+              "20",
+              "102.50",
+              "EUR",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          },
+          {
+            "row": 5,
+            "values": [
+              "S-003",
+              "A-003",
+              "core",
+              "basic",
+              "20",
+              "103.50",
+              "USD",
+              "2024-12-07",
+              null,
+              "new",
+              null,
+              null
+            ]
+          }
+        ],
+        "rejected_by_field": [
+          {
+            "field": "started_at",
+            "code": "date_order_needed",
+            "rows": 1
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "started_at",
+            "code": "date_order_needed",
+            "message": "started_at is not written YYYY-MM-DD: choose whether the day or the month is first"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [
+          {
+            "currency": "EUR",
+            "count": 1,
+            "amount": "102.50"
+          },
+          {
+            "currency": "USD",
+            "count": 2,
+            "amount": "205.00"
+          }
+        ],
+        "totals_waits_for": ["date_order"],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed.",
+          "currency is checked for its form only (three uppercase letters); whether the code is a current ISO 4217 currency is not checked."
+        ]
+      },
+      {
+        "file": "nps_surveys",
+        "status": "invalid",
+        "unreadable": null,
+        "unreadable_details": [],
+        "contract": [
+          {
+            "name": "survey_id",
+            "required": false
+          },
+          {
+            "name": "account_id",
+            "required": true
+          },
+          {
+            "name": "sent_at",
+            "required": true
+          },
+          {
+            "name": "responded_at",
+            "required": false
+          },
+          {
+            "name": "nps_score",
+            "required": false
+          }
+        ],
+        "statuses": [],
+        "mapping": {
+          "source": "suggested",
+          "applied": [
+            {
+              "column": {
+                "position": 1,
+                "name": "survey_id"
+              },
+              "field": "survey_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "sent_at"
+              },
+              "field": "sent_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "responded_at"
+              },
+              "field": "responded_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "nps_score"
+              },
+              "field": "nps_score",
+              "match": "exact"
+            }
+          ],
+          "suggestions": [
+            {
+              "column": {
+                "position": 1,
+                "name": "survey_id"
+              },
+              "field": "survey_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 2,
+                "name": "account_id"
+              },
+              "field": "account_id",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 3,
+                "name": "sent_at"
+              },
+              "field": "sent_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 4,
+                "name": "responded_at"
+              },
+              "field": "responded_at",
+              "match": "exact"
+            },
+            {
+              "column": {
+                "position": 5,
+                "name": "nps_score"
+              },
+              "field": "nps_score",
+              "match": "exact"
+            }
+          ],
+          "unresolved": [],
+          "missing_required": []
+        },
+        "columns": {
+          "ignored": [
+            {
+              "position": 6,
+              "name": "customer"
+            }
+          ],
+          "dropped_personal": []
+        },
+        "column_count": 6,
+        "rows": 4,
+        "accepted": 0,
+        "set_aside": 4,
+        "waiting": 0,
+        "repeated": 0,
+        "blank_rows": 0,
+        "fields": ["survey_id", "account_id", "sent_at", "responded_at", "nps_score"],
+        "preview": [],
+        "rejected_by_field": [
+          {
+            "field": "account_id",
+            "code": "orphan_account",
+            "rows": 4
+          }
+        ],
+        "problems": [
+          {
+            "row": 2,
+            "field": "account_id",
+            "code": "orphan_account",
+            "message": "account_id is not in accounts.csv"
+          },
+          {
+            "row": 3,
+            "field": "account_id",
+            "code": "orphan_account",
+            "message": "account_id is not in accounts.csv"
+          },
+          {
+            "row": 4,
+            "field": "account_id",
+            "code": "orphan_account",
+            "message": "account_id is not in accounts.csv"
+          },
+          {
+            "row": 5,
+            "field": "account_id",
+            "code": "orphan_account",
+            "message": "account_id is not in accounts.csv"
+          }
+        ],
+        "problems_omitted": 0,
+        "warnings": [],
+        "warnings_omitted": 0,
+        "totals": [],
+        "totals_waits_for": [],
+        "notes": [
+          "No mapping was sent, so every unambiguous column match (mapping.applied) was used. Send an explicit mapping to change it.",
+          "Surrounding spaces are trimmed from every value; nothing else in a value is changed."
+        ]
+      }
+    ],
+    "missing_files": ["usage_weekly", "invoices", "support_tickets", "account_events"],
+    "blocked_by": [],
+    "choices": {
+      "date_order": null,
+      "negative_amounts": null,
+      "waiting": ["date_order"],
+      "date_evidence": {
+        "dates": 1,
+        "day_first_only": 0,
+        "month_first_only": 0,
+        "either": 1,
+        "same": 0,
+        "neither": 0
+      },
+      "negative_amount_count": null
+    },
+    "result": {
+      "rows": 12,
+      "linked_files": 2,
+      "first_day": "2025-01-06",
+      "last_day": "2025-01-08",
+      "weeks": 1,
+      "problems": 5,
+      "checks": [
+        {
+          "id": "date_format",
+          "handling": "choice",
+          "state": "checked",
+          "found": 1,
+          "by_file": [
+            {
+              "file": "subscriptions",
+              "found": 1
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_amount",
+          "handling": "choice",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["invoices"],
+          "waits_for": []
+        },
+        {
+          "id": "duplicate_row",
+          "handling": "removed",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "orphan_account",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 4,
+          "by_file": [
+            {
+              "file": "nps_surveys",
+              "found": 4
+            }
+          ],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "resolved_before_opened",
+          "handling": "time_ignored",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["support_tickets"],
+          "waits_for": []
+        },
+        {
+          "id": "impossible_value",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["usage_weekly"],
+          "waits_for": []
+        },
+        {
+          "id": "currency_mismatch",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["invoices"],
+          "waits_for": []
+        },
+        {
+          "id": "country_spelling",
+          "handling": "translated",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "negative_count",
+          "handling": "set_aside",
+          "state": "not_checked",
+          "found": null,
+          "by_file": [],
+          "missing": ["usage_weekly"],
+          "waits_for": []
+        },
+        {
+          "id": "missing_segment",
+          "handling": "kept_unknown",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "score_out_of_range",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": []
+        },
+        {
+          "id": "ended_before_started",
+          "handling": "set_aside",
+          "state": "checked",
+          "found": 0,
+          "by_file": [],
+          "missing": [],
+          "waits_for": ["date_order"]
+        }
+      ],
+      "links": [
+        {
+          "file": "subscriptions",
+          "rows": 4,
+          "known": 4,
+          "percent": "100.0",
+          "state": "whole",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": null,
+          "accounts_column": null
+        },
+        {
+          "file": "nps_surveys",
+          "rows": 4,
+          "known": 0,
+          "percent": "0",
+          "state": "not_linked",
+          "column": {
+            "position": 2,
+            "name": "account_id"
+          },
+          "better_column": {
+            "position": 6,
+            "name": "customer"
+          },
+          "accounts_column": null
+        }
+      ],
+      "supports": [
+        {
+          "analysis": "cohorts",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": ["date_order"],
+          "weeks": 1,
+          "unusable_percent": "0.0",
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "reasons",
+          "verdict": "not_enough",
+          "needs": ["accounts", "subscriptions"],
+          "missing": [],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": 0,
+          "without_reason": 0,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        },
+        {
+          "analysis": "calls",
+          "verdict": "waiting",
+          "needs": ["accounts", "subscriptions", "account_events"],
+          "missing": ["account_events"],
+          "waits_for": [],
+          "weeks": null,
+          "unusable_percent": null,
+          "cancellations": null,
+          "without_reason": null,
+          "without_reason_percent": null,
+          "pilot_calls": null,
+          "pilot_no_calls": null
+        }
+      ],
+      "coverage": null,
+      "missing": {
+        "paying_never_used": null,
+        "paying": 3,
+        "paying_waits_for": ["date_order"],
+        "surveys": 4,
+        "surveys_unanswered": 0,
+        "surveys_unanswered_percent": "0.0",
+        "cancellations": 0,
+        "cancellations_without_reason": 0,
+        "cancellations_without_reason_percent": null
+      }
+    },
+    "definitions": {
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
+      "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
+      "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
+      "cohorts": "Ready from 52 weeks of history with at most 5% of subscription rows unusable; with care from 13 weeks.",
+      "reasons": "With care from 30 cancellations of which at most 50% have no reason. Never more than that: a stated reason can be wrong.",
+      "calls": "Calls go to accounts that staff choose, so only a pilot that drew accounts at random can compare them: 30 accounts in each half, by the events pilot_assigned_calls and pilot_assigned_no_calls."
+    },
+    "notes": [
+      "Checked, never saved: the files are read in memory and discarded once this response is sent. The other pages keep showing the demo data.",
+      "Exact repeats of a row are removed first; no other check counts them. Columns that hold personal identifiers are never read, so they are not compared."
+    ]
+  }
+}

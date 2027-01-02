@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { parseReleases, RELEASES_SWITCH } from '../src/app/releaseList';
 import { AFTER, BEFORE, found } from '../src/test/words';
+import { ONE_FILE } from './demoDay';
 import { expect, settled, test } from './fixtures';
 import { rememberLanguage } from './languages';
 
@@ -70,7 +71,7 @@ for (const lang of ['az', 'ru'] as const) {
       await expect(main(page).getByText(words, { exact: true })).toBeVisible();
       expect(found(OPEN ? BEFORE : AFTER, await main(page).innerText())).toEqual([]);
     }
-    await page.goto('/v2/data-hub');
+    await page.goto(ONE_FILE);
     await settled(page);
     await expect(page.getByLabel(SAID[lang].file, { exact: true })).toBeAttached();
     expect(found(OPEN ? BEFORE : AFTER, await main(page).innerText())).toEqual([]);

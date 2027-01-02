@@ -4,11 +4,14 @@
  * the reader's choices; the server decides whether they are a valid mapping
  * and says why not (``MappingFailure``). The required-field marks follow the
  * reader's choices as they are made; nothing here checks a mapping.
+ *
+ * The contract is the account snapshot's own unless another is given: each of the seven files
+ * of V2.5, release 2 (``dataFiles``) has one, and the server says which fields it has.
  */
 import { useId, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Card, CardHeader } from '../../../components/ui/Surface';
-import type { AccountStatus, ColumnRef, ImportPreview } from '../../api';
+import type { AccountStatus, ColumnRef, ImportPreview, Pairs } from '../../api';
 import { STATUS_LABEL } from '../../copy';
 import { CANONICAL_FIELDS, FIELD_LABELS, isRequired, REQUIRED, STATUSES } from '../../fields';
 import styles from '../../V2.module.css';
@@ -22,15 +25,52 @@ export type Draft = Readonly<Record<number, string>>;
 export interface StatusRow {
   key: number;
   source: string;
-  target: AccountStatus;
+  target: string;
 }
+
+/** What a mapping reads: the columns as the server found them. */
+export type Read = Pick<ImportPreview, 'mapping' | 'columns'>;
+
+/** The fields a column can be read into, and how the page says them. */
+export interface Contract {
+  fields: readonly string[];
+  required: readonly string[];
+  /** A field in the list of choices. */
+  fieldName: (field: string) => string;
+  /** The values of its status field; none where it has no such field. */
+  statuses: readonly string[];
+  statusName: (status: string) => string;
+}
+
+const SNAPSHOT: Contract = {
+  fields: CANONICAL_FIELDS,
+  required: REQUIRED,
+  fieldName,
+  statuses: STATUSES,
+  statusName: (status) => `${t(STATUS_LABEL[status as AccountStatus])} (${status})`,
+};
 
 /** The most translations the server accepts in one status mapping. */
 export const MAX_STATUS_ROWS = 100;
 
 /** The draft the server's own mapping gives: every applied column, its field. */
-export function draftOf(preview: ImportPreview): Draft {
-  return Object.fromEntries(preview.mapping.applied.map((m) => [m.column.position, m.field]));
+export function draftOf({ mapping }: Pick<Read, 'mapping'>): Draft {
+  return Object.fromEntries(mapping.applied.map((m) => [m.column.position, m.field]));
+}
+
+/** The reader's mapping as the pairs the server reads: one per column given a field. */
+export function mappingPairs({ mapping, columns }: Read, draft: Draft): Pairs {
+  return [...mapping.applied.map((m) => m.column), ...columns.ignored]
+    .filter((column) => !withheld(column) && (draft[column.position] ?? '') !== '')
+    .sort((a, b) => a.position - b.position)
+    .map((column) => [column.name, draft[column.position] ?? ''] as const);
+}
+
+/** The translations the reader filled in; a row left blank (or only spaces) is not one. */
+export function statusPairs(rows: readonly StatusRow[]): Pairs {
+  return rows
+    .filter((row) => row.source.trim() !== '')
+    .map((row) => [row.source, row.target] as const);
 }
 
 /** A column whose name was withheld (it is itself an email address or a phone number). */
@@ -46,7 +86,10 @@ const MATCH_LABEL = {
 } as const;
 
 interface MappingProps {
-  preview: ImportPreview;
+  preview: Read;
+  contract?: Contract;
+  /** What its ids begin with, where a page has more than one. */
+  id?: string;
   draft: Draft;
   onDraft: (draft: Draft) => void;
   statusRows: readonly StatusRow[];
@@ -59,6 +102,8 @@ interface MappingProps {
 
 export function Mapping({
   preview,
+  contract = SNAPSHOT,
+  id = '',
   draft,
   onDraft,
   statusRows,
@@ -78,13 +123,13 @@ export function Mapping({
   /** The column the reader has chosen for ``field``, if any. */
   const chosen = (field: string) =>
     mappable.find((column) => !withheld(column) && draft[column.position] === field);
-  const required = REQUIRED.map((field) => ({ field, column: chosen(field) }));
+  const required = contract.required.map((field) => ({ field, column: chosen(field) }));
   const unresolved = mapping.unresolved.filter((u) => !chosen(u.field));
 
   return (
-    <Card titleId="mapping-title">
+    <Card titleId={`${id}mapping-title`}>
       <CardHeader
-        id="mapping-title"
+        id={`${id}mapping-title`}
         title={t('Column mapping')}
         subtitle={
           mapping.source === 'explicit'
@@ -95,13 +140,13 @@ export function Mapping({
         }
       />
       <div className={styles.stack}>
-        <p className={own.stateLabel} id="required-title">
+        <p className={own.stateLabel} id={`${id}required-title`}>
           {t(
             'Required by the contract · {0}',
-            t('{0} of {1} chosen', required.filter((r) => r.column).length, REQUIRED.length),
+            t('{0} of {1} chosen', required.filter((r) => r.column).length, required.length),
           )}
         </p>
-        <ul aria-labelledby="required-title" className={own.chips}>
+        <ul aria-labelledby={`${id}required-title`} className={own.chips}>
           {required.map(({ field, column }) => (
             <li key={field} className={own.chip} data-done={column ? 'true' : 'false'}>
               <span className={own.chipMark} aria-hidden="true">
@@ -163,6 +208,7 @@ export function Mapping({
                 <ColumnRow
                   key={column.position}
                   column={column}
+                  contract={contract}
                   value={value}
                   how={
                     value !== (served[column.position] ?? '')
@@ -193,12 +239,15 @@ export function Mapping({
           )}
         </p>
       )}
-      <StatusTranslations
-        rows={statusRows}
-        nextKey={nextKey}
-        onRows={onStatusRows}
-        disabled={busy}
-      />
+      {contract.statuses.length > 0 && (
+        <StatusTranslations
+          contract={contract}
+          rows={statusRows}
+          nextKey={nextKey}
+          onRows={onStatusRows}
+          disabled={busy}
+        />
+      )}
       {refused !== null && <MappingFailure error={refused} />}
       <div className={styles.row}>
         <Button variant="primary" onClick={onCheck} disabled={busy}>
@@ -216,12 +265,14 @@ export function Mapping({
 
 function ColumnRow({
   column,
+  contract,
   value,
   how,
   onChange,
   disabled,
 }: {
   column: ColumnRef;
+  contract: Contract;
   value: string;
   how: ReactNode;
   onChange: (field: string) => void;
@@ -245,9 +296,9 @@ function ColumnRow({
           onChange={(event) => onChange(event.target.value)}
         >
           <option value="">{t('Not read')}</option>
-          {CANONICAL_FIELDS.map((field) => (
+          {contract.fields.map((field) => (
             <option key={field} value={field}>
-              {fieldName(field)}
+              {contract.fieldName(field)}
             </option>
           ))}
         </select>
@@ -265,11 +316,13 @@ function ColumnRow({
 }
 
 function StatusTranslations({
+  contract,
   rows,
   nextKey,
   onRows,
   disabled,
 }: {
+  contract: Contract;
   rows: readonly StatusRow[];
   nextKey: number;
   onRows: (rows: StatusRow[]) => void;
@@ -302,13 +355,11 @@ function StatusTranslations({
                 className={styles.control}
                 value={row.target}
                 disabled={disabled}
-                onChange={(event) =>
-                  update(row.key, { target: event.target.value as AccountStatus })
-                }
+                onChange={(event) => update(row.key, { target: event.target.value })}
               >
-                {STATUSES.map((status) => (
+                {contract.statuses.map((status) => (
                   <option key={status} value={status}>
-                    {t(STATUS_LABEL[status])} ({status})
+                    {contract.statusName(status)}
                   </option>
                 ))}
               </select>
@@ -328,7 +379,9 @@ function StatusTranslations({
           <Button
             size="sm"
             disabled={disabled || rows.length >= MAX_STATUS_ROWS}
-            onClick={() => onRows([...rows, { key: nextKey, source: '', target: 'active' }])}
+            onClick={() =>
+              onRows([...rows, { key: nextKey, source: '', target: contract.statuses[0] ?? '' }])
+            }
           >
             {t('Add a status translation')}
           </Button>

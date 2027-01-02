@@ -58,6 +58,9 @@ const KEPT = new Set(
   ).split(' '),
 );
 
+/** A file's own name (accounts.csv) is never translated. */
+const FILE_NAME = /\b[a-z_]+\.csv\b/g;
+
 /**
  * Latin words in the visible text of the page's main region, outside anything
  * marked as English (``lang="en"``: what the API wrote), as never translated
@@ -73,7 +76,7 @@ export async function latinWords(page: Page): Promise<string[]> {
       .forEach((node) => node.remove());
     return copy.innerText;
   });
-  const words = text.match(/[A-Za-z][A-Za-z'’]{2,}/g) ?? [];
+  const words = text.replace(FILE_NAME, '').match(/[A-Za-z][A-Za-z'’]{2,}/g) ?? [];
   return [
     ...new Set(
       words.filter(
@@ -104,7 +107,7 @@ export async function englishInAzerbaijani(page: Page): Promise<string[]> {
     while (parts.nextNode()) words.push(parts.currentNode.textContent ?? '');
     return words.join('\n');
   });
-  return [...new Set(text.match(ENGLISH) ?? [])];
+  return [...new Set(text.replace(FILE_NAME, '').match(ENGLISH) ?? [])];
 }
 
 /**

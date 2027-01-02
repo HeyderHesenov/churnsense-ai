@@ -8,7 +8,7 @@ that keeps state.
 | Page | Address | What it reads |
 |---|---|---|
 | Preview home | `/v2` | Nothing. It explains the two tools. |
-| Data Hub | `/v2/data-hub` | `POST /api/v2/imports/preview` (M1, [V2_DATA_HUB_PREVIEW.md](V2_DATA_HUB_PREVIEW.md)) |
+| Data Hub | `/v2/data-hub` | `POST /api/v2/imports/preview` (M1, [V2_DATA_HUB_PREVIEW.md](V2_DATA_HUB_PREVIEW.md)); with release 2 of V2.5 open also `POST /api/v2/imports/files` and `GET /api/v2/imports/example` |
 | Portfolio | `/v2/portfolio` | `GET /api/v2/portfolio/summary` (M2, [V2_RETENTION_WORKBENCH.md](V2_RETENTION_WORKBENCH.md)) |
 | Accounts | `/v2/accounts` | `GET /api/v2/accounts` (M2) |
 | Account | `/v2/account?id=…` | `GET /api/v2/accounts/{account_id}` (M2), and its task card's workflow reads (M3) |

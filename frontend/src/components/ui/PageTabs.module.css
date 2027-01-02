@@ -197,3 +197,27 @@
     white-space: normal;
   }
 }
+/* Four tabs need more room: in Russian 678px with their hints. What counts is the strip's own
+   width, for the menu beside it opens at 861px and takes 208 of the window. */
+:global([data-look='v25']) .strip[data-hinted] {
+  container-type: inline-size;
+}
+@container (max-width: 719.98px) {
+  :global([data-look='v25']) .strip[data-hinted] .list:has(> :nth-child(4)) {
+    gap: 18px;
+  }
+  :global([data-look='v25']) .strip[data-hinted] .list:has(> :nth-child(4)) .hint {
+    display: none;
+  }
+  :global([data-look='v25']) .strip[data-hinted] .list:has(> :nth-child(4)) .tab {
+    flex: 0 1 auto;
+  }
+  :global([data-look='v25']) .strip[data-hinted] .list:has(> :nth-child(4)) .text {
+    white-space: normal;
+  }
+}
+@container (max-width: 320px) {
+  :global([data-look='v25']) .strip[data-hinted] .list:has(> :nth-child(4)) {
+    gap: 10px;
+  }
+}
