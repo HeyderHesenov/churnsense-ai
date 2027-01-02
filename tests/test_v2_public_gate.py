@@ -39,6 +39,7 @@ from churnsense.config import PROJECT_ROOT, Config, Deployment, load_config
 from churnsense.exceptions import ModelNotAvailableError
 from churnsense.workspace import api as preview_api
 from churnsense.workspace import public_api, public_gate, workflow_api
+from churnsense.workspace.data_files import api as data_files_api
 
 LOCAL_CONFIG = PROJECT_ROOT / "configs" / "config.yaml"
 DEPLOY_CONFIG = PROJECT_ROOT / "configs" / "deploy.yaml"
@@ -662,6 +663,7 @@ def local_v2_operations(tmp_path_factory) -> list[str]:
     assert any(op.startswith("POST /api/v2/workflow") for op in operations)
     assert any(op.startswith("GET /api/v2/workflow") for op in operations)
     assert "POST /api/v2/imports/preview" in operations
+    assert "POST /api/v2/imports/files" in operations
     return operations
 
 
@@ -742,10 +744,12 @@ def test_the_local_preview_serves_the_default_build_with_every_switch_set(tmp_pa
 def _public_v2_operations(local_v2_operations: list[str]) -> set[str]:
     """What the open gate serves under /api/v2: the session, and every operation the local
     preview serves with all of its switches on - its workflow (on a visitor's own workspace),
-    its Workbench reads and its Data Hub check - exactly, and nothing else."""
+    its Workbench reads and its Data Hub checks - exactly, and nothing else."""
     return {"POST /api/v2/session", "DELETE /api/v2/session"} | set(local_v2_operations)
 
 
+#: The Data Hub's checks, of one file and of several.
+UPLOADS = sorted([preview_api.PREVIEW_PATH, data_files_api.FILES_PATH])
 #: What the stateless public routes answer to the bare probe (no session, no lifespan): the
 #: reads of the synthetic book, an unknown account, and a check sent no form.
 STATELESS_ANSWERS = {
@@ -753,6 +757,7 @@ STATELESS_ANSWERS = {
     "GET /api/v2/accounts": [200, "application/json"],
     f"GET {_concrete('/api/v2/accounts/{account_id}')}": [404, "application/json"],
     "POST /api/v2/imports/preview": [422, "application/json"],
+    "POST /api/v2/imports/files": [422, "application/json"],
 }
 
 
@@ -777,7 +782,7 @@ def test_the_open_gate_serves_the_v2_pages_and_only_the_session_scoped_v2_api(
     assert not [r for r in served["hidden_routes"] if "/api/v2" in r]
     # The check takes the upload limit and the batch budget; the workflow's whole-table
     # reads and the Workbench's reads spend the query budget, every account path included.
-    assert served["local_uploads"] == [preview_api.PREVIEW_PATH]
+    assert served["local_uploads"] == UPLOADS
     assert served["local_queries"] == sorted(workflow_api.QUERY_PATHS | public_api.QUERY_PATHS)
     assert served["local_query_prefixes"] == ["/api/v2/accounts/"]
     for method, path, kind in _v2_api_probes(local_v2_operations):
@@ -825,7 +830,7 @@ def test_the_local_preview_is_served_as_before_and_gets_no_v2_page_route(
     assert served["deployment"] == ["local", "dataset", "off"]
     assert served["public_v2_pages"] is False
     assert [op for op in served["operations"] if "/api/v2" in op] == local_v2_operations
-    assert served["local_uploads"] == [preview_api.PREVIEW_PATH]
+    assert served["local_uploads"] == UPLOADS
     # Its own budgets, as before: the summary and the list only, no account prefix.
     assert served["local_queries"] == sorted(
         workflow_api.QUERY_PATHS | {"/api/v2/portfolio/summary", "/api/v2/accounts"}

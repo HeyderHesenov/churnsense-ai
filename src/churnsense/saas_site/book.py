@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sqlite3
 import threading
+import zipfile
 import zlib
 from collections.abc import Iterator
 from datetime import date
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Final, Literal
 
 from fastapi import Response
 
 from churnsense.saas_site import identity
+from churnsense.saas_site.example import state
 from churnsense.workspace import risk, workbench
 from churnsense.workspace import workbench_schemas as out
 from churnsense.workspace.accounts import OWN_OUTCOMES, SAAS_HISTORY, Account, Name
@@ -191,6 +195,31 @@ class SiteBook:
 
     def summary(self) -> Response:
         return self.answer("summary")
+
+    # --- the seven example files ---------------------------------------------------------------
+
+    def files_example(self, date_order: str | None, negative_amounts: str | None) -> Response:
+        body = self._rows(
+            "SELECT body FROM example_answers WHERE state = ?",
+            (state(date_order, negative_amounts),),
+        )[0][0]
+        return Response(zlib.decompress(body), media_type="application/json")
+
+    @cached_property
+    def _files_to_try(self) -> bytes:
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as zipped:
+            for name, body in self._rows("SELECT name, body FROM example_files ORDER BY name"):
+                entry = zipfile.ZipInfo(f"{name}.csv", (self.as_of.year, 1, 1, 0, 0, 0))
+                zipped.writestr(entry, zlib.decompress(body), zipfile.ZIP_DEFLATED)
+        return packed.getvalue()
+
+    def files_to_try(self) -> Response:
+        return Response(
+            self._files_to_try,
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="churnsense-example-files.zip"'},
+        )
 
     # --- the list ------------------------------------------------------------------------------
 

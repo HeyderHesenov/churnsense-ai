@@ -51,6 +51,9 @@ to any database, not given to the Workbench; only counts are logged, never a val
 needs no session and makes no workspace. The path takes the upload body limit and spends the ``batch`` budget, and
 the check holds one of the service's shared batch slots, as V1's batch scoring does.
 It is for synthetic or test files; it cannot tell whether a file holds real customer data.
+``POST /api/v2/imports/files`` (``churnsense.workspace.data_files.api``) checks up to seven files
+together on the same terms, and ``GET /api/v2/imports/example`` reads the ready answer for the
+seven example files where the generated history is shown.
 
 **Lifecycle.** ``lifecycle`` makes the registry when the application starts and stops it
 when it stops (``churnsense.api.main``); ``storage_ready`` is the readiness check's part.
@@ -78,6 +81,7 @@ from churnsense.api.schemas import ErrorResponse
 from churnsense.config import Config
 from churnsense.workspace import accounts, public_gate, workbench_api, workflow_api
 from churnsense.workspace import api as data_hub_api
+from churnsense.workspace.data_files import api as data_files_api
 from churnsense.workspace.public_sessions import (
     COOKIE,
     PublicError,
@@ -230,11 +234,15 @@ workbench_router.include_router(workbench_api.routes)
 history_router = APIRouter(tags=workbench_router.tags, dependencies=workbench_router.dependencies)
 history_router.include_router(workbench_api.history_routes)
 
-#: The Data Hub's validation-only check of a CSV.
+#: The Data Hub's validation-only checks: of one CSV, and of up to seven together.
 data_hub_router = APIRouter(
     tags=["v2 public data hub"], dependencies=[Depends(public_gate.require)]
 )
 data_hub_router.include_router(data_hub_api.routes)
+data_hub_router.include_router(data_files_api.routes)
+#: The seven example files: installed only where the generated history is shown.
+example_router = APIRouter(tags=data_hub_router.tags, dependencies=data_hub_router.dependencies)
+example_router.include_router(data_files_api.example_routes)
 
 
 async def _storage_error(_request: Request, exc: Exception) -> JSONResponse:
@@ -283,12 +291,14 @@ def install(
     if accounts.history_shown():
         app.include_router(history_router, prefix=PREFIX)
         queries |= {PREFIX + path for path in workbench_api.HISTORY_QUERY_PATHS}
+        app.include_router(example_router, prefix=PREFIX)
+        queries |= data_files_api.QUERY_PATHS
     app.include_router(data_hub_router, prefix=PREFIX)
     # The workflow's whole-table reads and the Workbench's reads spend the per-client
     # ``query`` budget; the Data Hub check takes the upload limit and the ``batch`` budget.
     middleware.add_local_paths(
         app,
-        uploads={data_hub_api.PREVIEW_PATH},
+        uploads={data_hub_api.PREVIEW_PATH, data_files_api.FILES_PATH},
         queries=queries,
         query_prefixes=QUERY_PREFIXES,
     )

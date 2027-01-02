@@ -97,19 +97,21 @@ def _local_only() -> None:
         raise HTTPException(status_code=404, detail="Not Found")
 
 
-class _InMemoryParser(MultiPartParser):
+class InMemoryParser(MultiPartParser):
     """Starlette's multipart parser with a spool that never reaches the disk.
 
     ``BodySizeLimit`` refuses any body over the upload limit before it is read,
     so a spool as large as that limit is never rolled over to a file.
     """
 
-    def __init__(self, request: Request, spool_bytes: int) -> None:
+    def __init__(
+        self, request: Request, spool_bytes: int, *, max_files: int, max_fields: int
+    ) -> None:
         super().__init__(
             request.headers,
             request.stream(),
-            max_files=1,
-            max_fields=len(FORM_FIELDS) - 1,
+            max_files=max_files,
+            max_fields=max_fields,
             max_part_size=FIELD_BYTES,
         )
         self.spool_max_size = spool_bytes
@@ -123,7 +125,8 @@ async def _form(request: Request, cfg: Config) -> tuple[bytes, str | None, str |
     form: FormData | None = None
     try:
         try:
-            form = await _InMemoryParser(request, spool).parse()
+            parser = InMemoryParser(request, spool, max_files=1, max_fields=len(FORM_FIELDS) - 1)
+            form = await parser.parse()
         except (MultiPartException, ValueError):
             # A malformed body (python-multipart's errors are ValueErrors) or a breach of
             # the parser's limits. Their own text is not repeated.
@@ -242,16 +245,22 @@ def install(
         return False
     # Imported here: workbench_api imports this module's gate, so it cannot be imported above.
     from churnsense.workspace import accounts, workbench_api
+    from churnsense.workspace.data_files import api as data_files_api
 
     accounts.chosen()  # a missing or a foreign file of the history: the preview does not start
     app.include_router(router, prefix=PREFIX)
+    app.include_router(data_files_api.router, prefix=PREFIX)
     app.include_router(workbench_api.router, prefix=PREFIX)
-    queries = workbench_api.QUERY_PATHS
+    queries = {PREFIX + path for path in workbench_api.QUERY_PATHS}
     if accounts.history_shown():
         app.include_router(workbench_api.history_router, prefix=PREFIX)
-        queries |= workbench_api.HISTORY_QUERY_PATHS
+        queries |= {PREFIX + path for path in workbench_api.HISTORY_QUERY_PATHS}
+        queries |= data_files_api.QUERY_PATHS
+        app.include_router(data_files_api.example_router, prefix=PREFIX)
     middleware.add_local_paths(
-        app, uploads={PREVIEW_PATH}, queries={PREFIX + path for path in queries}
+        app,
+        uploads={PREVIEW_PATH, data_files_api.FILES_PATH},
+        queries=queries,
     )
     logger.warning(
         "the V2 Data Hub preview is enabled at %s, with the Retention Workbench under %s: "

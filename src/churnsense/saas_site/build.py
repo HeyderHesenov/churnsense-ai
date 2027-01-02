@@ -33,7 +33,7 @@ import pandas as pd
 from churnsense.config import load_config
 from churnsense.saas_forecast.features import DAY, Facts, _d, _mean, facts, next_renewal, paying
 from churnsense.saas_history import expected, generate, store
-from churnsense.saas_site import cohorts, identity, rules
+from churnsense.saas_site import cohorts, example, identity, rules
 from churnsense.saas_site import schemas as year_out
 from churnsense.workspace import action_playbooks as playbooks
 from churnsense.workspace import risk, synthetic, synthetic_outcomes, workbench
@@ -257,6 +257,8 @@ CREATE TABLE outcomes (
   record TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE scenario_accounts (number INTEGER PRIMARY KEY);
 CREATE TABLE answers (name TEXT PRIMARY KEY, body TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE example_answers (state TEXT PRIMARY KEY, body BLOB NOT NULL);
+CREATE TABLE example_files (name TEXT PRIMARY KEY, body BLOB NOT NULL);
 """
 #: One covering index for each order of the list: a page reads the index alone, then its rows.
 _COLUMNS: Final = (
@@ -561,6 +563,15 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
             "INSERT INTO answers VALUES (?,?)",
             [(name, model.model_dump_json()) for name, model in answers.items()],
         )
+        ready, part = example.build(tables, seed, scale)
+        con.executemany(
+            "INSERT INTO example_answers VALUES (?,?)",
+            [(state, zlib.compress(body.encode(), 9)) for state, body in ready.items()],
+        )
+        con.executemany(
+            "INSERT INTO example_files VALUES (?,?)",
+            [(name, zlib.compress(body, 9)) for name, body in part.items()],
+        )
         con.execute("CREATE INDEX of_account ON outcomes (account_id, window_start, window_end)")
         for name, order in identity.ORDERS.items():
             con.execute(f"CREATE INDEX by_{name} ON accounts ({order}, number, {_COLUMNS})")
@@ -615,7 +626,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         build(args.file, args.history)
-    except (store.StoreMismatch, identity.SiteMismatch) as error:
+    except (store.StoreMismatch, identity.SiteMismatch, example.ExampleMismatch) as error:
         print(f"refused: {error}", file=sys.stderr)
         return 1
     print(f"{args.file.name}: {args.file.stat().st_size:,} bytes, {identity.check(args.file)}")

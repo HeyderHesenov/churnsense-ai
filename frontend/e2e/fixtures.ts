@@ -317,8 +317,21 @@ export async function readEnded(page: Page, path?: string): Promise<void> {
     await atRest(page, NOTHING);
     return;
   }
-  const reading = () => [...askedBy(page).open].map(name).filter((read) => read === `GET ${path}`);
-  await expect.poll(reading, `the page has read ${path}`).toEqual([]);
+  const asked = askedBy(page);
+  // Not by one look: after a save the page shows its message and reads again at the same
+  // moment, and word of that read may come after the message (Firefox, #120, 2027-01-01).
+  let looks = 0;
+  await expect
+    .poll(
+      async () => {
+        await page.locator(NOTHING).count();
+        const open = [...asked.open].map(name).filter((read) => read === `GET ${path}`);
+        looks = open.length === 0 ? looks + 1 : 0;
+        return looks >= LOOKS ? 'read' : (open[0] ?? 'it may read it again');
+      },
+      { message: `the page has read ${path}`, intervals: [40], timeout: REST_MS },
+    )
+    .toBe('read');
 }
 
 /**

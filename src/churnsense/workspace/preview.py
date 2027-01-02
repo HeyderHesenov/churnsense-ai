@@ -64,19 +64,19 @@ NOTE_SUGGESTED = (
 )
 
 
-def _ref(column: Column) -> out.ColumnRef:
+def column_ref(column: Column) -> out.ColumnRef:
     return out.ColumnRef(position=column.position, name=column.name)
 
 
 def _match(a: Assignment) -> out.FieldMatch:
-    return out.FieldMatch(column=_ref(a.column), field=a.target, match=a.match)
+    return out.FieldMatch(column=column_ref(a.column), field=a.target, match=a.match)
 
 
 def _issue(p: Problem) -> out.RowIssue:
     return out.RowIssue(row=p.row, field=p.field, code=p.code, message=p.message)
 
 
-def _mapping(m: Mapping) -> out.MappingReport:
+def mapping_report(m: Mapping) -> out.MappingReport:
     return out.MappingReport(
         source=m.source,
         applied=[_match(a) for a in m.applied],
@@ -86,7 +86,7 @@ def _mapping(m: Mapping) -> out.MappingReport:
                 field=u.target,
                 required=u.required,
                 reason=u.reason,
-                candidates=[_ref(c) for c in u.candidates],
+                candidates=[column_ref(c) for c in u.candidates],
             )
             for u in m.unresolved
         ],
@@ -164,10 +164,10 @@ def build_preview(
     return out.ImportPreviewResponse(
         status=status,
         contract_version=contract.CONTRACT_VERSION,
-        mapping=_mapping(mapping),
+        mapping=mapping_report(mapping),
         columns=out.ColumnsReport(
-            ignored=[_ref(c) for c in mapping.ignored],
-            dropped_personal=[_ref(c) for c in mapping.dropped],
+            ignored=[column_ref(c) for c in mapping.ignored],
+            dropped_personal=[column_ref(c) for c in mapping.dropped],
         ),
         summary=out.PreviewSummary(
             rows_processed=rows,

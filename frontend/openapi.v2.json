@@ -1,6 +1,37 @@
 {
   "components": {
     "schemas": {
+      "AcceptedRow": {
+        "additionalProperties": false,
+        "properties": {
+          "row": {
+            "minimum": 1.0,
+            "title": "Row",
+            "type": "integer"
+          },
+          "values": {
+            "description": "In the order of fields.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "row",
+          "values"
+        ],
+        "title": "AcceptedRow",
+        "type": "object"
+      },
       "AccountDetail": {
         "additionalProperties": false,
         "description": "One account: its latest snapshot and assessment, and its bounded history.",
@@ -2224,6 +2255,176 @@
         "title": "CategoricalDependence",
         "type": "object"
       },
+      "Check": {
+        "additionalProperties": false,
+        "properties": {
+          "by_file": {
+            "items": {
+              "$ref": "#/components/schemas/FileCount"
+            },
+            "title": "By File",
+            "type": "array"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null where it was not checked: that is not zero.",
+            "title": "Found"
+          },
+          "handling": {
+            "enum": [
+              "choice",
+              "removed",
+              "set_aside",
+              "time_ignored",
+              "translated",
+              "kept_unknown"
+            ],
+            "title": "Handling",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "date_format",
+              "negative_amount",
+              "duplicate_row",
+              "orphan_account",
+              "resolved_before_opened",
+              "impossible_value",
+              "currency_mismatch",
+              "country_spelling",
+              "negative_count",
+              "missing_segment",
+              "score_out_of_range",
+              "ended_before_started"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Why it was not checked: the files, or the file.column, it needs.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "checked",
+              "not_checked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "waits_for": {
+            "description": "The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.",
+            "items": {
+              "enum": [
+                "date_order",
+                "negative_amounts"
+              ],
+              "type": "string"
+            },
+            "title": "Waits For",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "handling",
+          "state",
+          "found",
+          "by_file",
+          "missing",
+          "waits_for"
+        ],
+        "title": "Check",
+        "type": "object"
+      },
+      "Choices": {
+        "additionalProperties": false,
+        "properties": {
+          "date_evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date_order": {
+            "anyOf": [
+              {
+                "enum": [
+                  "day_first",
+                  "month_first"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Order"
+          },
+          "negative_amount_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Amount Count"
+          },
+          "negative_amounts": {
+            "anyOf": [
+              {
+                "enum": [
+                  "refund",
+                  "set_aside"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Amounts"
+          },
+          "waiting": {
+            "description": "The choices this data needs and has not.",
+            "items": {
+              "enum": [
+                "date_order",
+                "negative_amounts"
+              ],
+              "type": "string"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date_order",
+          "negative_amounts",
+          "waiting",
+          "date_evidence",
+          "negative_amount_count"
+        ],
+        "title": "Choices",
+        "type": "object"
+      },
       "Closure": {
         "additionalProperties": false,
         "properties": {
@@ -2352,6 +2553,26 @@
           "at"
         ],
         "title": "Completion",
+        "type": "object"
+      },
+      "ContractField": {
+        "additionalProperties": false,
+        "description": "A field a column of this file can be read into.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required"
+        ],
+        "title": "ContractField",
         "type": "object"
       },
       "Contribution": {
@@ -2489,6 +2710,85 @@
           "unavailable_reason"
         ],
         "title": "CountRatio",
+        "type": "object"
+      },
+      "Coverage": {
+        "additionalProperties": false,
+        "properties": {
+          "waits_for": {
+            "description": "The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.",
+            "items": {
+              "enum": [
+                "date_order",
+                "negative_amounts"
+              ],
+              "type": "string"
+            },
+            "title": "Waits For",
+            "type": "array"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          },
+          "weeks_omitted": {
+            "title": "Weeks Omitted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weeks",
+          "weeks_omitted",
+          "waits_for"
+        ],
+        "title": "Coverage",
+        "type": "object"
+      },
+      "CoverageWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "gap": {
+            "description": "Tracking gap: use in this week is unknown, not zero.",
+            "title": "Gap",
+            "type": "boolean"
+          },
+          "paying": {
+            "title": "Paying",
+            "type": "integer"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null where too few customers paid.",
+            "title": "Percent"
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          },
+          "with_usage": {
+            "title": "With Usage",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "paying",
+          "with_usage",
+          "percent",
+          "gap"
+        ],
+        "title": "CoverageWeek",
         "type": "object"
       },
       "CreateExperimentRequest": {
@@ -2778,6 +3078,31 @@
           "exposed_mrr"
         ],
         "title": "CurrencySummary",
+        "type": "object"
+      },
+      "CurrencyTotal": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "count": {
+            "description": "Of subscriptions, the paying accounts; of invoices, invoices.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "count",
+          "amount"
+        ],
+        "title": "CurrencyTotal",
         "type": "object"
       },
       "CurvePoint": {
@@ -3434,6 +3759,49 @@
           "snapshot_interval_days"
         ],
         "title": "DatasetInfo",
+        "type": "object"
+      },
+      "DateEvidence": {
+        "additionalProperties": false,
+        "description": "What the dates in another form say about their own order.",
+        "properties": {
+          "dates": {
+            "title": "Dates",
+            "type": "integer"
+          },
+          "day_first_only": {
+            "title": "Day First Only",
+            "type": "integer"
+          },
+          "either": {
+            "description": "Two different days, depending on the order.",
+            "title": "Either",
+            "type": "integer"
+          },
+          "month_first_only": {
+            "title": "Month First Only",
+            "type": "integer"
+          },
+          "neither": {
+            "description": "No date in either order: refused, whatever is chosen.",
+            "title": "Neither",
+            "type": "integer"
+          },
+          "same": {
+            "description": "One day either way.",
+            "title": "Same",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dates",
+          "day_first_only",
+          "month_first_only",
+          "either",
+          "same",
+          "neither"
+        ],
+        "title": "DateEvidence",
         "type": "object"
       },
       "DemoClock": {
@@ -4580,6 +4948,353 @@
           "match"
         ],
         "title": "FieldMatch",
+        "type": "object"
+      },
+      "FileCount": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "enum": [
+              "accounts",
+              "subscriptions",
+              "usage_weekly",
+              "invoices",
+              "support_tickets",
+              "account_events",
+              "nps_surveys"
+            ],
+            "title": "File",
+            "type": "string"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "found"
+        ],
+        "title": "FileCount",
+        "type": "object"
+      },
+      "FileReport": {
+        "additionalProperties": false,
+        "description": "One file: what the one-file check says of its own, for the file's own contract.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "blank_rows": {
+            "title": "Blank Rows",
+            "type": "integer"
+          },
+          "column_count": {
+            "title": "Column Count",
+            "type": "integer"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColumnsReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract": {
+            "description": "Every field of this file, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ContractField"
+            },
+            "title": "Contract",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "file": {
+            "enum": [
+              "accounts",
+              "subscriptions",
+              "usage_weekly",
+              "invoices",
+              "support_tickets",
+              "account_events",
+              "nps_surveys"
+            ],
+            "title": "File",
+            "type": "string"
+          },
+          "mapping": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MappingReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "preview": {
+            "description": "The first accepted rows, in file order.",
+            "items": {
+              "$ref": "#/components/schemas/AcceptedRow"
+            },
+            "title": "Preview",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "problems_omitted": {
+            "title": "Problems Omitted",
+            "type": "integer"
+          },
+          "rejected_by_field": {
+            "items": {
+              "$ref": "#/components/schemas/Tally"
+            },
+            "title": "Rejected By Field",
+            "type": "array"
+          },
+          "repeated": {
+            "description": "Rows equal to an earlier one in every column read.",
+            "title": "Repeated",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "Non-blank data rows read.",
+            "title": "Rows",
+            "type": "integer"
+          },
+          "set_aside": {
+            "title": "Set Aside",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "valid",
+              "partially_valid",
+              "invalid",
+              "mapping_required",
+              "unreadable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "statuses": {
+            "description": "The values of its status field, if it has one.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Statuses",
+            "type": "array"
+          },
+          "totals": {
+            "description": "subscriptions: what paying accounts pay a month on the data's last day. invoices: the accepted amounts, refunds taken off. Currencies are never added.",
+            "items": {
+              "$ref": "#/components/schemas/CurrencyTotal"
+            },
+            "title": "Totals",
+            "type": "array"
+          },
+          "totals_waits_for": {
+            "description": "The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.",
+            "items": {
+              "enum": [
+                "date_order",
+                "negative_amounts"
+              ],
+              "type": "string"
+            },
+            "title": "Totals Waits For",
+            "type": "array"
+          },
+          "unreadable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the file, or the mapping sent for it, could not be read at all.",
+            "title": "Unreadable"
+          },
+          "unreadable_details": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadable Details",
+            "type": "array"
+          },
+          "waiting": {
+            "description": "Rows that wait for a choice; neither accepted nor refused.",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "warnings_omitted": {
+            "title": "Warnings Omitted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "status",
+          "unreadable",
+          "unreadable_details",
+          "contract",
+          "statuses",
+          "mapping",
+          "columns",
+          "column_count",
+          "rows",
+          "accepted",
+          "set_aside",
+          "waiting",
+          "repeated",
+          "blank_rows",
+          "fields",
+          "preview",
+          "rejected_by_field",
+          "problems",
+          "problems_omitted",
+          "warnings",
+          "warnings_omitted",
+          "totals",
+          "totals_waits_for",
+          "notes"
+        ],
+        "title": "FileReport",
+        "type": "object"
+      },
+      "FilesCheckResponse": {
+        "additionalProperties": false,
+        "description": "What the files hold together. Nothing is stored and nothing is committed.",
+        "properties": {
+          "blocked_by": {
+            "description": "Required files that could not be read or mapped: there is no result.",
+            "items": {
+              "enum": [
+                "accounts",
+                "subscriptions",
+                "usage_weekly",
+                "invoices",
+                "support_tickets",
+                "account_events",
+                "nps_surveys"
+              ],
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "choices": {
+            "$ref": "#/components/schemas/Choices"
+          },
+          "committed": {
+            "const": false,
+            "default": false,
+            "title": "Committed",
+            "type": "boolean"
+          },
+          "contract_version": {
+            "const": "data_files.v0",
+            "title": "Contract Version",
+            "type": "string"
+          },
+          "definitions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Definitions",
+            "type": "object"
+          },
+          "example": {
+            "description": "Whether these are the seven example files.",
+            "title": "Example",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileReport"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "missing_files": {
+            "description": "Files that were not sent.",
+            "items": {
+              "enum": [
+                "accounts",
+                "subscriptions",
+                "usage_weekly",
+                "invoices",
+                "support_tickets",
+                "account_events",
+                "nps_surveys"
+              ],
+              "type": "string"
+            },
+            "title": "Missing Files",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Result"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "example",
+          "contract_version",
+          "files",
+          "missing_files",
+          "blocked_by",
+          "choices",
+          "result",
+          "definitions",
+          "notes"
+        ],
+        "title": "FilesCheckResponse",
         "type": "object"
       },
       "FirstWeekRenewals": {
@@ -5824,6 +6539,93 @@
         "title": "Limitation",
         "type": "object"
       },
+      "Link": {
+        "additionalProperties": false,
+        "description": "How the rows of a file find their account in accounts.csv.",
+        "properties": {
+          "accounts_column": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColumnRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a file does not link: the column of accounts.csv that holds the IDs this file has, if there is one."
+          },
+          "better_column": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColumnRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a file does not link: the column of it that does hold the IDs of accounts.csv, if there is one."
+          },
+          "column": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ColumnRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The column the account was read from."
+          },
+          "file": {
+            "enum": [
+              "accounts",
+              "subscriptions",
+              "usage_weekly",
+              "invoices",
+              "support_tickets",
+              "account_events",
+              "nps_surveys"
+            ],
+            "title": "File",
+            "type": "string"
+          },
+          "known": {
+            "title": "Known",
+            "type": "integer"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Rows, exact repeats left out.",
+            "title": "Rows",
+            "type": "integer"
+          },
+          "state": {
+            "description": "not_linked: fewer than half of the rows name an account of accounts.csv.",
+            "enum": [
+              "whole",
+              "partly",
+              "not_linked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "rows",
+          "known",
+          "percent",
+          "state",
+          "column",
+          "better_column",
+          "accounts_column"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
       "LinkCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -6169,6 +6971,118 @@
           "statement"
         ],
         "title": "Methodology",
+        "type": "object"
+      },
+      "Missing": {
+        "additionalProperties": false,
+        "description": "Gaps that no cleaning can fill. null: the file or the column is not here.",
+        "properties": {
+          "cancellations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellations"
+          },
+          "cancellations_without_reason": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellations Without Reason"
+          },
+          "cancellations_without_reason_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellations Without Reason Percent"
+          },
+          "paying": {
+            "title": "Paying",
+            "type": "integer"
+          },
+          "paying_never_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paying Never Used"
+          },
+          "paying_waits_for": {
+            "description": "The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.",
+            "items": {
+              "enum": [
+                "date_order",
+                "negative_amounts"
+              ],
+              "type": "string"
+            },
+            "title": "Paying Waits For",
+            "type": "array"
+          },
+          "surveys": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surveys"
+          },
+          "surveys_unanswered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surveys Unanswered"
+          },
+          "surveys_unanswered_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surveys Unanswered Percent"
+          }
+        },
+        "required": [
+          "paying_never_used",
+          "paying",
+          "paying_waits_for",
+          "surveys",
+          "surveys_unanswered",
+          "surveys_unanswered_percent",
+          "cancellations",
+          "cancellations_without_reason",
+          "cancellations_without_reason_percent"
+        ],
+        "title": "Missing",
         "type": "object"
       },
       "ModelInfoResponse": {
@@ -8797,6 +9711,101 @@
         "title": "ReportedCell",
         "type": "object"
       },
+      "Result": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Coverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "linked_files": {
+            "title": "Linked Files",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "missing": {
+            "$ref": "#/components/schemas/Missing"
+          },
+          "problems": {
+            "description": "Found by all the checks together.",
+            "title": "Problems",
+            "type": "integer"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "supports": {
+            "items": {
+              "$ref": "#/components/schemas/Support"
+            },
+            "title": "Supports",
+            "type": "array"
+          },
+          "weeks": {
+            "title": "Weeks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "linked_files",
+          "first_day",
+          "last_day",
+          "weeks",
+          "problems",
+          "checks",
+          "links",
+          "supports",
+          "coverage",
+          "missing"
+        ],
+        "title": "Result",
+        "type": "object"
+      },
       "RetentionByQuarter": {
         "additionalProperties": false,
         "properties": {
@@ -10676,6 +11685,162 @@
         "title": "Subscription",
         "type": "object"
       },
+      "Support": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis": {
+            "enum": [
+              "cohorts",
+              "reasons",
+              "calls"
+            ],
+            "title": "Analysis",
+            "type": "string"
+          },
+          "cancellations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancellations"
+          },
+          "missing": {
+            "description": "Needed files that are not here or not read.",
+            "items": {
+              "enum": [
+                "accounts",
+                "subscriptions",
+                "usage_weekly",
+                "invoices",
+                "support_tickets",
+                "account_events",
+                "nps_surveys"
+              ],
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "needs": {
+            "items": {
+              "enum": [
+                "accounts",
+                "subscriptions",
+                "usage_weekly",
+                "invoices",
+                "support_tickets",
+                "account_events",
+                "nps_surveys"
+              ],
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "pilot_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilot Calls"
+          },
+          "pilot_no_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilot No Calls"
+          },
+          "unusable_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unusable Percent"
+          },
+          "verdict": {
+            "enum": [
+              "ready",
+              "with_care",
+              "pilot_only",
+              "not_enough",
+              "waiting"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "waits_for": {
+            "description": "The choices not made yet that change this figure. Until they are made, the rows that wait for them are left out of it.",
+            "items": {
+              "enum": [
+                "date_order",
+                "negative_amounts"
+              ],
+              "type": "string"
+            },
+            "title": "Waits For",
+            "type": "array"
+          },
+          "weeks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weeks"
+          },
+          "without_reason": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Without Reason"
+          },
+          "without_reason_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Without Reason Percent"
+          }
+        },
+        "required": [
+          "analysis",
+          "verdict",
+          "needs",
+          "missing",
+          "waits_for"
+        ],
+        "title": "Support",
+        "type": "object"
+      },
       "SuppressedCell": {
         "additionalProperties": false,
         "description": "A group whose churn is hidden: its size only, never a rate or a churn count.\n\n``too_few``: fewer than 20 customers. ``cross_partition``: a level whose\ntraining count, with what an earlier release report states and the dataset's\npublic totals, would give a small validation group by subtraction - hidden\nwhatever its count. ``withheld``: fewer than 20 churners or 20 stayers, or\nshowing its churn would let a hidden count be worked out from the tables\ntogether; one word for both, so the reason bounds no count. A rule for this\nreport, not privacy protection: the dataset is a public sample, and\nminimum-cohort suppression is not anonymisation.",
@@ -10891,6 +12056,37 @@
           "immature"
         ],
         "title": "SyntheticOutcomeResult",
+        "type": "object"
+      },
+      "Tally": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "rows"
+        ],
+        "title": "Tally",
         "type": "object"
       },
       "TaskAuditEvent": {
@@ -15182,6 +16378,352 @@
         "summary": "Revenue Movement",
         "tags": [
           "v2 retention workbench"
+        ]
+      }
+    },
+    "/api/v2/imports/example": {
+      "get": {
+        "description": "The result for the seven example files, worked out when the site was built.",
+        "operationId": "example_files_api_v2_imports_example_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_order",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "day_first",
+                    "month_first"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date Order"
+            }
+          },
+          {
+            "in": "query",
+            "name": "negative_amounts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "refund",
+                    "set_aside"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Negative Amounts"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Example Files",
+        "tags": [
+          "v2 data hub preview"
+        ]
+      }
+    },
+    "/api/v2/imports/example/files": {
+      "get": {
+        "description": "A small part of the example files, as seven CSVs in one ZIP: to unpack and check.",
+        "operationId": "example_files_to_try_api_v2_imports_example_files_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Example Files To Try",
+        "tags": [
+          "v2 data hub preview"
+        ]
+      }
+    },
+    "/api/v2/imports/files": {
+      "post": {
+        "description": "Check up to seven files together: each of them, and how they fit.\n\nStateless: nothing is stored, logged or committed. A file that cannot be read is told as such\namong the others (``files[].unreadable``); a request that cannot be is a 422.",
+        "operationId": "check_data_files_api_v2_imports_files_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "account_events": {
+                    "description": "account_events.csv, UTF-8, one header row. Fields: event_id, account_id, event_date, event_type.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "accounts": {
+                    "description": "accounts.csv, UTF-8, one header row. Fields: account_id, account_name, signup_at, customer_since, segment, industry, country, currency, acquisition_channel, billing_interval, payment_method.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "date_order": {
+                    "enum": [
+                      "day_first",
+                      "month_first"
+                    ],
+                    "type": "string"
+                  },
+                  "invoices": {
+                    "description": "invoices.csv, UTF-8, one header row. Fields: invoice_id, account_id, issued_at, due_at, paid_at, currency, amount, status, payment_attempts.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "mapping.account_events": {
+                    "description": "JSON object {\"source column\": \"field\"} for account_events.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "mapping.accounts": {
+                    "description": "JSON object {\"source column\": \"field\"} for accounts.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "mapping.invoices": {
+                    "description": "JSON object {\"source column\": \"field\"} for invoices.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "mapping.nps_surveys": {
+                    "description": "JSON object {\"source column\": \"field\"} for nps_surveys.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "mapping.subscriptions": {
+                    "description": "JSON object {\"source column\": \"field\"} for subscriptions.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "mapping.support_tickets": {
+                    "description": "JSON object {\"source column\": \"field\"} for support_tickets.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "mapping.usage_weekly": {
+                    "description": "JSON object {\"source column\": \"field\"} for usage_weekly.csv. When sent, it is complete and the only mapping used.",
+                    "type": "string"
+                  },
+                  "negative_amounts": {
+                    "enum": [
+                      "refund",
+                      "set_aside"
+                    ],
+                    "type": "string"
+                  },
+                  "nps_surveys": {
+                    "description": "nps_surveys.csv, UTF-8, one header row. Fields: survey_id, account_id, sent_at, responded_at, nps_score.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "status_mapping.invoices": {
+                    "description": "JSON object {\"source status value\": \"status\"}.",
+                    "type": "string"
+                  },
+                  "subscriptions": {
+                    "description": "subscriptions.csv, UTF-8, one header row. Fields: subscription_id, account_id, product, plan, seats, mrr, currency, started_at, ended_at, change_type, end_reason, cancellation_reason.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "support_tickets": {
+                    "description": "support_tickets.csv, UTF-8, one header row. Fields: ticket_id, account_id, opened_at, first_response_at, resolved_at, category, priority, csat_score.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "usage_weekly": {
+                    "description": "usage_weekly.csv, UTF-8, one header row. Fields: account_id, week_start, active_users, sessions, key_actions, api_calls, features_used.",
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "accounts",
+                  "subscriptions"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Check Data Files",
+        "tags": [
+          "v2 data hub preview"
         ]
       }
     },

@@ -52,6 +52,7 @@ STATELESS = (
     ("GET", "/api/v2/accounts"),
     ("GET", f"/api/v2/accounts/{ACCOUNT}"),
     ("POST", "/api/v2/imports/preview"),
+    ("POST", "/api/v2/imports/files"),
 )
 
 
@@ -203,6 +204,7 @@ def test_the_public_api_is_the_session_the_workflow_the_workbench_reads_and_the_
         "/api/v2/accounts",
         "/api/v2/accounts/{account_id}",
         "/api/v2/imports/preview",
+        "/api/v2/imports/files",
     }
     # Each operation once: the local preview's routers are never what serves them here.
     operations = [

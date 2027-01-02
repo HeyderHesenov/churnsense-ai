@@ -27,8 +27,10 @@ make saas-site     # site_data/accounts.sqlite3, about a minute
 `src/churnsense/saas_site/build.py` generates the clean tables, refuses them unless they have the
 expected hashes, and works out everything the pages show: each account's state, level and signals,
 its four snapshots and 52 weeks, its place in each order, the cohorts and the outcomes of the last
-four weeks. The file is 62.6 MB, is only ever opened for reading, and holds nothing of the
-generator's hidden layers.
+four weeks. It also holds what the Data Hub shows of its seven example files: the answer for every
+choice and a small part of them to download ([Data Hub](V2_DATA_HUB_PREVIEW.md), "Seven files
+together"). The file is 63.7 MB, is only ever opened for reading, and holds nothing of the
+generator's hidden layers, nor of its list of the faults it put into the example files.
 
 It names its generator and its builder by their hashes, the seed, the scale and the hash of its own
 rows. All of it is checked when the file has been written, in the image's build and when the

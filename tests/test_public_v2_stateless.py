@@ -30,7 +30,9 @@ from churnsense.api import middleware, state
 from churnsense.config import RateLimit, load_config
 from churnsense.workspace import api as data_hub_api
 from churnsense.workspace import public_api, public_gate, workbench, workbench_api, workflow_store
+from churnsense.workspace.data_files.api import FILES_PATH
 from churnsense.workspace.public_sessions import Limits, Sessions
+from tests.data_files_csv import body, whole
 from tests.public_v2 import HOST, build_app, client, factory_for, open_gate, running, tmpfs_root
 from tests.test_workspace_api import _Opened, _writes
 from tests.workspace_csv import payload, row
@@ -327,7 +329,7 @@ def test_the_check_takes_the_upload_limit_on_its_exact_path_only(public):
     for variant in (PREVIEW + "/", "/api/v2//imports/preview", "/API/v2/imports/preview"):
         assert limit.limit_for(variant, app) == middleware.SMALL_BODY_BYTES, variant
     assert limit.limit_for(PREVIEW, FastAPI()) == middleware.SMALL_BODY_BYTES
-    assert middleware.local_upload_paths(app) == {PREVIEW}
+    assert middleware.local_upload_paths(app) == {PREVIEW, "/api/v2/imports/files"}
 
 
 def test_an_oversized_body_is_refused_whether_declared_or_streamed(public):
@@ -445,6 +447,32 @@ def test_the_check_writes_nothing_and_makes_no_workspace(public, local_db, no_le
             assert accepted.status_code == 200
             assert accepted.json()["summary"]["accepted"] == 9_000
             assert refused.status_code == 422
+            assert _writes(events) == []
+            assert made[0].counts()["sessions"] == 0
+
+    _run(main())
+    assert list(root.iterdir()) == []
+    assert not local_db.exists()
+
+
+def test_the_seven_files_are_checked_without_a_session_and_written_nowhere(
+    public, local_db, no_lease
+):
+    app, made, root = public
+    rows = whole()
+    rows["usage_weekly"] = rows["usage_weekly"] * 10
+    files = {name: (f"{name}.csv", body(of), "text/csv") for name, of in rows.items()}
+    assert sum(len(content) for _, content, _ in files.values()) > 1_048_576  # past the spool
+
+    async def main():
+        async with running(app), client(app) as visitor:
+            with _Opened() as events:
+                accepted = await visitor.post(FILES_PATH, files=files)
+                refused = await visitor.post(FILES_PATH, files={"accounts": files["accounts"]})
+            assert accepted.status_code == 200 and accepted.json()["committed"] is False
+            assert accepted.json()["result"]["linked_files"] == 7
+            assert refused.status_code == 422
+            assert "set-cookie" not in accepted.headers
             assert _writes(events) == []
             assert made[0].counts()["sessions"] == 0
 
