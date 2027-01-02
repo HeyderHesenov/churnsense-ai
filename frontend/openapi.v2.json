@@ -10596,6 +10596,18 @@
             ],
             "title": "Days To Renewal"
           },
+          "earlier_days_known": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With returned_on. false: when it left before its first return is not in the data, so tenure_days begins with that return and not with customer_since.",
+            "title": "Earlier Days Known"
+          },
           "mrr": {
             "title": "Mrr",
             "type": "string"
@@ -10611,6 +10623,19 @@
               }
             ],
             "title": "Renewal Date"
+          },
+          "returned_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the account last came back after it had left. Only of the generated history, and only of an account that came back.",
+            "title": "Returned On"
           },
           "status": {
             "enum": [
@@ -10633,7 +10658,7 @@
                 "type": "null"
               }
             ],
-            "description": "Days from customer_since to the snapshot; in the generated history, to the day the account left when it has.",
+            "description": "Days from customer_since to the snapshot. In the generated history, only the days it was a customer: not those after it left, nor those before it came back.",
             "title": "Tenure Days"
           }
         },

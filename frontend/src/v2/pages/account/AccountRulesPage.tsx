@@ -251,7 +251,7 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
         </Fact>
         <Fact term={t('Customer since')}>
           {sub.customer_since ? shortDate(sub.customer_since) : '—'}
-          {sub.tenure_days !== null && <small>{t('{0} {0|day|days}', sub.tenure_days)}</small>}
+          {sub.tenure_days !== null && <Stay sub={sub} days={sub.tenure_days} />}
         </Fact>
         {sub.canceled_at && <Fact term={t('Canceled')}>{shortDate(sub.canceled_at)}</Fact>}
         {sub.cancellation_reason && (
@@ -283,6 +283,27 @@ function Contract({ data: { subscription: sub, latest } }: { data: AccountDetail
         )}
       </dl>
     </section>
+  );
+}
+
+/** The days it was a customer, and the day it came back if it ever left. */
+function Stay({ sub, days }: { sub: AccountDetail['subscription']; days: number }) {
+  const back = sub.returned_on;
+  if (!back) return <small>{t('{0} {0|day|days}', days)}</small>;
+  return (
+    <>
+      <small>{t('came back {0}', shortDate(back))}</small>
+      {sub.earlier_days_known ? (
+        <small>{t('{0} {0|day|days} as a customer, without the time away', days)}</small>
+      ) : (
+        <small>
+          {t(
+            '{0} {0|day|days} as a customer; its time before the first return is not in the data',
+            days,
+          )}
+        </small>
+      )}
+    </>
   );
 }
 

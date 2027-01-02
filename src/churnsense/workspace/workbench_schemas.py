@@ -220,8 +220,8 @@ class Subscription(_Model):
     currency: str
     customer_since: date | None
     tenure_days: int | None = Field(
-        description="Days from customer_since to the snapshot; in the generated history, to the "
-        "day the account left when it has."
+        description="Days from customer_since to the snapshot. In the generated history, only the "
+        "days it was a customer: not those after it left, nor those before it came back."
     )
     renewal_date: date | None
     days_to_renewal: int | None
@@ -231,6 +231,18 @@ class Subscription(_Model):
         default=None,
         exclude_if=_absent,
         description="Only of the generated history. A monthly account has no renewal date.",
+    )
+    returned_on: date | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="The day the account last came back after it had left. Only of the generated "
+        "history, and only of an account that came back.",
+    )
+    earlier_days_known: bool | None = Field(
+        default=None,
+        exclude_if=_absent,
+        description="With returned_on. false: when it left before its first return is not in the "
+        "data, so tenure_days begins with that return and not with customer_since.",
     )
 
 

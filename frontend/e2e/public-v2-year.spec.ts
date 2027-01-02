@@ -6,6 +6,7 @@
  */
 import type { Locator, Page } from '@playwright/test';
 import { HISTORY } from './demoDay';
+import { written } from './demoDay';
 import { expect, hold, press, settled, test, timePasses } from './fixtures';
 import { englishInAzerbaijani, LANGS, latinWords, rememberLanguage } from './languages';
 import { wearsItNow, wearsTheLook } from './look';
@@ -74,9 +75,18 @@ async function contractReads(page: Page, id: string): Promise<void> {
       sub.billing_interval === 'annual' ? 'Annual' : 'Monthly',
     );
   if (!sub.renewal_date) await expect(fact('Renewal')).toHaveText('No renewal date');
-  if (sub.customer_since && sub.canceled_at) {
+  const since = fact('Customer since');
+  if (sub.returned_on) {
+    await expect(since).toContainText(`came back ${written(sub.returned_on)}`);
+    await expect(since).toContainText(
+      sub.earlier_days_known
+        ? `${count(sub.tenure_days ?? 0)} days as a customer, without the time away`
+        : `${count(sub.tenure_days ?? 0)} days as a customer; its time before the first return is not in the data`,
+    );
+  } else await expect(since).not.toContainText('came back');
+  if (sub.customer_since && sub.canceled_at && !sub.returned_on) {
     const stayed = (Date.parse(sub.canceled_at) - Date.parse(sub.customer_since)) / 86_400_000;
-    await expect(fact('Customer since')).toContainText(`${count(stayed)} days`);
+    await expect(since).toContainText(`${count(stayed)} days`);
   }
 }
 
@@ -120,6 +130,18 @@ for (const [id, shape] of Object.entries(SHAPES)) {
       await expect(row.getByRole('listitem'), name).toHaveCount(all.length);
       await expect(row.locator('[data-mark], [data-level]'), name).toHaveCount(all.length);
     }
+  });
+}
+
+for (const [id, shape] of [
+  ['SYN-10186', 'the data begins with its return'],
+  ['SYN-14177', 'came back and left again'],
+  ['SYN-26777', 'came back twice'],
+  ['SYN-22934', 'the data begins with a return, and it came back once more'],
+] as const) {
+  test(`the days of a customer leave out the time away: ${id}, ${shape}`, async ({ page }) => {
+    await visit(page, id);
+    await contractReads(page, id);
   });
 }
 

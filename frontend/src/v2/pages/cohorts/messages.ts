@@ -42,22 +42,22 @@ export const COHORTS: Messages = {
   'Q4 {=0}': ['IV rüb {=0}', 'IV кв. {=0}'],
   'Of customers who joined in the first quarter of {=0}, {1} are still here {2} {2|quarter|quarters} later.':
     [
-      'Birinci rübdə ({=0}) qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
+      '{=0} ilin birinci rübündə qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
       'Из клиентов, пришедших в первом квартале {=0} года, через {2} {2|квартал|квартала|кварталов} остаются {1}.',
     ],
   'Of customers who joined in the second quarter of {=0}, {1} are still here {2} {2|quarter|quarters} later.':
     [
-      'İkinci rübdə ({=0}) qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
-      'Из клиентов, пришедших в втором квартале {=0} года, через {2} {2|квартал|квартала|кварталов} остаются {1}.',
+      '{=0} ilin ikinci rübündə qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
+      'Из клиентов, пришедших во втором квартале {=0} года, через {2} {2|квартал|квартала|кварталов} остаются {1}.',
     ],
   'Of customers who joined in the third quarter of {=0}, {1} are still here {2} {2|quarter|quarters} later.':
     [
-      'Üçüncü rübdə ({=0}) qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
+      '{=0} ilin üçüncü rübündə qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
       'Из клиентов, пришедших в третьем квартале {=0} года, через {2} {2|квартал|квартала|кварталов} остаются {1}.',
     ],
   'Of customers who joined in the fourth quarter of {=0}, {1} are still here {2} {2|quarter|quarters} later.':
     [
-      'Dördüncü rübdə ({=0}) qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
+      '{=0} ilin dördüncü rübündə qoşulan müştərilərin {1} hissəsi {2} rübdən sonra hələ də bizimlədir.',
       'Из клиентов, пришедших в четвёртом квартале {=0} года, через {2} {2|квартал|квартала|кварталов} остаются {1}.',
     ],
   'Main finding': ['Əsas nəticə', 'Главный вывод'],
