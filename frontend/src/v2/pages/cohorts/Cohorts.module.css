@@ -602,16 +602,6 @@
   line-height: 34px;
   color: var(--muted);
 }
-/* Twelve names side by side need more than a small phone has: every second one, twice as wide. The
-   month chosen is named in full under the chart. */
-@media (max-width: 359px) {
-  .months span {
-    margin-inline: -8px;
-  }
-  .months label:nth-child(even) span {
-    visibility: hidden;
-  }
-}
 /* The ground of the month chosen lies under the lines of the scale, and those under the bars. */
 .months label::before {
   content: '';
@@ -888,6 +878,11 @@
   .scaleLines {
     left: 48px;
     width: calc(100% - 48px);
+  }
+  /* Twelve names side by side need more than a phone has: every second one, twice as wide. The
+     month chosen is named in full under the chart. */
+  .months span {
+    margin-inline: -8px;
   }
   .months label:nth-child(even) span {
     visibility: hidden;
