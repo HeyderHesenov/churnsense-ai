@@ -26,6 +26,11 @@ env:
 jobs:
   test:
     name: test (py${{ matrix.python-version }})
+    # The site's file, which holds the forecast: made only with the lock's libraries, since with
+    # others it is another model than the one its proof speaks of. Without the file this job is
+    # to fail: one that is skipped would count as passed.
+    needs: site-data
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     # The suite takes about an hour since every training table is guarded as one
     # system (churnsense.joint_disclosure) on the synthetic books; making it faster
@@ -63,6 +68,12 @@ jobs:
         run: |
           ruff check src app tests scripts
           ruff format --check src app tests scripts
+
+      - name: The generated history's file, made by the job site-data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-data
+          path: site_data
 
       # No dataset download and no network: the suite runs entirely on the
       # seeded synthetic fixture in tests/conftest.py, which reproduces the

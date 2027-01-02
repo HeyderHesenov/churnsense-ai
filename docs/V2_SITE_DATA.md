@@ -170,6 +170,9 @@ anything is written, the model that was just trained is measured on the four tes
 every mean to the fifth decimal. Otherwise the build stops. `tests/test_saas_site_forecast.py` breaks
 each of these on purpose.
 
+So the file is made only with the libraries of `requirements.txt`. With other versions it can be read,
+not made: CI's two test jobs on the newest versions take it from the job `site-data`.
+
 **The addresses.** All read what was worked out, and spend the same budget as the other lists.
 
 | Address | What it answers |
