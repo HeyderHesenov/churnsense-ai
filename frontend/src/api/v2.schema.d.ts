@@ -5515,6 +5515,12 @@ export interface components {
       problems: number;
       /** Rows */
       rows: number;
+      /**
+       * Stray Dates
+       * @description Dates far from all the others, by file and column. The first day, the last day, the weeks and every figure of the last day are worked out without them; the rows are used. Left out where there are none.
+       * @default []
+       */
+      stray_dates: components['schemas']['StrayDates'][];
       /** Supports */
       supports: components['schemas']['Support'][];
       /** Weeks */
@@ -6196,6 +6202,36 @@ export interface components {
       churned: number;
       /** Unknown */
       unknown: number;
+    };
+    /**
+     * StrayDates
+     * @description Dates of one column too far from the rest to be the history's.
+     */
+    StrayDates: {
+      /**
+       * After
+       * @description Rows whose date lies after it.
+       */
+      after: number;
+      /**
+       * Before
+       * @description Rows whose date lies before the history.
+       */
+      before: number;
+      /** Field */
+      field: string;
+      /**
+       * File
+       * @enum {string}
+       */
+      file:
+        | 'accounts'
+        | 'subscriptions'
+        | 'usage_weekly'
+        | 'invoices'
+        | 'support_tickets'
+        | 'account_events'
+        | 'nps_surveys';
     };
     /** Subscription */
     Subscription: {

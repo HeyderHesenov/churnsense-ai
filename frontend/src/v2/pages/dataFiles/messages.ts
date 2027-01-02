@@ -671,6 +671,26 @@ export const DATA_FILES: Messages = {
     '{=0} {=1} vaxtından əvvəldir; müraciət onsuz saxlanılır',
     '{=0} раньше, чем {=1}; обращение остаётся без него',
   ],
+  '{=0} is far from all the other dates; the history is measured without it': [
+    '{=0} bütün digər tarixlərdən uzaqdır; tarixçə onsuz ölçülür',
+    '{=0} далеко от всех остальных дат; история измерена без неё',
+  ],
+  // --- dates far from all the others ---
+  'Dates left out of the history': [
+    'Tarixçəyə daxil edilməyən tarixlər',
+    'Даты, не вошедшие в историю',
+  ],
+  'They are far from all the other dates, so they are probably mistakes. The weeks of history and every figure of the last day are worked out without them.':
+    [
+      'Bu tarixlər bütün qalanlardan uzaqdır, ona görə çox güman ki, səhvdir. Tarixçənin həftələri və son günə aid bütün rəqəmlər onlarsız hesablanıb.',
+      'Они далеки от всех остальных дат, поэтому, скорее всего, ошибочны. Недели истории и все показатели последнего дня рассчитаны без них.',
+    ],
+  '{0}, column {1}': ['{0}, {1} sütunu', '{0}, столбец {1}'],
+  '{0} {0|row|rows} before it': [
+    'ondan əvvəl: {0} sətir',
+    'раньше неё: {0} {0|строка|строки|строк}',
+  ],
+  '{0} {0|row|rows} after it': ['ondan sonra: {0} sətir', 'позже неё: {0} {0|строка|строки|строк}'],
   '{=0} must be from {1} to {2}': [
     '{=0} {1}–{2} aralığında olmalıdır',
     '{=0} должно быть от {1} до {2}',
@@ -683,15 +703,15 @@ export const HANDLED: Messages = {
 };
 
 export const DATA_FILES_SERVER: Messages = {
-  'The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.':
+  'The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer. A few dates far from all the others do not count.':
     [
-      'YYYY-MM-DD şəklində yazılan tarixlərdən nəyinsə baş verdiyi ən son gün: abunənin başlanğıcı, istifadə həftəsi (yeddinci günü), hesab-faktura və ya onun ödənişi, müraciət, hadisə, sorğu və ya onun cavabı.',
-      'Последняя из дат, записанных как YYYY-MM-DD, когда что-то произошло: начало подписки, неделя использования (её седьмой день), счёт или его оплата, обращение, событие, опрос или ответ на него.',
+      'YYYY-MM-DD şəklində yazılan tarixlərdən nəyinsə baş verdiyi ən son gün: abunənin başlanğıcı, istifadə həftəsi (yeddinci günü), hesab-faktura və ya onun ödənişi, müraciət, hadisə, sorğu və ya onun cavabı. Bütün qalanlardan uzaq olan tək-tük tarixlər sayılmır.',
+      'Последняя из дат, записанных как YYYY-MM-DD, когда что-то произошло: начало подписки, неделя использования (её седьмой день), счёт или его оплата, обращение, событие, опрос или ответ на него. Отдельные даты, далёкие от всех остальных, не учитываются.',
     ],
-  'From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.':
+  'From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts. A few dates far from all the others do not count.':
     [
-      'İlk hadisədən son günə qədər. Abunələr tarixçədən əvvəl başlaya bildiyi üçün onlardan ilk bitmə tarixi sayılır.',
-      'От первого события до последнего дня. Подписки могли начаться раньше истории, поэтому из них берётся первая дата окончания.',
+      'İlk hadisədən son günə qədər. Abunələr tarixçədən əvvəl başlaya bildiyi üçün onlardan ilk bitmə tarixi sayılır. Bütün qalanlardan uzaq olan tək-tük tarixlər sayılmır.',
+      'От первого события до последнего дня. Подписки могли начаться раньше истории, поэтому из них берётся первая дата окончания. Отдельные даты, далёкие от всех остальных, не учитываются.',
     ],
   'Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.':
     [

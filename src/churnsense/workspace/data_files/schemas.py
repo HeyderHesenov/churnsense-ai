@@ -208,11 +208,31 @@ class Missing(_Model):
     cancellations_without_reason_percent: Percent | None
 
 
+class StrayDates(_Model):
+    """Dates of one column too far from the rest to be the history's."""
+
+    file: FileName
+    field: str
+    before: int = Field(description="Rows whose date lies before the history.")
+    after: int = Field(description="Rows whose date lies after it.")
+
+
+def _none_found(value: object) -> bool:
+    return value == []
+
+
 class Result(_Model):
     rows: int
     linked_files: int
     first_day: date | None
     last_day: date | None
+    stray_dates: list[StrayDates] = Field(
+        default=[],
+        exclude_if=_none_found,
+        description="Dates far from all the others, by file and column. The first day, the last "
+        "day, the weeks and every figure of the last day are worked out without them; the rows "
+        "are used. Left out where there are none.",
+    )
     weeks: int
     problems: int = Field(description="Found by all the checks together.")
     checks: list[Check]

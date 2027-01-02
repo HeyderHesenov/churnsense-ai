@@ -128,6 +128,8 @@ CONTRACTS: Final[dict[FileName, tuple[Field, ...]]] = {
         Field("nps_score", "score", False, "The answer, 0 to 10; empty if there was none."),
     ),
 }
+#: How long ago a customer of today may have begun.
+YEARS_OF_CUSTOMERS: Final = 30
 #: What names one row of a file. Two different rows with one name are both refused: which of them
 #: is right cannot be known here.
 KEYS: Final[dict[FileName, tuple[str, ...]]] = {
@@ -160,6 +162,17 @@ BEGINS: Final[dict[FileName, tuple[str, ...]]] = {
     "support_tickets": ("opened_at",),
     "account_events": ("event_date",),
     "nps_surveys": ("sent_at",),
+}
+#: Dates that move no figure of the history, and by how many years each may honestly lie before
+#: it and after it: an old customer's start, the end of a long term. Further off is a wrong date.
+MAY_LIE: Final[dict[tuple[FileName, str], tuple[int, int]]] = {
+    ("accounts", "signup_at"): (YEARS_OF_CUSTOMERS, 1),
+    ("accounts", "customer_since"): (YEARS_OF_CUSTOMERS, 1),
+    ("subscriptions", "started_at"): (YEARS_OF_CUSTOMERS, 0),
+    ("subscriptions", "ended_at"): (1, 10),
+    ("invoices", "due_at"): (1, 10),
+    ("support_tickets", "first_response_at"): (1, 1),
+    ("support_tickets", "resolved_at"): (1, 1),
 }
 
 # --- the written rules ---------------------------------------------------------------------------

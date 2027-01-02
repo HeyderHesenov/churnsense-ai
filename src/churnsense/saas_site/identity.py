@@ -43,6 +43,7 @@ BUILDERS: Final = (
     "workspace/data_files/columns.py",
     "workspace/data_files/contracts.py",
     "workspace/data_files/countries.py",
+    "workspace/data_files/period.py",
     "workspace/data_files/schemas.py",
     "workspace/mapping.py",
     "workspace/outcome_schemas.py",

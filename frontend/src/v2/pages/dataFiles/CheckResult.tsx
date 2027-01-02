@@ -56,6 +56,7 @@ export function CheckResult({ state, answer, onDiscard }: Props) {
         <Verdict state={state} answer={answer} onDiscard={onDiscard} />
         {result && <Figures result={result} />}
       </div>
+      {result?.stray_dates && <StrayDates dates={result.stray_dates} />}
       {result && <Checks state={state} result={result} answer={answer} />}
       <section aria-labelledby="by-file-title" className={cx(styles.card, styles.flush)}>
         <div className={styles.head}>
@@ -213,6 +214,38 @@ function Figures({ result }: { result: FilesResult }) {
         </div>
       ))}
     </section>
+  );
+}
+
+/** Dates no figure of the history is made from: where they are, for the reader to correct. */
+function StrayDates({ dates }: { dates: NonNullable<FilesResult['stray_dates']> }) {
+  return (
+    <Panel
+      id="stray-title"
+      title={t('Dates left out of the history')}
+      note={t(
+        'They are far from all the other dates, so they are probably mistakes. The weeks of history and every figure of the last day are worked out without them.',
+      )}
+    >
+      <ul className={styles.notes}>
+        {dates.map(({ file, field, before, after }) => (
+          <li key={`${file}.${field}`}>
+            {t.rich(
+              '{0}, column {1}',
+              <Name key="file">{`${file}.csv`}</Name>,
+              <Name key="field">{field}</Name>,
+            )}
+            :{' '}
+            {[
+              before > 0 && t('{0} {0|row|rows} before it', before),
+              after > 0 && t('{0} {0|row|rows} after it', after),
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 
