@@ -349,6 +349,7 @@ deployment:
   customer_records: synthetic  # dataset | synthetic
   v2: public_synthetic         # absent or "off": the public V2 gate shut
   # v2_accounts: saas_history  # absent or generated: the 500 accounts; not set as committed
+  # v2_forecast: shown         # only beside saas_history; absent or "off": no forecast
 ```
 
 - `configs/deploy.yaml` states exactly the first three lines: the public V2 gate is open, and
@@ -365,7 +366,10 @@ deployment:
     ([V2_SITE_DATA.md](V2_SITE_DATA.md)). The image must then hold its file, and its public
     V2 build must open release 2 of V2.5; with any other profile, neither. So opening it is
     one change of two files: this setting, and the switch
-    `VITE_CHURNSENSE_V25_RELEASES=1,2` on the Dockerfile's `npm run build:public-v2`.
+    `VITE_CHURNSENSE_V25_RELEASES=1,2` on the Dockerfile's `npm run build:public-v2`;
+  - that last one with `v2_forecast: shown`, which shows the forecast
+    ([V2_SITE_DATA.md](V2_SITE_DATA.md#the-forecast)), or with `v2_forecast: "off"`, which says
+    the same as leaving it out. The public V2 build must then open release 4, and only then.
 - The gate was opened by its own reviewed change (2026-12-17), after the packaging change
   (PR-D); putting it on a host is a deployment (§19). Only this file opens it: no
   environment variable does, and the local preview's switches neither open it nor are
@@ -387,7 +391,9 @@ The image holds exactly these runtime files (`.dockerignore` is an allowlist):
 - `governance/held_out_release.json`
 - `reports/association_ranking.csv` and `reports/model_comparison.csv`
 - only with `v2_accounts: saas_history` (§5; not as committed): `site_data/accounts.sqlite3`,
-  the generated SaaS history as V2 shows it. The build makes it (§8). It holds 15,989 made-up
+  the generated SaaS history as V2 shows it, with the answers of its forecast. The build makes
+  it (§8), and there alone trains the forecast's model: neither that model nor the stored proof it
+  is checked against (`reports/saas_forecast/`) is in the image. It holds 15,989 made-up
   accounts and no row of the telecom dataset, of the generator's hidden truth or of its
   damaged tables.
 

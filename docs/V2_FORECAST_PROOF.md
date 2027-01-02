@@ -219,3 +219,11 @@ Accounts about to leave among 100 calls:
 `make saas-forecast-report` writes the report again from the stored results. A test holds the files
 the result depends on to their frozen hash. Whoever changes one of them, the rules engine included,
 has a model or a comparison that this test did not measure, and must say so here.
+
+### Where the site uses it
+
+The same frozen model, trained on the same days of seed 777, gives the forecast of V2
+([V2_SITE_DATA.md](V2_SITE_DATA.md#the-forecast)). While the site's file is built, that model is measured on
+the four test days again and compared with the stored result of seed 777, and both carry one version.
+The evidence the site answers with is read from the stored results of the eleven seeds above; the twenty
+other seeds are in this document only.

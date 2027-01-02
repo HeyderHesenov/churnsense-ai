@@ -95,7 +95,8 @@ DEFINITIONS: Final = {
     "expected_loss": "The 90-day chance multiplied by the MRR of the core subscription. Add-ons "
     "are not in it, so it can be less than the chance multiplied by the MRR shown elsewhere. It "
     "is an average over many accounts, not what one account will cost, and amounts in two "
-    "currencies are never added.",
+    "currencies are never added. A total is rounded once, so it can differ by some cents from the "
+    "sum of its accounts.",
     "reasons": "Up to three things that raised this account's chance most, the strongest first. "
     "They say what the model leaned on, not why a customer leaves.",
     "no_reasons": "Nothing raised the chance of this account noticeably above the average. It "
