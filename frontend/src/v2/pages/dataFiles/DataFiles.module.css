@@ -946,13 +946,25 @@
       column-gap: 8px;
     }
   }
-  @container map (max-width: 639.98px) {
+  @container map (max-width: 683.98px) {
     .map > li {
       grid-template-columns: minmax(0, 1fr) 62px;
     }
     .map > li[data-side='1'] {
       grid-template-columns: 62px minmax(0, 1fr);
     }
+  }
+}
+@media (min-width: 861px) and (max-width: 1060px) {
+  .map {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 130px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 861px) and (max-width: 900px) {
+  .checks > .headRow,
+  .check > div {
+    grid-template-columns: minmax(0, 1.2fr) minmax(97px, 1fr) 52px minmax(216px, 1.2fr) 30px;
+    column-gap: 8px;
   }
 }
 @media (max-width: 860px) {

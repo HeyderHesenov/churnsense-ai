@@ -38,6 +38,8 @@ const WORDINGS: Readonly<Record<string, (field: string, message: string) => stri
         : t('{=0} is negative', f),
   resolved_before_opened: (f) =>
     t('{=0} is before {=1}; the ticket is kept without it', f, 'opened_at'),
+  stray_date: (f) =>
+    t('{=0} is far from all the other dates; the history is measured without it', f),
   score_out_of_range: (f) => t('{=0} must be from {1} to {2}', f, 0, 10),
 };
 

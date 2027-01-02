@@ -368,6 +368,19 @@ says so. **Customers** are the accounts with an accepted row above 0 that holds 
 day, an add-on included. That day is the latest one, among dates written `YYYY-MM-DD`, on which
 something had happened.
 
+**One wrong date does not make a history.** An invoice of 1970 or of 2062 would turn two months of data
+into sixty years. So the history is the stretch of days that holds the rows
+(`workspace/data_files/period.py`): days are put together until a silence of more than 28 days, and
+what lies beyond it counts only if it is more than a few rows (over 5% of all the rows, or over two
+rows and 5% of its own file's). Beyond a year without any row it has to hold a quarter as many rows as
+the largest stretch. The first day, the last day, the weeks, the verdict on cohorts, the paying accounts,
+their MRR and the coverage are all of that stretch. What is left out is named in `result.stray_dates`, by
+file and column, and row by row in the file's warnings (`stray_date`); the rows themselves are used.
+Dates that may honestly lie elsewhere (a customer's start, the end of a term, a due date) move no
+figure, and are named only when they are further off than `contracts.MAY_LIE` allows. Two limits: dates in
+another form than `YYYY-MM-DD` are not looked at, and a wrong date less than 28 days from the rest
+still counts.
+
 **Links.** For each file, the share of its rows whose account is in `accounts.csv`. Below half the file
 is `not_linked`, and the answer names the column that was read and, if there is one, the column that
 does hold the IDs. **Coverage.** Of the accounts paying at each week's end, the share with a row of use

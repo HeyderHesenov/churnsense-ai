@@ -133,6 +133,35 @@ describe('the seven files', () => {
     expect(said).toHaveTextContent(/are in its column customer/);
   });
 
+  it('names the dates the history is measured without, by file and column, and only then', async () => {
+    const { result } = answers.required;
+    if (!result) throw new Error('the captured answer has a result');
+    const stray_dates = [
+      { file: 'invoices' as const, field: 'issued_at', before: 1, after: 2 },
+      { file: 'nps_surveys' as const, field: 'sent_at', before: 0, after: 1 },
+    ];
+    answering((_, nth) =>
+      nth === 1 ? answers.required : { ...answers.required, result: { ...result, stray_dates } },
+    );
+    open();
+    await add(both());
+    await tab(/^Check result/);
+    await screen.findByText('Problems found');
+    expect(screen.queryByText('Dates left out of the history')).toBeNull();
+    await tab(/^Files/);
+    await add([csv('invoices')]);
+    await tab(/^Check result/);
+    const told = await screen.findByRole('region', { name: 'Dates left out of the history' });
+    expect(
+      within(told)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'invoices.csv, column issued_at: 1 row before it, 2 rows after it',
+      'nps_surveys.csv, column sent_at: 1 row after it',
+    ]);
+  });
+
   it('says of a check without its file that it was not checked, never zero', async () => {
     answering(() => answers.required);
     open();

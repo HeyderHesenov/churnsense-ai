@@ -2239,8 +2239,8 @@
       }
     },
     "definitions": {
-      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
-      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer. A few dates far from all the others do not count.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts. A few dates far from all the others do not count.",
       "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
       "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
       "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
@@ -4505,8 +4505,8 @@
       }
     },
     "definitions": {
-      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
-      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer. A few dates far from all the others do not count.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts. A few dates far from all the others do not count.",
       "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
       "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
       "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
@@ -5454,8 +5454,8 @@
       }
     },
     "definitions": {
-      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
-      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer. A few dates far from all the others do not count.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts. A few dates far from all the others do not count.",
       "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
       "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
       "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
@@ -6030,8 +6030,8 @@
     },
     "result": null,
     "definitions": {
-      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
-      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer. A few dates far from all the others do not count.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts. A few dates far from all the others do not count.",
       "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
       "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
       "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",
@@ -7172,8 +7172,8 @@
       }
     },
     "definitions": {
-      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer.",
-      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts.",
+      "last_day": "The latest date, among those written YYYY-MM-DD, on which something had happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an event, a survey or its answer. A few dates far from all the others do not count.",
+      "weeks": "From the first thing that happened to the last day. Of subscriptions, which may have begun before the history did, the first end counts. A few dates far from all the others do not count.",
       "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an add-on counts too.",
       "coverage": "Of the accounts paying on the week's last day, the share with a usage row in that week. A tracking gap is a week below 80% of the median week's share.",
       "impossible_value": "More active users than the largest number of seats the account has in any row of subscriptions.csv.",

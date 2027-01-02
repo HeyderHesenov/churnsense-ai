@@ -467,6 +467,9 @@
   font-size: 12px;
   color: var(--muted);
 }
+.changed {
+  container: changed / inline-size;
+}
 .changed > div {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(92px, auto) 72px;
@@ -531,6 +534,13 @@
   .signals[data-several],
   .columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Beside the open menu and the call the verdict has a phone's width, and a phone's size. */
+@media (min-width: 861px) and (max-width: 940px) {
+  .verdict h2 {
+    font-size: 20px;
+    line-height: 1.35;
   }
 }
 @media (max-width: 860px) {
@@ -604,7 +614,7 @@
   }
 }
 /* The line of a measure in a row of its own, as wide as the card. */
-@media (max-width: 480px) {
+@container changed (max-width: 440px) {
   .changed > div,
   .changed > div:lang(ru) {
     grid-template-columns: minmax(0, 1fr) auto 84px;

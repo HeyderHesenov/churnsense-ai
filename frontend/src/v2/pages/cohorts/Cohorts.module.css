@@ -285,6 +285,13 @@
   box-shadow: 0 0 0 1px var(--ink-2);
 }
 
+@media (min-width: 861px) and (max-width: 880px) {
+  .heatRow {
+    grid-template-columns: minmax(172px, 1.2fr);
+    gap: 3px;
+  }
+}
+
 /* --- customer lifetime --- */
 .lifetime {
   grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr);
@@ -871,6 +878,11 @@
   .scaleLines {
     left: 48px;
     width: calc(100% - 48px);
+  }
+  /* Twelve names side by side need more than a phone has: every second one, twice as wide. The
+     month chosen is named in full under the chart. */
+  .months span {
+    margin-inline: -8px;
   }
   .months label:nth-child(even) span {
     visibility: hidden;

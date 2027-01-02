@@ -617,6 +617,145 @@ def test_ends_that_make_no_sense_do_not_stretch_the_history():
     assert (result.first_day, result.last_day) == (FIRST_WEEK, LAST_DAY)
 
 
+# --- dates far from all the others ----------------------------------------------------------------
+
+#: 1970 and 2062 (a year's digits lost or turned), some years off, and a year or so off.
+FAR = ("1970-01-01", "2062-03-01", "2019-05-04", "2031-02-03", "2023-12-01", "2026-04-01")
+#: Every date of the seven contracts. Of some a date years away is no mistake.
+DATED = [
+    (file, spec.name) for file, of in contracts.CONTRACTS.items() for spec in of
+    if spec.kind in ("date", "time")
+]  # fmt: skip
+
+
+def _figures(result: out.Result) -> dict:
+    """All that depends on which days the history has."""
+    return {
+        "days": (result.first_day, result.last_day, result.weeks),
+        "verdicts": [(s.analysis, s.verdict, s.weeks) for s in result.supports],
+        "paying": (result.missing.paying, result.missing.paying_never_used),
+        "coverage": [(w.week, w.paying, w.with_usage, w.gap) for w in result.coverage.weeks],
+        "omitted": result.coverage.weeks_omitted,
+    }
+
+
+def _with(rows: Rows, file: str, column: str, day: str) -> Rows:
+    """One more row of ``file``: as its first, with this date."""
+    row = {**rows[file][0], column: f"{day} 10:00" if file == "support_tickets" else day}
+    if file == "accounts":
+        row["account_id"] = "A-999"
+    elif file != "usage_weekly":
+        row[next(iter(row))] = "one-more"
+    return {**rows, file: [*rows[file], row]}
+
+
+@pytest.mark.parametrize("day", FAR)
+@pytest.mark.parametrize(("file", "column"), DATED)
+def test_one_wrong_date_moves_no_figure(file, column, day):
+    """Eight weeks of data stay eight weeks, whatever one cell says."""
+    rows = _weeks(8)
+    result = (answer := check(_with(rows, file, column, day))).result
+    # Against the same row with the date it should have had; a subscription's end leaves none.
+    usual = "" if column == "ended_at" else str(rows[file][0][column])[:10]
+    assert _figures(result) == _figures(check(_with(rows, file, column, usual)).result)
+    assert result.weeks == 8
+    assert support(answer, "cohorts").verdict == "not_enough"
+    told = [(s.file, s.field, s.before, s.after) for s in result.stray_dates]
+    # Of these a distant date may be right.
+    may = {
+        "signup_at": ("2019", "2023"),
+        "customer_since": ("2019", "2023"),
+        "started_at": ("2019", "2023"),
+        "ended_at": ("2031", "2026"),
+        "due_at": ("2031", "2026"),
+    }.get(column, ())
+    if column == "ended_at" and day < str(rows[file][0]["started_at"]):
+        # An end before its start is refused as such, and not told a second time.
+        assert told == []
+        assert "ended_before_started" in {p.code for p in report(answer, file).problems}
+    elif may and day.startswith(may):
+        assert told == []
+    else:
+        late = day > "2025-02"
+        assert told == [(file, column, int(not late), int(late))]
+        said = [w for w in report(answer, file).warnings if w.code == "stray_date"]
+        assert [(w.field, w.row) for w in said] == [(column, len(rows[file]) + 2)]
+
+
+@pytest.mark.parametrize("day", FAR)
+def test_what_is_paid_on_the_last_day_is_not_moved_either(day):
+    rows = _weeks(8)
+    for i in range(20):
+        rows["subscriptions"][i].update(ended_at="2025-02-10", end_reason="canceled")
+    before = check(rows)
+    after = check(_with(rows, "invoices", "issued_at", day))
+    assert after.result.missing.paying == before.result.missing.paying == ACCOUNTS - 20
+    of = [report(x, "subscriptions").totals for x in (before, after)]
+    assert of[0] == of[1]
+    whole_ = check(whole())
+    assert whole_.result.stray_dates == []
+    assert "stray_dates" not in whole_.model_dump(mode="json")["result"]
+
+
+def test_several_wrong_dates_in_several_files_are_each_counted():
+    rows = _weeks(8)
+    for k, day in enumerate(("1970-01-01", "2062-01-01", "2016-03-03")):
+        rows = _with(rows, "invoices", "issued_at", day)
+        rows["invoices"][-1]["invoice_id"] = f"more-{k}"
+    rows = _with(rows, "account_events", "event_date", "2062-01-01")
+    result = check(rows).result
+    assert result.weeks == 8
+    assert [(s.file, s.before, s.after) for s in result.stray_dates] == [
+        ("invoices", 2, 1),
+        ("account_events", 0, 1),
+    ]
+
+
+def test_an_empty_date_exported_as_1970_in_many_rows_is_no_history():
+    rows = _weeks(8)
+    for r in rows["invoices"][:40]:
+        r["issued_at"] = "1970-01-01"
+    result = check(rows).result
+    assert (result.first_day, result.weeks) == (FIRST_WEEK, 8)
+    assert [(s.file, s.before) for s in result.stray_dates] == [("invoices", 40)]
+
+
+def test_what_is_not_a_few_rows_stays_in_the_history():
+    """A file that begins months before the others, and one sent for a later day."""
+    rows = _weeks(8)
+    for i, r in enumerate(rows["support_tickets"]):
+        r["opened_at"] = f"{FIRST_WEEK - timedelta(days=200 - i)} 09:00"
+        r["resolved_at"] = ""
+    later = FIRST_WEEK + timedelta(days=120)
+    for r in rows["invoices"]:
+        r.update(issued_at=later, due_at=later, paid_at="")
+    result = check(rows).result
+    assert result.stray_dates == []
+    assert (result.first_day, result.last_day) == (FIRST_WEEK - timedelta(days=200), later)
+
+
+def test_earlier_cancellations_lengthen_the_history_until_a_year_without_one():
+    rows = _weeks(8)
+    ends = ["2024-10-01", "2024-02-01", "2023-06-01", "2021-01-01"]
+    for r, end in zip(rows["subscriptions"], ends, strict=False):
+        r.update(started_at="2020-01-01", ended_at=end, end_reason="canceled")
+    result = check(rows).result
+    assert result.first_day == date(2023, 6, 1)
+    assert [(s.field, s.before, s.after) for s in result.stray_dates] == [("ended_at", 1, 0)]
+
+
+def test_two_files_alone_are_measured_too():
+    rows = {file: _weeks(8)[file] for file in ("accounts", "subscriptions")}
+    begun = [date(2024, 1, 1) + timedelta(days=11 * i) for i in range(ACCOUNTS)]
+    for r, day in zip(rows["subscriptions"], begun, strict=True):
+        r["started_at"] = day
+    rows["subscriptions"][5]["ended_at"] = "2024-06-01"
+    wrong = _with(rows, "subscriptions", "started_at", "2062-01-01")
+    for answer in (check(rows), check(wrong)):
+        assert (answer.result.first_day, answer.result.last_day) == (date(2024, 6, 1), begun[-1])
+        assert answer.result.missing.paying == ACCOUNTS - 1
+
+
 # --- sizes and shares ---------------------------------------------------------------------------
 
 

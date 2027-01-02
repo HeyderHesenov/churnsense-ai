@@ -9778,6 +9778,15 @@
             "title": "Rows",
             "type": "integer"
           },
+          "stray_dates": {
+            "default": [],
+            "description": "Dates far from all the others, by file and column. The first day, the last day, the weeks and every figure of the last day are worked out without them; the rows are used. Left out where there are none.",
+            "items": {
+              "$ref": "#/components/schemas/StrayDates"
+            },
+            "title": "Stray Dates",
+            "type": "array"
+          },
           "supports": {
             "items": {
               "$ref": "#/components/schemas/Support"
@@ -11534,6 +11543,47 @@
           "unknown"
         ],
         "title": "StatusCounts",
+        "type": "object"
+      },
+      "StrayDates": {
+        "additionalProperties": false,
+        "description": "Dates of one column too far from the rest to be the history's.",
+        "properties": {
+          "after": {
+            "description": "Rows whose date lies after it.",
+            "title": "After",
+            "type": "integer"
+          },
+          "before": {
+            "description": "Rows whose date lies before the history.",
+            "title": "Before",
+            "type": "integer"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "file": {
+            "enum": [
+              "accounts",
+              "subscriptions",
+              "usage_weekly",
+              "invoices",
+              "support_tickets",
+              "account_events",
+              "nps_surveys"
+            ],
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "StrayDates",
         "type": "object"
       },
       "Subscription": {

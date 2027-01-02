@@ -29,6 +29,7 @@ from typing import Any, Final
 from churnsense.exceptions import SchemaValidationError
 from churnsense.workspace import schemas as one_file
 from churnsense.workspace.data_files import contracts as c
+from churnsense.workspace.data_files import period
 from churnsense.workspace.data_files import schemas as out
 from churnsense.workspace.data_files.columns import DataFile, OtherDate, Unread
 from churnsense.workspace.data_files.contracts import FileName
@@ -49,6 +50,8 @@ from churnsense.workspace.validate import DATE_RULE, MONEY
 VERSION: Final = "data_files.v0"
 DAY: Final = timedelta(days=1)
 WEEK: Final = timedelta(days=7)
+#: Near enough to say that a date is years away.
+YEAR: Final = timedelta(days=365)
 
 NOTE_KEPT_NOWHERE: Final = (
     "Checked, never saved: the files are read in memory and discarded once this response is sent. "
@@ -69,9 +72,10 @@ NOTE_NO_CORE: Final = (
 DEFINITIONS: Final[dict[str, str]] = {
     "last_day": "The latest date, among those written YYYY-MM-DD, on which something had "
     "happened: a start, a week of use (its seventh day), an invoice or its payment, a ticket, an "
-    "event, a survey or its answer.",
+    "event, a survey or its answer. A few dates far from all the others do not count.",
     "weeks": "From the first thing that happened to the last day. Of subscriptions, which may "
-    "have begun before the history did, the first end counts.",
+    "have begun before the history did, the first end counts. A few dates far from all the "
+    "others do not count.",
     "paying": "Accounts with an accepted subscription row above 0 that holds on that day; an "
     "add-on counts too.",
     "coverage": "Of the accounts paying on the week's last day, the share with a usage row in "
@@ -334,22 +338,93 @@ class Checker:
         return None
 
     @cached_property
+    def _dates(self) -> dict[tuple[FileName, str], Counter[date]]:
+        """How often each day is written YYYY-MM-DD in each column: what no choice can move."""
+        found: dict[tuple[FileName, str], Counter[date]] = {}
+        for name, f in self._files.items():
+            for spec in c.CONTRACTS[name]:
+                if spec.kind in ("date", "time") and f.has(spec.name):
+                    days: Counter[date] = Counter()
+                    for value, n in Counter(f.column(spec.name)).items():
+                        if (day := _day(value)) is not None:
+                            days[day] += n
+                    found[name, spec.name] = days
+        return found
+
+    @cached_property
+    def _owned(self) -> tuple[date, date] | None:
+        """The days that hold the rows (``period``). A subscription may have begun long before
+        the history, so its start says something only from where the other files begin."""
+        begun = ("subscriptions", "started_at")
+        rows: dict[date, Counter[FileName]] = defaultdict(Counter)
+
+        def add(key: tuple[FileName, str], since: date = date.min) -> None:
+            for day, n in self._dates.get(key, Counter()).items():
+                if day >= since:
+                    rows[day][key[0]] += n
+
+        for name, columns in c.HAPPENED.items():
+            for column in columns:
+                if (name, column) != begun:
+                    add((name, column))
+        own = period.owned(rows)
+        add(begun, own[0] if own else date.min)
+        return period.owned(rows)
+
+    @cached_property
     def _span(self) -> tuple[date | None, date | None]:
         """The first and the last day of the history, from the dates no choice can move."""
+        if self._owned is None:
+            return None, None
+        low, high = self._owned
 
         def days(fields: Mapping[FileName, tuple[str, ...]], week: timedelta) -> list[date]:
             return [
                 day + (week if name == "usage_weekly" else timedelta(0))
-                for name, f in self._files.items()
-                for column in fields[name]
-                if f.has(column)
-                for day in map(_day, set(f.column(column)))
-                if day is not None
+                for name, columns in fields.items()
+                for column in columns
+                for day in self._dates.get((name, column), ())
+                if low <= day <= high
             ]
 
-        last = max(days(c.HAPPENED, WEEK - DAY), default=None)
-        begins = [d for d in (*days(c.BEGINS, timedelta(0)), *self._ends()) if last and d <= last]
-        return min(begins, default=None), last
+        last = max(days(c.HAPPENED, WEEK - DAY))
+        ends = [d for d in self._ends() if d <= last]
+        begins = days(c.BEGINS, timedelta(0)) or ends
+        if not begins:
+            return None, last
+        return period.reached_back(min(begins) if begins is not ends else max(ends), ends), last
+
+    @cached_property
+    def _stray(self) -> dict[tuple[FileName, str], tuple[date, date]]:
+        """For each column, the days a date of it may lie between; only columns with others."""
+        first, last = self._span
+        if last is None:
+            return {}
+        first = min(first or last, self._owned[0] if self._owned else last)
+        found = {}
+        for key, days in self._dates.items():
+            before, after = c.MAY_LIE.get(key, (0, 0))
+            low, high = first - before * YEAR, last + after * YEAR
+            if any(not low <= day <= high for day in days):
+                found[key] = (low, high)
+        return found
+
+    def _far(self, f: DataFile, column: str) -> tuple[list[int], list[int]]:
+        """The rows, repeats left out, whose date lies far before the history, and far after it."""
+        if (f.name, column) not in self._stray:
+            return [], []
+        low, high = self._stray[f.name, column]
+        # An end before its own start is refused as that, and told there.
+        ends = f.name == "subscriptions" and column == "ended_at" and f.has("started_at")
+        starts = f.column("started_at") if ends else None
+        before, after = [], []
+        for i, value in enumerate(f.column(column)):
+            if f.repeated[i] or (day := _day(value)) is None or low <= day <= high:
+                continue
+            if starts is not None and (start := _day(starts[i])) is not None and day < start:
+                continue
+            (before if day < low else after).append(i)
+        return before, after
 
     def _ends(self) -> set[date]:
         """The ends of subscription rows that hold together: one before its start says nothing."""
@@ -448,6 +523,10 @@ class Checker:
         special = getattr(self, f"_{f.name}", None)
         if special is not None:
             special(j, negative)
+        for name in f.values:
+            message = f"{name} is far from all the other dates; the history is measured without it"
+            before, after = self._far(f, name)
+            j.tell(Group(name, "stray_date", message, sorted([*before, *after])))
         repeats = [i for i, again in enumerate(gone) if again]
         j.tell(
             Group(
@@ -688,10 +767,12 @@ class Checker:
     def _coverage_now(self, order: str | None) -> out.Coverage | None:
         usage = self._judge("usage_weekly", order, None)
         weeks = usage.column("week_start")
-        days = {d for d in set(weeks) if d is not None}
-        if not days:
+        written = Counter(d for d in weeks if d is not None)
+        own = period.owned({d: Counter(usage_weekly=n) for d, n in written.items()})
+        if own is None:
             return None
-        latest = max(days)
+        days = {d for d in written if own[0] <= d <= own[1]}
+        latest = own[1]
         first = max(min(days), latest - (c.COVERAGE_WEEKS - 1) * WEEK)
         first = latest - ((latest - first) // WEEK) * WEEK
         before = len({(first - d + WEEK - DAY) // WEEK for d in days if d < first})
@@ -971,6 +1052,12 @@ class Checker:
             linked_files=len(self._linked & set(self._files)) + 1,
             first_day=first,
             last_day=last,
+            stray_dates=[
+                out.StrayDates(file=file, field=column, before=len(before), after=len(after))
+                for file, column in self._stray
+                for before, after in [self._far(self._files[file], column)]
+                if before or after
+            ],
             weeks=weeks,
             problems=sum(check.found or 0 for check in checks),
             checks=checks,

@@ -1,6 +1,7 @@
 /**
  * Every page of the public V2 demo, in every language, from a phone to a desktop: nothing stands
- * past the window, past the card it is in, or past a box that would scroll or cut it. The pages
+ * past the window, past the card it is in, or past a box that would scroll or cut it, and no word
+ * runs out of its column or goes on in the next line without a hyphen. The pages
  * are those of ``src/v2/routes.ts`` and their parts are the tabs they show, so a new page or a new
  * tab is looked at without a word here. What a page is like while it loads or has failed is the
  * matter of its own tests.
@@ -85,6 +86,45 @@ const past = (page: Page): Promise<Past[]> =>
     }
     const places = new Map<Element, Place>([[main, { card: Infinity, cut: false, told: false }]]);
     const found: { kind: string; words: string; by: number }[] = [];
+    const named = (el: Element) => {
+      const name = (el.getAttribute('class') ?? '').split(' ')[0] ?? '';
+      return `${el.tagName.toLowerCase()}${name && `.${name}`}`;
+    };
+    const range = document.createRange();
+    /**
+     * The words written in an element itself: a word may not stand past the box its lines are
+     * broken in, and may go on in the next line only after a hyphen, one of its own or a soft
+     * one, so what is between two of them has to stand in one line.
+     */
+    const words = (el: HTMLElement, style: CSSStyleDeclaration) => {
+      const breaks =
+        style.overflowWrap !== 'normal' ||
+        !['normal', 'keep-all', 'auto-phrase'].includes(style.wordBreak) ||
+        style.lineBreak === 'anywhere';
+      for (const node of Array.from(el.childNodes)) {
+        if (!(node instanceof Text) || !node.data.trim()) continue;
+        range.selectNodeContents(node);
+        let lines: Element = el;
+        while (getComputedStyle(lines).display.startsWith('inline') && lines.parentElement)
+          lines = lines.parentElement;
+        const by = range.getBoundingClientRect().right - lines.getBoundingClientRect().right;
+        if (by > 1 && style.textOverflow !== 'ellipsis')
+          found.push({
+            kind: `${named(el)} has a word past its column`,
+            words: node.data.trim().slice(0, 40),
+            by: Math.round(by),
+          });
+        if (!breaks || range.getClientRects().length < 2) continue;
+        // Between spaces, hyphens of every kind and slashes: there a line may end.
+        for (const word of node.data.matchAll(/[^\s\u00AD\-‐–—/]+/gu)) {
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const tops = Array.from(range.getClientRects(), ({ top }) => top);
+          if (Math.max(...tops) - Math.min(...tops) > 2)
+            found.push({ kind: `${named(el)} breaks a word`, words: word[0], by: 0 });
+        }
+      }
+    };
     for (const el of Array.from(main.querySelectorAll<HTMLElement>('*'))) {
       const at = el.parentElement && places.get(el.parentElement);
       // In something a reader does not see, or in a drawing, which its own box stands for.
@@ -111,13 +151,21 @@ const past = (page: Page): Promise<Past[]> =>
       const wrong = fault();
       const seen = wrong && el.checkVisibility({ visibilityProperty: true });
       if (seen) {
-        const name = (el.getAttribute('class') ?? '').split(' ')[0] ?? '';
         found.push({
-          kind: `${el.tagName.toLowerCase()}${name && `.${name}`} ${wrong[0]}`,
+          kind: `${named(el)} ${wrong[0]}`,
           words: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 40),
           by: Math.round(wrong[1]),
         });
       }
+      // What a box cuts or an ancestor told is not told again word by word.
+      if (
+        !seen &&
+        !at.told &&
+        !at.cut &&
+        !el.closest('svg') &&
+        el.checkVisibility({ visibilityProperty: true })
+      )
+        words(el, style);
       if (!el.closest('svg'))
         places.set(el, {
           card: drawn ? box.right : at.card,
@@ -147,9 +195,10 @@ async function sweep(page: Page, where: string): Promise<string[]> {
     }
   }
   return [...seen].map(([kind, { from, to, most, words }]) => {
-    const [first = '', ...more] = [...words];
-    const others = more.length > 0 ? ` and ${String(more.length)} more` : '';
-    return `${where}, ${String(from)}-${String(to)} px: ${kind}, by up to ${String(most)} px: "${first}"${others}`;
+    const told = [...words].slice(0, 8).join('", "');
+    const more = words.size > 8 ? ` and ${String(words.size - 8)} more` : '';
+    const by = most > 0 ? `, by up to ${String(most)} px` : '';
+    return `${where}, ${String(from)}-${String(to)} px: ${kind}${by}: "${told}"${more}`;
   });
 }
 

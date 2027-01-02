@@ -276,8 +276,12 @@
   gap: 24px 48px;
   padding: 14px 0;
 }
+/* The words of the way on take two lines where the column is narrower than they are. */
 .renewals > div > a {
+  max-width: 100%;
   margin-top: 14px;
+  padding-block: 7px;
+  white-space: normal;
 }
 .windows {
   display: flex;

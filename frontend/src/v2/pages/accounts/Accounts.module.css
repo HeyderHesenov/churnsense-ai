@@ -167,6 +167,9 @@
 }
 
 /* --- the list ------------------------------------------------------------------------- */
+.list {
+  container: accounts / inline-size;
+}
 .list,
 .loading > span:last-child {
   border-radius: var(--radius-16);
@@ -385,17 +388,9 @@
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 116px 104px 118px;
   }
 }
-/* On a phone each account is a card of its own; the roles keep it a row of a table. */
-@media (max-width: 760px) {
-  .views {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .views > :last-child {
-    grid-column: 1 / -1;
-  }
-  .head {
-    padding: 18px 18px 8px;
-  }
+/* In a list as narrow as on a phone, and beside the open menu of a small window, each account is a
+   card of its own; the roles keep it a row of a table. */
+@container accounts (max-width: 720px) {
   /* Out of sight and still the names of the columns. */
   .columns {
     position: absolute;
@@ -454,6 +449,39 @@
   .list > :last-child {
     padding: 14px 18px;
   }
+}
+@media (max-width: 760px) {
+  .views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .views > :last-child {
+    grid-column: 1 / -1;
+  }
+  .head {
+    padding: 18px 18px 8px;
+  }
+  .loading > span:last-child {
+    height: 2700px;
+  }
+}
+/* The count of a view stands whole: less room around it, and beside the open menu a smaller one. */
+@media (max-width: 340px), (min-width: 761px) and (max-width: 1020px) {
+  .views button {
+    padding-inline: 12px;
+  }
+}
+@media (min-width: 861px) and (max-width: 980px) {
+  .views {
+    gap: 8px;
+  }
+  .views button {
+    padding-inline: 10px;
+  }
+  .number {
+    font-size: 20px;
+  }
+}
+@media (min-width: 861px) and (max-width: 994px) {
   .loading > span:last-child {
     height: 2700px;
   }
