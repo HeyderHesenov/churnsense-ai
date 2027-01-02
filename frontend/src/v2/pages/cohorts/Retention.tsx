@@ -10,6 +10,7 @@ import { percentText } from '../workbench/signals';
 import styles from './Cohorts.module.css';
 import { heat, heatScale, percentOf, quarterOf, quartersLater, steepest } from './figures';
 import { t } from './messages';
+import { inWords, yearNamed } from './words';
 
 const QUARTERS = ['Q1 {=0}', 'Q2 {=0}', 'Q3 {=0}', 'Q4 {=0}'] as const;
 const STILL_HERE = [
@@ -49,9 +50,9 @@ function Finding({ data }: { data: RetentionByQuarter }) {
       <p className={styles.find}>
         {t.rich(
           ofQuarter(STILL_HERE, quarter),
-          year,
+          yearNamed(year),
           <b key="share">{percentText(last.percent)}</b>,
-          followed.cells.length,
+          inWords(followed.cells.length),
         )}
       </p>
       <p className={styles.text}>
