@@ -322,18 +322,38 @@ def test_the_quiet_weeks_are_quiet_in_most_accounts(shown, history_tables):
         assert now.sum() < then.sum()
 
 
-def test_the_days_of_an_account_that_left_end_when_it_left(shown):
-    left = stays = 0
+def test_only_the_days_of_a_customer_are_counted(shown, clean):
+    """Day by day for who came back, from the rows' own dates; not while it was away, and not
+    the time before a return with which the data begins."""
+    rows = {name: r.sort_values("starts") for name, r in clean.core.groupby("account_id")}
+    found = Counter()
     for account in shown.all():
+        said = json.loads(shown.detail(account.account_id).body)["subscription"]
         now = account.snapshots[-1]
         if now.customer_since is None:
+            assert said["tenure_days"] is None
+            assert "returned_on" not in said
             continue
-        said = json.loads(shown.detail(account.account_id).body)["subscription"]
-        ended = now.canceled_at or LAST.date()
-        assert said["tenure_days"] == (ended - now.customer_since).days
-        left += now.canceled_at is not None
-        stays += now.canceled_at is None
-    assert left and stays
+        own = rows[account.account_id]
+        back = own[own.change_type == "reactivated"]
+        since = pd.Timestamp(now.customer_since)
+        if back.empty:
+            ended = pd.Timestamp(now.canceled_at) if now.canceled_at else LAST
+            assert said["tenure_days"] == (ended - since).days
+            assert not {"returned_on", "earlier_days_known"} & set(said)
+            found["left" if now.canceled_at else "stays"] += 1
+            continue
+        known = own.change_type.iloc[0] != "reactivated"
+        spans = [(r.starts, LAST if pd.isna(r.ends) else r.ends) for r in own.itertuples()]
+        if known:
+            spans.append((since, own.starts.iloc[0]))
+        days = {a + timedelta(days=n) for a, b in spans for n in range((b - a).days)}
+        assert said["tenure_days"] == len(days)
+        assert said["returned_on"] == str(back.starts.max().date())
+        assert said["earlier_days_known"] is known
+        found["whole" if known else "cut"] += 1
+        found["left again"] += now.canceled_at is not None
+    assert min(found[x] for x in ("left", "stays", "whole", "cut", "left again")) > 0
 
 
 # --- the rules' levels ----------------------------------------------------------------------------

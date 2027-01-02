@@ -432,48 +432,51 @@ async function amounts(page: Page): Promise<string[]> {
   }
 }
 
-test('in one currency the largest amount comes first, over every page, and no other currency is in it', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  await page.goto('/v2/actions');
-  await settled(page);
-  const mrr = page.getByRole('button', { name: 'MRR', exact: true });
-  await expect(mrr).toBeDisabled();
-  await expect(page.getByText('Choose a currency to order by amount.')).toBeVisible();
-  // More open tasks in one currency than a page holds.
+/** More open tasks in one currency than a page of the list holds: 26 in USD beside the examples. */
+async function manyInDollars(page: Page): Promise<void> {
   const { rows: list } = await ask<Schemas['AccountPage']>(
     page,
     '/api/v2/accounts?page_size=100&currency=USD&level=attention',
   );
   const { clock } = await ask<Schemas['WorkflowStatus']>(page, `${W}/status`);
   let made = 0;
+  // One after another: a visitor's workspace answers one request at a time, and one that waits for
+  // it too long is told 409.
   for (const { account_id } of list) {
     if (made === 26) break;
-    const offer = await ask<Schemas['AccountPlaybooks']>(
-      page,
-      `${W}/accounts/${account_id}/playbooks`,
-    );
-    const [first] = offer.applicable;
-    if (!first || offer.tasks.length > 0) continue;
-    await ask(page, `${W}/tasks`, {
-      account_id,
-      playbook_id: first.playbook.playbook_id,
-      due_date: plus(clock.today, 5),
-    });
+    const {
+      applicable: [first],
+      tasks,
+    } = await ask<Schemas['AccountPlaybooks']>(page, `${W}/accounts/${account_id}/playbooks`);
+    if (!first || tasks.length > 0) continue;
+    const { playbook_id } = first.playbook;
+    await ask(page, `${W}/tasks`, { account_id, playbook_id, due_date: plus(clock.today, 5) });
     made += 1;
   }
   expect(made).toBe(26);
+}
+
+test('the tasks made here are the visitor’s: the examples are as many as they were', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/v2/actions');
+  await settled(page);
+  await manyInDollars(page);
   await page.reload();
   await settled(page);
-  // The tasks made here are the visitor's; the examples are as many as they were.
   await expect(page.getByRole('heading', { name: '42 tasks' })).toBeVisible();
   await expect(page.getByText(/^The 16 example tasks and the people are made up\./)).toBeVisible();
+});
 
-  await page.getByRole('button', { name: 'USD', exact: true }).click();
-  await mrr.click();
-  await expect(page).toHaveURL(/currency=USD/);
-  await expect(page).toHaveURL(/sort=mrr/);
+test('in one currency the largest amount comes first, over every page, and no other currency is in it', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/v2/actions');
+  await settled(page);
+  await manyInDollars(page);
+  await page.goto('/v2/actions?currency=USD&sort=mrr');
   await settled(page);
   const seen = await amounts(page);
   const { total } = await ask<Schemas['TaskPage']>(
@@ -487,8 +490,22 @@ test('in one currency the largest amount comes first, over every page, and no ot
   expect(values).toEqual([...values].sort((a, b) => b - a));
   // The counts are of every currency, so beside one there are none.
   await expect(page.getByRole('button', { name: 'Proposed', exact: true })).toBeVisible();
+});
 
-  // Without a currency there is no order by amount: the list goes back to the due date.
+test('without a currency there is no order by amount: the list goes back to the due date', async ({
+  page,
+}) => {
+  await page.goto('/v2/actions');
+  await settled(page);
+  const mrr = page.getByRole('button', { name: 'MRR', exact: true });
+  await expect(mrr).toBeDisabled();
+  await expect(page.getByText('Choose a currency to order by amount.')).toBeVisible();
+  await page.getByRole('button', { name: 'USD', exact: true }).click();
+  await mrr.click();
+  await expect(page).toHaveURL(/currency=USD/);
+  await expect(page).toHaveURL(/sort=mrr/);
+  await settled(page);
+
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page).toHaveURL(/\/v2\/actions$/);
   await expect(page.getByRole('button', { name: 'Due date' })).toHaveAttribute(

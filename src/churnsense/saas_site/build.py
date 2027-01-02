@@ -415,11 +415,15 @@ def _account_year(
     )
 
 
-def _subscription(said: out.Subscription, billing: str) -> out.Subscription:
-    """With how it is billed, and the days of an account that left counted to the day it left."""
+def _subscription(
+    said: out.Subscription, billing: str, stay: cohorts.Stay | None
+) -> out.Subscription:
+    """With how it is billed, and only the days on which it was a customer."""
     update: dict[str, object] = {"billing_interval": billing}
-    if said.customer_since is not None and said.canceled_at is not None:
-        update["tenure_days"] = (said.canceled_at - said.customer_since).days
+    if stay is not None:
+        update["tenure_days"] = stay.days
+        if stay.returned_on is not None:
+            update |= {"returned_on": stay.returned_on, "earlier_days_known": stay.whole}
     return said.model_copy(update=update)
 
 
@@ -439,6 +443,8 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
     dates = snapshot_dates(identity.YEAR_WEEKS // rules.USAGE_WEEKS + 1)
     seen = {day: h.at(day) for day in dates}
     year = _year_facts(h)
+    who = cohorts.customers(tables)
+    stays = {c.account: c.stay() for c in who}
     kept_out = {"dataset", "seasons", "definitions", "notes"}
     con = sqlite3.connect(path)
     try:
@@ -471,7 +477,9 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
                         entry_.model_copy(update={"snapshot": record(x)})
                         for entry_, (x, _) in zip(detail.history, shown, strict=True)
                     ],
-                    "subscription": _subscription(detail.subscription, billing),
+                    "subscription": _subscription(
+                        detail.subscription, billing, stays.get(latest.snapshot.account_external_id)
+                    ),
                 }
             )
             s = latest.snapshot
@@ -523,7 +531,6 @@ def _write(tables: Mapping[str, pd.DataFrame], path: Path, seed: int, scale: int
                     chosen = False
                 if chosen or (known.mrr > 0 and paid_then <= CANDIDATES):
                     con.execute("INSERT INTO scenario_accounts VALUES (?)", (number,))
-        who = cohorts.customers(tables)
         summary = workbench.portfolio_summary(
             workbench.Book(dataset=dataset, entries=tuple(entries), told=identity.TOLD)
         )

@@ -50,6 +50,8 @@ function adds(amounts: string[], where: string): void {
   expect(start + sum(incoming) + sum(outgoing), `${where}: the end`).toBe(end);
 }
 
+const IN_WORDS = 'none one two three four five six seven eight nine ten eleven twelve'.split(' ');
+
 test('the start and the six parts shown add up to the end shown, in every currency and month', async ({
   page,
 }) => {
@@ -161,7 +163,7 @@ test('the quarters are the API’s: a share for each that has passed, and no zer
   );
   const [first] = quarters;
   await expect(page.getByRole('region', { name: 'Main finding' })).toContainText(
-    `${first?.cells.at(-1)?.percent ?? ''}% are still here ${String(first?.cells.length)} quarter`,
+    `${first?.cells.at(-1)?.percent ?? ''}% are still here ${IN_WORDS[first?.cells.length ?? 0] ?? ''} quarter`,
   );
 });
 

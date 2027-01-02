@@ -64,6 +64,16 @@ class Paid:
 
 
 @dataclass(frozen=True, slots=True)
+class Stay:
+    """How long an account was a customer, the time it was away left out."""
+
+    days: int
+    returned_on: date | None
+    #: False where the data begins with a return: the days before it are not known.
+    whole: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Customer:
     account: str
     since: date
@@ -76,6 +86,18 @@ class Customer:
     def first_left(self) -> date | None:
         """The day of the first departure; coming back later does not undo it."""
         return min((r.ends for r in self.rows if r.core and r.canceled and r.ends), default=None)
+
+    def stay(self) -> Stay:
+        """The days it was a customer, up to the data's last day. Its first row in the data may
+        continue an earlier one, and then the days from ``since`` count; a first row that is
+        itself a return says only that there was a time before, not when it ended."""
+        core = sorted((r for r in self.rows if r.core), key=lambda r: r.starts)
+        returns = [r.starts for r in core if r.kind == "reactivated"]
+        whole = core[0].kind != "reactivated"
+        days = sum(((r.ends or AS_OF) - r.starts).days for r in core)
+        if whole:
+            days += (core[0].starts - self.since).days
+        return Stay(days, returns[-1] if returns else None, whole)
 
     def cents(self, day: date) -> int:
         """The account's MRR at the end of ``day``, add-ons included."""
